@@ -19,7 +19,7 @@ import { goBackOrReplace } from '@/lib/navigation';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useData } from '@/context/DataContext';
 import {
-  collection, addDoc, serverTimestamp, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc,
+  collection, addDoc, serverTimestamp, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc, where,
 } from 'firebase/firestore';
 import { db, storage } from '@/lib/firebase';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -134,14 +134,21 @@ export default function AddBookScreen() {
   }, [profile, isAdmin, router]);
 
   useEffect(() => {
-    const q = query(collection(db, 'categories'), orderBy('name'));
+    const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    const q = targetOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'categories'), where('organization_id', '==', targetOrg), orderBy('name'))
+      : query(collection(db, 'categories'), orderBy('name'));
     const unsub = onSnapshot(q, (snap) => {
       const arr: { id: string; name: string }[] = [];
-      snap.forEach((d) => arr.push({ id: d.id, name: String((d.data() as any).name || '') }));
+      snap.forEach((d) => {
+        const data = d.data() as any;
+        if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrg) return;
+        arr.push({ id: d.id, name: String(data.name || '') });
+      });
       setCategories(arr.filter((c) => c.name.trim()));
     });
     return unsub;
-  }, []);
+  }, [activeOrgId]);
 
   const handleSave = async () => {
     if (!isAdmin) {
@@ -168,7 +175,11 @@ export default function AddBookScreen() {
       let categoryId = selected?.id;
       if (!categoryId && newCategory.trim()) {
         const newCatRef = await withTimeout(
-          addDoc(collection(db, 'categories'), { name: categoryName, created_at: serverTimestamp() }),
+          addDoc(collection(db, 'categories'), {
+            name: categoryName,
+            organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
+            created_at: serverTimestamp(),
+          }),
           10000,
           'Creating category timed out'
         );

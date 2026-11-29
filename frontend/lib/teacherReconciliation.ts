@@ -28,6 +28,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -154,7 +155,9 @@ async function mergeLegacyIntoCanonical(
  */
 export async function reconcileLegacyTeacherDocs(
   dryRun: boolean = true,
+  organizationId?: string,
 ): Promise<ReconciliationReport> {
+  const targetOrg = (organizationId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
   const report: ReconciliationReport = {
     scannedCount: 0,
     canonicalCount: 0,
@@ -166,26 +169,32 @@ export async function reconcileLegacyTeacherDocs(
     generatedAt: new Date().toISOString(),
   };
 
-  // Load all teachers documents
-  const teachersSnap = await getDocs(collection(db, 'teachers'));
-  // Load all users for email matching
-  const usersSnap = await getDocs(collection(db, 'users'));
+  // Load teachers & users documents scoped to target organization
+  const teachersSnap = targetOrg === DEFAULT_ORGANIZATION_ID
+    ? await getDocs(collection(db, 'teachers'))
+    : await getDocs(query(collection(db, 'teachers'), where('organization_id', '==', targetOrg)));
+  const usersSnap = targetOrg === DEFAULT_ORGANIZATION_ID
+    ? await getDocs(collection(db, 'users'))
+    : await getDocs(query(collection(db, 'users'), where('organization_id', '==', targetOrg)));
 
-  // Build lookup maps
+  // Build lookup maps scoped to target organization
   const usersByUid: Record<string, Record<string, any>> = {};
   const usersByEmail: Record<string, { uid: string; data: Record<string, any> }> = {};
 
   for (const u of usersSnap.docs) {
-    usersByUid[u.id] = u.data();
-    const email = (u.data().email || '').toLowerCase().trim();
+    const uData = u.data();
+    if ((uData.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrg) continue;
+    usersByUid[u.id] = uData;
+    const email = (uData.email || '').toLowerCase().trim();
     if (email) {
-      usersByEmail[email] = { uid: u.id, data: u.data() };
+      usersByEmail[email] = { uid: u.id, data: uData };
     }
   }
 
-  report.scannedCount = teachersSnap.docs.length;
+  const orgTeachers = teachersSnap.docs.filter((d) => (d.data().organization_id || DEFAULT_ORGANIZATION_ID) === targetOrg);
+  report.scannedCount = orgTeachers.length;
 
-  for (const teacherDoc of teachersSnap.docs) {
+  for (const teacherDoc of orgTeachers) {
     const docId = teacherDoc.id;
     const data = teacherDoc.data();
 

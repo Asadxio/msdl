@@ -12,7 +12,7 @@ import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
-import { QUIZ_SESSION_TTL_MS, clearQuizSession, loadQuizSession, saveQuizSession, saveQuizCounts, loadQuizCounts } from '@/lib/lmsHardening';
+import { QUIZ_SESSION_TTL_MS, clearQuizSession, loadQuizSession, saveQuizSession, saveQuizCounts, loadQuizCounts, clearQuizCounts } from '@/lib/lmsHardening';
 import { FeedbackBanner, SkeletonCard } from '@/components/ui';
 import { UIButton } from '@/components/ui/Button';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -67,7 +67,8 @@ export default function QuizScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ courseId?: string; course_id?: string; category?: string }>();
   const { user, profile } = useAuth();
-  const { activeOrg } = useActiveOrganization();
+  const { activeOrg, activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || activeOrg?.id || profile?.organization_id || 'mslb-main').trim();
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher' || isAdmin;
   
@@ -103,66 +104,79 @@ export default function QuizScreen() {
   const [categoryInput, setCategoryInput] = useState('');
   const [savingQuestion, setSavingQuestion] = useState(false);
 
-  // Load category counts on mount
+  // Load category counts on mount & org switch (strictly per-org cache)
   useEffect(() => {
     let mounted = true;
     const fetchCounts = async () => {
       setLoadingCounts(true);
+      setCategoryCounts({});
 
-      // 1️⃣ Check AsyncStorage cache first — avoids any network call for 1 hour
-      const cached = await loadQuizCounts();
+      // 1️⃣ Check per-org AsyncStorage cache first — avoids any network call for 1 hour
+      const cached = await loadQuizCounts(effectiveOrgId);
       if (cached && mounted) {
         setCategoryCounts(cached);
         setLoadingCounts(false);
         return;
       }
 
-      // 2️⃣ Cache miss — single Cloud Function call instead of 44 Firestore calls
+      // 2️⃣ Cache miss — single Cloud Function call scoped to active madrasa
       try {
         const getCountsFn = httpsCallable<{ organization_id?: string }, { counts: Record<string, number>; fetchedAt: number }>(
           functions,
           'getQuizCategoryCounts'
         );
-        const res = await getCountsFn({ organization_id: activeOrg?.id || 'mslb-main' });
+        const res = await getCountsFn({ organization_id: effectiveOrgId });
         const counts = res.data.counts ?? {};
         if (mounted) {
           setCategoryCounts(counts);
-          // Save to AsyncStorage for next 1 hour
-          await saveQuizCounts(counts).catch(() => {});
+          await saveQuizCounts(counts, effectiveOrgId).catch(() => {});
           setLoadingCounts(false);
         }
       } catch (e) {
-        // Fallback: show categories without counts (better than 8-second loading)
         console.warn('[QuizScreen] getQuizCategoryCounts failed, using empty counts', e);
-        const emptyCounts: Record<string, number> = {};
-        QUIZ_CATEGORIES.forEach((cat) => { emptyCounts[cat] = 0; });
         if (mounted) {
-          setCategoryCounts(emptyCounts);
+          setCategoryCounts({});
           setLoadingCounts(false);
         }
       }
     };
     fetchCounts();
     return () => { mounted = false; };
-  }, [activeOrg?.id]);
+  }, [effectiveOrgId]);
 
-  // Fetch recent quiz score history for performance trend chart
+  const displayCategories = useMemo(() => {
+    const countsKeys = Object.keys(categoryCounts).filter((k) => (categoryCounts[k] || 0) > 0);
+    if (effectiveOrgId === 'mslb-main') {
+      const merged = new Set([...QUIZ_CATEGORIES, ...countsKeys]);
+      return Array.from(merged);
+    }
+    return countsKeys.sort((a, b) => a.localeCompare(b));
+  }, [categoryCounts, effectiveOrgId]);
+
+  // Fetch recent quiz score history for performance trend chart (scoped to active madrasa)
   useEffect(() => {
     if (!user?.uid) return;
     try {
-      const q = query(
-        collection(db, 'quiz_results'),
-        where('user_id', '==', user.uid),
-        orderBy('created_at', 'desc'),
-        limit(7)
-      );
+      const q = effectiveOrgId !== 'mslb-main'
+        ? query(
+            collection(db, 'quiz_results'),
+            where('user_id', '==', user.uid),
+            where('organization_id', '==', effectiveOrgId),
+            orderBy('created_at', 'desc'),
+            limit(7)
+          )
+        : query(
+            collection(db, 'quiz_results'),
+            where('user_id', '==', user.uid),
+            orderBy('created_at', 'desc'),
+            limit(7)
+          );
       const unsubscribe = onSnapshot(q, (snapshot) => {
         const results: QuizAttemptHistory[] = [];
-        const currentOrg = activeOrg?.id || 'mslb-main';
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
           const docOrg = data.organization_id || 'mslb-main';
-          if (docOrg !== currentOrg && profile?.role !== 'super_admin') {
+          if (docOrg !== effectiveOrgId) {
             return;
           }
           const score = Number(data.score || 0);
@@ -191,7 +205,7 @@ export default function QuizScreen() {
     } catch (err) {
       console.warn('[QuizScreen] score history setup error:', err);
     }
-  }, [user?.uid, activeOrg?.id, profile?.role]);
+  }, [user?.uid, effectiveOrgId]);
 
   const loadQuiz = useCallback(async (category: string) => {
     setLoading(true);
@@ -205,7 +219,7 @@ export default function QuizScreen() {
     
     try {
       const getQuizQuestionsFn = httpsCallable(functions, 'getQuizQuestions');
-      const res = await getQuizQuestionsFn({ category, organization_id: activeOrg?.id || 'mslb-main' });
+      const res = await getQuizQuestionsFn({ category, organization_id: effectiveOrgId });
       const data = res.data as { questions: QuizQuestion[] };
       const all: QuizQuestion[] = data.questions;
       
@@ -233,7 +247,7 @@ export default function QuizScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.uid, profile, activeOrg?.id]);
+  }, [user?.uid, profile, effectiveOrgId]);
 
   const selectCategory = (cat: string) => {
     submissionLockRef.current = false;
@@ -370,7 +384,7 @@ export default function QuizScreen() {
               nonce: attemptDocId,
               course_id: String(params.courseId || params.course_id || '').trim() || undefined,
               student_name: profile?.name || user.displayName || undefined,
-              organization_id: activeOrg?.id || 'mslb-main',
+              organization_id: effectiveOrgId,
             }),
             new Promise<never>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_ERROR')), 30000))
           ]);
@@ -416,9 +430,9 @@ export default function QuizScreen() {
           serverResult.score,
           serverResult.total,
           {
-            organizationId: activeOrg?.id || 'mslb-main',
-            institutionName: activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat',
-            institutionArabic: activeOrg?.name_arabic || 'مدرسۃ السالکات للبنات',
+            organizationId: effectiveOrgId,
+            institutionName: activeOrg?.name || (effectiveOrgId === 'mslb-main' ? 'Madrasatu-s-Salikat Lil Banat' : 'Suffah Madrasa'),
+            institutionArabic: activeOrg?.name_arabic || (effectiveOrgId === 'mslb-main' ? 'مدرسۃ السالکات للبنات' : ''),
             orgSlug: activeOrg?.slug,
           }
         ).then((cert) => {
@@ -505,7 +519,7 @@ export default function QuizScreen() {
       options: normalized,
       correct_answer: correctAnswer.trim(),
       category: cleanCategory,
-      organization_id: activeOrg?.id || 'mslb-main',
+      organization_id: effectiveOrgId,
       created_at: serverTimestamp(),
     };
 
@@ -524,6 +538,7 @@ export default function QuizScreen() {
           'Adding quiz question timed out'
         );
       }
+      await clearQuizCounts(effectiveOrgId).catch(() => {});
       // Reset form state
       setEditingId('');
       setQuestionInput('');
@@ -578,6 +593,7 @@ export default function QuizScreen() {
         10000,
         'Deleting quiz question timed out'
       );
+      await clearQuizCounts(effectiveOrgId).catch(() => {});
       if (selectedCategory) await loadQuiz(selectedCategory);
     } catch (e: any) {
       logFirestoreFailure({ collection: 'quizzes', operation: 'delete', path: `quizzes/${id}`, query: 'delete quiz question', role: profile?.role, status: profile?.status }, e);
@@ -739,22 +755,36 @@ export default function QuizScreen() {
               </View>
             )}
 
-            {QUIZ_CATEGORIES.map((cat) => {
-              const count = categoryCounts[cat] || 0;
-              return (
-                <TouchableOpacity 
-                  key={cat} 
-                  style={styles.categoryCard} 
-                  onPress={() => selectCategory(cat)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.categoryTitle}>{cat}</Text>
-                  <Text style={styles.categoryCount}>
-                    {count === 0 ? 'Practice Questions' : (count === 1 ? '1 Question' : `${count} Questions`)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            {displayCategories.length === 0 ? (
+              <View style={[styles.categoryCard, { width: '100%', alignItems: 'center', paddingVertical: 28 }]}>
+                <Ionicons name="help-circle-outline" size={40} color={COLORS.textMuted} />
+                <Text style={[styles.categoryTitle, { marginTop: 10, textAlign: 'center' }]}>
+                  No Quizzes Published Yet
+                </Text>
+                <Text style={[styles.categoryCount, { marginTop: 6, textAlign: 'center', lineHeight: 20 }]}>
+                  {isAdmin
+                    ? 'Use the AI Auto-Quiz Maker above to generate your madrasa’s own quiz categories.'
+                    : 'Quizzes for this madrasa have not been published yet. Please check back later.'}
+                </Text>
+              </View>
+            ) : (
+              displayCategories.map((cat) => {
+                const count = categoryCounts[cat] || 0;
+                return (
+                  <TouchableOpacity 
+                    key={cat} 
+                    style={styles.categoryCard} 
+                    onPress={() => selectCategory(cat)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.categoryTitle}>{cat}</Text>
+                    <Text style={styles.categoryCount}>
+                      {count === 0 ? 'Practice Questions' : (count === 1 ? '1 Question' : `${count} Questions`)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </ScrollView>
         )}
       </View>

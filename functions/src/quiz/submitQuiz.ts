@@ -3,6 +3,7 @@ import { onCall } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../config/admin";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError } from "../shared/errors";
 import { collections } from "../shared/firestore";
 
@@ -37,7 +38,13 @@ export const submitQuiz = onCall(
   async (request: https.CallableRequest<SubmitQuizRequest>): Promise<SubmitQuizResponse> => {
     const user = await requireAuthenticatedUser(request);
     const { category, answers, nonce, startedAtMs } = request.data ?? {};
-    const targetOrg = String(request.data?.organization_id || (user as any).organization_id || 'mslb-main').trim();
+    const targetOrg = String(request.data?.organization_id || user.organization_id || 'mslb-main').trim();
+    await assertTenantMember(
+      user.uid,
+      user.email,
+      targetOrg,
+      ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+    );
 
     // Validate
     if (!category || typeof category !== 'string' || category.trim().length === 0) {

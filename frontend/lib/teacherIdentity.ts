@@ -295,14 +295,17 @@ export async function saveTeacherProfileAsSelf(
 }
 
 /**
- * Queries all existing teacher documents to collect existing teacher IDs.
+ * Queries existing teacher documents to collect existing teacher IDs scoped to an organization.
  */
-export async function fetchExistingTeacherIds(): Promise<string[]> {
+export async function fetchExistingTeacherIds(organizationId?: string): Promise<string[]> {
   try {
-    const snap = await getDocs(collection(db, 'teachers'));
+    const snap = organizationId
+      ? await getDocs(query(collection(db, 'teachers'), where('organization_id', '==', organizationId)))
+      : await getDocs(collection(db, 'teachers'));
     const ids: string[] = [];
     snap.forEach((d) => {
       const data = d.data();
+      if (organizationId && (data.organization_id || 'mslb-main') !== organizationId) return;
       if (data.teacher_id) ids.push(String(data.teacher_id));
     });
     return ids;

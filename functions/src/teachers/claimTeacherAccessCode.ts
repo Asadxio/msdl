@@ -56,7 +56,20 @@ export const claimTeacherAccessCode = onCall(
     const cleanCode = rawCode.toUpperCase().replace(/\s+/g, "");
 
     // 2. Fetch all teacher documents to find the matching faculty profile
-    const teachersSnap = await collections.teachers().get();
+    const callerOrg = String(user.organization_id || "mslb-main").trim() || "mslb-main";
+    const rawTeachersSnap = callerOrg === "mslb-main"
+      ? await collections.teachers().get()
+      : await collections.teachers().where("organization_id", "==", callerOrg).get();
+    const scopedTeacherDocs = rawTeachersSnap.docs.filter((d) => {
+      const docOrg = String(d.data()?.organization_id || "").trim();
+      return callerOrg === "mslb-main" ? (!docOrg || docOrg === "mslb-main") : docOrg === callerOrg;
+    });
+    const teachersSnap = {
+      empty: scopedTeacherDocs.length === 0,
+      size: scopedTeacherDocs.length,
+      docs: scopedTeacherDocs,
+      forEach: (cb: (doc: typeof scopedTeacherDocs[number]) => void) => scopedTeacherDocs.forEach(cb),
+    };
     let targetDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
 
     for (const docSnap of teachersSnap.docs) {
@@ -119,7 +132,20 @@ export const claimTeacherAccessCode = onCall(
       ? teacherData.assigned_courses
       : (Array.isArray(teacherData.courses) ? teacherData.courses : []);
 
-    const coursesSnap = await collections.courses().get();
+    const targetCourseOrg = String(user.organization_id || "mslb-main").trim() || "mslb-main";
+    const rawCoursesSnap = targetCourseOrg === "mslb-main"
+      ? await collections.courses().get()
+      : await collections.courses().where("organization_id", "==", targetCourseOrg).get();
+    const scopedCourseDocs = rawCoursesSnap.docs.filter((d) => {
+      const docOrg = String(d.data()?.organization_id || "").trim();
+      return targetCourseOrg === "mslb-main" ? (!docOrg || docOrg === "mslb-main") : docOrg === targetCourseOrg;
+    });
+    const coursesSnap = {
+      empty: scopedCourseDocs.length === 0,
+      size: scopedCourseDocs.length,
+      docs: scopedCourseDocs,
+      forEach: (cb: (doc: typeof scopedCourseDocs[number]) => void) => scopedCourseDocs.forEach(cb),
+    };
     const matchedCourses: Array<{ id: string; name: string }> = [];
 
     coursesSnap.forEach((cSnap) => {

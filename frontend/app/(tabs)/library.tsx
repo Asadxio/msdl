@@ -28,8 +28,8 @@ import {
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useData, Book } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
-import { useActiveOrganization } from '@/lib/tenantContext';
-import { collection, getDocs, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { EmptyState, FeedbackBanner, ScalePressable, SkeletonCard } from '@/components/ui';
 
@@ -287,11 +287,15 @@ export default function LibraryScreen() {
   }, [refreshSpin, refreshing]);
 
   const fetchCategoriesOnce = async () => {
-    const q = query(collection(db, 'categories'), orderBy('name'));
+    const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    const q = targetOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'categories'), where('organization_id', '==', targetOrg), orderBy('name'))
+      : query(collection(db, 'categories'), orderBy('name'));
     const snap = await getDocs(q);
     const arr: { id: string; name: string }[] = [];
     snap.forEach((d) => {
-      const data = d.data() as { name?: string };
+      const data = d.data() as { name?: string; organization_id?: string };
+      if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrg) return;
       arr.push({ id: d.id, name: String(data.name || '') });
     });
     setCategories(arr.filter((c) => c.name.trim()));
@@ -315,17 +319,21 @@ export default function LibraryScreen() {
   const refreshRotation = refreshSpin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
 
   useEffect(() => {
-    const q = query(collection(db, 'categories'), orderBy('name'));
+    const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    const q = targetOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'categories'), where('organization_id', '==', targetOrg), orderBy('name'))
+      : query(collection(db, 'categories'), orderBy('name'));
     const unsub = onSnapshot(q, (snap) => {
       const arr: { id: string; name: string }[] = [];
       snap.forEach((d) => {
-        const data = d.data() as { name?: string };
+        const data = d.data() as { name?: string; organization_id?: string };
+        if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrg) return;
         arr.push({ id: d.id, name: String(data.name || '') });
       });
       setCategories(arr.filter((c) => c.name.trim()));
     });
     return unsub;
-  }, []);
+  }, [activeOrgId]);
 
   const filteredBooks = useMemo(() => {
     let list = books.filter((book) => {

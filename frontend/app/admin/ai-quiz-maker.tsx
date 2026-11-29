@@ -25,11 +25,15 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
 import { goBackOrReplace } from '@/lib/navigation';
+import { clearQuizCounts } from '@/lib/lmsHardening';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export default function AiQuizMakerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const allowed = hasPermission(profile, 'admin.academics.manage') || profile?.role === 'super_admin' || profile?.role === 'admin';
 
   const [category, setCategory] = useState('Wudu');
@@ -103,7 +107,8 @@ export default function AiQuizMakerScreen() {
 
     setPublishing(true);
     try {
-      const result = await publishGeneratedQuiz(questions);
+      const result = await publishGeneratedQuiz(questions, targetOrgId);
+      await clearQuizCounts(targetOrgId).catch(() => {});
       Alert.alert(
         'Published to Firestore! ✨',
         `MashaAllah! ${result.count} questions have been saved to Firestore under "${category}" and are now live for all students in the Quiz section.`,

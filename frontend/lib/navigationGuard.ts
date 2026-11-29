@@ -15,7 +15,7 @@ export interface RouteAuthorizationResult {
  */
 export function evaluateRouteAuthorization(
   pathname: string,
-  user: { uid: string; email?: string | null } | null,
+  user: { uid: string; email?: string | null; emailVerified?: boolean } | null,
   profile: UserProfile | null,
   activeOrgStatus?: 'active' | 'trial' | 'suspended' | 'archived' | null
 ): RouteAuthorizationResult {
@@ -41,7 +41,7 @@ export function evaluateRouteAuthorization(
     return { allowed: false, redirectTo: '/auth/login', reason: 'unauthenticated' };
   }
 
-  // 2. Lifecycle Status Entrapment (pending, rejected, suspended, deactivated)
+  // 2. Lifecycle Status & Email Verification Entrapment (pending, rejected, suspended, deactivated, unverified)
   if (profile?.status === 'rejected') {
     if (cleanPath === '/auth/pending') return { allowed: true };
     return { allowed: false, redirectTo: '/auth/pending?state=rejected', reason: 'account-rejected' };
@@ -55,6 +55,22 @@ export function evaluateRouteAuthorization(
   if (profile?.status === 'deactivated') {
     if (cleanPath === '/auth/pending') return { allowed: true };
     return { allowed: false, redirectTo: '/auth/pending?state=deactivated', reason: 'account-deactivated' };
+  }
+
+  if (user.emailVerified === false && !isFounder) {
+    if (
+      cleanPath === '/auth/pending' ||
+      cleanPath === '/auth/change-email' ||
+      cleanPath === '/auth/verify-redirect' ||
+      cleanPath === '/register-madrasa' ||
+      cleanPath === '/legal-gate' ||
+      cleanPath === '/terms' ||
+      cleanPath === '/privacy' ||
+      cleanPath === '/community-guidelines'
+    ) {
+      return { allowed: true };
+    }
+    return { allowed: false, redirectTo: '/auth/pending?state=verify-email', reason: 'email-verification-required' };
   }
 
   if (profile?.status === 'pending' && !isFounder) {

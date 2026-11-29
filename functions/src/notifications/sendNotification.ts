@@ -21,7 +21,7 @@ import { messaging } from "../config/admin";
 import { collections, db } from "../shared/firestore";
 import { requireAdminUser } from "../auth/verifyAuth";
 import { invalidArgumentError, permissionDeniedError } from "../shared/errors";
-import { assertOrgOperational, isSuperAdminEmail } from "../shared/tenantAuth";
+import { assertOrgOperational, assertTenantMember, isSuperAdminEmail } from "../shared/tenantAuth";
 import { FieldValue } from "firebase-admin/firestore";
 
 export interface NotificationRequest {
@@ -468,6 +468,24 @@ export const sendNotification = onCall(
     // Non-admin recipients check: ensure non-admins don't mass-notify thousands of arbitrary users
     if (!isAdmin && !isTeacher && recipientUids.length > 5) {
       throw permissionDeniedError("Students cannot send multi-recipient push notifications.");
+    }
+
+    // Tenant boundary enforcement on explicit recipient lists (for non-super_admin callers)
+    if (!isSuper && !payload.sendToAll && !payload.targetRole && recipientUids.length > 0) {
+      const checked = await Promise.all(
+        recipientUids.map(async (targetUid) => {
+          try {
+            await assertTenantMember(targetUid, undefined, targetOrg, ["super_admin", "admin", "moderator", "teacher", "assistant_teacher", "student"]);
+            return targetUid;
+          } catch {
+            return null;
+          }
+        })
+      );
+      recipientUids = checked.filter((u): u is string => Boolean(u));
+      if (recipientUids.length === 0) {
+        throw permissionDeniedError(`None of the requested recipients belong to organization ${targetOrg}.`);
+      }
     }
 
     // 5. Deliver push notifications

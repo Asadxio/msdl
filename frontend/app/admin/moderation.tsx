@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { hasPermission } from '@/lib/rbac';
@@ -19,6 +20,8 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 
 export default function ModerationDashboard() {
   const { profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const allowed = hasPermission(profile, 'moderation.reports.read');
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,16 +37,18 @@ export default function ModerationDashboard() {
     if (!allowed) return;
     setLoading(true);
     const extra: any[] = [where('state', '==', state)];
+    if (effectiveOrgId !== DEFAULT_ORGANIZATION_ID) extra.push(where('organization_id', '==', effectiveOrgId));
     if (severity !== 'all') extra.push(where('severity', '==', severity));
     const page = await fetchCursorPage<any>({ ref: collection(db, 'moderation_reports'), orderField: 'created_at', orderDirection: 'desc', pageSize: ADMIN_DEFAULT_PAGE_SIZE, cursor: dir === 'reset' ? null : cursor, direction: dir === 'reset' ? 'next' : dir, extra }).catch(() => null);
     if (page) {
-      setItems(page.items.map((i: any) => ({ ...i, state: normalizeModerationState(i.state) })));
+      const scoped = page.items.filter((i: any) => (i.organization_id || DEFAULT_ORGANIZATION_ID) === effectiveOrgId);
+      setItems(scoped.map((i: any) => ({ ...i, state: normalizeModerationState(i.state) })));
       setCursor(dir === 'prev' ? page.prevCursor : page.nextCursor);
     }
     setLoading(false);
   };
 
-  useEffect(() => { void load('reset'); }, [severity, state, allowed]);
+  useEffect(() => { void load('reset'); }, [severity, state, allowed, effectiveOrgId]);
 
   const { refreshing, onRefresh } = usePullToRefresh(async () => {
     await load('reset');

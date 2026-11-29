@@ -2,6 +2,7 @@ import { https, logger } from "firebase-functions/v2";
 import { onCall } from "firebase-functions/v2/https";
 import { collections } from "../shared/firestore";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError, notFoundError, resourceExhaustedError } from "../shared/errors";
 import { FieldValue, Transaction, DocumentSnapshot, DocumentData } from "firebase-admin/firestore";
 import { db } from "../config/admin";
@@ -52,6 +53,16 @@ export const reactToStatus = onCall(
       if (statusData?.status === "invalid" || statusData?.status === "reactivated") {
         throw invalidArgumentError("Cannot react to an invalid or reactivated status.");
       }
+
+      const statusOrg = typeof statusData?.organization_id === "string" && statusData.organization_id.trim()
+        ? statusData.organization_id.trim()
+        : "mslb-main";
+      await assertTenantMember(
+        uid,
+        user.email,
+        statusOrg,
+        ["student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"]
+      );
 
       const reactionRef = statusRef.collection("reactions").doc(uid);
       const prevReactionDoc: DocumentSnapshot<DocumentData> = await transaction.get(reactionRef);

@@ -23,6 +23,7 @@ import { Audio, type AVPlaybackStatus } from 'expo-av';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { dispatchNotification } from '@/lib/dispatchNotification';
 import { EmptyState, FeedbackBanner, ScalePressable, SkeletonCard } from '@/components/ui';
 import * as Network from 'expo-network';
@@ -39,6 +40,7 @@ import { isFounderEmail } from '@/lib/founderPolicy';
 type ChatMeta = {
   id: string;
   type: 'direct' | 'group' | 'broadcast';
+  organization_id?: string;
   name?: string;
   participants: string[];
   participant_names?: Record<string, string>;
@@ -82,6 +84,7 @@ function normalizeChatMeta(id: string, raw: any): ChatMeta {
   return {
     id,
     type: safe.type === 'group' || safe.type === 'broadcast' ? safe.type : 'direct',
+    organization_id: typeof safe.organization_id === 'string' && safe.organization_id.trim() ? safe.organization_id.trim() : DEFAULT_ORGANIZATION_ID,
     name: typeof safe.name === 'string' ? safe.name : '',
     participants: Array.isArray(safe.participants) ? safe.participants.filter((p: unknown) => typeof p === 'string') : [],
     participant_names: safe.participant_names && typeof safe.participant_names === 'object' ? safe.participant_names : {},
@@ -737,16 +740,23 @@ export default function ChatDetailScreen() {
     }
   }, [feedback]);
 
-  // Load target public profile
+  // Load target public profile (verify same madrasa campus)
   useEffect(() => {
     const otherId = targetId || directTargetId;
     if (!otherId) return;
+    const expectedOrg = (profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
     let active = true;
     getDoc(doc(db, 'public_profiles', otherId))
       .then((snap) => {
         if (!active) return;
         if (snap.exists()) {
           const data = snap.data();
+          const targetOrg = (data.organization_id || DEFAULT_ORGANIZATION_ID).trim();
+          if (targetOrg !== expectedOrg && !isFounderEmail(profile?.email || user?.email || '')) {
+            setSendError('Messaging across different madrasas is not permitted.');
+            setTargetProfile(null);
+            return;
+          }
           setTargetProfile({
             name: data.name || 'User',
             avatar: data.avatar || 'person',
@@ -759,7 +769,7 @@ export default function ChatDetailScreen() {
     return () => {
       active = false;
     };
-  }, [directTargetId, targetId]);
+  }, [directTargetId, targetId, profile?.organization_id, profile?.email, user?.email]);
 
   // Target Presence listener
   useEffect(() => {
@@ -1051,8 +1061,10 @@ export default function ChatDetailScreen() {
       if (directTargetId) {
         participant_names[directTargetId] = targetProfile?.name || 'User';
       }
+      const resolvedChatOrg = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
       await setDoc(chatDocRef, {
         type: chat?.type || (isDirectId ? 'direct' : 'group'),
+        organization_id: resolvedChatOrg,
         name: chat?.name || '',
         participants,
         participant_names,
@@ -1075,7 +1087,7 @@ export default function ChatDetailScreen() {
       chatDocExistsRef.current = true;
       setChatDocExists(true);
     }
-  }, [chat?.name, chat?.type, chatParticipants, directParticipants, directTargetId, id, isDirectId, profile?.name, targetProfile?.name, user?.email, user?.uid]);
+  }, [chat?.name, chat?.organization_id, chat?.type, chatParticipants, directParticipants, directTargetId, id, isDirectId, profile?.name, profile?.organization_id, targetProfile?.name, user?.email, user?.uid]);
 
   const send = useCallback(async () => {
     if (!id || !user?.uid) return;
@@ -1135,6 +1147,7 @@ export default function ChatDetailScreen() {
         await withTimeout(
           setDoc(doc(db, 'messages', msgId), {
             chat_id: id,
+            organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
             text: msg,
             sender_id: user.uid,
             sender_name: profile?.name || user.email || 'User',
@@ -1186,6 +1199,7 @@ export default function ChatDetailScreen() {
             title: profile?.name || 'New message',
             body: msg,
             recipientIds,
+            organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
             data: { chat_id: id },
             dedupeId: pushDedupeId,
           }).catch(() => {});
@@ -1285,6 +1299,7 @@ export default function ChatDetailScreen() {
 
         await setDoc(doc(db, 'messages', `${id}_${clientId}`), {
           chat_id: id,
+          organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
           text: '',
           sender_id: user.uid,
           sender_name: profile?.name || user.email || 'User',

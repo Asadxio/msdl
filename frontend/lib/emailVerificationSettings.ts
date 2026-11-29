@@ -1,4 +1,4 @@
-import type { ActionCodeSettings } from 'firebase/auth';
+import { sendEmailVerification, type ActionCodeSettings, type User } from 'firebase/auth';
 
 /**
  * ActionCodeSettings for Madrasa Tus Salikat Lil Banat Email Verification.
@@ -30,3 +30,35 @@ export const PASSWORD_RESET_ACTION_CODE_SETTINGS: ActionCodeSettings = {
     minimumVersion: '1',
   },
 };
+
+/**
+ * Sends a Firebase email verification message using configured ActionCodeSettings,
+ * automatically falling back to default sendEmailVerification(user) if the dynamic
+ * link / continue URL configuration is rejected on the current environment.
+ */
+export async function sendVerificationEmailWithFallback(user: User, timeoutMs = 10000): Promise<void> {
+  const runWithTimeout = async (promise: Promise<void>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Verification email request timed out')), timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  try {
+    await runWithTimeout(sendEmailVerification(user, VERIFICATION_ACTION_CODE_SETTINGS));
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    // Do not retry on rate-limit or network errors where fallback would immediately fail too
+    if (code === 'auth/too-many-requests' || code === 'auth/network-request-failed') {
+      throw err;
+    }
+    await runWithTimeout(sendEmailVerification(user));
+  }
+}

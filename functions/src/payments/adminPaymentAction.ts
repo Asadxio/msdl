@@ -3,6 +3,7 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../config/admin';
 import { FieldValue, Transaction } from 'firebase-admin/firestore';
 import { requireAdminUser } from '../auth/verifyAuth';
+import { assertTenantMember } from '../shared/tenantAuth';
 import { invalidArgumentError, internalError } from '../shared/errors';
 import { collections } from '../shared/firestore';
 
@@ -48,6 +49,7 @@ export const adminPaymentAction = onCall(
         (['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'].includes(rawPaymentType) ? 'donation' : 'academic_fee');
       const isAcademic = paymentDomain === 'academic_fee';
       const orgId = pData.organization_id || 'mslb-main';
+      await assertTenantMember(user.uid, user.email, orgId, ['admin', 'super_admin']);
 
       let nextState = '';
       if (action === 'approve' || action === 'verify') {

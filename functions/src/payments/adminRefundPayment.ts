@@ -19,6 +19,7 @@ import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from '../config/secrets';
 import { db } from '../config/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requireAdminUser } from '../auth/verifyAuth';
+import { assertTenantMember } from '../shared/tenantAuth';
 import { invalidArgumentError, internalError } from '../shared/errors';
 import { collections } from '../shared/firestore';
 
@@ -63,6 +64,8 @@ export const adminRefundPayment = onCall(
     }
 
     const paymentData = paymentSnap.data()!;
+    const orgId = paymentData.organization_id || 'mslb-main';
+    await assertTenantMember(admin.uid, admin.email, orgId, ['admin', 'super_admin']);
     const currentState = paymentData.state ?? paymentData.status ?? 'pending';
 
     // 3. Idempotency check: if already refunded, return existing refund ID

@@ -31,7 +31,7 @@ import { perfStart, perfEnd } from '@/lib/performanceMonitor';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { filterTeacherAssignedCourses } from '@/lib/enrollments';
 import { OFFICIAL_COURSES_CATALOG, mergeWithOfficialCourses } from '@/lib/officialCourses';
-import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { getActiveOrganizationIdSync, useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 const QUERY_CHUNK = 25;
 
@@ -269,8 +269,13 @@ type DataContextType = {
   deleteBook: (bookId: string) => Promise<boolean>;
 };
 
-const COURSES_CACHE_KEY = 'courses_cache_v1';
-const TEACHERS_CACHE_KEY = 'teachers_cache_v1';
+function getCoursesCacheKey(orgId: string) {
+  return `courses_cache_${orgId}_v2`;
+}
+
+function getTeachersCacheKey(orgId: string) {
+  return `teachers_cache_${orgId}_v2`;
+}
 const COURSE_MODULES_CACHE_TTL_MS = 60 * 60 * 1000;
 const MODULE_LESSONS_CACHE_TTL_MS = 60 * 60 * 1000;
 const LESSON_ASSIGNMENTS_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -300,7 +305,7 @@ function mergeUniqueById<T extends { id: string }>(existing: T[], incoming: T[])
 }
 
 const DataContext = createContext<DataContextType>({
-  courses: OFFICIAL_COURSES_CATALOG as unknown as Course[],
+  courses: [],
   teachers: [],
   books: [],
   loading: true,
@@ -354,7 +359,9 @@ export function useData() {
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { profile, user, authLoading } = useAuth();
-  const [courses, setCourses] = useState<Course[]>(OFFICIAL_COURSES_CATALOG as unknown as Course[]);
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
+  const [courses, setCourses] = useState<Course[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
   const [modules, setModules] = useState<CourseModule[]>([]);
@@ -385,6 +392,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       collection(db, 'enrollments'),
       where('user_id', '==', user.uid),
       where('status', '==', 'active'),
+      ...(effectiveOrgId !== DEFAULT_ORGANIZATION_ID ? [where('organization_id', '==', effectiveOrgId)] : []),
     );
     const unsub = onSnapshot(
       q,
@@ -392,6 +400,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const map: Record<string, boolean> = {};
         snap.forEach((d) => {
           const data = d.data();
+          const docOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+          if (docOrg !== effectiveOrgId) return;
           if (data.course_id) {
             map[String(data.course_id)] = true;
           }
@@ -403,7 +413,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
     );
     return () => unsub();
-  }, [user?.uid]);
+  }, [user?.uid, effectiveOrgId]);
 
   const enrolledCourses = useMemo(() => {
     if (profile?.role === 'admin' || profile?.role === 'super_admin') return courses;
@@ -518,11 +528,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const fetchBooks = useCallback(async (orgId?: string): Promise<boolean> => {
     setBooksLoading(true);
     try {
-      const activeOrgId = orgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
+      const targetOrgId = (orgId || effectiveOrgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
       const booksSnap = await withTimeout(
-        activeOrgId === DEFAULT_ORGANIZATION_ID
+        targetOrgId === DEFAULT_ORGANIZATION_ID
           ? getDocs(collection(db, 'library'))
-          : getDocs(query(collection(db, 'library'), where('organization_id', '==', activeOrgId)))
+          : getDocs(query(collection(db, 'library'), where('organization_id', '==', targetOrgId)))
       );
       const booksData: Book[] = [];
       booksSnap.forEach((doc) => {
@@ -531,12 +541,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const itemOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
 
         // Multi-tenant check: if active org is default, only show default/legacy unassigned books
-        if (activeOrgId === DEFAULT_ORGANIZATION_ID) {
+        if (targetOrgId === DEFAULT_ORGANIZATION_ID) {
           if (data.organization_id && data.organization_id !== DEFAULT_ORGANIZATION_ID) {
             return;
           }
         } else {
-          if (itemOrg !== activeOrgId) {
+          if (itemOrg !== targetOrgId) {
             return;
           }
         }
@@ -562,11 +572,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setBooksLoading(false);
     }
-  }, []);
+  }, [effectiveOrgId]);
 
   const initialCoursesLoadedRef = useRef(false);
+  const prevOrgIdRef = useRef<string>(effectiveOrgId);
+
+  useEffect(() => {
+    if (prevOrgIdRef.current !== effectiveOrgId) {
+      prevOrgIdRef.current = effectiveOrgId;
+      initialCoursesLoadedRef.current = false;
+      setCourses([]);
+      setTeachers([]);
+      setBooks([]);
+      setSubmissions([]);
+    }
+  }, [effectiveOrgId]);
 
   const fetchData = useCallback(async (opts?: { silent?: boolean }) => {
+    const activeOrg = (effectiveOrgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
+    const coursesCacheKey = getCoursesCacheKey(activeOrg);
+    const teachersCacheKey = getTeachersCacheKey(activeOrg);
     const isSilent = opts?.silent ?? initialCoursesLoadedRef.current;
     if (!isSilent) {
       setLoading(true);
@@ -575,18 +600,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     try {
       const t0 = perfStart('data.fetchData');
       const [cachedCourses, cachedTeachers] = await Promise.all([
-        cacheGet<Course[]>(COURSES_CACHE_KEY),
-        cacheGet<Teacher[]>(TEACHERS_CACHE_KEY),
+        cacheGet<Course[]>(coursesCacheKey),
+        cacheGet<Teacher[]>(teachersCacheKey),
       ]);
       if (cachedCourses?.length) {
-        setCourses(cachedCourses);
+        setCourses(cachedCourses.filter((c) => (c.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg));
         initialCoursesLoadedRef.current = true;
       }
-      if (cachedTeachers?.length) setTeachers(cachedTeachers);
+      if (cachedTeachers?.length) {
+        setTeachers(cachedTeachers.filter((t) => (t.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg));
+      }
 
       const [coursesSnap, teachersSnap] = await Promise.all([
-        withTimeout(getDocs(collection(db, 'courses'))),
-        withTimeout(getDocs(collection(db, 'teachers'))),
+        withTimeout(
+          activeOrg === DEFAULT_ORGANIZATION_ID
+            ? getDocs(collection(db, 'courses'))
+            : getDocs(query(collection(db, 'courses'), where('organization_id', '==', activeOrg)))
+        ),
+        withTimeout(
+          activeOrg === DEFAULT_ORGANIZATION_ID
+            ? getDocs(collection(db, 'teachers'))
+            : getDocs(query(collection(db, 'teachers'), where('organization_id', '==', activeOrg)))
+        ),
       ]);
       const coursesData: Course[] = [];
       const courseIdsSeen = new Set<string>();
@@ -641,38 +676,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         });
       });
 
-      // Merge fetched courses with the official 12 Madrasa courses to ensure complete catalog
-      const allMergedCourses = mergeWithOfficialCourses(coursesData);
-
-      // Scope courses and teachers to active organization (platform super admin or founder sees all)
-      const activeOrg = getActiveOrganizationIdSync();
-      const isSuper = user?.email && isFounderEmail(user.email);
-      // coursesData.filter tenant scoping
-      const filteredCourses = isSuper
-        ? allMergedCourses
-        : allMergedCourses.filter((c) => (c.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg);
-      const filteredTeachers = isSuper
-        ? teachersData
-        : teachersData.filter((t) => (t.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg);
+      // Strict Multi-Tenant Course & Teacher Filtering (NEVER mix MSLB catalog into non-default Madrasas)
+      const orgCoursesOnly = coursesData.filter((c) => (c.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg);
+      const filteredCourses = activeOrg === DEFAULT_ORGANIZATION_ID
+        ? mergeWithOfficialCourses(orgCoursesOnly)
+        : orgCoursesOnly;
+      const filteredTeachers = teachersData.filter((t) => (t.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg);
 
       setCourses(filteredCourses);
       setTeachers(filteredTeachers);
       initialCoursesLoadedRef.current = true;
-      await cacheSet(COURSES_CACHE_KEY, filteredCourses, COURSE_CACHE_TTL_MS).catch(() => {});
-      await cacheSet(TEACHERS_CACHE_KEY, filteredTeachers, COURSE_CACHE_TTL_MS).catch(() => {});
+      await cacheSet(coursesCacheKey, filteredCourses, COURSE_CACHE_TTL_MS).catch(() => {});
+      await cacheSet(teachersCacheKey, filteredTeachers, COURSE_CACHE_TTL_MS).catch(() => {});
       perfEnd('data.fetchData', t0, { courses: filteredCourses.length, teachers: filteredTeachers.length });
     } catch (err: unknown) {
       logger.warn('Firebase fetch failed, using local data:', normalizeFirebaseError(err, 'Failed to fetch data'));
       setError(normalizeFirebaseError(err, 'Failed to fetch data'));
-      const cachedCourses = await cacheGet<Course[]>(COURSES_CACHE_KEY).catch(() => null);
-      const cachedTeachers = await cacheGet<Teacher[]>(TEACHERS_CACHE_KEY).catch(() => null);
-      const fallbackList = Array.isArray(cachedCourses) && cachedCourses.length ? cachedCourses : OFFICIAL_COURSES_CATALOG;
-      setCourses(mergeWithOfficialCourses(fallbackList as Course[]));
-      setTeachers(Array.isArray(cachedTeachers) ? cachedTeachers : []);
+      const cachedCourses = await cacheGet<Course[]>(coursesCacheKey).catch(() => null);
+      const cachedTeachers = await cacheGet<Teacher[]>(teachersCacheKey).catch(() => null);
+      if (activeOrg === DEFAULT_ORGANIZATION_ID) {
+        const fallbackList = Array.isArray(cachedCourses) && cachedCourses.length ? cachedCourses : OFFICIAL_COURSES_CATALOG;
+        setCourses(mergeWithOfficialCourses(fallbackList as Course[]));
+      } else {
+        setCourses(Array.isArray(cachedCourses) ? cachedCourses.filter((c) => c.organization_id === activeOrg) : []);
+      }
+      setTeachers(Array.isArray(cachedTeachers) ? cachedTeachers.filter((t) => (t.organization_id || DEFAULT_ORGANIZATION_ID) === activeOrg) : []);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [effectiveOrgId]);
 
   function cursorFromItems(items: { order: number; id: string }[]): QueryCursor {
     if (!items.length) return null;
@@ -951,7 +983,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         profile?.role === 'admin' ||
         profile?.role === 'super_admin';
       const submissionsQuery = canReviewSubmissions
-        ? collection(db, 'submissions')
+        ? (effectiveOrgId === DEFAULT_ORGANIZATION_ID
+            ? collection(db, 'submissions')
+            : query(collection(db, 'submissions'), where('organization_id', '==', effectiveOrgId)))
         : query(collection(db, 'submissions'), where('user_id', '==', user.uid));
 
       const [progressSnap, submissionSnap, learningStateSnap] = await Promise.all([
@@ -975,6 +1009,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const nextSubmissions: AssignmentSubmission[] = [];
       submissionSnap.forEach((d) => {
         const data = d.data() as any;
+        if (canReviewSubmissions && (data.organization_id || DEFAULT_ORGANIZATION_ID) !== effectiveOrgId) {
+          return;
+        }
         nextSubmissions.push({
           id: d.id,
           user_id: String(data.user_id || ''),
@@ -1005,7 +1042,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setLessonProgress({});
       setLastOpenedLessonId(null);
     }
-  }, [profile?.role, user?.uid]);
+  }, [profile?.role, user?.uid, effectiveOrgId]);
 
   const isUserAdmin = Boolean(
     profile?.role === 'admin' ||
@@ -1119,11 +1156,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const markLessonComplete = useCallback(async (lesson: Lesson): Promise<boolean> => {
     if (!user?.uid) return false;
     try {
+      const targetCourseOrg = courses.find((c) => c.id === lesson.course_id)?.organization_id || effectiveOrgId;
       await withTimeout(setDoc(doc(db, 'lesson_progress', `${user.uid}_${lesson.id}`), {
         user_id: user.uid,
         course_id: lesson.course_id,
         module_id: lesson.module_id,
         lesson_id: lesson.id,
+        organization_id: targetCourseOrg,
         completed: true,
         quiz_completed: false,
         updated_at: serverTimestamp(),
@@ -1141,7 +1180,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       logger.warn('Failed to mark lesson complete:', normalizeFirebaseError(err, 'Failed to save progress'));
       return false;
     }
-  }, [user?.uid]);
+  }, [courses, effectiveOrgId, user?.uid]);
 
   const markLessonQuizComplete = useCallback(async (lesson: Lesson): Promise<boolean> => {
     if (!user?.uid) return false;
@@ -1155,11 +1194,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
     }));
     try {
+      const targetCourseOrg = courses.find((c) => c.id === lesson.course_id)?.organization_id || effectiveOrgId;
       await withTimeout(setDoc(doc(db, 'lesson_progress', `${user.uid}_${lesson.id}`), {
         user_id: user.uid,
         course_id: lesson.course_id,
         module_id: lesson.module_id,
         lesson_id: lesson.id,
+        organization_id: targetCourseOrg,
         completed: true,
         quiz_completed: true,
         updated_at: serverTimestamp(),
@@ -1169,7 +1210,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       logger.warn('Failed to save lesson quiz immediately (queued offline):', normalizeFirebaseError(err, 'Failed to save lesson quiz'));
       return true;
     }
-  }, [user?.uid]);
+  }, [courses, effectiveOrgId, user?.uid]);
 
   const submitAssignment = useCallback(async (
     params: { assignmentId: string; textAnswer?: string; fileUrl?: string }
@@ -1177,9 +1218,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!user?.uid) return false;
     try {
       const docId = `${user.uid}_${params.assignmentId}`;
+      const matchedAssign = assignments.find((a) => a.id === params.assignmentId);
+      const targetOrg = (matchedAssign && courses.find((c) => c.id === matchedAssign.course_id)?.organization_id) || effectiveOrgId;
       await withTimeout(setDoc(doc(db, 'submissions', docId), {
         user_id: user.uid,
         assignment_id: params.assignmentId,
+        course_id: matchedAssign?.course_id || '',
+        organization_id: targetOrg,
         file_url: params.fileUrl || '',
         text_answer: params.textAnswer || '',
         status: 'submitted',
@@ -1192,6 +1237,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         message: 'A student has submitted an assignment for review.',
         roles: ['teacher'],
         category: 'assignment_submitted',
+        organization_id: targetOrg,
       }).catch(() => {});
       await fetchLearning();
       return true;
@@ -1199,7 +1245,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       logger.warn('Failed to submit assignment:', normalizeFirebaseError(err, 'Failed to submit assignment'));
       return false;
     }
-  }, [fetchLearning, user?.uid]);
+  }, [assignments, courses, effectiveOrgId, fetchLearning, user?.uid]);
 
   const reviewSubmission = useCallback(async (
     params: { submissionId: string; feedback: string; grade?: string }
@@ -1222,6 +1268,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         title: 'Assignment Reviewed',
         body: 'Your assignment has been reviewed. Open the lesson to view feedback and marks.',
         recipientIds: [target.user_id],
+        organization_id: effectiveOrgId,
         dedupeId: `assignment_reviewed:${params.submissionId}`,
       }).catch(() => {});
       await fetchLearning();
@@ -1230,7 +1277,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       logger.warn('Failed to review submission:', normalizeFirebaseError(err, 'Failed to review submission'));
       return false;
     }
-  }, [fetchLearning, submissions, user?.uid]);
+  }, [effectiveOrgId, fetchLearning, submissions, user?.uid]);
 
   const getResumeLearning = useCallback((): ResumeLearning | null => {
     try {
@@ -1297,8 +1344,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authLoading || !user) return;
     fetchData();
-    fetchBooks();
-  }, [authLoading, user, fetchBooks]);
+    fetchBooks(effectiveOrgId);
+  }, [authLoading, user, effectiveOrgId, fetchData, fetchBooks]);
 
   useEffect(() => {
     fetchLearning().catch(() => {});

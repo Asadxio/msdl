@@ -18,17 +18,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { httpsCallable } from 'firebase/functions';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db, functions } from '@/lib/firebase';
+import { createUserWithEmailAndPassword, updateProfile, type User } from 'firebase/auth';
+import { auth, functions } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { setActiveOrganizationId } from '@/lib/tenantContext';
+import { sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
+import { markVerificationEmailSent, trackEmailVerificationError } from '@/lib/emailVerificationAnalytics';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { COLORS } from '@/constants/theme';
 
 export default function RegisterMadrasaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, setExternalSignupInProgress } = useAuth();
 
   // Institution Form Fields
   const [madrasaName, setMadrasaName] = useState('');
@@ -89,7 +91,10 @@ export default function RegisterMadrasaScreen() {
     }
 
     let activeUid = user?.uid;
+    let createdFreshUser: User | null = null;
+    let verificationEmailSent = Boolean(user?.emailVerified);
 
+    setExternalSignupInProgress(true);
     setSubmitting(true);
     try {
       // If user is not signed in, create their Mudir/Admin account first
@@ -99,32 +104,43 @@ export default function RegisterMadrasaScreen() {
 
         if (!principalName.trim()) {
           setErrorMsg('Please enter the Principal / Mudir full name.');
-          setSubmitting(false);
           return;
         }
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
           setErrorMsg('Please enter a valid official email address.');
-          setSubmitting(false);
           return;
         }
 
         if (cleanPass.length < 6) {
           setErrorMsg('Password must be at least 6 characters long.');
-          setSubmitting(false);
           return;
         }
 
         if (cleanPass !== confirmPassword.trim()) {
           setErrorMsg('Passwords do not match. Please re-enter.');
-          setSubmitting(false);
           return;
         }
 
-        // Create Firebase Auth user
+        // Create Firebase Auth user and immediately dispatch verification email
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, cleanPass);
+        createdFreshUser = cred.user;
         activeUid = cred.user.uid;
+        await updateProfile(cred.user, { displayName: principalName.trim() }).catch(() => {});
+
+        try {
+          await cred.user.getIdToken(true).catch(() => {});
+          await sendVerificationEmailWithFallback(cred.user, 10000);
+          verificationEmailSent = true;
+          void markVerificationEmailSent(cred.user.uid);
+        } catch (verifyErr: any) {
+          verificationEmailSent = false;
+          trackEmailVerificationError('verification_email_send_failed', verifyErr, { uid: cred.user.uid });
+        }
       }
+
+      // Switch active tenant context before calling createOrganization & refreshing profile
+      await setActiveOrganizationId(cleanSlug);
 
       // Call Cloud Function to provision the Organization, owner user profile, and owner membership securely via Admin SDK
       const createOrgCall = httpsCallable(functions, 'createOrganization');
@@ -144,30 +160,60 @@ export default function RegisterMadrasaScreen() {
         upi_name: cleanName,
       });
 
-      // Update tenant context to new Madrasa
-      await setActiveOrganizationId(cleanSlug);
+      await auth.currentUser?.getIdToken(true).catch(() => {});
       if (refreshProfile) {
         await refreshProfile().catch(() => {});
       }
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
-      Alert.alert(
-        'Mubarak! Madrasa Registered',
-        `Your madrasa "${cleanName}" has been successfully set up on Suffah with code "${cleanSlug}". Welcome to your digital campus!`,
-        [
-          {
-            text: 'Enter Campus (داخل ہوں)',
-            onPress: () => {
-              router.replace('/(tabs)');
-            },
-          },
-        ]
+      const currentAuthUser = auth.currentUser;
+      const needsEmailVerification = Boolean(
+        currentAuthUser &&
+        !currentAuthUser.emailVerified &&
+        !isFounderEmail(currentAuthUser.email || '')
       );
+
+      if (needsEmailVerification) {
+        const targetEmail = currentAuthUser?.email || email.trim().toLowerCase();
+        Alert.alert(
+          'Madrasa Registered! Verify Email',
+          verificationEmailSent
+            ? `Your madrasa "${cleanName}" (${cleanSlug}) is ready! We sent a verification link to ${targetEmail}. Please check your Inbox or Spam/Junk folder and verify your email to enter your campus.`
+            : `Your madrasa "${cleanName}" (${cleanSlug}) is ready! We could not send the verification link automatically — please tap "Resend Verification Email" on the next screen.`,
+          [
+            {
+              text: 'Continue to Verification',
+              onPress: () => {
+                router.replace('/auth/pending?state=verify-email');
+              },
+            },
+          ],
+          { cancelable: false }
+        );
+      } else {
+        Alert.alert(
+          'Mubarak! Madrasa Registered',
+          `Your madrasa "${cleanName}" has been successfully set up on Suffah with code "${cleanSlug}". Welcome to your digital campus!`,
+          [
+            {
+              text: 'Enter Campus (داخل ہوں)',
+              onPress: () => {
+                router.replace('/(tabs)');
+              },
+            },
+          ]
+        );
+      }
     } catch (err: any) {
+      if (createdFreshUser) {
+        // Prevent orphaned unlinked Auth user from blocking retries with email-already-in-use
+        await createdFreshUser.delete().catch(() => {});
+      }
       console.error('[RegisterMadrasa] Submission failed:', err);
       setErrorMsg(err?.message || 'Failed to register Madrasa. Please check your connection and try again.');
     } finally {
+      setExternalSignupInProgress(false);
       setSubmitting(false);
     }
   }, [
@@ -178,6 +224,8 @@ export default function RegisterMadrasaScreen() {
     country,
     tagline,
     starterCourse,
+    nameArabic,
+    upiId,
     principalName,
     email,
     phone,
@@ -185,6 +233,7 @@ export default function RegisterMadrasaScreen() {
     confirmPassword,
     user?.uid,
     refreshProfile,
+    setExternalSignupInProgress,
     router,
   ]);
 

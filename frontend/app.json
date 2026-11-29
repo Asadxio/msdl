@@ -7,6 +7,11 @@
     "icon": "./assets/images/icon.png",
     "scheme": "madars-tus-salikat-lilbanat",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/images/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F2E9"
+    },
     "jsEngine": "hermes",
     "androidStatusBar": {
       "backgroundColor": "#F7F2E9",

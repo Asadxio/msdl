@@ -88,14 +88,27 @@ class TestQuizConcurrentSubmissionBenchmark:
         mock_lock_snap = MagicMock()
         mock_lock_snap.exists = False
 
-        def get_side_effect():
-            return mock_quiz_snap
+        mock_user_snap = MagicMock()
+        mock_user_snap.exists = True
+        mock_user_snap.to_dict.return_value = {"role": "student", "status": "approved", "organization_id": "mslb-main"}
 
-        mock_db.collection.return_value.document.return_value.get.side_effect = [
-            mock_lock_snap,
-            mock_lock_snap,
-            mock_quiz_snap,
-        ]
+        mock_mem_snap = MagicMock()
+        mock_mem_snap.exists = True
+        mock_mem_snap.to_dict.return_value = {"status": "active", "organization_id": "mslb-main"}
+
+        def mock_collection(col_name):
+            col = MagicMock()
+            if col_name == "quizzes":
+                col.document.return_value.get.return_value = mock_quiz_snap
+            elif col_name == "users":
+                col.document.return_value.get.return_value = mock_user_snap
+            elif col_name == "organization_memberships":
+                col.document.return_value.get.return_value = mock_mem_snap
+            else:
+                col.document.return_value.get.return_value = mock_lock_snap
+            return col
+
+        mock_db.collection.side_effect = mock_collection
 
         payload = {
             "quiz_id": "quiz_perf_101",

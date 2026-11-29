@@ -402,11 +402,15 @@ async function test(name, fn) {
     assert.strictEqual(cert.organization_id, tenantAId);
   });
 
-  // CR-24: Universal Chat remains global across all verified members
-  await test("CR-24: Universal Chat remains global across platform verified members (not siloed by org)", () => {
-    const canChatDirect = (u1Status, u2Status) => u1Status === "approved" && u2Status === "approved";
-    assert.strictEqual(canChatDirect("approved", "approved"), true);
-    assert.strictEqual(canChatDirect("pending", "approved"), false);
+  // CR-24: Madrasa Chat & Broadcasts remain strictly isolated by organization
+  await test("CR-24: Campus Chat remains scoped to verified members of the same madrasa organization", () => {
+    const canChatDirect = (u1, u2) =>
+      u1.status === "approved" &&
+      u2.status === "approved" &&
+      (u1.organization_id || "mslb-main") === (u2.organization_id || "mslb-main");
+    assert.strictEqual(canChatDirect({ status: "approved", organization_id: tenantAId }, { status: "approved", organization_id: tenantAId }), true);
+    assert.strictEqual(canChatDirect({ status: "approved", organization_id: tenantAId }, { status: "approved", organization_id: tenantBId }), false);
+    assert.strictEqual(canChatDirect({ status: "pending", organization_id: tenantAId }, { status: "approved", organization_id: tenantAId }), false);
   });
 
   // CR-25: Islamic utilities remain universal across all institutions

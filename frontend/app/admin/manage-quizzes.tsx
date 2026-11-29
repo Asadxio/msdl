@@ -51,8 +51,8 @@ export default function AdminManageQuizzesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuth();
-  const { activeOrg } = useActiveOrganization();
-  const activeOrgId = activeOrg?.id || 'mslb-main';
+  const { activeOrg, activeOrgId: ctxOrgId } = useActiveOrganization();
+  const activeOrgId = (ctxOrgId || activeOrg?.id || profile?.organization_id || 'mslb-main').trim();
   const allowed = hasPermission(profile, 'admin.academics.manage') || profile?.role === 'super_admin' || profile?.role === 'admin';
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -141,7 +141,7 @@ export default function AdminManageQuizzesScreen() {
           onPress: async () => {
             try {
               await deleteDoc(doc(db, 'quizzes', item.id));
-              await clearQuizCounts().catch(() => {});
+              await clearQuizCounts(activeOrgId).catch(() => {});
               setQuestions((prev) => prev.filter((q) => q.id !== item.id));
               Alert.alert('Deleted', 'Question deleted successfully from Firestore.');
             } catch (err: any) {
@@ -175,7 +175,7 @@ export default function AdminManageQuizzesScreen() {
                 batch.delete(doc(db, 'quizzes', q.id));
               });
               await batch.commit();
-              await clearQuizCounts().catch(() => {});
+              await clearQuizCounts(activeOrgId).catch(() => {});
               setQuestions([]);
               Alert.alert('Deleted!', `All questions under "${selectedCategory}" have been deleted.`);
             } catch (err: any) {
@@ -400,7 +400,10 @@ export default function AdminManageQuizzesScreen() {
               All Categories
             </Text>
           </TouchableOpacity>
-          {QUIZ_CATEGORIES.map((cat) => (
+          {(activeOrgId === 'mslb-main'
+            ? Array.from(new Set([...QUIZ_CATEGORIES, ...questions.map((q) => q.category).filter(Boolean)]))
+            : Array.from(new Set(questions.map((q) => q.category).filter(Boolean))).sort()
+          ).map((cat) => (
             <TouchableOpacity
               key={cat}
               style={[styles.chip, selectedCategory === cat && styles.chipActive]}

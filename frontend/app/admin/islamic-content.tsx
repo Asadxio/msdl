@@ -17,6 +17,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { hasPermission } from '@/lib/rbac';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { getHadithBooks } from '@/lib/hadithService';
 import { getDuaCategories } from '@/lib/duasService';
 import { getAllNames } from '@/lib/asmaUlHusnaService';
@@ -27,6 +29,7 @@ export default function AdminIslamicContentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
+  const isAdmin = isFounderEmail(profile?.email) || profile?.founder === true || hasPermission(profile, 'admin.dashboard.read');
 
   const [activeTab, setActiveTab] = useState<'overview' | 'cache' | 'audit'>('overview');
   const [cacheSizeKb, setCacheSizeKb] = useState<number>(0);
@@ -40,8 +43,16 @@ export default function AdminIslamicContentScreen() {
   const azaans = getAzaanRecitations();
 
   useEffect(() => {
+    if (profile && !isAdmin) {
+      router.replace('/unauthorized?required=admin');
+    }
+  }, [profile, isAdmin, router]);
+
+  useEffect(() => {
     calculateCacheUsage();
   }, []);
+
+  if (profile && !isAdmin) return null;
 
   const calculateCacheUsage = async () => {
     try {

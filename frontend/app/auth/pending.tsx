@@ -11,7 +11,9 @@ import { useAuth } from '@/context/AuthContext';
 import { auth, db } from '@/lib/firebase';
 import { normalizeFirebaseError, withTimeout } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { VERIFICATION_ACTION_CODE_SETTINGS } from '@/lib/emailVerificationSettings';
+import { VERIFICATION_ACTION_CODE_SETTINGS, sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
+import { isFounderEmail } from '@/lib/founderPolicy';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import {
   getVerificationFunnelRecord,
   markPendingScreenOpened,
@@ -74,11 +76,12 @@ export default function PendingScreen() {
   }, [user?.uid]);
 
   const isDarkMode = colorScheme === 'dark';
+  const isFounder = isFounderEmail(profile?.email || user?.email || '');
   const isDeactivated = profile?.status === 'deactivated' || profile?.status === 'suspended';
   const isRejected = profile?.status === 'rejected';
   const hasProfileBlocker = Boolean(profileIssue);
   const displayEmailVerified = freshEmailVerified;
-  const needsVerification = !displayEmailVerified && profile?.role !== 'admin';
+  const needsVerification = !displayEmailVerified && !isFounder;
   const displayStatus = displayEmailVerified ? 'active' : profile?.status;
   const busy = checking || resending || signingOut;
   const cooldownRemainingSeconds = lastEmailSentAt
@@ -94,6 +97,10 @@ export default function PendingScreen() {
   }, []);
 
   const navigateAfterVerified = useCallback(async () => {
+    const founderExempt = isFounderEmail(auth.currentUser?.email || profile?.email || '');
+    if (!auth.currentUser?.emailVerified && !founderExempt) {
+      return;
+    }
     if (navigationTriggeredRef.current) return;
     navigationTriggeredRef.current = true;
     stopPolling();
@@ -112,16 +119,21 @@ export default function PendingScreen() {
     // Ensure profile status in Firestore is marked approved for email-verified students
     if (auth.currentUser?.uid && profile?.role === 'student' && profile?.status === 'pending') {
       try {
+        const orgId = profile?.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
         await updateDoc(doc(db, 'users', auth.currentUser.uid), {
           status: 'approved',
           updated_at: serverTimestamp(),
         });
-        await updateDoc(doc(db, 'public_profiles', auth.currentUser.uid), {
+        await setDoc(doc(db, 'public_profiles', auth.currentUser.uid), {
+          uid: auth.currentUser.uid,
+          name: profile?.name || auth.currentUser.displayName || 'Student',
+          role: profile?.role || 'student',
           status: 'approved',
+          organization_id: orgId,
           searchable: true,
           is_active: true,
           updated_at: serverTimestamp(),
-        }).catch(() => {});
+        }, { merge: true }).catch(() => {});
       } catch (e) {
         console.warn('Auto-approval status update:', e);
       }
@@ -179,28 +191,35 @@ export default function PendingScreen() {
             const data = snap.data();
             const userRole = data.role || 'student';
             if (userRole === 'student' && data.status === 'pending') {
+              const orgId = data.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
               await updateDoc(userDocRef, {
                 status: 'approved',
                 updated_at: serverTimestamp(),
               });
-              await updateDoc(doc(db, 'public_profiles', currentUser.uid), {
+              await setDoc(doc(db, 'public_profiles', currentUser.uid), {
+                uid: currentUser.uid,
+                name: data.name || currentUser.displayName || 'Student',
+                role: userRole,
                 status: 'approved',
+                organization_id: orgId,
                 searchable: true,
                 is_active: true,
                 updated_at: serverTimestamp(),
-              }).catch(() => {});
+              }, { merge: true }).catch(() => {});
               logger.info('[EmailVerification] Student auto-approved in Firestore upon verification', { uid: currentUser.uid });
             }
           } else {
             // Auto-heal missing document upon email verification
             const fallbackName = currentUser.displayName || (currentUser.email?.split('@')[0] || 'طالبہ');
             const safeEmail = (currentUser.email || '').trim().toLowerCase();
+            const activeOrg = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
             logger.info('[EmailVerification] Auto-healing verified user document:', currentUser.uid);
             await setDoc(userDocRef, {
               name: fallbackName,
               email: safeEmail,
               role: 'student',
               status: 'pending',
+              organization_id: activeOrg,
               referral_code: `USER${Math.floor(1000 + Math.random() * 9000)}`,
               referral_count: 0,
               referred_by: null,
@@ -218,6 +237,7 @@ export default function PendingScreen() {
               name: fallbackName,
               role: 'student',
               status: 'approved',
+              organization_id: activeOrg,
               searchable: true,
               is_active: true,
               photo_url: '',
@@ -274,7 +294,7 @@ export default function PendingScreen() {
         if (!mountedRef.current) return;
         if (snap.exists()) {
           const data = snap.data();
-          if (data?.status === 'approved') {
+          if (data?.status === 'approved' && (Boolean(auth.currentUser?.emailVerified) || isFounderEmail(auth.currentUser?.email))) {
             logger.info('User status updated to approved in Firestore, triggering immediate navigation');
             setMessage({ type: 'success', text: 'Account approved! Redirecting...' });
             await navigateAfterVerified();
@@ -341,12 +361,14 @@ export default function PendingScreen() {
             const fallbackName = currentUser.displayName || (currentUser.email?.split('@')[0] || 'طالبہ');
             const safeEmail = (currentUser.email || '').trim().toLowerCase();
             const isVerified = Boolean(currentUser.emailVerified);
+            const activeOrg = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
             await currentUser.getIdToken(true).catch(() => {});
             await setDoc(userDocRef, {
               name: fallbackName,
               email: safeEmail,
               role: 'student',
               status: 'pending',
+              organization_id: activeOrg,
               referral_code: `USER${Math.floor(1000 + Math.random() * 9000)}`,
               referral_count: 0,
               referred_by: null,
@@ -366,6 +388,7 @@ export default function PendingScreen() {
               name: fallbackName,
               role: 'student',
               status: isVerified ? 'approved' : 'pending',
+              organization_id: activeOrg,
               searchable: isVerified,
               is_active: isVerified,
               photo_url: '',
@@ -407,7 +430,7 @@ export default function PendingScreen() {
     setResending(true);
     setMessage(null);
     try {
-      await withTimeout(sendEmailVerification(currentUser, VERIFICATION_ACTION_CODE_SETTINGS), FIREBASE_AUTH_ACTION_TIMEOUT_MS);
+      await sendVerificationEmailWithFallback(currentUser, FIREBASE_AUTH_ACTION_TIMEOUT_MS);
       console.log('[EmailVerification] Verification email sent');
       logger.info('Verification email sent', { uid: currentUser.uid, email: currentUser.email });
       const nextResendCount = resendCount + 1;

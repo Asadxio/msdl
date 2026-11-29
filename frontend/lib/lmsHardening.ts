@@ -63,7 +63,8 @@ export async function clearAssignmentDraft(uid: string, assignmentId: string): P
 // Caches the result of getQuizCategoryCounts Cloud Function for QUIZ_COUNTS_TTL_MS
 // so the quiz screen loads instantly without any network call on repeat visits.
 
-const QUIZ_COUNTS_KEY = 'quiz_category_counts_cache';
+const QUIZ_COUNTS_KEY_PREFIX = 'quiz_category_counts_cache_';
+const LEGACY_QUIZ_COUNTS_KEY = 'quiz_category_counts_cache';
 /** Cache expires after 1 hour */
 export const QUIZ_COUNTS_TTL_MS = 60 * 60 * 1000;
 
@@ -72,18 +73,24 @@ type QuizCountsCache = {
   savedAt: number;
 };
 
-export async function saveQuizCounts(counts: Record<string, number>): Promise<void> {
-  const payload: QuizCountsCache = { counts, savedAt: Date.now() };
-  await AsyncStorage.setItem(QUIZ_COUNTS_KEY, JSON.stringify(payload));
+function getQuizCountsKey(organizationId?: string): string {
+  const cleanOrg = (organizationId || 'mslb-main').trim() || 'mslb-main';
+  return `${QUIZ_COUNTS_KEY_PREFIX}${cleanOrg}`;
 }
 
-export async function loadQuizCounts(): Promise<Record<string, number> | null> {
+export async function saveQuizCounts(counts: Record<string, number>, organizationId?: string): Promise<void> {
+  const payload: QuizCountsCache = { counts, savedAt: Date.now() };
+  await AsyncStorage.setItem(getQuizCountsKey(organizationId), JSON.stringify(payload));
+}
+
+export async function loadQuizCounts(organizationId?: string): Promise<Record<string, number> | null> {
   try {
-    const raw = await AsyncStorage.getItem(QUIZ_COUNTS_KEY);
+    const key = getQuizCountsKey(organizationId);
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     const parsed: QuizCountsCache = JSON.parse(raw);
     if (!parsed || Date.now() - parsed.savedAt > QUIZ_COUNTS_TTL_MS) {
-      await AsyncStorage.removeItem(QUIZ_COUNTS_KEY);
+      await AsyncStorage.removeItem(key);
       return null;
     }
     return parsed.counts;
@@ -92,6 +99,14 @@ export async function loadQuizCounts(): Promise<Record<string, number> | null> {
   }
 }
 
-export async function clearQuizCounts(): Promise<void> {
-  await AsyncStorage.removeItem(QUIZ_COUNTS_KEY);
+export async function clearQuizCounts(organizationId?: string): Promise<void> {
+  if (organizationId) {
+    await AsyncStorage.removeItem(getQuizCountsKey(organizationId));
+    return;
+  }
+  const allKeys = await AsyncStorage.getAllKeys().catch(() => [] as string[]);
+  const targets = allKeys.filter((k) => k === LEGACY_QUIZ_COUNTS_KEY || k.startsWith(QUIZ_COUNTS_KEY_PREFIX));
+  if (targets.length > 0) {
+    await AsyncStorage.multiRemove(targets);
+  }
 }

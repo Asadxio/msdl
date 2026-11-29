@@ -9,13 +9,18 @@ export function classifySecuritySeverity(event: string, countWindow = 1): Securi
   return 'low';
 }
 
-export async function fetchSecurityEvents(filters: { q?: string; severity?: SecuritySeverity | 'all'; sinceMs?: number; pageSize?: number }) {
+export async function fetchSecurityEvents(filters: { q?: string; severity?: SecuritySeverity | 'all'; sinceMs?: number; pageSize?: number; organizationId?: string }) {
   const size = Math.min(100, Math.max(10, Number(filters.pageSize || 50)));
   const constraints: any[] = [orderBy('created_at', 'desc'), limit(size)];
+  if (filters.organizationId && filters.organizationId !== 'mslb-main') {
+    constraints.unshift(where('organization_id', '==', filters.organizationId));
+  }
   if (filters.severity && filters.severity !== 'all') constraints.unshift(where('severity', '==', filters.severity));
   if (filters.sinceMs) constraints.unshift(where('created_at_ms', '>=', filters.sinceMs));
   const snap = await getDocs(query(collection(db, 'security_events_immutable'), ...constraints));
-  const all = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+  const all = snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as any) }))
+    .filter((e) => !filters.organizationId || (e.organization_id || 'mslb-main') === filters.organizationId);
   const q = String(filters.q || '').toLowerCase();
   return all.filter((e) => !q || String(e.event || '').toLowerCase().includes(q) || JSON.stringify(e.payload || {}).toLowerCase().includes(q));
 }

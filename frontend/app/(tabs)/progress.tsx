@@ -20,6 +20,7 @@ import { ScalePressable } from '@/components/ui';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import {
   calculateStudyStreak,
   loadWeeklyGoal,
@@ -51,6 +52,8 @@ export default function ProgressScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const [loading, setLoading] = useState(true);
   const [quizResults, setQuizResults] = useState<QuizResult[]>([]);
 
@@ -69,12 +72,19 @@ export default function ProgressScreen() {
     if (!user?.uid) return;
     setLoading(true);
 
-    // 1. Quizzes listener
+    // 1. Quizzes listener (scoped to active madrasa)
+    const quizQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
+      : query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), orderBy('created_at', 'desc'));
     const quizUnsub = onSnapshot(
-      query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), orderBy('created_at', 'desc')),
+      quizQ,
       (snap) => {
         const quizArr: QuizResult[] = [];
-        snap.forEach((d) => quizArr.push({ id: d.id, ...(d.data() as any) }));
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== effectiveOrgId) return;
+          quizArr.push({ id: d.id, ...data });
+        });
         setQuizResults(quizArr);
         setLoading(false);
       },
@@ -83,12 +93,19 @@ export default function ProgressScreen() {
       }
     );
 
-    // 2. Attendance listener (4.1 Attendance Progress)
+    // 2. Attendance listener (scoped to active madrasa)
+    const attQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'attendance'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId))
+      : query(collection(db, 'attendance'), where('user_id', '==', user.uid));
     const attUnsub = onSnapshot(
-      query(collection(db, 'attendance'), where('user_id', '==', user.uid)),
+      attQ,
       (snap) => {
         const attArr: AttendanceRecord[] = [];
-        snap.forEach((d) => attArr.push({ id: d.id, ...(d.data() as any) }));
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== effectiveOrgId) return;
+          attArr.push({ id: d.id, ...data });
+        });
         setAttendanceRecords(attArr);
       },
       (err) => {

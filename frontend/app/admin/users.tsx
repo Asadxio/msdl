@@ -76,9 +76,12 @@ export default function AdminUsersScreen() {
       });
     }
     try {
+      const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
       const extra: any[] = [];
-      if (!isDefaultOrg && activeOrgId) {
-        extra.push(where('organization_id', '==', activeOrgId));
+      if (!isDefaultOrg && targetOrg) {
+        extra.push(where('organization_id', '==', targetOrg));
+      } else if (isDefaultOrg && profile?.role !== 'super_admin' && !isFounderEmail(profile?.email)) {
+        extra.push(where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
       }
       if (roleFilter !== 'all') extra.push(where('role', '==', roleFilter));
       if (statusFilter !== 'all') extra.push(where('status', '==', statusFilter));
@@ -91,7 +94,11 @@ export default function AdminUsersScreen() {
         direction: direction === 'reset' ? 'next' : direction,
         extra,
       });
-      setUsers(page.items.map((u) => ({ ...u, role: normalizeRole((u as any).role, 'admin.users.list') })) as UserWithId[]);
+      const scopedItems = page.items.filter((u) => {
+        const docOrg = (u as any).organization_id || DEFAULT_ORGANIZATION_ID;
+        return docOrg === targetOrg;
+      });
+      setUsers(scopedItems.map((u) => ({ ...u, role: normalizeRole((u as any).role, 'admin.users.list') })) as UserWithId[]);
       setCursor(direction === 'prev' ? page.prevCursor : page.nextCursor);
     } catch (error: unknown) {
       logFirestoreFailure({ collection: 'users', operation: 'get', query: `role == ${roleFilter}; status == ${statusFilter}; orderBy created_at desc limit ${ADMIN_DEFAULT_PAGE_SIZE}`, role: profile?.role, status: profile?.status }, error);
@@ -112,23 +119,30 @@ export default function AdminUsersScreen() {
     }
     if (isAdmin) {
       fetchUsers('reset');
-      // Scope courses to active org — non-default orgs only see their own courses
+      // Scope courses to active org — non-default orgs ONLY see their own courses (never inject MSLB official catalog)
       void (async () => {
+        const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
         try {
           const coursesRef = collection(db, 'courses');
-          const snap = (!isDefaultOrg && activeOrgId)
-            ? await getDocs(query(coursesRef, where('organization_id', '==', activeOrgId)))
-            : await getDocs(coursesRef);
+          const snap = !isDefaultOrg
+            ? await getDocs(query(coursesRef, where('organization_id', '==', targetOrg)))
+            : (profile?.role === 'super_admin' || isFounderEmail(profile?.email))
+              ? await getDocs(coursesRef)
+              : await getDocs(query(coursesRef, where('organization_id', '==', DEFAULT_ORGANIZATION_ID)));
           const cList: Array<{ id: string; name: string }> = [];
-          snap.forEach((d) => cList.push({ id: d.id, name: d.data().name || 'Course' }));
-          const mergedList = mergeWithOfficialCourses(cList);
-          setAvailableCourses(mergedList);
+          snap.forEach((d) => {
+            const data = d.data();
+            const docOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+            if (docOrg !== targetOrg) return;
+            cList.push({ id: d.id, name: data.name || 'Course' });
+          });
+          setAvailableCourses(isDefaultOrg ? mergeWithOfficialCourses(cList) : cList);
         } catch {
-          setAvailableCourses(OFFICIAL_COURSES_CATALOG);
+          setAvailableCourses(isDefaultOrg ? OFFICIAL_COURSES_CATALOG : []);
         }
       })();
     }
-  }, [isAdmin, roleFilter, statusFilter]);
+  }, [isAdmin, roleFilter, statusFilter, activeOrgId, isDefaultOrg]);
 
 
 
@@ -164,12 +178,14 @@ export default function AdminUsersScreen() {
       );
       if (updates.status) {
         const uTarget = users.find((x) => x.id === uid);
+        const resolvedOrgId = (uTarget as any)?.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
         await withTimeout(
           setDoc(doc(db, 'public_profiles', uid), {
             uid,
             name: uTarget?.name || 'User',
             role: uTarget?.role || 'student',
             status: updates.status,
+            organization_id: resolvedOrgId,
             searchable: updates.status === 'approved',
             is_active: updates.status === 'approved',
             updated_at: serverTimestamp(),
@@ -390,6 +406,14 @@ export default function AdminUsersScreen() {
                     10000,
                     'Deleting user timed out'
                   );
+                  await setDoc(doc(db, 'public_profiles', u.id), {
+                    uid: u.id,
+                    status: 'deactivated',
+                    searchable: false,
+                    is_active: false,
+                    organization_id: (u as any).organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID,
+                    updated_at: serverTimestamp(),
+                  }, { merge: true }).catch(() => {});
                   await fetchUsers();
                 } catch (err: any) {
                   logFirestoreFailure({ collection: 'users', operation: 'delete', path: `users/${u.id}`, query: 'permanently delete user', role: profile?.role, status: profile?.status }, err);
@@ -424,10 +448,12 @@ export default function AdminUsersScreen() {
               targetUserId: u.id,
               previousRole: u.role,
               nextRole,
+              organizationId: (u as any).organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID,
             });
             if (nextRole === 'teacher') {
               try {
-                const nextTeacherId = await allocateNextTeacherId();
+                const targetOrg = (u as any).organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
+                const nextTeacherId = await allocateNextTeacherId(targetOrg);
                 await saveTeacherProfileAsAdmin({
                   id: u.id,
                   user_uid: u.id,
@@ -436,7 +462,7 @@ export default function AdminUsersScreen() {
                   phone: u.phone || '',
                   teacher_id: nextTeacherId,
                   title: 'Teacher',
-                  organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
+                  organization_id: targetOrg,
                   status: 'approved',
                   verification_status: 'pending',
                   assigned_courses: [],

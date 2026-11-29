@@ -216,12 +216,17 @@ async function test(name, fn) {
     assert.strictEqual(valid[0].name, "Fatima Zahra");
   });
 
-  await test("ORG-14: Universal Chat remains global across approved users regardless of organization", () => {
+  await test("ORG-14: Campus Chat & Broadcasts remain strictly scoped per madrasa organization", () => {
     const userA = { uid: "u1", organization_id: "darul-ilm", status: "approved" };
+    const userA2 = { uid: "u1b", organization_id: "darul-ilm", status: "approved" };
     const userB = { uid: "u2", organization_id: "noorul-ilm", status: "approved" };
 
-    const canChat = (u1, u2) => u1.status === "approved" && u2.status === "approved";
-    assert.strictEqual(canChat(userA, userB), true, "Cross-tenant chat is permitted for approved users");
+    const canChat = (u1, u2) =>
+      u1.status === "approved" &&
+      u2.status === "approved" &&
+      (u1.organization_id || "mslb-main") === (u2.organization_id || "mslb-main");
+    assert.strictEqual(canChat(userA, userA2), true, "Same-madrasa approved users can chat");
+    assert.strictEqual(canChat(userA, userB), false, "Cross-madrasa direct chat and ID discovery are blocked");
   });
 
   await test("ORG-15: Suspended organization blocks academic mutations", () => {

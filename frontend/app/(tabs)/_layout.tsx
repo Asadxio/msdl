@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { useEffect, useState } from 'react';
 import { collection, limit, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -52,6 +53,8 @@ function TabIcon({ name, color, focused }: { name: TabIconName; color: string; f
 
 export default function TabLayout() {
   const { user, profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -95,9 +98,8 @@ export default function TabLayout() {
           if (change.type === 'removed') notificationCounts.delete(change.doc.id);
           else {
             const data = change.doc.data() as any;
-            const notifOrg = data.organization_id || 'mslb-main';
-            const userOrg = profile?.organization_id || 'mslb-main';
-            if (notifOrg === userOrg || profile?.role === 'super_admin') {
+            const notifOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+            if (notifOrg === effectiveOrgId) {
               notificationCounts.set(change.doc.id, !data.read?.[user.uid]);
             } else {
               notificationCounts.delete(change.doc.id);
@@ -111,12 +113,16 @@ export default function TabLayout() {
       });
     });
 
-    const chatsQ = query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), limit(200));
-    const chatsKey = stableQueryKey(['tabs_chats_unread', user.uid]);
+    const chatsQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', effectiveOrgId), limit(200))
+      : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), limit(200));
+    const chatsKey = stableQueryKey(['tabs_chats_unread', user.uid, effectiveOrgId]);
     const unsubChats = subscribeDeduped(chatsKey, chatsQ as any, (snap) => {
       let count = 0;
       snap.forEach((d) => {
         const data = d.data() as any;
+        const chatOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+        if (chatOrg !== effectiveOrgId) return;
         count += Number(data.unread_counts?.[user.uid] || 0);
       });
       setUnreadChats(count);
@@ -129,7 +135,7 @@ export default function TabLayout() {
       unsubNotifs.forEach((unsubNotif) => unsubNotif());
       unsubChats();
     };
-  }, [profile?.role, user?.uid]);
+  }, [profile?.role, user?.uid, effectiveOrgId]);
 
   useEffect(() => {
     if (!__DEV__) return;

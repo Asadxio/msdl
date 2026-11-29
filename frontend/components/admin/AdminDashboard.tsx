@@ -179,29 +179,46 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
         // CORRECTED: privacy field is `state`, pending states are requested/reviewing/processing
         getCountFromServer(
-          query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']))
+          isDefaultOrg
+            ? query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']))
+            : query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         // CORRECTED: collection is moderation_reports, state field (not status)
         getCountFromServer(
-          query(modCol, where('state', '==', 'pending'))
+          isDefaultOrg
+            ? query(modCol, where('state', '==', 'pending'))
+            : query(modCol, where('state', '==', 'pending'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        getCountFromServer(query(notifCol, where('type', '==', 'announcement'))).catch(() => ({ data: () => ({ count: 0 }) })),
+        getCountFromServer(
+          isDefaultOrg
+            ? query(notifCol, where('type', '==', 'announcement'))
+            : query(notifCol, where('type', '==', 'announcement'), where('organization_id', '==', tenantId))
+        ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         // CORRECTED: live classes use created_at (not scheduled_at, which is never written).
-        // Count classes with active status created today.
+        // Count classes with active status created today scoped to tenant.
         getCountFromServer(
-          query(
-            liveCol,
-            where('created_at', '>=', Timestamp.fromDate(startOfDay)),
-            where('created_at', '<=', Timestamp.fromDate(endOfDay))
-          )
+          isDefaultOrg
+            ? query(
+                liveCol,
+                where('created_at', '>=', Timestamp.fromDate(startOfDay)),
+                where('created_at', '<=', Timestamp.fromDate(endOfDay))
+              )
+            : query(
+                liveCol,
+                where('organization_id', '==', tenantId),
+                where('created_at', '>=', Timestamp.fromDate(startOfDay)),
+                where('created_at', '<=', Timestamp.fromDate(endOfDay))
+              )
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // Today's attendance records (global — attendance is not org-scoped)
+        // Today's attendance records scoped to active organization
         getCountFromServer(
-          query(attendanceCol, where('date', '==', todayStr))
+          isDefaultOrg
+            ? query(attendanceCol, where('date', '==', todayStr))
+            : query(attendanceCol, where('date', '==', todayStr), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
       ]);
 

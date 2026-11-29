@@ -169,9 +169,21 @@ export default function AdminAnalyticsScreen() {
             : query(collection(db, 'courses'), where('status', '==', 'active'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        getCountFromServer(collection(db, 'quiz_results')).catch(() => ({ data: () => ({ count: 0 }) })),
-        getDocs(query(collection(db, 'attendance'), limit(2000))).catch(() => ({ forEach: () => {} })),
-        getDocs(query(collection(db, 'live_classes'), orderBy('started_at', 'desc'), limit(200))).catch(() => ({ size: 0 })),
+        getCountFromServer(
+          isDefaultOrg
+            ? collection(db, 'quiz_results')
+            : query(collection(db, 'quiz_results'), where('organization_id', '==', tenantId))
+        ).catch(() => ({ data: () => ({ count: 0 }) })),
+        getDocs(
+          isDefaultOrg
+            ? query(collection(db, 'attendance'), limit(2000))
+            : query(collection(db, 'attendance'), where('organization_id', '==', tenantId), limit(2000))
+        ).catch(() => ({ forEach: () => {} })),
+        getDocs(
+          isDefaultOrg
+            ? query(collection(db, 'live_classes'), orderBy('started_at', 'desc'), limit(200))
+            : query(collection(db, 'live_classes'), where('organization_id', '==', tenantId), orderBy('started_at', 'desc'), limit(200))
+        ).catch(() => ({ size: 0 })),
         getDocs(
           isDefaultOrg
             ? query(collection(db, 'payments'), limit(2000))

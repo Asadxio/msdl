@@ -82,6 +82,25 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
         reason: 'account-rejected',
       });
     });
+
+    it('redirects unverified non-founder admins to /auth/pending?state=verify-email', () => {
+      const unverifiedAdmin = { uid: 'adm_new', email: 'mudir@newmadrasa.edu', emailVerified: false };
+      const profile = makeProfile('admin', 'approved', 'mudir@newmadrasa.edu');
+      expect(evaluateRouteAuthorization('/(tabs)', unverifiedAdmin, profile)).toEqual({
+        allowed: false,
+        redirectTo: '/auth/pending?state=verify-email',
+        reason: 'email-verification-required',
+      });
+      expect(evaluateRouteAuthorization('/admin/users', unverifiedAdmin, profile)).toEqual({
+        allowed: false,
+        redirectTo: '/auth/pending?state=verify-email',
+        reason: 'email-verification-required',
+      });
+      expect(evaluateRouteAuthorization('/auth/pending', unverifiedAdmin, profile)).toEqual({ allowed: true });
+
+      const verifiedAdmin = { uid: 'adm_new', email: 'mudir@newmadrasa.edu', emailVerified: true };
+      expect(evaluateRouteAuthorization('/admin/users', verifiedAdmin, profile)).toEqual({ allowed: true });
+    });
   });
 
   describe('Teacher Route Protection (/teacher/*)', () => {

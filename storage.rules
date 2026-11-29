@@ -9,12 +9,7 @@ service firebase.storage {
       return isSignedIn()
         && (
           request.auth.token.email_verified == true
-          // Temporary admin bypass: allow admin/super_admin even when
-          // email_verified is false, provided they have approved status.
-          // TODO: Remove this bypass once admin emails are verified.
-          || (firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-            && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'super_admin']
-            && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'approved')
+          || request.auth.token.email in ['sumraftm@gmail.com', 'xioasad@gmail.com']
         );
     }
 
@@ -40,9 +35,9 @@ service firebase.storage {
     function isTenantMember(orgId) {
       return isApprovedVerifiedUser()
         && (
-          orgId == 'mslb-main'
-          || (firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-              && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.organization_id == orgId)
+          isSuperAdmin()
+          || (orgId == 'mslb-main' && (!('organization_id' in userDoc()) || userDoc().organization_id == 'mslb-main'))
+          || ('organization_id' in userDoc() && userDoc().organization_id == orgId)
           || firestore.exists(/databases/(default)/documents/organization_memberships/$((orgId) + '_' + request.auth.uid))
           || firestore.exists(/databases/(default)/documents/organization_memberships/$((orgId) + ':' + request.auth.uid))
         );
@@ -52,18 +47,11 @@ service firebase.storage {
       return isApprovedVerifiedUser()
         && (
           isSuperAdmin()
-          || (orgId == 'mslb-main' && isTeacherOrAdmin())
-          || (
-            (
-              (firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-               && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.organization_id == orgId
-               && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['teacher', 'admin', 'super_admin'])
-              || (firestore.exists(/databases/(default)/documents/organization_memberships/$((orgId) + '_' + request.auth.uid))
-                  && firestore.get(/databases/(default)/documents/organization_memberships/$((orgId) + '_' + request.auth.uid)).data.role in ['teacher', 'admin', 'super_admin'])
-              || (firestore.exists(/databases/(default)/documents/organization_memberships/$((orgId) + ':' + request.auth.uid))
-                  && firestore.get(/databases/(default)/documents/organization_memberships/$((orgId) + ':' + request.auth.uid)).data.role in ['teacher', 'admin', 'super_admin'])
-            )
-          )
+          || (isTenantMember(orgId) && userDoc().role in ['teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin'])
+          || (firestore.exists(/databases/(default)/documents/organization_memberships/$((orgId) + '_' + request.auth.uid))
+              && firestore.get(/databases/(default)/documents/organization_memberships/$((orgId) + '_' + request.auth.uid)).data.role in ['teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin'])
+          || (firestore.exists(/databases/(default)/documents/organization_memberships/$((orgId) + ':' + request.auth.uid))
+              && firestore.get(/databases/(default)/documents/organization_memberships/$((orgId) + ':' + request.auth.uid)).data.role in ['teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin'])
         );
     }
 
@@ -137,6 +125,7 @@ service firebase.storage {
 
     function isLiveClassTeacherOrAdmin(data) {
       return isApprovedVerifiedUser()
+        && isTenantTeacherOrAdmin(data.get('organization_id', 'mslb-main'))
         && (
           userDoc().role in ['admin', 'super_admin']
           || (userDoc().role in ['teacher', 'assistant_teacher'] && data.teacher_id == request.auth.uid)
@@ -235,20 +224,27 @@ service firebase.storage {
         && isSafeChatMediaUpload();
     }
 
+    function courseOrgId(courseId) {
+      return firestore.exists(/databases/(default)/documents/courses/$(courseId))
+        ? firestore.get(/databases/(default)/documents/courses/$(courseId)).data.get('organization_id', 'mslb-main')
+        : 'mslb-main';
+    }
+
     match /course_materials/{courseId}/{fileName} {
       allow read: if canReadCourseStorage(courseId);
-      allow write: if isTeacherOrAdmin()
+      allow write: if isTenantTeacherOrAdmin(courseOrgId(courseId))
         && fileName.matches('^[A-Za-z0-9._-]{6,160}$')
         && isSafeCourseMaterialUpload();
     }
 
     match /audio_lessons/{courseId}/{teacherId}/{fileName} {
       allow read: if canReadCourseStorage(courseId);
-      allow create, update: if isTeacherOrAdmin()
+      allow create, update: if isTenantTeacherOrAdmin(courseOrgId(courseId))
         && request.auth.uid == teacherId
         && fileName.matches('^[A-Za-z0-9._-]{6,180}$')
         && isSafeAudioLessonUpload();
-      allow delete: if isAdmin() || (isTeacherOrAdmin() && request.auth.uid == teacherId);
+      allow delete: if isSuperAdmin()
+        || (isTenantMember(courseOrgId(courseId)) && (isAdmin() || (isTeacherOrAdmin() && request.auth.uid == teacherId)));
     }
 
 
@@ -260,19 +256,30 @@ service firebase.storage {
     match /recordings/{classId}/{fileName} {
       allow read: if isSuperAdmin()
         || (isApprovedVerifiedUser()
+            && firestore.exists(/databases/(default)/documents/live_classes/$(classId))
+            && isTenantMember(firestore.get(/databases/(default)/documents/live_classes/$(classId)).data.get('organization_id', 'mslb-main'))
+            && canReadLiveClassStorage(classId));
+      allow create, update: if isSuperAdmin()
+        || (isApprovedVerifiedUser()
+            && isSafeRecordingUpload()
             && (
-              isAdmin()
-              || (firestore.exists(/databases/(default)/documents/live_classes/$(classId))
-                  && canReadLiveClassStorage(classId))
-              || isTeacherOrAdmin()
+              (firestore.exists(/databases/(default)/documents/live_classes/$(classId))
+                && isTenantTeacherOrAdmin(firestore.get(/databases/(default)/documents/live_classes/$(classId)).data.get('organization_id', 'mslb-main')))
+              || (!firestore.exists(/databases/(default)/documents/live_classes/$(classId))
+                  && isTenantTeacherOrAdmin(userDoc().get('organization_id', 'mslb-main')))
             ));
-      allow create, update: if (isSuperAdmin() || isTeacherOrAdmin())
-        && isSafeRecordingUpload();
-      allow delete: if isSuperAdmin() || isAdmin();
+      allow delete: if isSuperAdmin()
+        || (firestore.exists(/databases/(default)/documents/live_classes/$(classId))
+            && isTenantTeacherOrAdmin(firestore.get(/databases/(default)/documents/live_classes/$(classId)).data.get('organization_id', 'mslb-main'))
+            && isAdmin());
     }
 
     match /assignment_submissions/{userId}/{fileName} {
-      allow read: if isApprovedVerifiedUser() && (request.auth.uid == userId || isTeacherOrAdmin());
+      allow read: if isApprovedVerifiedUser() && (
+        request.auth.uid == userId
+        || (firestore.exists(/databases/(default)/documents/users/$(userId))
+            && isTenantTeacherOrAdmin(firestore.get(/databases/(default)/documents/users/$(userId)).data.get('organization_id', 'mslb-main')))
+      );
       allow write: if isApprovedVerifiedUser()
         && request.auth.uid == userId
         && fileName.matches('^[A-Za-z0-9._-]{6,140}$')
@@ -318,7 +325,7 @@ service firebase.storage {
 
     // 2b. Tenant Library Books (PDFs up to 50MB)
     match /organizations/{orgId}/library/{fileName} {
-      allow read: if isSignedIn();
+      allow read: if isTenantMember(orgId);
       allow write: if isApprovedVerifiedUser() && isTenantTeacherOrAdmin(orgId)
         && request.resource != null
         && request.resource.size > 0
@@ -326,7 +333,13 @@ service firebase.storage {
         && request.resource.contentType == 'application/pdf';
     }
 
-    // 3. Multi-tenant fallback / super admin catch-all partition
+    // 3. Multi-tenant status media & partitioned assets
+    match /organizations/{orgId}/status_updates/{userId}/{fileName} {
+      allow read: if isApprovedVerifiedUser() && isTenantMember(orgId);
+      allow write: if isApprovedVerifiedUser() && isTenantMember(orgId) && request.auth.uid == userId;
+    }
+
+    // 4. Multi-tenant fallback / super admin catch-all partition
     match /organizations/{orgId}/{allPaths=**} {
       // Platform super admin can read/write across any tenant
       allow read, write: if isSignedIn()

@@ -10,6 +10,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY, getCourseImage } from '@/constants/theme';
 import { useData, Course } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { EmptyState, FadeInView, ScalePressable } from '@/components/ui';
 import { getPerformanceState, registerPerformanceSurface, trackPerformanceMetric } from '@/lib/performanceEngine';
 
@@ -124,6 +125,7 @@ export default function CoursesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
   const { courses, loading, refetch, getCourseProgress, isEnrolledInCourse, enrolledCourses } = useData();
 
   const lastFocusFetchRef = useRef<number>(0);
@@ -153,24 +155,19 @@ export default function CoursesScreen() {
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
 
   const baseCourses = useMemo(() => {
-    const userOrgId = profile?.organization_id || 'mslb-main';
-    const isSuperAdmin = profile?.role === 'super_admin';
+    const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
+    const orgScopedCourses = safeCourses.filter((c) => (c?.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId);
 
     if (isStudent) {
-      const orgCatalog = safeCourses.filter((c) => {
-        if (isSuperAdmin) return true;
-        const cOrg = c?.organization_id || 'mslb-main';
-        return cOrg === userOrgId;
-      });
       return academicTab === 'enrolled'
-        ? orgCatalog.filter((c) => isEnrolledInCourse(c.id))
-        : orgCatalog;
+        ? orgScopedCourses.filter((c) => isEnrolledInCourse(c.id))
+        : orgScopedCourses;
     }
     if (isTeacher) {
-      return enrolledCourses;
+      return enrolledCourses.filter((c) => (c?.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId);
     }
-    return safeCourses;
-  }, [isStudent, isTeacher, academicTab, safeCourses, isEnrolledInCourse, enrolledCourses, profile?.organization_id, profile?.role]);
+    return orgScopedCourses;
+  }, [isStudent, isTeacher, academicTab, safeCourses, isEnrolledInCourse, enrolledCourses, activeOrgId, profile?.organization_id]);
 
   const teacherOptions = useMemo(
     () => ['all', ...Array.from(new Set(baseCourses.map((course) => String(course?.teacher_name || '').trim()).filter(Boolean)))],
@@ -178,16 +175,13 @@ export default function CoursesScreen() {
   );
 
   const myEnrolledCount = useMemo(() => {
-    const userOrgId = profile?.organization_id || 'mslb-main';
-    const isSuperAdmin = profile?.role === 'super_admin';
+    const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
     return safeCourses.filter((c) => {
-      if (!isSuperAdmin) {
-        const cOrg = c?.organization_id || 'mslb-main';
-        if (cOrg !== userOrgId) return false;
-      }
+      const cOrg = c?.organization_id || DEFAULT_ORGANIZATION_ID;
+      if (cOrg !== targetOrgId) return false;
       return isEnrolledInCourse(c.id);
     }).length;
-  }, [safeCourses, isEnrolledInCourse, profile?.organization_id, profile?.role]);
+  }, [safeCourses, isEnrolledInCourse, activeOrgId, profile?.organization_id]);
 
   const stats = useMemo(() => {
     let total = baseCourses.length;

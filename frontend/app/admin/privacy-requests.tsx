@@ -20,10 +20,12 @@ import {
   query,
   serverTimestamp,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
 import { hasPermission } from '@/lib/rbac';
@@ -93,6 +95,8 @@ export default function AdminPrivacyRequestsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const isAdmin = hasPermission(profile, 'admin.users.manage');
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,11 +107,14 @@ export default function AdminPrivacyRequestsScreen() {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const snap = await getDocs(
-        query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'))
-      );
+      const qRef = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'privacy_requests'), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
+        : query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'));
+      const snap = await getDocs(qRef);
       setRequests(
-        snap.docs.map((item) => {
+        snap.docs
+          .filter((item) => ((item.data() as any).organization_id || DEFAULT_ORGANIZATION_ID) === effectiveOrgId)
+          .map((item) => {
           const data = item.data() as any;
           return {
             id: item.id,
@@ -147,7 +154,7 @@ export default function AdminPrivacyRequestsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, profile?.role, profile?.status]);
+  }, [isAdmin, profile?.role, profile?.status, effectiveOrgId]);
 
   useEffect(() => {
     if (profile && !isAdmin) {

@@ -186,13 +186,15 @@ export default function AdminSendPushScreen() {
     try {
       const tenantOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
       const notifCol = collection(db, 'notifications');
-      const q = query(notifCol, orderBy('created_at', 'desc'), limitQ(30));
+      const q = isDefaultOrg
+        ? query(notifCol, orderBy('created_at', 'desc'), limitQ(30))
+        : query(notifCol, where('organization_id', '==', tenantOrg), orderBy('created_at', 'desc'), limitQ(30));
       const snap = await getDocs(q);
       const rows: SentNotificationItem[] = [];
       snap.forEach((docSnap) => {
         const data = docSnap.data();
         const notifOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
-        if (notifOrg !== tenantOrg && profile?.role !== 'super_admin') return;
+        if (notifOrg !== tenantOrg) return;
         if (data.channel === 'announcements' || data.channel === 'live_classes' || data.user_id === 'all' || !data.category) {
           rows.push({
             id: docSnap.id,
@@ -234,9 +236,12 @@ export default function AdminSendPushScreen() {
         const nameQuery = query(col, ...tenantFilter, where('displayName', '>=', prefix), where('displayName', '<=', end), orderBy('displayName'), limitQ(20));
         let snaps = await getDocs(nameQuery);
         const rows: SearchUser[] = [];
+        const expectedOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
         if (!snaps.empty) {
           snaps.forEach((d) => {
             const data = d.data() as any;
+            const userOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+            if (userOrg !== expectedOrg) return;
             rows.push({ id: d.id, name: data.displayName || data.name || d.id, email: data.email, photoURL: data.photoURL || data.avatarURL });
           });
         } else {
@@ -244,6 +249,8 @@ export default function AdminSendPushScreen() {
           snaps = await getDocs(emailQuery);
           snaps.forEach((d) => {
             const data = d.data() as any;
+            const userOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+            if (userOrg !== expectedOrg) return;
             rows.push({ id: d.id, name: data.displayName || data.name || d.id, email: data.email, photoURL: data.photoURL || data.avatarURL });
           });
         }
@@ -378,7 +385,7 @@ export default function AdminSendPushScreen() {
           .filter((d) => {
             const dt = d.data();
             const uOrg = dt.organization_id || DEFAULT_ORGANIZATION_ID;
-            return uOrg === tenantOrgId || isSuperAdmin;
+            return uOrg === tenantOrgId;
           })
           .map((d) => d.id);
       } else if (targetMode === 'custom') {

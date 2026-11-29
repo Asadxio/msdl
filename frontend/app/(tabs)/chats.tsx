@@ -12,6 +12,7 @@ import {
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { EmptyState, FeedbackBanner, ScalePressable, SkeletonCard, ScreenRefreshControl } from '@/components/ui';
 import { stableQueryKey, subscribeDeduped } from '@/lib/queryPerformance';
 import { ReportReasonModal } from '@/components/ReportReasonModal';
@@ -27,6 +28,7 @@ type AppUser = {
   email?: string;
   role: string;
   status: string;
+  organization_id?: string;
   photo_url?: string;
   avatar?: string;
   student_id?: string;
@@ -47,6 +49,7 @@ function recordOfNumbers(value: unknown): Record<string, number> {
 type ChatItem = {
   id: string;
   type: 'direct' | 'group' | 'broadcast';
+  organization_id?: string;
   name?: string;
   participants: string[];
   participant_names?: Record<string, string>;
@@ -65,6 +68,9 @@ function normalizeChatItem(id: string, raw: unknown): ChatItem {
   return {
     id,
     type: safe.type === 'group' || safe.type === 'broadcast' ? safe.type : 'direct',
+    organization_id: typeof safe.organization_id === 'string' && safe.organization_id.trim()
+      ? safe.organization_id.trim()
+      : DEFAULT_ORGANIZATION_ID,
     name: typeof safe.name === 'string' ? safe.name : '',
     participants: Array.isArray(safe.participants) ? safe.participants.filter((p: unknown) => typeof p === 'string') : [],
     participant_names: recordOfStrings(safe.participant_names),
@@ -117,6 +123,8 @@ export default function ChatsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
 
@@ -177,22 +185,36 @@ export default function ChatsScreen() {
     if (!user?.uid) return;
     setError('');
     try {
-      const participantsQ = query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'));
-      const broadcastQ = query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'));
+      const participantsQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
+        : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'));
+      const broadcastQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
+        : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'));
       const [participantSnap, broadcastSnap] = await Promise.all([getDocs(participantsQ), getDocs(broadcastQ)]);
       const directAndGroups: ChatItem[] = [];
-      participantSnap.forEach((d) => directAndGroups.push(normalizeChatItem(d.id, d.data())));
+      participantSnap.forEach((d) => {
+        const item = normalizeChatItem(d.id, d.data());
+        if ((item.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId) {
+          directAndGroups.push(item);
+        }
+      });
       const broadcasts: ChatItem[] = [];
-      broadcastSnap.forEach((d) => broadcasts.push(normalizeChatItem(d.id, d.data())));
+      broadcastSnap.forEach((d) => {
+        const item = normalizeChatItem(d.id, d.data());
+        if ((item.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId) {
+          broadcasts.push(item);
+        }
+      });
       const merged = [...directAndGroups, ...broadcasts.filter((bc) => !directAndGroups.some((x) => x.id === bc.id))];
       setChats(merged.sort((x, y) => (y.updated_at?.seconds || 0) - (x.updated_at?.seconds || 0)));
       setLoading(false);
     } catch (err: unknown) {
-      logFirestoreFailure({ collection: 'chats', operation: 'get', query: `participants array-contains ${user.uid} + broadcasts type == broadcast orderBy updated_at desc` }, err);
+      logFirestoreFailure({ collection: 'chats', operation: 'get', query: `participants array-contains ${user.uid} + broadcasts org=${targetOrgId}` }, err);
       const message = err instanceof Error ? err.message : 'Failed to refresh chats.';
       setError(message);
     }
-  }, [user?.uid]);
+  }, [user?.uid, targetOrgId]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 250);
@@ -201,36 +223,51 @@ export default function ChatsScreen() {
 
   useEffect(() => {
     if (!user) return;
+    setChats([]);
 
-    const participantsQ = query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'));
-    const broadcastQ = query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'));
+    const participantsQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
+      : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'));
+    const broadcastQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
+      : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'));
 
-    const unsubA = subscribeDeduped(stableQueryKey(['chats_participants', user.uid]), participantsQ as any, (snap) => {
+    const unsubA = subscribeDeduped(stableQueryKey(['chats_participants', user.uid, targetOrgId]), participantsQ as any, (snap) => {
       const arr: ChatItem[] = [];
-      snap.forEach((d) => arr.push(normalizeChatItem(d.id, d.data())));
+      snap.forEach((d) => {
+        const item = normalizeChatItem(d.id, d.data());
+        if ((item.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId) {
+          arr.push(item);
+        }
+      });
       setChats((prev) => {
-        const b = prev.filter((c) => c.type === 'broadcast');
+        const b = prev.filter((c) => c.type === 'broadcast' && (c.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId);
         const merged = [...arr, ...b.filter((bc) => !arr.some((x) => x.id === bc.id))];
         return merged.sort((x, y) => (y.updated_at?.seconds || 0) - (x.updated_at?.seconds || 0));
       });
       setLoading(false);
       setError('');
     }, (err: unknown) => {
-      logFirestoreFailure({ collection: 'chats', operation: 'listen', query: `where participants array-contains ${user.uid} orderBy updated_at desc` }, err);
+      logFirestoreFailure({ collection: 'chats', operation: 'listen', query: `where participants array-contains ${user.uid} org=${targetOrgId} orderBy updated_at desc` }, err);
       setLoading(false);
       setError(err instanceof Error ? err.message : 'Failed to load chats.');
     });
 
-    const unsubB = subscribeDeduped(stableQueryKey(['chats_broadcast', user.uid]), broadcastQ as any, (snap) => {
+    const unsubB = subscribeDeduped(stableQueryKey(['chats_broadcast', user.uid, targetOrgId]), broadcastQ as any, (snap) => {
       const arr: ChatItem[] = [];
-      snap.forEach((d) => arr.push(normalizeChatItem(d.id, d.data())));
+      snap.forEach((d) => {
+        const item = normalizeChatItem(d.id, d.data());
+        if ((item.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId) {
+          arr.push(item);
+        }
+      });
       setChats((prev) => {
-        const normal = prev.filter((c) => c.type !== 'broadcast');
+        const normal = prev.filter((c) => c.type !== 'broadcast' && (c.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrgId);
         const merged = [...normal, ...arr.filter((x) => !normal.some((n) => n.id === x.id))];
         return merged.sort((x, y) => (y.updated_at?.seconds || 0) - (x.updated_at?.seconds || 0));
       });
     }, (err) => {
-      logFirestoreFailure({ collection: 'chats', operation: 'listen', query: 'where type == broadcast orderBy updated_at desc' }, err);
+      logFirestoreFailure({ collection: 'chats', operation: 'listen', query: `where type == broadcast org=${targetOrgId} orderBy updated_at desc` }, err);
       console.log('[Chats] broadcast listener ERROR', err);
     });
 
@@ -238,35 +275,42 @@ export default function ChatsScreen() {
       unsubA();
       unsubB();
     };
-  }, [user, user?.uid]);
+  }, [user, user?.uid, targetOrgId]);
 
   useEffect(() => {
+    setUsers([]);
     const loadUsers = async () => {
       try {
-        const snap = await getDocs(query(collection(db, 'public_profiles'), where('searchable', '==', true)));
+        const usersQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
+          ? query(collection(db, 'public_profiles'), where('searchable', '==', true), where('organization_id', '==', targetOrgId))
+          : query(collection(db, 'public_profiles'), where('searchable', '==', true));
+        const snap = await getDocs(usersQ);
         const list: AppUser[] = [];
         snap.forEach((d) => {
-          const data = d.data() as Partial<AppUser> & { is_active?: boolean; student_id?: string; email?: string };
+          const data = d.data() as Partial<AppUser> & { is_active?: boolean; student_id?: string; email?: string; organization_id?: string };
           if (data.status !== 'approved' || data.is_active === false) return;
+          const profileOrg = (data.organization_id || DEFAULT_ORGANIZATION_ID).trim();
+          if (profileOrg !== targetOrgId) return;
           list.push({
             id: d.id,
             name: data.name || 'User',
-            email: data.email || '',
+            email: (isAdmin || isTeacher) ? (data.email || '') : '',
             role: data.role || 'student',
             status: data.status,
+            organization_id: profileOrg,
             photo_url: data.photo_url || '',
             avatar: data.avatar || 'person',
-            student_id: data.student_id || '',
+            student_id: (isAdmin || isTeacher) ? (data.student_id || '') : '',
           });
         });
         setUsers(list);
       } catch (err: unknown) {
-        logFirestoreFailure({ collection: 'public_profiles', operation: 'get', query: 'where searchable == true' }, err);
+        logFirestoreFailure({ collection: 'public_profiles', operation: 'get', query: `where searchable == true org=${targetOrgId}` }, err);
         console.warn('[Chats] Non-fatal loadUsers error:', err);
       }
     };
     loadUsers().catch(() => {});
-  }, [profile?.status, user?.uid]);
+  }, [profile?.status, user?.uid, targetOrgId, isAdmin, isTeacher]);
 
   const toggleChatSelection = useCallback((chatId: string) => {
     setSelectedChatIds((prev) => (prev.includes(chatId) ? prev.filter((id) => id !== chatId) : [...prev, chatId]));
@@ -351,6 +395,13 @@ export default function ChatsScreen() {
 
   const openDirectChat = useCallback((target: AppUser) => {
     if (!user?.uid) return;
+    if (!canInitiateDirectChat(
+      { uid: user.uid, role: profile?.role || 'student', status: profile?.status, organization_id: targetOrgId },
+      { id: target.id, role: target.role, status: target.status, organization_id: target.organization_id || targetOrgId },
+    )) {
+      Alert.alert('Unavailable', 'You can only start chats with active members in your current madrasa.');
+      return;
+    }
     setShowUsers(false);
     setPreviewUser(null);
     const existing = chats.find((c) => c.type === 'direct' && c.participants.length === 2 && c.participants.includes(target.id) && c.participants.includes(user.uid));
@@ -360,22 +411,24 @@ export default function ChatsScreen() {
     }
     const deterministicChatId = `direct_${[user.uid, target.id].sort().join('_')}`;
     safePush(`/chat/${deterministicChatId}`);
-  }, [chats, safePush, user?.uid]);
+  }, [chats, profile?.role, profile?.status, safePush, targetOrgId, user?.uid]);
 
   const directoryUsers = useMemo(() => {
     return safeUsers.filter((u) => {
       if (u.id === user?.uid) return false;
+      if ((u.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrgId) return false;
       if (!contactSearch.trim()) return true;
       const q = contactSearch.trim().toLowerCase();
       return (
         (u.name || '').toLowerCase().includes(q) ||
-        (u.email || '').toLowerCase().includes(q) ||
         (u.role || '').toLowerCase().includes(q) ||
-        (u.id || '').toLowerCase().includes(q) ||
-        (u.student_id || '').toLowerCase().includes(q)
+        ((isAdmin || isTeacher) && (
+          (u.email || '').toLowerCase().includes(q) ||
+          (u.student_id || '').toLowerCase().includes(q)
+        ))
       );
     });
-  }, [contactSearch, safeUsers, user?.uid]);
+  }, [contactSearch, isAdmin, isTeacher, safeUsers, targetOrgId, user?.uid]);
 
   const toggleParticipant = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id].slice(0, 200)));
@@ -410,6 +463,7 @@ export default function ChatsScreen() {
       const ref = await withTimeout(
         addDoc(collection(db, 'chats'), {
           type: 'group',
+          organization_id: targetOrgId,
           name: cleanedName,
           participants,
           participant_names,
@@ -449,6 +503,7 @@ export default function ChatsScreen() {
       const ref = await withTimeout(
         addDoc(collection(db, 'chats'), {
           type: 'broadcast',
+          organization_id: targetOrgId,
           name: 'Announcements',
           participants: [],
           participant_names: {},
@@ -637,7 +692,7 @@ export default function ChatsScreen() {
               style={styles.directorySearchInput}
               value={contactSearch}
               onChangeText={setContactSearch}
-              placeholder="Search name, role, or ID..."
+              placeholder={isAdmin || isTeacher ? 'Search name, role, or ID...' : 'Search by name or role...'}
               placeholderTextColor={COLORS.textMuted}
               autoCorrect={false}
             />
@@ -711,7 +766,7 @@ export default function ChatsScreen() {
                       <Text style={styles.contactSubtitle}>
                         {item.status === 'approved' || item.status === 'active' ? 'Active Member' : 'Member'}
                       </Text>
-                      {item.student_id ? (
+                      {(isAdmin || isTeacher) && item.student_id ? (
                         <Text style={styles.contactStudentId}>• ID: {item.student_id}</Text>
                       ) : null}
                     </View>

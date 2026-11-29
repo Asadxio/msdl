@@ -320,6 +320,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inAuth = segments[0] === 'auth';
     const inPendingAuthRoute = segmentKey === 'auth/pending' || segmentKey === 'auth/change-email';
     const inOnboardingEntry = segments[0] === 'onboarding-entry';
+    const inRegisterMadrasa = segmentKey === 'register-madrasa' || segments[0] === 'register-madrasa';
     const isFounder = isFounderEmail(profile?.email || user?.email);
     const isSuperAdminFounder = (profile?.role === 'super_admin' && profile?.founder === true) || isFounder;
     const isAdmin = isFounder || ((profile?.role === 'admin' || profile?.role === 'super_admin') && profile?.status === 'approved');
@@ -332,7 +333,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     const authDecision = evaluateRouteAuthorization(
       pathname,
-      user,
+      user ? { uid: user.uid, email: user.email, emailVerified } : null,
       profile
     );
 
@@ -354,8 +355,15 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       } else {
         startupLog('Navigation complete', { route: segmentKey || 'auth', reason: 'no-user-allowed-route' });
       }
-    } else if (holdingSignupVerificationPrompt) {
-      startupLog('Navigation complete', { route: segmentKey, reason: 'signup-verification-prompt' });
+    } else if (holdingSignupVerificationPrompt || inRegisterMadrasa) {
+      startupLog('Navigation complete', { route: segmentKey, reason: inRegisterMadrasa ? 'madrasa-registration-flow' : 'signup-verification-prompt' });
+    } else if (user && !emailVerified && !isFounder) {
+      if (!inPendingAuthRoute && !inLegalConsentRoute && segmentKey !== 'auth/verify-redirect') {
+        startupLog('Navigation complete', { action: 'replace', route: '/auth/pending?state=verify-email', reason: 'email-verification-required' });
+        performReplace('/auth/pending?state=verify-email');
+      } else {
+        startupLog('Navigation complete', { route: segmentKey || 'auth/pending', reason: 'awaiting-email-verification' });
+      }
     } else if (legalCheckSettled && needsLegalAcceptance && !inLegalConsentRoute) {
       startupLog('Navigation complete', { action: 'replace', route: '/legal-gate', reason: 'needs-legal-acceptance' });
       performReplace('/legal-gate');

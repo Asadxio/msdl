@@ -32,6 +32,7 @@ import { getNotificationPreferences, shouldDeliverNotification } from '@/lib/not
 import { createTelemetryRecord, updateTelemetryStatus } from '@/lib/notificationTelemetryWriter';
 import { withTimeout } from '@/lib/errors';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
+import { DEFAULT_ORGANIZATION_ID, getActiveOrganizationIdSync } from '@/lib/tenantContext';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -113,7 +114,7 @@ export async function writeNotificationRecord(
           dedupe_id: input.dedupe_id,
           created_at: serverTimestamp(),
           created_at_ms: Date.now(),
-          ...(input.organization_id ? { organization_id: input.organization_id } : {}),
+          organization_id: input.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID,
         };
 
         tx.set(notifRef, docData);
@@ -221,6 +222,7 @@ export async function dispatchNotification(
   const started = Date.now();
   const dedupeId = makeDedupeId(input);
   const isSendToAll = Boolean(input.sendToAll);
+  const targetOrgId = input.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
 
   logger.info('[notification_dispatch_start]', {
     event: input.event,
@@ -254,9 +256,9 @@ export async function dispatchNotification(
         title: input.title,
         body: input.body,
         route,
-        data: { ...payload, is_broadcast: true, ...(input.organization_id ? { organization_id: input.organization_id } : {}) },
+        data: { ...payload, is_broadcast: true, organization_id: targetOrgId },
         dedupe_id: dedupeId,
-        organization_id: input.organization_id,
+        organization_id: targetOrgId,
       });
       if (!alreadyExists) writtenRecipients = 1;
     } catch (err) {
@@ -315,9 +317,9 @@ export async function dispatchNotification(
             title: input.title,
             body: input.body,
             route,
-            data: { ...payload, ...(input.organization_id ? { organization_id: input.organization_id } : {}) },
+            data: { ...payload, organization_id: targetOrgId },
             dedupe_id: dedupeId,
-            organization_id: input.organization_id,
+            organization_id: targetOrgId,
           });
           if (!alreadyExists) writtenRecipients += 1;
         } catch (err) {
@@ -348,7 +350,7 @@ export async function dispatchNotification(
     sendToAll: isSendToAll,
     dedupeId,
     channel: input.channel,
-    organization_id: input.organization_id,
+    organization_id: targetOrgId,
   });
 
   logger.info('[notification_dispatch_complete]', {

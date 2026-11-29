@@ -19,6 +19,7 @@ import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from '../config/secrets';
 import { db } from '../config/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requireAuthenticatedUser } from '../auth/verifyAuth';
+import { assertTenantMember } from '../shared/tenantAuth';
 import { invalidArgumentError, internalError, permissionDeniedError } from '../shared/errors';
 import { collections } from '../shared/firestore';
 
@@ -203,7 +204,7 @@ export const createRazorpayOrder = onCall(
       throw internalError('Invalid fees configuration on server.');
     }
 
-    // 4. Verify user eligibility
+    // 4. Verify user eligibility & resolve authoritative organization_id
     const userSnap = await collections.users().doc(user.uid).get();
     if (!userSnap.exists) {
       throw permissionDeniedError('User profile not found.');
@@ -212,6 +213,17 @@ export const createRazorpayOrder = onCall(
     if (userProfile.status === 'suspended' || userProfile.status === 'banned' || userProfile.status === 'deactivated') {
       throw permissionDeniedError('Account is not eligible for payments.');
     }
+
+    let orderOrgId = String(userProfile.organization_id || user.organization_id || 'mslb-main').trim();
+    if (paymentDomain === 'academic_fee' && effectiveCourseId) {
+      const cSnap = await collections.courses().doc(effectiveCourseId).get();
+      if (cSnap.exists) {
+        orderOrgId = String(cSnap.data()?.organization_id || 'mslb-main').trim();
+      }
+    }
+    await assertTenantMember(user.uid, user.email, orderOrgId, [
+      'student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin'
+    ]);
 
     // 5. Duplicate pending order protection (reuse if created within last 10 minutes)
     const tenMinutesAgoMs = Date.now() - (10 * 60 * 1000);
@@ -262,6 +274,7 @@ export const createRazorpayOrder = onCall(
         receipt: receiptId,
         notes: {
           user_id: user.uid,
+          organization_id: orderOrgId,
           payment_domain: paymentDomain,
           payment_type: normalizedPaymentType,
           course_id: effectiveCourseId ?? '',
@@ -276,6 +289,7 @@ export const createRazorpayOrder = onCall(
     // 8. Write pending payment document to Firestore
     const paymentDoc = {
       user_id: user.uid,
+      organization_id: orderOrgId,
       provider: 'razorpay',
       provider_order_id: razorpayOrder.id,
       course_id: effectiveCourseId,

@@ -33,12 +33,21 @@ class FakeCollection:
 
 
 class FakeDb:
-    def __init__(self, enrollments):
+    def __init__(self, enrollments, users=None, organization_memberships=None):
         self.enrollments = enrollments
+        # Users store: by default, all test users are approved students in 'mslb-main'
+        self.users = users or {}
+        self.organization_memberships = organization_memberships or {}
 
     def collection(self, name):
-        assert name == "enrollments"
-        return FakeCollection(self.enrollments)
+        if name == "enrollments":
+            return FakeCollection(self.enrollments)
+        if name == "users":
+            return FakeCollection(self.users)
+        if name == "organization_memberships":
+            return FakeCollection(self.organization_memberships)
+        # Allow any other collection to return an empty store
+        return FakeCollection({})
 
 
 def test_canonical_enrollment_doc_id_is_user_course():

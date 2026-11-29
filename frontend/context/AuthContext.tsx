@@ -31,7 +31,7 @@ import {
   trackEmailVerificationError,
 } from '@/lib/emailVerificationAnalytics';
 import { trackEvent } from '@/lib/analytics';
-import { VERIFICATION_ACTION_CODE_SETTINGS, PASSWORD_RESET_ACTION_CODE_SETTINGS } from '@/lib/emailVerificationSettings';
+import { PASSWORD_RESET_ACTION_CODE_SETTINGS, sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
 import { dispatchWelcomeNotification } from '@/lib/notifications';
 import { LEGAL_DOCS } from '@/lib/legal';
 
@@ -97,6 +97,7 @@ type AuthContextType = {
   showSignupVerificationPrompt: boolean;
   signupVerificationFlowActive: boolean;
   acknowledgeSignupVerificationPrompt: () => void;
+  setExternalSignupInProgress: (inFlight: boolean) => void;
 };
 
 const AuthContext = createContext<AuthContextType>({
@@ -118,6 +119,7 @@ const AuthContext = createContext<AuthContextType>({
   showSignupVerificationPrompt: false,
   signupVerificationFlowActive: false,
   acknowledgeSignupVerificationPrompt: () => {},
+  setExternalSignupInProgress: () => {},
 });
 
 export function useAuth() {
@@ -210,8 +212,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(nextProfile);
         setProfileIssue(issue);
         setProfileOffline(false);
-        const orgIdToSync = nextProfile?.organization_id || DEFAULT_ORGANIZATION_ID;
-        void setActiveOrganizationId(orgIdToSync).catch(() => {});
+        const isPlatformSupervisor =
+          isOwnerEmail(nextProfile.email) ||
+          isFounderEmail(nextProfile.email) ||
+          nextProfile.role === 'super_admin';
+        if (!isPlatformSupervisor) {
+          const orgIdToSync = nextProfile?.organization_id || DEFAULT_ORGANIZATION_ID;
+          void setActiveOrganizationId(orgIdToSync).catch(() => {});
+        }
         await AsyncStorage.setItem(getProfileCacheKey(uid), JSON.stringify(nextProfile)).catch(() => {});
       } else {
         if (isSigningUpRef.current) {
@@ -224,6 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const fallbackName = currentUser.displayName || (currentUser.email?.split('@')[0] || 'طالبہ');
             const safeEmail = (currentUser.email || '').trim().toLowerCase();
             const isVerified = Boolean(currentUser.emailVerified);
+            const fallbackOrgId = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
             await currentUser.getIdToken(true).catch(() => {});
             
             await setDoc(doc(db, 'users', uid), {
@@ -231,6 +240,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               email: safeEmail,
               role: 'student',
               status: 'pending',
+              organization_id: fallbackOrgId,
               referral_code: generateReferralCode(fallbackName),
               referred_by: null,
               referral_count: 0,
@@ -250,6 +260,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               name: fallbackName,
               role: 'student',
               status: isVerified ? 'approved' : 'pending',
+              organization_id: fallbackOrgId,
               searchable: isVerified,
               is_active: isVerified,
               photo_url: '',
@@ -263,6 +274,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               email: safeEmail,
               role: 'student',
               status: isVerified ? 'approved' : 'pending',
+              organization_id: fallbackOrgId,
             };
             setProfile(healedProfile);
             setProfileIssue(null);
@@ -290,11 +302,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const syncPublicProfile = async (uid: string, nextProfile: UserProfile) => {
+    const resolvedOrgId = nextProfile.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
     await setDoc(doc(db, 'public_profiles', uid), {
       uid,
       name: nextProfile.name || 'User',
       role: nextProfile.role,
       status: nextProfile.status,
+      organization_id: resolvedOrgId,
       searchable: nextProfile.status === 'approved',
       is_active: nextProfile.status === 'approved',
       photo_url: nextProfile.photo_url || '',
@@ -330,6 +344,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authStartupCompletedRef = useRef(false);
   const authLoaderClearReasonRef = useRef<string | null>(null);
   const isSigningUpRef = useRef(false);
+  const setExternalSignupInProgress = useCallback((inFlight: boolean) => {
+    isSigningUpRef.current = inFlight;
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -440,6 +457,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       const fallbackName = firebaseUser.displayName || (firebaseUser.email?.split('@')[0] || 'طالبہ');
                       const safeEmail = (firebaseUser.email || '').trim().toLowerCase();
                       const isVerified = Boolean(firebaseUser.emailVerified);
+                      const fallbackOrgId = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
                       logger.info('[AuthContext] Auto-healing missing user profile in snapshot for:', firebaseUser.uid);
                       await firebaseUser.getIdToken(true).catch(() => {});
                       
@@ -448,6 +466,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         email: safeEmail,
                         role: 'student',
                         status: 'pending',
+                        organization_id: fallbackOrgId,
                         referral_code: generateReferralCode(fallbackName),
                         referred_by: null,
                         referral_count: 0,
@@ -467,6 +486,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         name: fallbackName,
                         role: 'student',
                         status: isVerified ? 'approved' : 'pending',
+                        organization_id: fallbackOrgId,
                         searchable: isVerified,
                         is_active: isVerified,
                         photo_url: '',
@@ -526,12 +546,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       updated_at: serverTimestamp(),
                     });
                     // Also update public_profiles
-                    await updateDoc(doc(db, 'public_profiles', firebaseUser.uid), {
+                    const resolvedOrgId = nextProfile.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
+                    await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
+                      uid: firebaseUser.uid,
+                      name: nextProfile.name || firebaseUser.displayName || 'Student',
+                      role: nextProfile.role,
                       status: 'approved',
+                      organization_id: resolvedOrgId,
                       searchable: true,
                       is_active: true,
                       updated_at: serverTimestamp(),
-                    }).catch(() => {});
+                    }, { merge: true }).catch(() => {});
                     nextProfile.status = 'approved';
                   } catch (e) {
                     // Non-fatal; user can re-login to retry
@@ -729,12 +754,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           uid: cred.user.uid,
           emailDomain: safeEmail.split('@')[1] || 'unknown',
         }, `verification-email-signup-requested-${cred.user.uid}`);
-        try {
-          await withTimeout(sendEmailVerification(cred.user, VERIFICATION_ACTION_CODE_SETTINGS), 8000);
-        } catch (settingsErr) {
-          debugLog('[SIGNUP_DEBUG] ActionCodeSettings email send failed, falling back to standard sendEmailVerification', settingsErr);
-          await withTimeout(sendEmailVerification(cred.user), 8000);
-        }
+        await sendVerificationEmailWithFallback(cred.user, 8000);
         debugLog('[SIGNUP_DEBUG] sendEmailVerification SUCCESS for uid:', cred.user.uid);
         void markVerificationEmailSent(cred.user.uid);
       } catch (error: any) {
@@ -772,6 +792,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           name: safeName,
           role: safeRole,
           status: 'pending',
+          organization_id: targetOrgId,
           searchable: false,
           is_active: false,
           photo_url: '',
@@ -805,11 +826,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const userSnap = await getDoc(userDocRef);
             if (!userSnap.exists() || userSnap.data()?.status === 'pending') {
               debugLog('[SIGNUP_DEBUG] Found pending/incomplete profile during signup retry; completing profile write');
+              const recoveryOrgId = (
+                complianceData?.organization_id ||
+                getActiveOrganizationIdSync() ||
+                DEFAULT_ORGANIZATION_ID
+              ).trim();
               await setDoc(userDocRef, {
                 name: safeName,
                 email: (recoveryCred.user.email || safeEmail).trim().toLowerCase(),
                 role: safeRole,
                 status: 'pending',
+                organization_id: recoveryOrgId,
                 referral_code: generateReferralCode(name),
                 referral_count: userSnap.exists() ? (userSnap.data()?.referral_count ?? 0) : 0,
                 last_login_at: serverTimestamp(),
@@ -828,6 +855,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 name: safeName,
                 role: safeRole,
                 status: 'pending',
+                organization_id: recoveryOrgId,
                 searchable: false,
                 is_active: false,
                 photo_url: '',
@@ -841,6 +869,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 email: safeEmail,
                 role: safeRole,
                 status: 'pending',
+                organization_id: recoveryOrgId,
               };
               setProfile(recoveryProfile);
               setProfileOffline(false);
@@ -869,7 +898,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resendVerification = async (): Promise<string | null> => {
     if (!auth.currentUser) return 'Not signed in';
     try {
-      await sendEmailVerification(auth.currentUser, VERIFICATION_ACTION_CODE_SETTINGS);
+      await sendVerificationEmailWithFallback(auth.currentUser, 10000);
       logger.info('Verification email sent', { uid: auth.currentUser.uid, email: auth.currentUser.email });
       return null;
     } catch (err: any) {
@@ -913,7 +942,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       await updateEmail(currentUser, safeEmail);
-      await sendEmailVerification(currentUser, VERIFICATION_ACTION_CODE_SETTINGS);
+      await sendVerificationEmailWithFallback(currentUser, 10000);
       await AsyncStorage.removeItem(getVerificationResendKey(currentUser.uid)).catch(() => {});
       await setDoc(doc(db, 'users', currentUser.uid), {
         email: safeEmail,
@@ -1021,11 +1050,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       // Update public_profiles collection (merge so directory and chats stay in sync)
+      const resolvedOrgId = profile.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
       await setDoc(publicProfileRef, {
         uid: currentUser.uid,
         name: trimmed,
         role: profile.role,
         status: profile.status,
+        organization_id: resolvedOrgId,
         searchable: profile.status === 'approved',
         is_active: profile.status === 'approved',
         updated_at: serverTimestamp(),
@@ -1120,9 +1151,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signIn, signUp, signOut: signOutUser, refreshProfile,
     resendVerification, changeEmailAddress, updateProfileName, resetPassword, refreshUser, profileOffline,
     showSignupVerificationPrompt, signupVerificationFlowActive, acknowledgeSignupVerificationPrompt,
+    setExternalSignupInProgress,
   }), [
     user, profile, profileIssue, authLoading, emailVerified, profileOffline,
-    showSignupVerificationPrompt, signupVerificationFlowActive, updateProfileName,
+    showSignupVerificationPrompt, signupVerificationFlowActive, updateProfileName, setExternalSignupInProgress,
   ]);
 
   return (

@@ -376,6 +376,7 @@ class PushSendRequest(BaseModel):
     user_ids: list[str] | None = None
     send_to_all: bool = False
     priority: int = 5
+    organization_id: str | None = None
 
 
 class LiveClassTokenRequest(BaseModel):
@@ -402,6 +403,7 @@ class QueueEnqueueRequest(BaseModel):
     routing_zone: str = "default"
     canary_percentage: int = 0
     experiment_id: str = ""
+    organization_id: str | None = None
 class CallCleanupRequest(BaseModel):
     call_id: str
     cleanup_reason: str = "scheduler_stale_timeout"
@@ -545,6 +547,11 @@ def _allows_legacy_course_access(live_class: dict) -> bool:
 
 
 def _is_live_class_member(uid: str, role: str, live_class: dict) -> bool:
+    class_org = str(live_class.get("organization_id") or "mslb-main").strip() or "mslb-main"
+    if role == "super_admin":
+        return True
+    if not _is_org_member(uid, role, class_org):
+        return False
     if role == "admin":
         return True
     if role == "teacher" and live_class.get("teacher_id") == uid:
@@ -571,6 +578,11 @@ def _require_live_class_access(uid: str, role: str, live_class: dict, require_li
 
 
 def _require_teacher_for_live_class(uid: str, role: str, live_class: dict) -> None:
+    class_org = str(live_class.get("organization_id") or "mslb-main").strip() or "mslb-main"
+    if role == "super_admin":
+        return
+    if not _is_org_member(uid, role, class_org):
+        raise HTTPException(status_code=403, detail="Cross-organization live class access denied")
     if role == "admin":
         return
     if role == "teacher" and live_class.get("teacher_id") == uid:
@@ -619,6 +631,38 @@ def _fetch_user_role(uid: str) -> str:
     if str(data.get("status", "")) != "approved":
         return ""
     return str(data.get("role", ""))
+
+
+def _fetch_user_org_and_role(uid: str) -> tuple[str, str]:
+    if firebase_db is None:
+        return "", "mslb-main"
+    snap = firebase_db.collection("users").document(uid).get()
+    if not snap.exists:
+        return "", "mslb-main"
+    data = snap.to_dict() or {}
+    org_id = str(data.get("organization_id") or "mslb-main").strip() or "mslb-main"
+    if str(data.get("status", "")) != "approved":
+        return "", org_id
+    return str(data.get("role", "")), org_id
+
+
+def _is_org_member(uid: str, role: str, target_org: str) -> bool:
+    org = str(target_org or "mslb-main").strip() or "mslb-main"
+    if role == "super_admin":
+        return True
+    if firebase_db is None:
+        return org == "mslb-main"
+    for sep in (":", "_"):
+        try:
+            mem = firebase_db.collection("organization_memberships").document(f"{org}{sep}{uid}").get()
+            if mem.exists:
+                mdata = mem.to_dict() or {}
+                if str(mdata.get("status") or "active") == "active":
+                    return True
+        except Exception:
+            pass
+    _, user_org = _fetch_user_org_and_role(uid)
+    return user_org == org
 
 
 def _dedupe(values: list[str]) -> list[str]:
@@ -964,15 +1008,23 @@ async def enqueue_push(payload: QueueEnqueueRequest, request: Request, authoriza
     # Only teachers and above may enqueue push notifications.
     if enqueue_role not in {"admin", "super_admin", "teacher", "moderator"}:
         raise HTTPException(status_code=403, detail="Insufficient privileges to enqueue push notifications")
+    _, caller_org = _fetch_user_org_and_role(uid)
+    target_org = str(payload.organization_id or caller_org or "mslb-main").strip() or "mslb-main"
+    if enqueue_role != "super_admin" and not _is_org_member(uid, enqueue_role, target_org):
+        raise HTTPException(status_code=403, detail="Cross-organization push enqueue denied")
+    scoped_recipients = list(dict.fromkeys(payload.recipients or []))
+    if enqueue_role != "super_admin" and scoped_recipients:
+        scoped_recipients = [rid for rid in scoped_recipients if _is_org_member(rid, "student", target_org)]
     now_ms = int(time.time() * 1000)
     queue_id = str(uuid.uuid4())
     firebase_db.collection("notification_dispatch_queue").document(queue_id).set({
         "queue_id": queue_id,
+        "organization_id": target_org,
         "dedupe_id": str(payload.dedupe_id or "").strip(),
         "event": str(payload.event or "").strip(),
         "channel": str(payload.channel or "").strip(),
         "payload": payload.payload or {},
-        "recipients": list(dict.fromkeys(payload.recipients or [])),
+        "recipients": scoped_recipients,
         "provider_targets": {},
         "status": "queued",
         "priority": max(1, min(10, int(payload.priority or 5))),
@@ -1095,7 +1147,7 @@ async def cleanup_expired_statuses(request: Request, authorization: str | None =
 async def react_status(payload: StatusReactRequest, request: Request, authorization: str | None = Header(default=None)):
     if firebase_db is None:
         raise HTTPException(status_code=500, detail="Firebase service not configured")
-    uid, _ = _require_authenticated_request(request, authorization, "status_react", 120, 60)
+    uid, status_role = _require_authenticated_request(request, authorization, "status_react", 120, 60)
     if payload.reaction not in {"❤️", "🔥", "👏"}:
         raise HTTPException(status_code=400, detail="Unsupported reaction")
     now_ms = int(time.time() * 1000)
@@ -1110,6 +1162,9 @@ async def react_status(payload: StatusReactRequest, request: Request, authorizat
     if not snap.exists:
         raise HTTPException(status_code=404, detail="Status not found")
     data = snap.to_dict() or {}
+    status_org = str(data.get("organization_id") or "mslb-main").strip() or "mslb-main"
+    if not _is_org_member(uid, status_role, status_org):
+        raise HTTPException(status_code=403, detail="Cross-organization status reaction denied")
     owner_id = str(data.get("user_id") or "")
     reaction_ref = status_ref.collection("reactions").document(uid)
     prev = reaction_ref.get()
@@ -1185,6 +1240,10 @@ async def submit_quiz_authoritative(payload: QuizSubmitRequest, request: Request
         if not quiz_snap.exists:
             raise HTTPException(status_code=404, detail='Quiz not found')
         quiz_data = quiz_snap.to_dict() or {}
+        quiz_org = str(quiz_data.get('organization_id') or 'mslb-main').strip() or 'mslb-main'
+        quiz_caller_role, _ = _fetch_user_org_and_role(uid)
+        if not _is_org_member(uid, quiz_caller_role, quiz_org):
+            raise HTTPException(status_code=403, detail='Cross-organization quiz submission denied')
         questions: list = quiz_data.get('questions') or []
         total_questions = len(questions)
         computed_score = 0
@@ -1203,6 +1262,12 @@ async def submit_quiz_authoritative(payload: QuizSubmitRequest, request: Request
         grading_mode = 'legacy_client_score'
         computed_score = int(payload.score or 0)
         total_questions = int(payload.total_questions or 0)
+        # Determine quiz org from Firestore (required for multi-tenant org stamping below)
+        quiz_snap_legacy = firebase_db.collection('quizzes').document(payload.quiz_id).get()
+        quiz_org = 'mslb-main'
+        if quiz_snap_legacy.exists:
+            quiz_data_legacy = quiz_snap_legacy.to_dict() or {}
+            quiz_org = str(quiz_data_legacy.get('organization_id') or 'mslb-main').strip() or 'mslb-main'
         log_security_event(firebase_db, logger, 'quiz_submit_legacy_client_score', {
             'uid': uid,
             'quiz_id': payload.quiz_id,
@@ -1215,6 +1280,7 @@ async def submit_quiz_authoritative(payload: QuizSubmitRequest, request: Request
     firebase_db.collection('quiz_results').add({
         'user_id': uid,
         'quiz_id': payload.quiz_id,
+        'organization_id': quiz_org,
         'score': computed_score,
         'total_questions': total_questions,
         'grading_mode': grading_mode,
@@ -1434,6 +1500,11 @@ async def generate_certificate(payload: CertificateGenerateRequest, request: Req
         raise HTTPException(status_code=400, detail="Invalid course_id")
 
     course_snap = firebase_db.collection("courses").document(course_id).get()
+    course_org = str((course_snap.to_dict() or {}).get("organization_id") or "mslb-main").strip() or "mslb-main" if course_snap.exists else "mslb-main"
+    if course_snap.exists:
+        cert_caller_role, _ = _fetch_user_org_and_role(uid)
+        if not _is_org_member(uid, cert_caller_role, course_org):
+            raise HTTPException(status_code=403, detail="Cross-organization certificate generation denied")
     if not course_snap.exists:
         raise HTTPException(status_code=404, detail="Course not found")
     course = course_snap.to_dict() or {}
@@ -1488,6 +1559,7 @@ async def generate_certificate(payload: CertificateGenerateRequest, request: Req
     cert_ref.set({
         "user_id": uid,
         "course_id": course_id,
+        "organization_id": course_org,
         "user_name": str(user_doc.get("name") or "User")[:160],
         "course_name": str(course.get("name") or course_id)[:200],
         "completion_date": completion_date,

@@ -16,6 +16,7 @@ import { logger } from 'firebase-functions/v2';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../config/admin';
 import { requireAuthenticatedUser } from '../auth/verifyAuth';
+import { assertTenantMember } from '../shared/tenantAuth';
 import { invalidArgumentError, permissionDeniedError } from '../shared/errors';
 import { collections } from '../shared/firestore';
 import { deliverPushNotificationInternal } from '../notifications/sendNotification';
@@ -153,6 +154,10 @@ export const enrollInFreeCourse = onCall(
     if (courseData.status === 'inactive' || courseData.status === 'archived') {
       throw invalidArgumentError('This course is currently inactive and not accepting new enrollments.');
     }
+    const courseOrgId = String(courseData.organization_id || 'mslb-main').trim();
+    await assertTenantMember(user.uid, user.email, courseOrgId, [
+      'student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin'
+    ]);
     const isFree = isAuthoritativelyFreeCourse(courseData);
 
     if (!isFree) {

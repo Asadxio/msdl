@@ -34,7 +34,7 @@ interface OrgCreateResponse {
 export default function StartMadrasaScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
 
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
@@ -134,8 +134,9 @@ export default function StartMadrasaScreen() {
         throw new Error('Failed to retrieve created institution ID.');
       }
 
-      // Switch active tenant locally
+      // Switch active tenant locally & refresh profile context
       await setActiveOrganizationId(newOrg.id);
+      await refreshProfile().catch(() => {});
 
       // Import starter students if provided
       if (parsedStudents.length > 0) {

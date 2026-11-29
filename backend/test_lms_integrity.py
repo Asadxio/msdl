@@ -918,7 +918,7 @@ class TestFirestoreRuleSemantics:
     def test_certificates_cannot_be_created_by_students(self):
         content = self._rules()
         start = content.index("match /certificates/{certificateId}")
-        block = content[start:start + 300]
+        block = content[start:start + 600]  # extended window for multi-tenant allow get/list blocks
         assert "allow create: if false" in block
 
     def test_canReadCourseData_function_present(self):

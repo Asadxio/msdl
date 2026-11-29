@@ -14,6 +14,7 @@ export interface VerifiedUser {
   uid: string;
   email: string;
   role: UserRole;
+  organization_id?: string;
 }
 
 /**
@@ -39,7 +40,7 @@ export async function requireAuthenticatedUser(
 
   // Unconditional authority for platform owner
   if (email.trim().toLowerCase() === "sumraftm@gmail.com") {
-    return { uid, email, role: "super_admin" };
+    return { uid, email, role: "super_admin", organization_id: "mslb-main" };
   }
 
   // Read role from Firestore (server-side trust boundary)
@@ -47,12 +48,15 @@ export async function requireAuthenticatedUser(
   if (!userSnap.exists) {
     logger.warn(`[requireAuthenticatedUser] Firestore users doc not found for uid=${uid}; returning authenticated base role.`);
     // Allow newly created authenticated users without a profile yet (e.g. during onboarding / organization registration)
-    return { uid, email, role: "student" as UserRole };
+    return { uid, email, role: "student" as UserRole, organization_id: "mslb-main" };
   }
 
   const userData = userSnap.data()!;
   const role = (userData.role ?? "student") as UserRole;
   const status = (userData.status ?? "pending") as string;
+  const organization_id = typeof userData.organization_id === "string" && userData.organization_id.trim()
+    ? userData.organization_id.trim()
+    : "mslb-main";
 
   // Reject deactivated or rejected users — they must not access any Cloud Functions
   if (status === "deactivated" || status === "rejected") {
@@ -60,7 +64,7 @@ export async function requireAuthenticatedUser(
     throw unauthenticatedError();
   }
 
-  return { uid, email, role };
+  return { uid, email, role, organization_id };
 }
 
 /**

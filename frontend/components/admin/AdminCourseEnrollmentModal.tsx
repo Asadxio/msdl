@@ -60,9 +60,12 @@ export function AdminCourseEnrollmentModal({
   const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Comprehensive merged catalog (all 12 official courses + any Firestore custom courses)
+  // Comprehensive merged catalog (all 12 official courses for legacy MSLB + any Firestore custom courses)
   const allCourses = useMemo(() => {
     const list = [...availableCourses];
+    if (activeOrgId !== 'mslb-main') {
+      return list;
+    }
     const seenNames = new Set(availableCourses.map((c) => String(c.name || '').trim().toLowerCase()));
     const seenIds = new Set(availableCourses.map((c) => c.id));
 
@@ -83,7 +86,7 @@ export function AdminCourseEnrollmentModal({
       }
     }
     return list;
-  }, [availableCourses]);
+  }, [availableCourses, activeOrgId]);
 
   // Load existing enrollments whenever student or modal changes
   useEffect(() => {
@@ -100,22 +103,27 @@ export function AdminCourseEnrollmentModal({
       try {
         const q = query(
           collection(db, 'enrollments'),
-          where('user_id', '==', student.id)
+          where('user_id', '==', student.id),
+          ...(activeOrgId !== 'mslb-main' ? [where('organization_id', '==', activeOrgId)] : [])
         );
         const snap = await withTimeout(getDocs(q), 8000);
         const map: Record<string, boolean> = {};
 
         snap.forEach((d) => {
           const data = d.data();
+          const docOrg = data.organization_id || 'mslb-main';
+          if (docOrg !== activeOrgId) return;
           if (data.status === 'active' && data.course_id) {
             map[String(data.course_id)] = true;
           }
         });
 
-        // Also check by name matching for legacy enrollments
+        // Also check by name matching for legacy enrollments within same organization
         allCourses.forEach((c) => {
           snap.forEach((d) => {
             const data = d.data();
+            const docOrg = data.organization_id || 'mslb-main';
+            if (docOrg !== activeOrgId) return;
             if (data.status === 'active' && (data.course_id === c.name || data.course_name === c.name)) {
               map[c.id] = true;
             }

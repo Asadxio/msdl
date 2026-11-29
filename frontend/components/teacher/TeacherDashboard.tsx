@@ -178,12 +178,12 @@ export function TeacherDashboard({
     return { ids, names };
   }, [academicScope, myAssignedCourses]);
 
-  // Real-time enrollments listener to get student counts by course
+  // Real-time enrollments listener to get student counts by course (scoped to active madrasa)
   useEffect(() => {
-    const q = query(
-      collection(db, 'enrollments'),
-      limit(500)
-    );
+    const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(collection(db, 'enrollments'), where('organization_id', '==', currentOrg), limit(500))
+      : query(collection(db, 'enrollments'), limit(500));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -191,6 +191,7 @@ export function TeacherDashboard({
         const studentSet = new Set<string>();
         snap.forEach((d) => {
           const data = d.data();
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
           if (data.status === 'cancelled') return;
           const cId = String(data.course_id || '').toLowerCase();
           if (cId) {
@@ -206,21 +207,30 @@ export function TeacherDashboard({
       () => {}
     );
     return () => unsub();
-  }, [assignedCourseMeta]);
+  }, [assignedCourseMeta, activeOrgId]);
 
-  // Real-time live classes listener
+  // Real-time live classes listener (scoped to active madrasa)
   useEffect(() => {
-    const q = query(
-      collection(db, 'live_classes'),
-      where('status', 'in', ['live', 'scheduled']),
-      limit(20)
-    );
+    const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(
+          collection(db, 'live_classes'),
+          where('organization_id', '==', currentOrg),
+          where('status', 'in', ['live', 'scheduled']),
+          limit(20)
+        )
+      : query(
+          collection(db, 'live_classes'),
+          where('status', 'in', ['live', 'scheduled']),
+          limit(20)
+        );
     const unsub = onSnapshot(
       q,
       (snap) => {
         const list: LiveClassSummary[] = [];
         snap.forEach((d) => {
           const data = d.data();
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
           const isMySession = data.teacher_id === user?.uid;
           const isAssignedCourse = data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase());
           if (isMySession || isAssignedCourse) {
@@ -242,7 +252,7 @@ export function TeacherDashboard({
       }
     );
     return () => unsub();
-  }, [assignedCourseMeta, user?.uid]);
+  }, [assignedCourseMeta, user?.uid, activeOrgId]);
 
   // Derived course mapping for pending submissions
   const pendingSubmissionsByCourse = useMemo(() => {
@@ -266,21 +276,30 @@ export function TeacherDashboard({
     return map;
   }, [liveClasses]);
 
-  // Real-time pending submissions listener for teacher reviews
+  // Real-time pending submissions listener for teacher reviews (scoped to active madrasa)
   useEffect(() => {
-    const q = query(
-      collection(db, 'submissions'),
-      where('status', '==', 'submitted'),
-      limit(25)
-    );
+    const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(
+          collection(db, 'submissions'),
+          where('organization_id', '==', currentOrg),
+          where('status', '==', 'submitted'),
+          limit(25)
+        )
+      : query(
+          collection(db, 'submissions'),
+          where('status', '==', 'submitted'),
+          limit(25)
+        );
     const unsub = onSnapshot(
       q,
       (snap) => {
         const list: PendingSubmission[] = [];
         snap.forEach((d) => {
           const data = d.data();
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
           const isAssignedCourse = data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase());
-          if (assignedCourseMeta.ids.size === 0 || isAssignedCourse) {
+          if ((assignedCourseMeta.ids.size === 0 && courses.length === 0) || isAssignedCourse) {
             list.push({
               id: d.id,
               assignment_id: data.assignment_id || 'Assignment',
@@ -296,45 +315,58 @@ export function TeacherDashboard({
       () => {}
     );
     return () => unsub();
-  }, [assignedCourseMeta]);
+  }, [assignedCourseMeta, activeOrgId, courses.length]);
 
-  // Real-time today's attendance records count
+  // Real-time today's attendance records count (scoped to active madrasa)
   useEffect(() => {
+    const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
     const todayStr = new Date().toISOString().slice(0, 10);
-    const q = query(
-      collection(db, 'attendance'),
-      where('date', '==', todayStr),
-      limit(100)
-    );
+    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(
+          collection(db, 'attendance'),
+          where('organization_id', '==', currentOrg),
+          where('date', '==', todayStr),
+          limit(100)
+        )
+      : query(
+          collection(db, 'attendance'),
+          where('date', '==', todayStr),
+          limit(100)
+        );
     const unsub = onSnapshot(
       q,
       (snap) => {
-        if (assignedCourseMeta.ids.size === 0) {
-          setAttendanceCount(snap.size);
-        } else {
-          let count = 0;
-          snap.forEach((d) => {
-            const data = d.data();
-            if (data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase())) {
-              count++;
-            }
-          });
-          setAttendanceCount(count);
-        }
+        let count = 0;
+        snap.forEach((d) => {
+          const data = d.data();
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
+          if (assignedCourseMeta.ids.size === 0 || (data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase()))) {
+            count++;
+          }
+        });
+        setAttendanceCount(count);
       },
       () => {}
     );
     return () => unsub();
-  }, [assignedCourseMeta]);
+  }, [assignedCourseMeta, activeOrgId]);
 
-  // Real-time student quiz results listener for teacher academic visibility
+  // Real-time student quiz results listener for teacher academic visibility (scoped to active madrasa)
   useEffect(() => {
+    const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
     setLoadingQuizzes(true);
-    const q = query(
-      collection(db, 'quiz_results'),
-      orderBy('created_at', 'desc'),
-      limit(25)
-    );
+    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
+      ? query(
+          collection(db, 'quiz_results'),
+          where('organization_id', '==', currentOrg),
+          orderBy('created_at', 'desc'),
+          limit(25)
+        )
+      : query(
+          collection(db, 'quiz_results'),
+          orderBy('created_at', 'desc'),
+          limit(25)
+        );
 
     const unsub = onSnapshot(
       q,
@@ -342,11 +374,12 @@ export function TeacherDashboard({
         const list: TeacherQuizResult[] = [];
         snap.forEach((d) => {
           const data = d.data();
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
           // Filter by assigned courses/subjects to prevent cross-course leakage
           const courseMatch = data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase());
           const catMatch = data.category && assignedCourseMeta.names.has(String(data.category).toLowerCase());
           
-          // If teacher has assigned courses, match against them; otherwise show all if no restriction or fallback
+          // If teacher has assigned courses, match against them; otherwise restrict cleanly within current org
           if (assignedCourseMeta.ids.size === 0 || courseMatch || catMatch) {
             list.push({
               id: d.id,

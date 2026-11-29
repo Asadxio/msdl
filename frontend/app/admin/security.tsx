@@ -10,6 +10,7 @@ import { goBackOrReplace } from '@/lib/navigation';
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { fetchSecurityEvents, detectAnomalies, buildIncidentTimeline, toCsvIncidentReport, type SecuritySeverity } from '@/lib/securityMonitoring';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { hasPermission } from '@/lib/rbac';
@@ -17,6 +18,8 @@ import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
 
 export default function SecurityDashboard() {
   const { profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const allowed = hasPermission(profile, 'admin.analytics.read');
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,11 +31,11 @@ export default function SecurityDashboard() {
   const load = async () => {
     if (!allowed) return;
     setLoading(true);
-    const items = await fetchSecurityEvents({ q, severity, pageSize: 100 }).catch(() => []);
+    const items = await fetchSecurityEvents({ q, severity, pageSize: 100, organizationId: effectiveOrgId }).catch(() => []);
     setEvents(items);
     setLoading(false);
   };
-  useEffect(() => { void load(); }, [allowed, severity]);
+  useEffect(() => { void load(); }, [allowed, severity, effectiveOrgId]);
 
   const { refreshing, onRefresh } = usePullToRefresh(async () => {
     await load();

@@ -121,7 +121,7 @@ export async function askFatawaQuestion(params: {
   }
 
   const targetOrgId = params.organizationId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
-  const targetOrgName = params.institutionName || DEFAULT_ORGANIZATION_NAME;
+  const targetOrgName = params.institutionName || (targetOrgId === DEFAULT_ORGANIZATION_ID ? DEFAULT_ORGANIZATION_NAME : 'Madrasa');
 
   const colRef = collection(db, 'fatawa_questions');
   const newDocRef = doc(colRef);

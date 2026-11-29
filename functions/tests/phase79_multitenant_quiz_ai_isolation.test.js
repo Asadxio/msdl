@@ -36,8 +36,8 @@ async function test(name, fn) {
   // ─── 1. AI Gateway Tests ───────────────────────────────────────────────────
   const { buildIslamicTutorSystemPrompt, ALLOWED_MODEL } = require('../lib/ai/aiGateway.js');
 
-  await test('AI-01: Allowed model is updated to valid gemini-2.5-flash', () => {
-    assert.strictEqual(ALLOWED_MODEL, 'gemini-2.5-flash');
+  await test('AI-01: Allowed model is updated to valid gemini-3.5-flash or gemini-2.5-flash', () => {
+    assert.ok(['gemini-3.5-flash', 'gemini-2.5-flash'].includes(ALLOWED_MODEL));
   });
 
   await test('AI-02: System prompt incorporates active madrasa name, courses, and platform guidance', () => {

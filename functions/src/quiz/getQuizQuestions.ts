@@ -11,6 +11,7 @@ import { https, logger } from "firebase-functions/v2";
 import { onCall } from "firebase-functions/v2/https";
 import { db } from "../config/admin";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError, internalError } from "../shared/errors";
 
 // Safe question type — does NOT include correctAnswer or correct_answer
@@ -29,9 +30,15 @@ interface GetQuizQuestionsRequest {
 export const getQuizQuestions = onCall(
   { region: "us-central1" },
   async (request: https.CallableRequest<GetQuizQuestionsRequest>): Promise<{ questions: SafeQuizQuestion[] }> => {
-    // 1. Require authentication
+    // 1. Require authentication + active membership in target organization
     const user = await requireAuthenticatedUser(request);
-    const targetOrg = String(request.data?.organization_id || (user as any).organization_id || 'mslb-main').trim();
+    const targetOrg = String(request.data?.organization_id || user.organization_id || 'mslb-main').trim();
+    await assertTenantMember(
+      user.uid,
+      user.email,
+      targetOrg,
+      ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+    );
     logger.info(`[getQuizQuestions] uid=${user.uid} targetOrg=${targetOrg} category=${request.data?.category ?? 'all'}`);
 
     const category = request.data?.category;

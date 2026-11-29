@@ -12,6 +12,7 @@ import { https, logger } from "firebase-functions/v2";
 import { onCall } from "firebase-functions/v2/https";
 import { db } from "../config/admin";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
 import { internalError } from "../shared/errors";
 
 interface GetQuizCategoryCountsRequest {
@@ -31,9 +32,15 @@ export const getQuizCategoryCounts = onCall(
   async (
     request: https.CallableRequest<GetQuizCategoryCountsRequest>
   ): Promise<GetQuizCategoryCountsResponse> => {
-    // Require authentication
+    // Require authentication + active membership in target organization
     const user = await requireAuthenticatedUser(request);
-    const targetOrg = String(request.data?.organization_id || (user as any).organization_id || 'mslb-main').trim();
+    const targetOrg = String(request.data?.organization_id || user.organization_id || 'mslb-main').trim();
+    await assertTenantMember(
+      user.uid,
+      user.email,
+      targetOrg,
+      ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+    );
     logger.info(`[getQuizCategoryCounts] uid=${user.uid} targetOrg=${targetOrg}`);
 
     try {

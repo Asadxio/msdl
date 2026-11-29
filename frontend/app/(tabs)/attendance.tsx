@@ -187,20 +187,33 @@ export default function AttendanceScreen() {
     if (!user?.uid) return;
     setLoading(true);
 
+    const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
     const attQuery = canMark
-      ? query(
-          collection(db, 'attendance'),
-          where('date', '==', selectedDate),
-          orderBy('marked_at', 'desc'),
-          limit(600)
-        )
+      ? (isDefaultOrg
+          ? query(
+              collection(db, 'attendance'),
+              where('date', '==', selectedDate),
+              orderBy('marked_at', 'desc'),
+              limit(600)
+            )
+          : query(
+              collection(db, 'attendance'),
+              where('organization_id', '==', currentOrg),
+              where('date', '==', selectedDate),
+              orderBy('marked_at', 'desc'),
+              limit(600)
+            ))
       : query(collection(db, 'attendance'), where('user_id', '==', user.uid));
 
     const unsub = onSnapshot(
       attQuery,
       (snap) => {
         const arr: AttendanceItem[] = [];
-        snap.forEach((d) => arr.push({ id: d.id, ...(d.data() as any) }));
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
+          arr.push({ id: d.id, ...data });
+        });
         const deduped = deduplicateAttendanceRecords(arr);
 
         deduped.sort((a, b) => {
@@ -222,7 +235,7 @@ export default function AttendanceScreen() {
     );
 
     return unsub;
-  }, [canMark, selectedDate, user?.uid, reloadKey]);
+  }, [canMark, selectedDate, user?.uid, reloadKey, activeOrgId, isDefaultOrg]);
 
   // 2. Approved Students Listener (Teachers & Admins - Tenant Scoped)
   useEffect(() => {
@@ -251,6 +264,7 @@ export default function AttendanceScreen() {
         const arr: AppUser[] = [];
         snap.forEach((d) => {
           const data = d.data() as any;
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
           arr.push({
             id: d.id,
             name: data.name || 'Taliba (Student)',

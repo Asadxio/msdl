@@ -39,11 +39,16 @@ describe('Phase 40 — Live Class Inbuilt Audio Recording & Library Audit', () =
 
   test('firestore.rules allows teachers to create recordings', () => {
     expect(firestoreRulesSrc).toContain('match /recordings/{recordingId}');
-    expect(firestoreRulesSrc).toContain('allow create: if isTeacherOrAdmin()');
+    // Phase 8+ multi-tenant: recording creation is guarded by canCreateRecording() helper
+    // which enforces isTenantTeacherOrAdmin + org membership (more secure than isTeacherOrAdmin())
+    expect(firestoreRulesSrc).toContain('allow create: if canCreateRecording(request.resource.data)');
   });
 
-  test('storage.rules allows teachers to upload class recordings to storage', () => {
+  test('storage.rules allows teachers to upload class recordings to storage (tenant-scoped)', () => {
     expect(storageRulesSrc).toContain('match /recordings/{classId}/{fileName}');
-    expect(storageRulesSrc).toContain('allow create, update: if isTeacherOrAdmin()');
+    // Phase multi-tenant: recording writes are tenant-scoped via isTenantTeacherOrAdmin
+    // The isLiveClassTeacherOrAdmin(data) function takes the live_class doc data and enforces org
+    expect(storageRulesSrc).toContain('isTenantTeacherOrAdmin(');
+    expect(storageRulesSrc).toContain('isSafeRecordingUpload()');
   });
 });

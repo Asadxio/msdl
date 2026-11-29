@@ -153,6 +153,7 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
         });
 
         // Write in-app notification doc for each teacher
+        const targetOrg = courseData.organization_id || "mslb-main";
         await Promise.allSettled(
           teacherIds.map((tid) =>
             collections.notifications().add({
@@ -168,6 +169,7 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
               read: { [tid]: false },
               data: { submission_id: submissionId, course_id: courseId, route },
               dedupe_id: `${dedupeId}_${tid}`,
+              organization_id: targetOrg,
               created_at: FieldValue.serverTimestamp(),
               created_at_ms: Date.now(),
             })
@@ -188,7 +190,14 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
         const gradeStr = afterData.grade ? ` Marks: ${afterData.grade}.` : "";
         const body = `Your assignment has been reviewed by your Ustadha.${gradeStr} Open your lesson to see the feedback.`;
         const assignmentSnap = await collections.assignments().doc(afterData.assignment_id).get();
-        const courseId = assignmentSnap.exists ? assignmentSnap.data()?.course_id : "";
+        const assignData = assignmentSnap.exists ? assignmentSnap.data() : null;
+        const courseId = assignData?.course_id || "";
+        const courseSnap = courseId ? await collections.courses().doc(courseId).get() : null;
+        const targetOrg =
+          courseSnap?.data()?.organization_id ||
+          assignData?.organization_id ||
+          afterData.organization_id ||
+          "mslb-main";
         const route = courseId ? `/course/${courseId}` : "/(tabs)/courses";
         const dedupeId = `sub_reviewed_${submissionId}`;
 
@@ -198,6 +207,7 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
           title,
           body,
           channelId: "academic",
+          organizationId: targetOrg,
           sentByUid: afterData.reviewer_id || "teacher",
           dedupeId,
           data: {
@@ -223,6 +233,7 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
           read: { [studentUid]: false },
           data: { submission_id: submissionId, course_id: courseId, route },
           dedupe_id: dedupeId,
+          organization_id: targetOrg,
           created_at: FieldValue.serverTimestamp(),
           created_at_ms: Date.now(),
         });
@@ -303,6 +314,7 @@ export const onLiveClassWrittenTrigger = onDocumentWritten(
           route,
           data: { live_class_id: classId, course_id: courseId, route },
           dedupe_id: dedupeId,
+          organization_id: afterData.organization_id || "mslb-main",
           created_at: FieldValue.serverTimestamp(),
           created_at_ms: Date.now(),
         });

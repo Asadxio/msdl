@@ -31,11 +31,13 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { COLORS, RADIUS, SHADOWS, SPACING } from "@/constants/theme";
 import { auth, db, functions } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
 import { useAuth } from "@/context/AuthContext";
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from "@/lib/tenantContext";
 import { ReportReasonModal } from "@/components/ReportReasonModal";
 import { submitUgcReport, type ReportReason } from "@/lib/ugcReports";
 import { getListenerMetrics, stableQueryKey, subscribeDeduped } from "@/lib/queryPerformance";
@@ -89,6 +91,8 @@ export default function StatusScreen() {
   const router = useRouter();
   const goBack = () => goBackOrReplace(router, "/(tabs)");
   const { user, profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const canPostStatus =
     profile?.role === "teacher" || profile?.role === "admin";
   const isStudent = profile?.role === "student";
@@ -123,18 +127,25 @@ export default function StatusScreen() {
   }, []);
 
   useEffect(() => {
-    const q = query(
-      collection(db, "status_updates"),
-      orderBy("created_at", "desc"),
-    );
+    const q = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+      ? query(
+          collection(db, "status_updates"),
+          where("organization_id", "==", effectiveOrgId),
+          orderBy("created_at", "desc"),
+        )
+      : query(
+          collection(db, "status_updates"),
+          orderBy("created_at", "desc"),
+        );
     const unsub = subscribeDeduped(
-      stableQueryKey(["status_feed", user?.uid || "", profile?.role || ""]),
+      stableQueryKey(["status_feed", user?.uid || "", profile?.role || "", effectiveOrgId]),
       q as any,
       async (snap) => {
         const now = Date.now();
         const next: StatusItem[] = [];
         snap.forEach((d) => {
           const data = d.data() as any;
+          if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== effectiveOrgId) return;
           const createdAt = data.created_at?.toDate
             ? data.created_at.toDate().getTime()
             : 0;
@@ -189,7 +200,7 @@ export default function StatusScreen() {
       },
     );
     return unsub;
-  }, [profile?.role, user?.uid]);
+  }, [profile?.role, user?.uid, effectiveOrgId]);
 
   const toggleFeedAudio = async (item: StatusItem) => {
     if (!item.media_url) return;
@@ -277,7 +288,7 @@ export default function StatusScreen() {
         const resp = await fetch(selectedAudio.uri);
         const blob = await resp.blob();
         const cleanName = selectedAudio.name.replace(/[^A-Za-z0-9._-]/g, "_").slice(-40);
-        const filePath = `status_updates/${user.uid}/${Date.now()}_${cleanName}`;
+        const filePath = `organizations/${effectiveOrgId}/status_updates/${user.uid}/${Date.now()}_${cleanName}`;
         const refObj = storageRef(getStorage(), filePath);
         await withTimeout(
           uploadBytes(refObj, blob, { contentType: "audio/mp4" }),
@@ -306,6 +317,7 @@ export default function StatusScreen() {
       await withTimeout(
         addDoc(collection(db, "status_updates"), {
           user_id: user.uid,
+          organization_id: effectiveOrgId,
           user_name: profile.name || (profile.role === "admin" ? "مدیر اعلیٰ" : "معلمہ محترمہ"),
           role: profile.role === "admin" ? "admin" : "teacher",
           text: statusText.trim(),

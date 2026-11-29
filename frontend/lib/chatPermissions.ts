@@ -9,18 +9,21 @@ export interface ChatUserContext {
   uid: string;
   role: 'student' | 'teacher' | 'admin' | 'super_admin' | string;
   status?: string;
+  organization_id?: string;
 }
 
 export interface ChatTargetContext {
   id: string;
   role: string;
   status?: string;
+  organization_id?: string;
 }
 
 export interface ChatInstanceContext {
   id: string;
   type: 'direct' | 'group' | 'broadcast';
   participants: string[];
+  organization_id?: string;
   created_by?: string;
   blocked_pairs?: string[];
 }
@@ -60,7 +63,16 @@ export function canInitiateDirectChat(
     }
   }
 
-  // Universal direct messaging: all active roles (student, teacher, assistant_teacher, moderator, admin, super_admin)
+  // Multi-tenant isolation boundary: direct messaging is scoped strictly within the same Madrasa
+  if (currentUser.organization_id || targetUser.organization_id) {
+    const callerOrg = (currentUser.organization_id || 'mslb-main').trim();
+    const targetOrg = (targetUser.organization_id || 'mslb-main').trim();
+    if (callerOrg !== targetOrg) {
+      return false;
+    }
+  }
+
+  // Within the same Madrasa, all active roles (student, teacher, assistant_teacher, moderator, admin, super_admin)
   // are authorized to start 1-to-1 direct conversations.
   return true;
 }

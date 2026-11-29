@@ -21,6 +21,7 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../config/admin';
 import { GEMINI_API_KEY } from '../config/secrets';
 import { requireAuthenticatedUser } from '../auth/verifyAuth';
+import { assertTenantMember } from '../shared/tenantAuth';
 import { internalError, invalidArgumentError } from '../shared/errors';
 import {
   enforceRateLimit,
@@ -92,8 +93,14 @@ export const askAITutor = onCall(
       const lessonTitle = sanitizeLessonTitle(raw.lessonTitle);
       const courseTitle = sanitizeLessonTitle(raw.courseTitle);
 
-      // Multi-tenant resolution: load madrasa profile & courses
-      const targetOrg = String(raw.organization_id || (user as any).organization_id || 'mslb-main').trim();
+      // Multi-tenant resolution: verify tenant membership before loading madrasa profile & courses
+      const targetOrg = String(raw.organization_id || user.organization_id || 'mslb-main').trim();
+      await assertTenantMember(
+        user.uid,
+        user.email,
+        targetOrg,
+        ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+      );
       let madrasaContext: MadrasaContext = {
         name: 'Madrasatu-s-Salikat Lil Banat',
       };

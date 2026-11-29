@@ -120,23 +120,25 @@ export async function assertTenantMember(
   }
 
   if (!memberDoc.exists) {
-    // Fallback: If legacy user in mslb-main and has role in users/{uid}
-    if (organizationId === "mslb-main") {
-      const userSnap = await db.collection("users").doc(callerUid).get();
-      if (userSnap.exists) {
-        const uData = userSnap.data()!;
-        const legacyRole = (uData.role || "student") as TenantRole;
-        const legacyStatus = uData.status || "pending";
-        if (legacyStatus === "approved" || legacyStatus === "active") {
-          if (allowedRoles.includes(legacyRole) || (allowedRoles.includes("admin" as any) && legacyRole === "super_admin")) {
-            return {
-              id: canonicalId,
-              organization_id: "mslb-main",
-              user_id: callerUid,
-              role: legacyRole,
-              status: "active",
-            };
-          }
+    // Fallback: Authorize based on authoritative users/{uid}.organization_id matching target organizationId
+    // (Supports legacy mslb-main users and self-registered students whose users/{uid} stamps organization_id)
+    const userSnap = await db.collection("users").doc(callerUid).get();
+    if (userSnap.exists) {
+      const uData = userSnap.data()!;
+      const userOrg = typeof uData.organization_id === "string" && uData.organization_id.trim()
+        ? uData.organization_id.trim()
+        : "mslb-main";
+      const legacyRole = (uData.role || "student") as TenantRole;
+      const legacyStatus = uData.status || "pending";
+      if (userOrg === organizationId && (legacyStatus === "approved" || legacyStatus === "active")) {
+        if (allowedRoles.includes(legacyRole) || (allowedRoles.includes("admin" as any) && legacyRole === "super_admin")) {
+          return {
+            id: canonicalId,
+            organization_id: organizationId,
+            user_id: callerUid,
+            role: legacyRole,
+            status: "active",
+          };
         }
       }
     }

@@ -3,12 +3,14 @@ import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/context/AuthContext';
 import { dispatchNotification } from '@/lib/dispatchNotification';
 import { isFounderEmail } from '@/lib/founderPolicy';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export type NotificationPayload = {
   title: string;
   message: string;
   user_id?: string;
   sound?: 'default';
+  organization_id?: string;
 };
 
 export async function createNotificationAsAdmin(
@@ -39,7 +41,7 @@ export async function createNotificationAsAdmin(
     data: { sound, channelId: channel },
     dedupeId: `admin:${category}:${userId}:${title.toLowerCase().slice(0, 24)}`,
     sendToAll: userId === 'all',
-    organization_id: profile?.organization_id || undefined,
+    organization_id: payload.organization_id || profile?.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID,
   }).catch(() => {});
   return true;
 }
@@ -56,16 +58,17 @@ export async function createRoleNotificationAsAdmin(
   if (!title || !message || safeRoles.length === 0) return false;
   try {
     const uniqueRoles = Array.from(new Set(safeRoles));
-    const targetOrg = profile?.organization_id || 'mslb-main';
-    const isSuper = profile?.role === 'super_admin';
-    const orgFilter = isSuper ? [] : [where('organization_id', '==', targetOrg)];
+    const targetOrg = (payload.organization_id || profile?.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
+    const orgFilter = targetOrg === DEFAULT_ORGANIZATION_ID ? [] : [where('organization_id', '==', targetOrg)];
     const roleSnapshots = await Promise.all(uniqueRoles.map(async (role) => getDocs(query(
       collection(db, 'users'),
       where('role', '==', role),
       where('status', '==', 'approved'),
       ...orgFilter
     ))));
-    const userIds = roleSnapshots.flatMap((snap) => snap.docs.map((d) => d.id)).filter(Boolean);
+    const userIds = roleSnapshots
+      .flatMap((snap) => snap.docs.filter((d) => ((d.data() as any)?.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrg).map((d) => d.id))
+      .filter(Boolean);
     const dedupedUserIds = Array.from(new Set(userIds));
     if (dedupedUserIds.length === 0) return false;
     await dispatchNotification({
@@ -75,8 +78,8 @@ export async function createRoleNotificationAsAdmin(
       body: message,
       recipientIds: dedupedUserIds,
       data: { sound: payload.sound || 'default', channelId: 'announcements' },
-      dedupeId: `role_notice:${title.toLowerCase().slice(0, 20)}:${Date.now()}`,
-      organization_id: profile?.organization_id || undefined,
+      dedupeId: `role_notice:${targetOrg}:${title.toLowerCase().slice(0, 20)}:${Date.now()}`,
+      organization_id: targetOrg,
     }).catch(() => {});
     return true;
   } catch (error) {
@@ -94,15 +97,17 @@ export async function createRoleNotification(
   if (!title || !message || safeRoles.length === 0) return false;
   try {
     const uniqueRoles = Array.from(new Set(safeRoles));
-    const targetOrg = payload.organization_id || 'mslb-main';
-    const orgFilter = [where('organization_id', '==', targetOrg)];
+    const targetOrg = (payload.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
+    const orgFilter = targetOrg === DEFAULT_ORGANIZATION_ID ? [] : [where('organization_id', '==', targetOrg)];
     const roleSnapshots = await Promise.all(uniqueRoles.map(async (role) => getDocs(query(
       collection(db, 'users'),
       where('role', '==', role),
       where('status', '==', 'approved'),
       ...orgFilter
     ))));
-    const userIds = roleSnapshots.flatMap((snap) => snap.docs.map((d) => d.id)).filter(Boolean);
+    const userIds = roleSnapshots
+      .flatMap((snap) => snap.docs.filter((d) => ((d.data() as any)?.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrg).map((d) => d.id))
+      .filter(Boolean);
     const dedupedUserIds = Array.from(new Set(userIds));
     if (dedupedUserIds.length === 0) return false;
     await dispatchNotification({
@@ -111,8 +116,9 @@ export async function createRoleNotification(
       title,
       body: message,
       recipientIds: dedupedUserIds,
+      organization_id: targetOrg,
       data: { sound: payload.sound || 'default', channelId: 'announcements' },
-      dedupeId: `role_notice:${title.toLowerCase().slice(0, 20)}:${Date.now()}`,
+      dedupeId: `role_notice:${targetOrg}:${title.toLowerCase().slice(0, 20)}:${Date.now()}`,
     }).catch(() => {});
     return true;
   } catch (error) {
@@ -128,12 +134,14 @@ export async function createRoleNotification(
 export async function dispatchWelcomeNotification(
   userId: string,
   studentName?: string,
-  madrasaName?: string
+  madrasaName?: string,
+  organizationId?: string
 ): Promise<boolean> {
   const safeUid = String(userId || '').trim();
   if (!safeUid) return false;
 
   const orgName = madrasaName || 'Madrasa';
+  const targetOrg = (organizationId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
   const displayName = String(studentName || '').trim() || 'طالبہ';
   const title = `🌸 ${orgName} میں خوش آمدید (Welcome!)`;
   const body = `السلام علیکم ${displayName}! ${orgName} میں آپ کا خیر مقدم ہے۔ (Welcome to ${orgName}! Your learning journey begins today. Explore your courses & lessons.)`;
@@ -146,6 +154,7 @@ export async function dispatchWelcomeNotification(
       body,
       recipientIds: [safeUid],
       actorId: 'system',
+      organization_id: targetOrg,
       route: { pathname: '/(tabs)/courses' },
       data: {
         sound: 'default',

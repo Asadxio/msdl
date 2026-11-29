@@ -204,17 +204,26 @@ export default function ManageAcademicsScreen() {
     setLoading((prev) => (courses.length === 0 ? true : prev));
     let anyError = false;
 
+    const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+    const isSuperAdminActor = profile?.role === 'super_admin' || isFounder;
+    const orgCourseIds = new Set<string>();
+
     // 1. Fetch Courses (Tenant-scoped with mslb-main backward compatibility)
     try {
-      const courseSnap = await withTimeout(getDocs(collection(db, 'courses')), 8000);
+      const coursesQuery = !isDefaultOrg
+        ? query(collection(db, 'courses'), where('organization_id', '==', currentOrg))
+        : isSuperAdminActor
+          ? collection(db, 'courses')
+          : query(collection(db, 'courses'), where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
+      const courseSnap = await withTimeout(getDocs(coursesQuery), 8000);
       const nextCourses: CourseItem[] = [];
-      const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
 
       courseSnap.forEach((d) => {
         const data = d.data();
         const docOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
         // Tenant isolation filter: match current org OR if current is default, show legacy untagged
         if (docOrg !== currentOrg) return;
+        orgCourseIds.add(d.id);
 
         const rawSubjects = Array.isArray(data.subjects) ? data.subjects : undefined;
         nextCourses.push({
@@ -243,9 +252,13 @@ export default function ManageAcademicsScreen() {
 
     // 2. Fetch Teachers (Tenant-scoped)
     try {
-      const teacherSnap = await withTimeout(getDocs(collection(db, 'teachers')), 8000);
+      const teachersQuery = !isDefaultOrg
+        ? query(collection(db, 'teachers'), where('organization_id', '==', currentOrg))
+        : isSuperAdminActor
+          ? collection(db, 'teachers')
+          : query(collection(db, 'teachers'), where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
+      const teacherSnap = await withTimeout(getDocs(teachersQuery), 8000);
       const nextTeachers: TeacherItem[] = [];
-      const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
 
       teacherSnap.forEach((d) => {
         const data = d.data();
@@ -278,16 +291,23 @@ export default function ManageAcademicsScreen() {
       anyError = true;
     }
 
-    // 3. Fetch Lessons
+    // 3. Fetch Lessons (Scoped to active madrasa courses)
     try {
-      const lessonSnap = await withTimeout(getDocs(collection(db, 'lessons')), 8000);
+      const lessonQuery = !isDefaultOrg
+        ? query(collection(db, 'lessons'), where('organization_id', '==', currentOrg))
+        : collection(db, 'lessons');
+      const lessonSnap = await withTimeout(getDocs(lessonQuery), 8000);
       const nextLessons: LessonItem[] = [];
       lessonSnap.forEach((d) => {
         const data = d.data();
+        const cid = String(data.course_id || '');
+        const docOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+        if (docOrg !== currentOrg && !(cid && orgCourseIds.has(cid))) return;
+        if (orgCourseIds.size > 0 && cid && !orgCourseIds.has(cid)) return;
         nextLessons.push({
           id: d.id,
           title: data.title || 'Lesson',
-          course_id: data.course_id || '',
+          course_id: cid,
           module_id: data.module_id || '',
         });
       });
@@ -298,14 +318,17 @@ export default function ManageAcademicsScreen() {
 
     // 4. Fetch Recordings (Tenant-scoped)
     try {
-      const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
-      const recordingQuery = (!isDefaultOrg && activeOrgId)
+      const recordingQuery = !isDefaultOrg
         ? query(collection(db, 'recordings'), where('organization_id', '==', currentOrg))
-        : query(collection(db, 'recordings'));
+        : isSuperAdminActor
+          ? query(collection(db, 'recordings'))
+          : query(collection(db, 'recordings'), where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
       const recordingSnap = await withTimeout(getDocs(recordingQuery), 8000);
       const nextRecordings: RecordingItem[] = [];
       recordingSnap.forEach((d) => {
         const data = d.data();
+        const docOrg = data.organization_id || DEFAULT_ORGANIZATION_ID;
+        if (docOrg !== currentOrg) return;
         nextRecordings.push({
           id: d.id,
           title: data.title || '',
@@ -323,8 +346,7 @@ export default function ManageAcademicsScreen() {
 
     // 5. Fetch Student Counts & List (Tenant-scoped)
     try {
-      const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
-      const studentsCountQuery = isDefaultOrg
+      const studentsCountQuery = (isDefaultOrg && isSuperAdminActor)
         ? query(collection(db, 'users'), where('role', '==', 'student'))
         : query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', currentOrg));
 
@@ -332,9 +354,8 @@ export default function ManageAcademicsScreen() {
         getCountFromServer(studentsCountQuery),
         8000
       ).catch(() => ({ data: () => ({ count: 0 }) }));
-      setStudentCount(studentsCountSnap.data().count || 0);
 
-      const usersQuery = isDefaultOrg
+      const usersQuery = (isDefaultOrg && isSuperAdminActor)
         ? query(collection(db, 'users'), where('role', '==', 'student'))
         : query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', currentOrg));
 
@@ -346,6 +367,8 @@ export default function ManageAcademicsScreen() {
         const studentOpts: StudentOption[] = [];
         usersSnap.forEach((d) => {
           const u = d.data();
+          const uOrg = u.organization_id || DEFAULT_ORGANIZATION_ID;
+          if (uOrg !== currentOrg) return;
           studentOpts.push({
             uid: d.id,
             name: u.name || u.displayName || u.email || 'Student',
@@ -353,6 +376,9 @@ export default function ManageAcademicsScreen() {
           });
         });
         setAvailableStudents(studentOpts);
+        setStudentCount(isDefaultOrg ? studentOpts.length : (studentsCountSnap.data().count || studentOpts.length));
+      } else {
+        setStudentCount(studentsCountSnap.data().count || 0);
       }
     } catch (userErr) {
       console.warn('[manage-academics] users fetch failed:', userErr);
@@ -669,6 +695,7 @@ export default function ManageAcademicsScreen() {
           try {
             const moduleRef = await withTimeout(addDoc(collection(db, 'modules'), {
               course_id: createdCourseId,
+              organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
               title: starterModuleTitle.trim(),
               order: 1,
               created_at: serverTimestamp(),
@@ -679,6 +706,7 @@ export default function ManageAcademicsScreen() {
               await withTimeout(addDoc(collection(db, 'lessons'), {
                 course_id: createdCourseId,
                 module_id: moduleRef.id,
+                organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
                 title: starterLessonTitle.trim(),
                 order: 1,
                 description: `Awwaleen Sabaq for ${payload.name}`,
@@ -926,11 +954,12 @@ export default function ManageAcademicsScreen() {
     }
     try {
       setActionLoading(true);
-      const existingIds = await fetchExistingTeacherIds();
+      const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+      const existingIds = await fetchExistingTeacherIds(targetOrg);
       const nextTeacherId = getNextTeacherId(existingIds);
       await withTimeout(addDoc(collection(db, 'teachers'), {
         name: teacherName.trim(),
-        organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
+        organization_id: targetOrg,
         title: teacherTitle.trim() || 'Teacher',
         photo_url: teacherPhoto.trim(),
         teacher_id: nextTeacherId,
@@ -1096,6 +1125,7 @@ export default function ManageAcademicsScreen() {
         title: editingRecordingId ? 'Recording Updated' : 'New Recording Added',
         message: `${recordingTitle.trim()} is available now.`,
         user_id: 'all',
+        organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
       });
       setRecordingTitle('');
       setRecordingDescription('');
@@ -1476,6 +1506,7 @@ export default function ManageAcademicsScreen() {
                   // Create initial Module & Lesson for this course
                   const modRef = await withTimeout(addDoc(collection(db, 'modules'), {
                     course_id: courseId,
+                    organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
                     title: c.moduleTitle,
                     order: 1,
                     created_at: serverTimestamp(),
@@ -1485,6 +1516,7 @@ export default function ManageAcademicsScreen() {
                   await withTimeout(addDoc(collection(db, 'lessons'), {
                     course_id: courseId,
                     module_id: modRef.id,
+                    organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
                     title: c.lessonTitle,
                     order: 1,
                     description: `Awwaleen Sabaq for ${c.name}`,

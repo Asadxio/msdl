@@ -7,6 +7,7 @@ import { onCall } from "firebase-functions/v2/https";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../config/admin";
 import { requireAdminUser, requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError, permissionDeniedError, notFoundError } from "../shared/errors";
 
 export interface CreateOrganizationPayload {
@@ -188,6 +189,22 @@ export const createOrganization = onCall(
         updated_at: FieldValue.serverTimestamp(),
       }, { merge: true });
     }
+
+    // Keep public_profiles synchronized with the newly created organization_id for tenant-scoped chat & directory
+    const existingPublic = await db.collection("public_profiles").doc(caller.uid).get();
+    const existingPublicData = existingPublic.exists ? (existingPublic.data() || {}) : {};
+    await db.collection("public_profiles").doc(caller.uid).set({
+      uid: caller.uid,
+      name: principalName,
+      role: assignedRole,
+      status: "approved",
+      organization_id: orgId,
+      searchable: true,
+      is_active: true,
+      photo_url: existingPublicData.photo_url || "",
+      avatar: existingPublicData.avatar || "person",
+      updated_at: FieldValue.serverTimestamp(),
+    }, { merge: true });
 
     // Optional: Auto-provision starter course if requested
     let createdCourseId: string | null = null;
@@ -395,20 +412,7 @@ export const updateOrganizationSettings = onCall(
     }
 
     // Verify caller is admin of this organization OR super_admin
-    if (caller.role !== "super_admin") {
-      const membershipSnap = await db
-        .collection("organization_memberships")
-        .doc(`${organization_id}:${caller.uid}`)
-        .get();
-
-      if (!membershipSnap.exists) {
-        throw permissionDeniedError("You are not a member of this organization.");
-      }
-      const mData = membershipSnap.data();
-      if (!mData || (mData.role !== "admin" && mData.role !== "super_admin") || mData.status !== "active") {
-        throw permissionDeniedError("Only active administrators of this madrasa can update settings.");
-      }
-    }
+    await assertTenantMember(caller.uid, caller.email, organization_id, ["admin", "super_admin"]);
 
     const orgRef = db.collection("organizations").doc(organization_id);
     const orgSnap = await orgRef.get();
@@ -473,20 +477,7 @@ export const bulkImportStudents = onCall(
     }
 
     // Verify caller is admin of this organization OR super_admin
-    if (caller.role !== "super_admin") {
-      const membershipSnap = await db
-        .collection("organization_memberships")
-        .doc(`${organization_id}:${caller.uid}`)
-        .get();
-
-      if (!membershipSnap.exists) {
-        throw permissionDeniedError("You are not a member of this organization.");
-      }
-      const mData = membershipSnap.data();
-      if (!mData || (mData.role !== "admin" && mData.role !== "super_admin") || mData.status !== "active") {
-        throw permissionDeniedError("You must be an active administrator of this institution.");
-      }
-    }
+    await assertTenantMember(caller.uid, caller.email, organization_id, ["admin", "super_admin"]);
 
     // Verify Organization is active
     const orgSnap = await db.collection("organizations").doc(organization_id).get();
@@ -587,6 +578,24 @@ export const bulkImportStudents = onCall(
           { merge: true }
         );
 
+        // Sync tenant-scoped searchable public profile
+        batch.set(
+          db.collection("public_profiles").doc(studentDocId),
+          {
+            uid: studentDocId,
+            name: student.name,
+            role: "student",
+            status: "approved",
+            organization_id,
+            searchable: true,
+            is_active: true,
+            photo_url: "",
+            avatar: "person",
+            updated_at: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+
         // Provision organization membership
         const membershipRef = db.collection("organization_memberships").doc(`${organization_id}:${studentDocId}`);
         batch.set(
@@ -666,16 +675,7 @@ export const inviteUserToOrganization = onCall(
 
 
     // Verify caller is admin of this organization OR super_admin
-    if (caller.role !== "super_admin") {
-      const membershipSnap = await db
-        .collection("organization_memberships")
-        .doc(`${organization_id}:${caller.uid}`)
-        .get();
-
-      if (!membershipSnap.exists || membershipSnap.data()?.role !== "admin") {
-        throw permissionDeniedError("Only organization admins can issue invitations.");
-      }
-    }
+    await assertTenantMember(caller.uid, caller.email, organization_id, ["admin", "super_admin"]);
 
     const inviteRef = await db.collection("organization_invitations").add({
       organization_id,
