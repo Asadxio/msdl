@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SPACING, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
 import {
   FATAWA_CATEGORIES,
@@ -26,7 +30,7 @@ import {
   subscribeToPublicFatawa,
 } from '@/lib/fatawa';
 import { goBackOrReplace } from '@/lib/navigation';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export default function DarUlIftaaScreen() {
   const insets = useSafeAreaInsets();
@@ -82,6 +86,74 @@ export default function DarUlIftaaScreen() {
 
     return () => unsubPub();
   }, [selectedCategory, activeOrgId]);
+
+  const handleRefresh = useCallback(async () => {
+    try {
+      if (activeTab === 'my_questions' && user?.uid) {
+        const q = query(
+          collection(db, 'fatawa_questions'),
+          where('student_id', '==', user.uid),
+          orderBy('created_at', 'desc')
+        );
+        const snap = await getDocs(q);
+        const list: FatawaQuestion[] = [];
+        snap.forEach((docSnap) => {
+          const item = docSnap.data() as FatawaQuestion;
+          if (activeOrgId && activeOrgId !== 'all') {
+            const itemOrg = item.organization_id || DEFAULT_ORGANIZATION_ID;
+            if (itemOrg !== activeOrgId) return;
+          }
+          list.push(item);
+        });
+        setMyQuestions(list);
+      } else {
+        const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+        const pubQ = targetOrg === DEFAULT_ORGANIZATION_ID
+          ? (selectedCategory === 'all'
+              ? query(
+                  collection(db, 'fatawa_questions'),
+                  where('is_public', '==', true),
+                  where('status', '==', 'answered')
+                )
+              : query(
+                  collection(db, 'fatawa_questions'),
+                  where('is_public', '==', true),
+                  where('status', '==', 'answered'),
+                  where('category', '==', selectedCategory)
+                ))
+          : (selectedCategory === 'all'
+              ? query(
+                  collection(db, 'fatawa_questions'),
+                  where('is_public', '==', true),
+                  where('status', '==', 'answered'),
+                  where('organization_id', '==', targetOrg)
+                )
+              : query(
+                  collection(db, 'fatawa_questions'),
+                  where('is_public', '==', true),
+                  where('status', '==', 'answered'),
+                  where('organization_id', '==', targetOrg),
+                  where('category', '==', selectedCategory)
+                ));
+        const snap = await getDocs(pubQ);
+        const list: FatawaQuestion[] = [];
+        snap.forEach((docSnap) => {
+          list.push(docSnap.data() as FatawaQuestion);
+        });
+        list.sort((a, b) => {
+          const dateA = a.created_at?.toDate ? a.created_at.toDate().getTime() : 0;
+          const dateB = b.created_at?.toDate ? b.created_at.toDate().getTime() : 0;
+          return dateB - dateA;
+        });
+        setPublicFatawa(list);
+      }
+    } catch (err) {
+      console.warn('[Fatawa] pull to refresh error:', err);
+      throw err;
+    }
+  }, [activeTab, user?.uid, activeOrgId, selectedCategory]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   const handleAskSubmit = async () => {
     if (!user?.uid) {
@@ -259,6 +331,7 @@ export default function DarUlIftaaScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {activeTab === 'public_library' && (
           <View style={styles.categoryFilterWrap}>

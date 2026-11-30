@@ -86,9 +86,18 @@ export async function getPublicOrganizations(): Promise<OrganizationSummary[]> {
       }
     }
 
+    // Deduplicate to ensure each unique campus appears exactly once in the public directory
+    const seenCampus = new Set<string>();
+    const deduplicatedOrgs = remoteOrgs.filter((org) => {
+      const key = `${(org.name || '').trim().toLowerCase()}_${(org.city || '').trim().toLowerCase()}`;
+      if (seenCampus.has(key)) return false;
+      seenCampus.add(key);
+      return true;
+    });
+
     // Cache to AsyncStorage for immediate offline cold-start
-    await AsyncStorage.setItem(STORAGE_KEY_ORGS_CACHE, JSON.stringify(remoteOrgs)).catch(() => {});
-    return remoteOrgs;
+    await AsyncStorage.setItem(STORAGE_KEY_ORGS_CACHE, JSON.stringify(deduplicatedOrgs)).catch(() => {});
+    return deduplicatedOrgs;
   } catch (err) {
     console.warn('[organizationDirectory] Failed to fetch remote organizations, attempting cache fallback:', err);
     try {
@@ -96,7 +105,13 @@ export async function getPublicOrganizations(): Promise<OrganizationSummary[]> {
       if (cached) {
         const parsed: OrganizationSummary[] = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          const fallbackSeen = new Set<string>();
+          return parsed.filter((org) => {
+            const key = `${(org.name || '').trim().toLowerCase()}_${(org.city || '').trim().toLowerCase()}`;
+            if (fallbackSeen.has(key)) return false;
+            fallbackSeen.add(key);
+            return true;
+          });
         }
       }
     } catch {}
@@ -108,10 +123,18 @@ export async function getPublicOrganizations(): Promise<OrganizationSummary[]> {
  * Fast search utility for filtering organizations by name, city, state, or slug.
  */
 export function searchOrganizations(orgs: OrganizationSummary[], searchFilter: string): OrganizationSummary[] {
-  const queryText = (searchFilter || '').trim().toLowerCase();
-  if (!queryText) return orgs;
+  const seenCampus = new Set<string>();
+  const uniqueOrgs = (orgs || []).filter((org) => {
+    const key = `${(org.name || '').trim().toLowerCase()}_${(org.city || '').trim().toLowerCase()}`;
+    if (seenCampus.has(key)) return false;
+    seenCampus.add(key);
+    return true;
+  });
 
-  return orgs.filter((org) => {
+  const queryText = (searchFilter || '').trim().toLowerCase();
+  if (!queryText) return uniqueOrgs;
+
+  return uniqueOrgs.filter((org) => {
     return (
       org.name.toLowerCase().includes(queryText) ||
       (org.city && org.city.toLowerCase().includes(queryText)) ||

@@ -13,6 +13,8 @@ import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { IslamicReceiptModal } from '@/components/IslamicReceiptModal';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import type { FeeReceiptData } from '@/lib/receiptGenerator';
 
 type PaymentStatus =
@@ -237,10 +239,12 @@ export default function PaymentHistoryScreen() {
   const [selectedReceipt, setSelectedReceipt] = useState<FeeReceiptData | null>(null);
   const [receiptModalVisible, setReceiptModalVisible] = useState(false);
 
-  const fetchPayments = useCallback(async () => {
+  const fetchPayments = useCallback(async (isInitial = true) => {
     if (!user?.uid) return;
-    setLoading(true);
-    setError('');
+    if (isInitial) {
+      setLoading(true);
+      setError('');
+    }
     try {
       // Personal payment history: strictly scoped to the logged-in user's own receipts
       const q = query(
@@ -264,11 +268,18 @@ export default function PaymentHistoryScreen() {
         role: profile?.role,
         status: profile?.status,
       }, err);
-      setError('Could not load payment history. Please try again.');
+      if (isInitial) {
+        setError('Could not load payment history. Please try again.');
+      }
+      throw err;
     } finally {
-      setLoading(false);
+      if (isInitial) {
+        setLoading(false);
+      }
     }
   }, [user?.uid, profile?.role, profile?.status]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(useCallback(() => fetchPayments(false), [fetchPayments]));
 
   useEffect(() => {
     fetchPayments().catch(() => {});
@@ -414,6 +425,7 @@ export default function PaymentHistoryScreen() {
           windowSize={5}
           data={filtered}
           keyExtractor={(item) => item.id}
+          refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => <PaymentCard item={item} onOpenReceipt={handleOpenReceipt} />}
           showsVerticalScrollIndicator={false}

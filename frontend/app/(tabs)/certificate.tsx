@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, StatusBar, TouchableOpacity, ActivityIndicator, Share, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
-import { ScalePressable } from '@/components/ui';
+import { ScalePressable, ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { auth, db } from '@/lib/firebase';
 import { apiUrl } from '@/lib/api';
@@ -152,6 +153,59 @@ export default function CertificateScreen() {
     };
   }, [user?.uid, activeOrg?.id, profile?.role]);
 
+  const handleRefresh = useCallback(async () => {
+    if (!user?.uid) return;
+    try {
+      const currentOrg = activeOrg?.id || 'mslb-main';
+
+      const quizSnap = await getDocs(query(collection(db, 'quiz_results'), where('user_id', '==', user.uid)));
+      const orgAttempts = quizSnap.docs.filter((d) => {
+        const dOrg = d.data().organization_id || 'mslb-main';
+        return dOrg === currentOrg || profile?.role === 'super_admin';
+      });
+      setQuizAttempts(orgAttempts.length);
+
+      const attSnap = await getDocs(query(collection(db, 'attendance'), where('user_id', '==', user.uid)));
+      const rawRows = attSnap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as any) }))
+        .filter((d) => {
+          const dOrg = d.organization_id || 'mslb-main';
+          return dOrg === currentOrg || profile?.role === 'super_admin';
+        });
+      const deduped = deduplicateAttendanceRecords(rawRows);
+      const present = deduped.filter((d) => d.status === 'present').length;
+      setAttendancePct(deduped.length ? Math.round((present / deduped.length) * 100) : 0);
+
+      const certSnap = await getDocs(query(collection(db, 'certificates'), where('user_id', '==', user.uid), orderBy('created_at', 'desc')));
+      const arr: Certificate[] = [];
+      certSnap.forEach((d) => {
+        const data = d.data() as Partial<Certificate> & { organization_id?: string };
+        const docOrg = data.organization_id || 'mslb-main';
+        if (docOrg !== currentOrg && profile?.role !== 'super_admin') return;
+        arr.push({
+          id: d.id,
+          certificate_id: String(data.certificate_id || d.id),
+          user_name: String(data.user_name || ''),
+          course_name: String(data.course_name || ''),
+          completion_date: String(data.completion_date || ''),
+          hijri_date: String(data.hijri_date || ''),
+          quiz_category: String(data.quiz_category || ''),
+          score: Number(data.score || 0),
+          total_questions: Number(data.total_questions || 0),
+          percentage: Number(data.percentage || 0),
+          grade_label: String(data.grade_label || ''),
+          type: String(data.type || 'course_completion'),
+        });
+      });
+      setCerts(arr);
+    } catch (err) {
+      console.warn('[CertificateScreen] pull to refresh error:', err);
+      throw err;
+    }
+  }, [user?.uid, activeOrg?.id, profile?.role]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
+
   const eligible = useMemo(() => quizAttempts > 0 && attendancePct >= 75, [quizAttempts, attendancePct]);
 
   const buildCertData = (cert: Certificate): QuizCertificateData => ({
@@ -255,7 +309,7 @@ export default function CertificateScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <StatusBar barStyle="dark-content" />
       
       {/* ─── Hero Header ─── */}
@@ -277,7 +331,11 @@ export default function CertificateScreen() {
           <Text style={styles.loadingText}>Loading academic status...</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
           
           {/* ─── Annual Result Sheet (کارکردگی رپورٹ) Banner ─── */}
           <TouchableOpacity

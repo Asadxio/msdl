@@ -1,0 +1,7 @@
+# Root EAS ignore
+backend/
+functions/
+.git/
+.github/
+scratch/
+tests/

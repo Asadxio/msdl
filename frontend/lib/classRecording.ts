@@ -147,6 +147,32 @@ export async function startClassRecording(): Promise<Audio.Recording> {
   return recording;
 }
 
+// ─── Recording Pause & Resume ─────────────────────────────────────────────────
+
+/**
+ * Pauses an active class recording session.
+ */
+export async function pauseClassRecording(recording: Audio.Recording): Promise<void> {
+  try {
+    await recording.pauseAsync();
+  } catch (err) {
+    console.warn('[classRecording] Error pausing recording:', err);
+    throw err;
+  }
+}
+
+/**
+ * Resumes a paused class recording session.
+ */
+export async function resumeClassRecording(recording: Audio.Recording): Promise<void> {
+  try {
+    await recording.startAsync();
+  } catch (err) {
+    console.warn('[classRecording] Error resuming recording:', err);
+    throw err;
+  }
+}
+
 // ─── Recording Stop + Save (Strictly On-Device) ────────────────────────────────
 
 /**

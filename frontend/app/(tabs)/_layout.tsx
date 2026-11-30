@@ -187,13 +187,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen name="about" options={{ title: t('tabs.profile', 'Profile'), tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'person' : 'person-outline'} color={color} focused={focused} /> }} />
-      <Tabs.Screen name="notifications" options={{ href: null }} />
-      <Tabs.Screen name="teachers" options={{ href: null }} />
+      <Tabs.Screen name="notifications" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="teachers" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="library" options={{ href: null }} />
-      <Tabs.Screen name="quiz" options={{ href: null }} />
-      <Tabs.Screen name="attendance" options={{ href: null }} />
-      <Tabs.Screen name="progress" options={{ href: null }} />
-      <Tabs.Screen name="certificate" options={{ href: null }} />
+      <Tabs.Screen name="quiz" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="attendance" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="progress" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="certificate" options={{ href: null, tabBarStyle: { display: 'none' } }} />
     </Tabs>
   );
 }

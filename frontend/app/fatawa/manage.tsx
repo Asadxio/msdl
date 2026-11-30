@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,7 +16,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
 import {
   FATAWA_CATEGORIES,
@@ -27,7 +31,7 @@ import {
   subscribeToQuestionsForTeacher,
 } from '@/lib/fatawa';
 import { goBackOrReplace } from '@/lib/navigation';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export default function TeacherFatawaManageScreen() {
   const insets = useSafeAreaInsets();
@@ -78,6 +82,42 @@ export default function TeacherFatawaManageScreen() {
 
     return () => unsub();
   }, [activeOrgId]);
+
+  const handleRefresh = useCallback(async () => {
+    try {
+      const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+      const q = targetOrg === DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'fatawa_questions'))
+        : query(collection(db, 'fatawa_questions'), where('organization_id', '==', targetOrg));
+      const snapshot = await getDocs(q);
+      const all: FatawaQuestion[] = [];
+      snapshot.forEach((docSnap) => {
+        const item = docSnap.data() as FatawaQuestion;
+        if (targetOrg === DEFAULT_ORGANIZATION_ID) {
+          if (item.organization_id && item.organization_id !== DEFAULT_ORGANIZATION_ID) {
+            return;
+          }
+        }
+        all.push(item);
+      });
+      all.sort((a, b) => {
+        const tA = a.created_at?.toMillis?.() ?? 0;
+        const tB = b.created_at?.toMillis?.() ?? 0;
+        return tB - tA;
+      });
+      setQuestions(all);
+      const pending = all.filter((item) => item.status === 'pending').length;
+      const answered = all.filter((item) => item.status === 'answered').length;
+      setPendingCount(pending);
+      setAnsweredCount(answered);
+      setTotalCount(all.length);
+    } catch (err) {
+      console.warn('[TeacherFatawa] pull to refresh error:', err);
+      throw err;
+    }
+  }, [activeOrgId]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   const handleOpenAnswer = (q: FatawaQuestion) => {
     setSelectedQ(q);
@@ -308,7 +348,11 @@ export default function TeacherFatawaManageScreen() {
       </View>
 
       {/* Inquiries List */}
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={COLORS.primary} />

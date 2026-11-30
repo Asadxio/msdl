@@ -25,6 +25,7 @@ import {
 } from '@/lib/organizationDirectory';
 import { setActiveOrganizationId, getActiveOrganizationIdSync } from '@/lib/tenantContext';
 import { COLORS } from '@/constants/theme';
+import { goBackOrReplace } from '@/lib/navigation';
 
 export default function SelectMadrasaScreen() {
   const router = useRouter();
@@ -167,7 +168,7 @@ export default function SelectMadrasaScreen() {
         <View style={styles.headerTop}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => goBackOrReplace(router, '/(tabs)')}
             accessibilityLabel="Go back"
           >
             <Ionicons name="arrow-back" size={22} color="#FFFFFF" />

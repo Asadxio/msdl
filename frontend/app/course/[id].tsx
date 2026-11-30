@@ -39,6 +39,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ScalePressable, ScreenRefreshControl, EmptyState } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useGlobalAudio } from "@/context/GlobalAudioContext";
 
 import { normalizeMeetUrl, prepareExternalUrl } from "@/lib/links";
 import { filterTeacherAssignedCourses } from "@/lib/enrollments";
@@ -112,6 +113,8 @@ export default function CourseDetailScreen() {
   const courseId = Array.isArray(id) ? id[0] : id;
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isMiniPlayerVisible, currentTrack } = useGlobalAudio();
+  const hasActiveMiniPlayer = isMiniPlayerVisible && Boolean(currentTrack);
   const {
     courses,
     teachers,
@@ -181,7 +184,34 @@ export default function CourseDetailScreen() {
   const audioSoundRef = useRef<Audio.Sound | null>(null);
 
   const course = courses.find((c) => c.id === courseId);
-  const classTimeLabel = course?.class_time || course?.time || "";
+  const rawClassTime = course?.class_time || course?.time || "";
+
+  // Helper to format/sanitize time strings (e.g. "01 12" -> "1:12 PM", "14:30" -> "2:30 PM")
+  const formatScheduleTime = (timeStr?: string) => {
+    if (!timeStr) return "";
+    const clean = timeStr.trim();
+    const match = clean.match(/^(\d{1,2})[\s:.]+(\d{2})(?:\s*([apAP][mM]))?$/);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      const meridiem = match[3] ? match[3].toUpperCase() : (h < 12 ? 'AM' : 'PM');
+      const displayH = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+      return `${displayH}:${m} ${meridiem}`;
+    }
+    return clean;
+  };
+
+  // Helper to sanitize schedule days and fix common typos (e.g. "Thrusday" -> "Thursday")
+  const formatScheduleDay = (scheduleStr?: string) => {
+    if (!scheduleStr) return "";
+    return scheduleStr
+      .replace(/Thrusday/gi, 'Thursday')
+      .replace(/Wenesday/gi, 'Wednesday')
+      .replace(/Tusday/gi, 'Tuesday')
+      .replace(/Satuday/gi, 'Saturday');
+  };
+
+  const classTimeLabel = formatScheduleTime(rawClassTime);
   const meetLink = normalizeMeetUrl(
     course?.meet_link || course?.class_link || "",
   );
@@ -854,7 +884,7 @@ export default function CourseDetailScreen() {
       <StatusBar barStyle="light-content" />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: (hasActiveMiniPlayer ? 160 : 70) + Math.max(insets.bottom, 24) }}
       >
         <View style={styles.heroWrapper}>
           <Image
@@ -1004,7 +1034,7 @@ export default function CourseDetailScreen() {
                   {course.schedule ? (
                     <View style={[styles.scheduleBadge, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
                       <Ionicons name="calendar" size={14} color="#92400E" />
-                      <Text style={[styles.scheduleBadgeText, { color: '#92400E' }]}>{course.schedule}</Text>
+                      <Text style={[styles.scheduleBadgeText, { color: '#92400E' }]}>{formatScheduleDay(course.schedule)}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -2325,6 +2355,7 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: SPACING.md,
     paddingTop: SPACING.sm,
+    marginBottom: SPACING.xl,
   },
   meetQuickActionBtn: {
     flexDirection: "row",

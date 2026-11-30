@@ -29,6 +29,8 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { QUIZ_CATEGORIES } from '@/constants/quizCategories';
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
@@ -69,8 +71,10 @@ export default function AdminManageQuizzesScreen() {
   const [editExplanation, setEditExplanation] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const fetchQuestions = useCallback(async () => {
-    setLoading(true);
+  const fetchQuestions = useCallback(async (isInitial = true) => {
+    if (isInitial) {
+      setLoading(true);
+    }
     try {
       const q = collection(db, 'quizzes');
       let snap;
@@ -108,11 +112,18 @@ export default function AdminManageQuizzesScreen() {
       setQuestions(list);
     } catch (err) {
       console.warn('Failed to load questions:', err);
-      Alert.alert('Error', 'Could not load questions from Firestore.');
+      if (isInitial) {
+        Alert.alert('Error', 'Could not load questions from Firestore.');
+      }
+      throw err;
     } finally {
-      setLoading(false);
+      if (isInitial) {
+        setLoading(false);
+      }
     }
   }, [selectedCategory, activeOrgId]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(useCallback(() => fetchQuestions(false), [fetchQuestions]));
 
   useEffect(() => {
     fetchQuestions();
@@ -460,6 +471,7 @@ export default function AdminManageQuizzesScreen() {
           renderItem={renderQuestion}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         />
       )}
 

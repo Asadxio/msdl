@@ -27,6 +27,8 @@ import { db, functions } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { goBackOrReplace } from '@/lib/navigation';
 import { hasPermission } from '@/lib/rbac';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
@@ -103,9 +105,12 @@ export default function AdminPrivacyRequestsScreen() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const loadRequests = useCallback(async () => {
+  const loadRequests = useCallback(async (isInitial = true) => {
     if (!isAdmin) return;
-    setLoading(true);
+    if (isInitial) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const qRef = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
         ? query(collection(db, 'privacy_requests'), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
@@ -150,11 +155,18 @@ export default function AdminPrivacyRequestsScreen() {
         },
         error
       );
-      setError('Could not load privacy requests. Please refresh and try again.');
+      if (isInitial) {
+        setError('Could not load privacy requests. Please refresh and try again.');
+      }
+      throw error;
     } finally {
-      setLoading(false);
+      if (isInitial) {
+        setLoading(false);
+      }
     }
   }, [isAdmin, profile?.role, profile?.status, effectiveOrgId]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(useCallback(() => loadRequests(false), [loadRequests]));
 
   useEffect(() => {
     if (profile && !isAdmin) {
@@ -320,6 +332,7 @@ export default function AdminPrivacyRequestsScreen() {
           windowSize={5}
           data={requests}
           keyExtractor={(item) => item.id}
+          refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           contentContainerStyle={styles.list}
           ListEmptyComponent={<Text style={styles.emptyText}>No privacy requests yet.</Text>}
           renderItem={({ item }) => {

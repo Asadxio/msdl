@@ -263,10 +263,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   }, [onRefresh, fetchKpiSummary]);
 
   const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning Administrator';
-    if (hour < 17) return 'Good Afternoon Administrator';
-    return 'Good Evening Administrator';
+    return 'Assalamu Alaikum, Administrator';
   }, []);
 
   const adminName = profile?.name || user?.displayName || (profile?.role === 'super_admin' ? 'Super Administrator' : 'System Administrator');
@@ -636,7 +633,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <Ionicons name="megaphone" size={18} color="#EC4899" />
               </View>
               <Text style={styles.kpiValue}>{kpi.activeAnnouncements}</Text>
-              <Text style={styles.kpiLabel}>Total Sent</Text>
+              <Text style={styles.kpiLabel}>Announcements</Text>
             </TouchableOpacity>
 
             {/* 7. Live Classes Today */}

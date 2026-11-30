@@ -21,6 +21,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { canInitiateDirectChat, canCreateGroup, canCreateBroadcast } from '@/lib/chatPermissions';
 import { withTimeout } from '@/lib/errors';
+import { subscribeToAllPresence } from '@/lib/realtimeChatService';
 
 type AppUser = {
   id: string;
@@ -168,7 +169,22 @@ export default function ChatsScreen() {
     }
   }, [reportChat, user?.uid]);
 
-  const safeUsers = useMemo(() => (Array.isArray(users) ? users : []), [users]);
+  const [presenceMap, setPresenceMap] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const unsub = subscribeToAllPresence((statusMap) => {
+      setPresenceMap(statusMap);
+    });
+    return () => unsub();
+  }, []);
+
+  const safeUsers = useMemo(() => {
+    const arr = Array.isArray(users) ? users : [];
+    return arr.map((u) => ({
+      ...u,
+      is_online: !!presenceMap[u.id],
+    }));
+  }, [users, presenceMap]);
   const safeChats = useMemo(() => (Array.isArray(chats) ? chats : []), [chats]);
   const usersMap = useMemo(() => Object.fromEntries(safeUsers.map((u) => [u.id, u.name])), [safeUsers]);
   const safePush = useCallback((path: string) => {
@@ -896,6 +912,7 @@ export default function ChatsScreen() {
           renderItem={({ item }) => {
             const otherId = (Array.isArray(item.participants) ? item.participants : []).find((p) => p !== user?.uid);
             const avatarUser = otherId ? userById[otherId] : undefined;
+            const isOtherOnline = item.type === 'direct' && otherId ? !!presenceMap[otherId] : false;
             const pinned = (Array.isArray(item.pinned_by) ? item.pinned_by : []).includes(user?.uid || '');
             const isArchived = (Array.isArray(item.archived_by) ? item.archived_by : []).includes(user?.uid || '');
             const selectedNow = selectedChatIds.includes(item.id);
@@ -908,17 +925,20 @@ export default function ChatsScreen() {
                 onPress={() => safePush(`/chat/${item.id}`)}
                 onLongPress={() => toggleChatSelection(item.id)}
               >
-                {avatarUser?.photo_url ? (
-                  <Image source={{ uri: avatarUser.photo_url }} style={styles.chatAvatar} />
-                ) : (
-                  <View style={[styles.chatAvatarFallback, item.type === 'broadcast' && { backgroundColor: '#FEF3C7' }, item.type === 'group' && { backgroundColor: '#E0E7FF' }]}>
-                    <Ionicons
-                      name={item.type === 'broadcast' ? 'megaphone' : item.type === 'group' ? 'people' : 'person'}
-                      size={20}
-                      color={item.type === 'broadcast' ? COLORS.secondary : item.type === 'group' ? COLORS.primary : COLORS.goldText}
-                    />
-                  </View>
-                )}
+                <View style={styles.chatAvatarWrap}>
+                  {avatarUser?.photo_url ? (
+                    <Image source={{ uri: avatarUser.photo_url }} style={styles.chatAvatar} />
+                  ) : (
+                    <View style={[styles.chatAvatarFallback, item.type === 'broadcast' && { backgroundColor: '#FEF3C7' }, item.type === 'group' && { backgroundColor: '#E0E7FF' }]}>
+                      <Ionicons
+                        name={item.type === 'broadcast' ? 'megaphone' : item.type === 'group' ? 'people' : 'person'}
+                        size={20}
+                        color={item.type === 'broadcast' ? COLORS.secondary : item.type === 'group' ? COLORS.primary : COLORS.goldText}
+                      />
+                    </View>
+                  )}
+                  {isOtherOnline ? <View style={styles.chatOnlineBadge} /> : null}
+                </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.chatTitleRow}>
                     <Text style={[styles.chatName, unreadCount > 0 && styles.chatNameUnread]} numberOfLines={1}>
@@ -1025,6 +1045,18 @@ const styles = StyleSheet.create({
   list: { padding: SPACING.md, gap: 8, paddingBottom: 24 },
   loadingList: { padding: SPACING.md, gap: SPACING.sm },
   chatCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.border, ...SHADOWS.card, flexDirection: 'row', gap: 10 },
+  chatAvatarWrap: { position: 'relative' },
+  chatOnlineBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+  },
   chatAvatar: { width: 44, height: 44, borderRadius: 22, marginTop: 2 },
   chatAvatarFallback: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.goldBg, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   chatAvatarInitial: { fontSize: 17, fontWeight: '800', color: COLORS.goldText },

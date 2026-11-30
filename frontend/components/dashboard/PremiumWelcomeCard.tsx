@@ -37,6 +37,7 @@ export function PremiumWelcomeCard({
 
   const uid = profile?.uid || '';
   const studentName = profile?.name?.trim() || 'طالبہ';
+  const isStudentVerified = profile?.status === 'approved';
   const storageKey = `@mslb_welcome_dismissed_${uid}`;
 
   useEffect(() => {
@@ -113,7 +114,10 @@ export function PremiumWelcomeCard({
         {/* Header Row with Close/Dismiss Button */}
         <View style={styles.headerRow}>
           <View style={styles.bismillahBox}>
-            <Text style={styles.bismillahText}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</Text>
+            <View style={styles.portalTagPill}>
+              <Ionicons name="school-outline" size={12} color="#075B49" />
+              <Text style={styles.portalTagText}>TALIBAT LEARNING PORTAL</Text>
+            </View>
             <Text style={styles.salamText}>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</Text>
           </View>
           <TouchableOpacity
@@ -135,18 +139,26 @@ export function PremiumWelcomeCard({
             Welcome, {studentName} 🌸
           </Text>
           <Text style={styles.introParagraph}>
-            {activeOrg?.name || 'Madrasa'} mein aapka dilli khair-maqdam hai! Aapka admission registration kamyabi ke saath receive ho gaya hai.
+            {activeOrg?.name || 'Madrasa'} mein aapka dilli khair-maqdam hai! {isStudentVerified ? 'Aapka dakhila mukammal aur tasdeeq shuda hai.' : 'Aapka admission registration kamyabi ke saath receive ho gaya hai.'}
           </Text>
         </View>
 
         {/* Review & Access Info Box */}
-        <View style={styles.infoBox}>
+        <View style={[styles.infoBox, isStudentVerified && styles.infoBoxVerified]}>
           <View style={styles.infoBoxHeader}>
-            <Ionicons name="shield-checkmark" size={18} color="#075B49" />
-            <Text style={styles.infoBoxTitle}>Admission & Verification Status</Text>
+            <Ionicons
+              name={isStudentVerified ? "checkmark-circle" : "shield-checkmark"}
+              size={18}
+              color={isStudentVerified ? "#059669" : "#075B49"}
+            />
+            <Text style={[styles.infoBoxTitle, isStudentVerified && styles.infoBoxTitleVerified]}>
+              {isStudentVerified ? "Admission Verified & Enrolled Active" : "Admission & Verification Status"}
+            </Text>
           </View>
           <Text style={styles.infoBoxBody}>
-            Sharah aur Idara ke qawaid o zawabit ki tameel ke tehat intizamia aapki darkhwast ka jaiza le rahi hai. Verification ke baad aapke darjaat ke asbaaq aur live classes activate ho jayenge.
+            {isStudentVerified
+              ? "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live interactive dars, audio library aur tamam talibat sahuliyat fa'al (active) hain."
+              : "Sharah aur Idara ke qawaid o zawabit ki tameel ke tehat intizamia aapki darkhwast ka jaiza le rahi hai. Verification ke baad aapke darjaat ke asbaaq aur live classes activate ho jayenge."}
           </Text>
         </View>
 
@@ -271,6 +283,23 @@ const styles = StyleSheet.create({
   bismillahBox: {
     flex: 1,
   },
+  portalTagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(7, 91, 73, 0.08)',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 4,
+  },
+  portalTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#075B49',
+    letterSpacing: 0.6,
+  },
   bismillahText: {
     fontSize: 16,
     fontFamily: Platform.OS === 'ios' ? 'Geeza Pro' : 'serif',
@@ -320,6 +349,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     marginBottom: SPACING.sm,
   },
+  infoBoxVerified: {
+    backgroundColor: '#ECFDF5',
+    borderLeftColor: '#059669',
+  },
   infoBoxHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,6 +363,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#075B49',
     marginLeft: 6,
+  },
+  infoBoxTitleVerified: {
+    color: '#059669',
   },
   infoBoxBody: {
     fontSize: 12,

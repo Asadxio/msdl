@@ -21,6 +21,7 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { Organization, setActiveOrganizationId } from '@/lib/tenantContext';
+import { goBackOrReplace } from '@/lib/navigation';
 
 export default function SuperAdminOrganizationsScreen() {
   const insets = useSafeAreaInsets();
@@ -177,7 +178,7 @@ export default function SuperAdminOrganizationsScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Top Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')}>
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Madrasa Organizations</Text>

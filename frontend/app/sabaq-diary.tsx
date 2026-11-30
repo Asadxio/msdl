@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,11 +17,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { collection, query, where, limit, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, limit, onSnapshot, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SPACING, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   SabaqDiaryEntry,
@@ -31,6 +33,7 @@ import {
   subscribeToStudentSabaqDiary,
   formatSabaqDiaryForWhatsApp,
   getCachedStudentSabaqDiary,
+  cacheStudentSabaqDiary,
   flushOfflineSabaqQueue,
   getOfflineSabaqQueueCount,
 } from '@/lib/sabaqDiary';
@@ -159,6 +162,60 @@ export default function SabaqDiaryScreen() {
 
     return () => unsub();
   }, [targetStudentId, activeOrgId]);
+
+  const handleRefresh = useCallback(async () => {
+    try {
+      // 1. Flush pending offline sabaq queue and update count
+      await flushOfflineSabaqQueue();
+      const count = await getOfflineSabaqQueueCount();
+      setOfflineQueueCount(count);
+
+      // 2. Refetch student diary entries
+      if (targetStudentId) {
+        const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+        const q = query(
+          collection(db, 'sabaq_records'),
+          where('student_id', '==', targetStudentId),
+          where('organization_id', '==', targetOrg)
+        );
+        const snap = await getDocs(q);
+        const items: SabaqDiaryEntry[] = [];
+        snap.forEach((d) => items.push(d.data() as SabaqDiaryEntry));
+        items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        if (items.length > 0) {
+          setEntries(items);
+          await cacheStudentSabaqDiary(targetStudentId, items);
+        }
+      }
+
+      // 3. If teacher/admin, refetch student roster
+      if (isTeacherOrAdmin) {
+        const isDefault = activeOrgId === 'mslb-main' || !activeOrgId;
+        const rosterQ = isDefault
+          ? query(collection(db, 'users'), where('role', '==', 'student'), limit(300))
+          : query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', activeOrgId), limit(300));
+        const rosterSnap = await getDocs(rosterQ);
+        const list: StudentRosterItem[] = [];
+        rosterSnap.forEach((d) => {
+          const data = d.data();
+          list.push({
+            id: d.id,
+            name: data.name || data.displayName || 'طالبہ (Student)',
+            email: data.email || '',
+          });
+        });
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        if (list.length > 0) {
+          setRosterStudents(list);
+        }
+      }
+    } catch (err) {
+      console.warn('[SabaqDiary] pull to refresh error:', err);
+      throw err;
+    }
+  }, [targetStudentId, activeOrgId, isTeacherOrAdmin]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   const todayEntry = useMemo(() => {
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -325,6 +382,7 @@ export default function SabaqDiaryScreen() {
       <ScrollView
         contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl * 2 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Halqa Student Selector Bar (Ghalati 1 Fix: 1-Tap Student Switcher) */}
         {isTeacherOrAdmin && rosterStudents.length > 0 && (

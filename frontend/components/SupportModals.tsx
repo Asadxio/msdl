@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Alert, Linking, ActivityIndicator, Platform
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -145,6 +146,7 @@ export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
 };
 
 export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) => {
+  const router = useRouter();
   const { user, profile } = useAuth();
   const { activeOrg, activeOrgId } = useActiveOrganization();
   const targetOrgId = activeOrgId || activeOrg?.id || DEFAULT_ORGANIZATION_ID;
@@ -262,6 +264,30 @@ export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) 
                 {loading ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitBtnText}>Submit Suggestion</Text>}
               </TouchableOpacity>
             </View>
+
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 14,
+                paddingVertical: 10,
+                backgroundColor: '#F0FDF4',
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: '#BBF7D0',
+                gap: 6,
+              }}
+              onPress={() => {
+                onClose();
+                router.push('/feature-requests' as any);
+              }}
+            >
+              <Ionicons name="list" size={16} color="#005F46" />
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#005F46' }}>
+                View All My Requests / میری تجاویز دیکھیں
+              </Text>
+            </TouchableOpacity>
           </ScrollView>
         </View>
       </View>

@@ -26,6 +26,7 @@ import { sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettin
 import { markVerificationEmailSent, trackEmailVerificationError } from '@/lib/emailVerificationAnalytics';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { COLORS } from '@/constants/theme';
+import { goBackOrReplace } from '@/lib/navigation';
 
 export default function RegisterMadrasaScreen() {
   const router = useRouter();
@@ -252,7 +253,7 @@ export default function RegisterMadrasaScreen() {
         <View style={styles.headerTopRow}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => goBackOrReplace(router, '/select-madrasa')}
             accessibilityLabel="Go Back"
           >
             <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
@@ -270,7 +271,7 @@ export default function RegisterMadrasaScreen() {
 
       <ScrollView
         style={styles.formScroll}
-        contentContainerStyle={[styles.formContent, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.formContent, { paddingBottom: insets.bottom + 64 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="always"
       >
@@ -325,7 +326,7 @@ export default function RegisterMadrasaScreen() {
               <Text style={styles.inputLabel}>City (شہر) *</Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g. Hyderabad, London, Cairo"
+                placeholder="e.g. Hyderabad"
                 placeholderTextColor={COLORS.textSecondary}
                 value={city}
                 onChangeText={setCity}
@@ -335,7 +336,7 @@ export default function RegisterMadrasaScreen() {
               <Text style={styles.inputLabel}>State / Province (صوبہ)</Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g. Telangana, England"
+                placeholder="e.g. Telangana"
                 placeholderTextColor={COLORS.textSecondary}
                 value={stateName}
                 onChangeText={setStateName}
@@ -346,7 +347,7 @@ export default function RegisterMadrasaScreen() {
           <Text style={styles.inputLabel}>Country (ملک) *</Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. India, United Kingdom, UAE, USA, Pakistan"
+            placeholder="e.g. India, UK, UAE"
             placeholderTextColor={COLORS.textSecondary}
             value={country}
             onChangeText={setCountry}
@@ -590,9 +591,11 @@ const styles = StyleSheet.create({
     borderColor: '#D1D5DB',
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: Platform.OS === 'android' ? 9 : 11,
     fontSize: 14,
     color: COLORS.textMain,
+    minHeight: 48,
+    textAlignVertical: 'center',
   },
   helperText: {
     fontSize: 11.5,

@@ -36,6 +36,13 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { canSendMessage, canDeleteMessageForEveryone, canDeleteMessageForEveryoneWithWindow, canAddReaction } from '@/lib/chatPermissions';
 import { withTimeout } from '@/lib/errors';
 import { isFounderEmail } from '@/lib/founderPolicy';
+import {
+  setRealtimeTyping,
+  subscribeToRealtimeTyping,
+  subscribeToUserPresence,
+  sendRealtimeMessage,
+  subscribeToRealtimeMessages,
+} from '@/lib/realtimeChatService';
 
 type ChatMeta = {
   id: string;
@@ -129,7 +136,14 @@ const PAGE_SIZE = 20;
 
 function fmtTime(msg: MessageItem) {
   try {
-    const dt = msg.created_at?.toDate ? msg.created_at.toDate() : null;
+    const raw = msg.created_at;
+    const dt = (raw as any)?.toDate
+      ? (raw as any).toDate()
+      : typeof raw === 'number'
+      ? new Date(raw)
+      : typeof (raw as any)?.seconds === 'number'
+      ? new Date((raw as any).seconds * 1000)
+      : null;
     if (!dt) return '';
     return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch {
@@ -139,7 +153,9 @@ function fmtTime(msg: MessageItem) {
 
 function toMillis(msg: MessageItem): number {
   try {
-    const dt = msg.created_at?.toDate ? msg.created_at.toDate() : null;
+    const raw = msg.created_at;
+    if (typeof raw === 'number' && !isNaN(raw)) return raw;
+    const dt = (raw as any)?.toDate ? (raw as any).toDate() : null;
     if (dt && !isNaN(dt.getTime())) return dt.getTime();
   } catch {
     // ignore
@@ -609,7 +625,12 @@ const MessageBubble = React.memo(function MessageBubble({
 
 function formatLastSeen(timestamp: any) {
   if (!timestamp) return 'Offline';
-  const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
+  const date = typeof timestamp === 'number'
+    ? new Date(timestamp)
+    : timestamp.toDate
+    ? timestamp.toDate()
+    : new Date((timestamp.seconds || 0) * 1000);
+  if (isNaN(date.getTime()) || date.getTime() === 0) return 'Offline';
   const now = new Date();
   const diff = now.getTime() - date.getTime();
   const minutes = Math.floor(diff / 60000);
@@ -667,6 +688,7 @@ export default function ChatDetailScreen() {
   const [replyTarget, setReplyTarget] = useState<MessageItem | null>(null);
   const [actionTarget, setActionTarget] = useState<MessageItem | null>(null);
   const [showAttachments, setShowAttachments] = useState(false);
+  const [showChatOptions, setShowChatOptions] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [targetPresence, setTargetPresence] = useState<{ is_online: boolean; last_seen?: any } | null>(null);
@@ -771,14 +793,37 @@ export default function ChatDetailScreen() {
     };
   }, [directTargetId, targetId, profile?.organization_id, profile?.email, user?.email]);
 
-  // Target Presence listener
+  // Target Presence listener (Realtime Database WebSocket + Firestore fallback)
   useEffect(() => {
     const otherId = targetId || directTargetId;
     if (!otherId) return;
-    const unsub = onSnapshot(doc(db, 'presence', otherId), (snap) => {
-      if (snap.exists()) setTargetPresence(snap.data() as any);
+
+    // 1. RTDB instant WebSocket presence
+    const unsubRtdb = subscribeToUserPresence(otherId, (status) => {
+      setTargetPresence({
+        is_online: status.state === 'online',
+        last_seen: status.last_changed,
+      });
     });
-    return () => unsub();
+
+    // 2. Fallback to Firestore presence
+    const unsubFirestore = onSnapshot(doc(db, 'presence', otherId), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        setTargetPresence((prev) => {
+          if (prev?.is_online) return prev; // RTDB already says online
+          return {
+            is_online: !!data?.is_online,
+            last_seen: data?.last_seen,
+          };
+        });
+      }
+    });
+
+    return () => {
+      unsubRtdb();
+      unsubFirestore();
+    };
   }, [directTargetId, targetId]);
 
   useEffect(() => {
@@ -875,12 +920,10 @@ export default function ChatDetailScreen() {
   useEffect(() => {
     if (!id) return;
     if (isDirectId && !chatDocExists) {
-      setMessages((prev) => prev.filter((m) => m.localOnly));
       setLastCursor(null);
       setHasMore(false);
       return;
     }
-    setMessages((prev) => prev.filter((m) => m.localOnly));
     setLastCursor(null);
     setHasMore(true);
 
@@ -941,6 +984,18 @@ export default function ChatDetailScreen() {
       messagesUnsubRef.current = null;
     };
   }, [chatDocExists, id, isDirectId, isDirectParticipant, user?.uid]);
+
+  // Realtime Database messages listener (<50ms WebSocket delivery)
+  useEffect(() => {
+    if (!id) return;
+    const unsub = subscribeToRealtimeMessages(id, (rtdbMsgs) => {
+      if (rtdbMsgs && rtdbMsgs.length > 0) {
+        const normalized = rtdbMsgs.map((m) => normalizeMessage(m.id || m.client_id, m));
+        setMessages((prev) => dedupeMessages(mergeServerAndLocal(normalized, prev)) as MessageItem[]);
+      }
+    });
+    return () => unsub();
+  }, [id]);
 
   const loadMore = async () => {
     if (!id || !lastCursor || !hasMore || loadingMore) return;
@@ -1008,7 +1063,19 @@ export default function ChatDetailScreen() {
   const canSendMessages = !isComposerBlocked;
   const canSend = text.trim().length > 0 && canSendMessages;
 
+  // Realtime Database Typing Listener (Instant sub-100ms updates, 0 Firestore costs)
+  const [realtimeTypingNames, setRealtimeTypingNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!id || !user?.uid) return;
+    const unsub = subscribeToRealtimeTyping(id, user.uid, (names) => {
+      setRealtimeTypingNames(names);
+    });
+    return () => unsub();
+  }, [id, user?.uid]);
+
   const typingUserNames = useMemo(() => {
+    if (realtimeTypingNames.length > 0) return realtimeTypingNames;
     if (!chat?.typing || !user?.uid) return [];
     const now = Date.now();
     const names: string[] = [];
@@ -1021,7 +1088,7 @@ export default function ChatDetailScreen() {
       }
     });
     return names;
-  }, [chat?.participant_names, chat?.typing, directTargetId, targetProfile?.name, user?.uid]);
+  }, [chat?.participant_names, chat?.typing, directTargetId, realtimeTypingNames, targetProfile?.name, user?.uid]);
 
   const othersTyping = typingUserNames.length > 0;
 
@@ -1038,8 +1105,9 @@ export default function ChatDetailScreen() {
 
   const setTyping = useCallback((isTyping: boolean) => {
     if (!id || !user?.uid || !canSendMessages) return;
-    updateDoc(doc(db, 'chats', id), { [`typing.${user.uid}`]: { is_typing: isTyping, updated_at: serverTimestamp() } }).catch(() => {});
-  }, [canSendMessages, id, user?.uid]);
+    // Broadcast instantly to Realtime Database with 0 Firestore document cost
+    void setRealtimeTyping(id, user.uid, profile?.name || user.displayName || user.email || 'User', isTyping);
+  }, [canSendMessages, id, profile?.name, user?.displayName, user?.email, user?.uid]);
 
   const onType = useCallback((value: string) => {
     setText(value);
@@ -1051,41 +1119,45 @@ export default function ChatDetailScreen() {
   const ensureParentChatDoc = useCallback(async () => {
     if (!id || !user?.uid) return;
     if (chatDocExistsRef.current) return;
-    const chatDocRef = doc(db, 'chats', id);
-    const chatDocSnap = await getDoc(chatDocRef).catch(() => null);
-    if (!chatDocSnap || !chatDocSnap.exists()) {
-      const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
-      const participant_names: Record<string, string> = {
-        [user.uid]: profile?.name || user.email || 'You',
-      };
-      if (directTargetId) {
-        participant_names[directTargetId] = targetProfile?.name || 'User';
+    try {
+      const chatDocRef = doc(db, 'chats', id);
+      const chatDocSnap = await getDoc(chatDocRef).catch(() => null);
+      if (!chatDocSnap || !chatDocSnap.exists()) {
+        const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
+        const participant_names: Record<string, string> = {
+          [user.uid]: profile?.name || user.email || 'You',
+        };
+        if (directTargetId) {
+          participant_names[directTargetId] = targetProfile?.name || 'User';
+        }
+        const resolvedChatOrg = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
+        await setDoc(chatDocRef, {
+          type: chat?.type || (isDirectId ? 'direct' : 'group'),
+          organization_id: resolvedChatOrg,
+          name: chat?.name || '',
+          participants,
+          participant_names,
+          last_message: '',
+          last_sender_id: user.uid,
+          created_by: user.uid,
+          created_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+          typing: {},
+          unread_counts: { [user.uid]: 0, ...(directTargetId ? { [directTargetId]: 0 } : {}) },
+          pinned_by: [],
+          hidden_by: [],
+          archived_by: [],
+          muted_by: [],
+          blocked_pairs: [],
+        }, { merge: true });
+        chatDocExistsRef.current = true;
+        setChatDocExists(true);
+      } else {
+        chatDocExistsRef.current = true;
+        setChatDocExists(true);
       }
-      const resolvedChatOrg = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
-      await setDoc(chatDocRef, {
-        type: chat?.type || (isDirectId ? 'direct' : 'group'),
-        organization_id: resolvedChatOrg,
-        name: chat?.name || '',
-        participants,
-        participant_names,
-        last_message: '',
-        last_sender_id: user.uid,
-        created_by: user.uid,
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-        typing: {},
-        unread_counts: { [user.uid]: 0, ...(directTargetId ? { [directTargetId]: 0 } : {}) },
-        pinned_by: [],
-        hidden_by: [],
-        archived_by: [],
-        muted_by: [],
-        blocked_pairs: [],
-      }, { merge: true });
-      chatDocExistsRef.current = true;
-      setChatDocExists(true);
-    } else {
-      chatDocExistsRef.current = true;
-      setChatDocExists(true);
+    } catch (e: any) {
+      console.warn('[ensureParentChatDoc] non-fatal Firestore write skipped:', e?.code || e?.message || e);
     }
   }, [chat?.name, chat?.organization_id, chat?.type, chatParticipants, directParticipants, directTargetId, id, isDirectId, profile?.name, profile?.organization_id, targetProfile?.name, user?.email, user?.uid]);
 
@@ -1126,8 +1198,6 @@ export default function ChatDetailScreen() {
     // 4. Background write pipeline (non-blocking)
     void (async () => {
       try {
-        await ensureParentChatDoc();
-
         const outboxItem: QueueItem = {
           id: msgId,
           chat_id: id,
@@ -1144,52 +1214,81 @@ export default function ChatDetailScreen() {
         };
         await enqueue(id, outboxItem).catch(() => {});
 
-        await withTimeout(
-          setDoc(doc(db, 'messages', msgId), {
-            chat_id: id,
-            organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
-            text: msg,
-            sender_id: user.uid,
-            sender_name: profile?.name || user.email || 'User',
-            created_at: serverTimestamp(),
-            read_by: [user.uid],
-            client_id: clientId,
-            deleted_for: [],
-            deleted_for_everyone: false,
-            message_type: 'text',
-            media_url: '',
-            media_name: '',
-            media_size: 0,
-            status: 'sent',
-            reactions: {},
-            ...(curReply ? { reply_to: curReply.id, reply_snippet: curReply.text } : {}),
-          }),
-          10000,
-          'Sending message timed out'
-        );
-
-        await completeItem(id, outboxItem.id).catch(() => {});
-
-        // Mark optimistic message as sent locally
-        setMessages((prev) => prev.map((m) => (m.client_id === clientId ? { ...m, status: 'sent', localOnly: false } : m)));
-
-        // Update parent chat metadata in background
-        const chatDocRef = doc(db, 'chats', id);
-        const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
-        const unreadUpdates: Record<string, any> = { [`unread_counts.${user.uid}`]: 0 };
-        participants.forEach((uid) => {
-          if (uid !== user.uid) unreadUpdates[`unread_counts.${uid}`] = increment(1);
+        // Instant Realtime Database delivery (<50ms WebSocket delivery)
+        await sendRealtimeMessage({
+          id: msgId,
+          client_id: clientId,
+          chat_id: id,
+          sender_id: user.uid,
+          sender_name: profile?.name || user.email || 'User',
+          text: msg,
+          message_type: 'text',
+          reply_to: curReply?.id,
+          reply_snippet: curReply?.text,
+          status: 'sent',
+          created_at: Date.now(),
         });
 
-        await updateDoc(chatDocRef, {
-          last_message: msg,
-          last_sender_id: user.uid,
-          updated_at: serverTimestamp(),
-          [`typing.${user.uid}`]: { is_typing: false, updated_at: serverTimestamp() },
-          ...unreadUpdates,
-        }).catch(() => {});
+        // RTDB delivery succeeded! Complete outbox item and mark sent locally immediately
+        await completeItem(id, outboxItem.id).catch(() => {});
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.client_id === clientId || m.id === msgId
+              ? { ...m, status: 'sent', localOnly: false, failed: false }
+              : m
+          )
+        );
+
+        // Best-effort background archival to Firestore (never blocks send or fails UI)
+        void (async () => {
+          try {
+            await ensureParentChatDoc();
+            await withTimeout(
+              setDoc(doc(db, 'messages', msgId), {
+                chat_id: id,
+                organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
+                text: msg,
+                sender_id: user.uid,
+                sender_name: profile?.name || user.email || 'User',
+                created_at: serverTimestamp(),
+                read_by: [user.uid],
+                client_id: clientId,
+                deleted_for: [],
+                deleted_for_everyone: false,
+                message_type: 'text',
+                media_url: '',
+                media_name: '',
+                media_size: 0,
+                status: 'sent',
+                reactions: {},
+                ...(curReply ? { reply_to: curReply.id, reply_snippet: curReply.text } : {}),
+              }),
+              10000,
+              'Archiving message timed out'
+            );
+
+            // Update parent chat metadata in background
+            const chatDocRef = doc(db, 'chats', id);
+            const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
+            const unreadUpdates: Record<string, any> = { [`unread_counts.${user.uid}`]: 0 };
+            participants.forEach((uid) => {
+              if (uid !== user.uid) unreadUpdates[`unread_counts.${uid}`] = increment(1);
+            });
+
+            await updateDoc(chatDocRef, {
+              last_message: msg,
+              last_sender_id: user.uid,
+              updated_at: serverTimestamp(),
+              [`typing.${user.uid}`]: { is_typing: false, updated_at: serverTimestamp() },
+              ...unreadUpdates,
+            }).catch(() => {});
+          } catch (archiveErr) {
+            console.warn('[Chat] Firestore archival non-fatal:', archiveErr);
+          }
+        })();
 
         // Fire-and-forget notification dispatch
+        const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
         const recipientIds = participants.filter((uid) => uid !== user.uid);
         if (recipientIds.length > 0) {
           const pushDedupeId = `chat:${id}:${clientId}`;
@@ -1204,14 +1303,15 @@ export default function ChatDetailScreen() {
             dedupeId: pushDedupeId,
           }).catch(() => {});
         }
-      } catch (error: unknown) {
+      } catch (error: any) {
         logFirestoreFailure({ collection: 'messages', operation: 'set', query: `doc messages/${msgId} send text` }, error);
         // Only mark THIS individual message as failed — never remove bubble, never block future messages
-        setMessages((prev) => prev.map((m) => (m.client_id === clientId ? { ...m, failed: true, status: 'failed', localOnly: false } : m)));
-        setSendError("Message couldn't be sent. Tap Retry.");
+        setMessages((prev) => prev.map((m) => (m.client_id === clientId || m.id === msgId ? { ...m, failed: true, status: 'failed', localOnly: true } : m)));
+        const detail = error instanceof Error ? error.message : (error?.code || error?.message || String(error));
+        setSendError(detail);
       }
     })();
-  }, [chat?.type, chatParticipants, directParticipants, ensureParentChatDoc, id, isAdmin, profile?.name, replyTarget, text, user?.email, user?.uid]);
+  }, [chat?.organization_id, chat?.type, chatParticipants, directParticipants, ensureParentChatDoc, id, isAdmin, profile?.name, profile?.organization_id, replyTarget, text, user?.email, user?.uid]);
 
   const uploadAndSendMessage = async (
     localUri: string,
@@ -1297,50 +1397,80 @@ export default function ChatDetailScreen() {
         };
         await enqueue(id, outboxItem);
 
-        await setDoc(doc(db, 'messages', `${id}_${clientId}`), {
+        // 4. Instant Realtime Database broadcast (<50ms WebSocket delivery)
+        await sendRealtimeMessage({
+          id: `${id}_${clientId}`,
+          client_id: clientId,
           chat_id: id,
-          organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
-          text: '',
           sender_id: user.uid,
           sender_name: profile?.name || user.email || 'User',
-          created_at: serverTimestamp(),
-          read_by: [user.uid],
-          client_id: clientId,
-          deleted_for: [],
-          deleted_for_everyone: false,
-          is_deleted: false,
+          text: '',
           message_type: type,
           media_url: downloadUrl,
           media_name: fileName,
           media_size: fileSize,
-          mime_type: resolvedContentType,
+          reply_to: curReply?.id,
+          reply_snippet: curReply?.text || curReply?.media_name,
           status: 'sent',
-          reactions: {},
-          ...(curReply ? { reply_to: curReply.id, reply_snippet: curReply.text || curReply.media_name || '' } : {}),
+          created_at: Date.now(),
         });
 
         await completeItem(id, outboxItem.id).catch(() => {});
 
-        // 5. Update parent chat doc
-        const chatDocRef = doc(db, 'chats', id);
-        const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
-        const unreadUpdates: Record<string, any> = { [`unread_counts.${user.uid}`]: 0 };
-        participants.forEach((uid) => {
-          if (uid !== user.uid) unreadUpdates[`unread_counts.${uid}`] = increment(1);
-        });
+        // 5. Update local message to sent immediately
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.client_id === clientId || m.id === `${id}_${clientId}`
+              ? { ...m, media_url: downloadUrl, status: 'sent', localOnly: false, failed: false }
+              : m
+          )
+        );
 
-        await updateDoc(chatDocRef, {
-          last_message: type === 'image' ? '📷 Photo' : type === 'audio' ? '🎤 Voice Note' : `📄 ${fileName}`,
-          last_sender_id: user.uid,
-          updated_at: serverTimestamp(),
-          ...unreadUpdates,
-        }).catch(() => {});
+        // 6. Best-effort Firestore archival in background (non-blocking)
+        void (async () => {
+          try {
+            await setDoc(doc(db, 'messages', `${id}_${clientId}`), {
+              chat_id: id,
+              organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
+              text: '',
+              sender_id: user.uid,
+              sender_name: profile?.name || user.email || 'User',
+              created_at: serverTimestamp(),
+              read_by: [user.uid],
+              client_id: clientId,
+              deleted_for: [],
+              deleted_for_everyone: false,
+              is_deleted: false,
+              message_type: type,
+              media_url: downloadUrl,
+              media_name: fileName,
+              media_size: fileSize,
+              mime_type: resolvedContentType,
+              status: 'sent',
+              reactions: {},
+              ...(curReply ? { reply_to: curReply.id, reply_snippet: curReply.text || curReply.media_name || '' } : {}),
+            });
 
-        // 6. Update local message to sent
-        setMessages((prev) => prev.map((m) => (m.client_id === clientId ? { ...m, media_url: downloadUrl, status: 'sent', localOnly: false } : m)));
+            const chatDocRef = doc(db, 'chats', id);
+            const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
+            const unreadUpdates: Record<string, any> = { [`unread_counts.${user.uid}`]: 0 };
+            participants.forEach((uid) => {
+              if (uid !== user.uid) unreadUpdates[`unread_counts.${uid}`] = increment(1);
+            });
+
+            await updateDoc(chatDocRef, {
+              last_message: type === 'image' ? '📷 Photo' : type === 'audio' ? '🎤 Voice Note' : `📄 ${fileName}`,
+              last_sender_id: user.uid,
+              updated_at: serverTimestamp(),
+              ...unreadUpdates,
+            }).catch(() => {});
+          } catch (archiveErr) {
+            console.warn('[Chat] Firestore media archival non-fatal:', archiveErr);
+          }
+        })();
       } catch (err: unknown) {
         logFirestoreFailure({ collection: 'messages', operation: 'set', query: `upload ${type} chat media` }, err);
-        setMessages((prev) => prev.map((m) => (m.client_id === clientId ? { ...m, failed: true, status: 'failed', localOnly: false } : m)));
+        setMessages((prev) => prev.map((m) => (m.client_id === clientId ? { ...m, failed: true, status: 'failed', localOnly: true } : m)));
         setSendError(type === 'image' ? "Photo couldn't be uploaded. Check your connection and retry." : "Document couldn't be uploaded. Tap to retry.");
       } finally {
         setUploadingMedia(false);
@@ -1355,6 +1485,7 @@ export default function ChatDetailScreen() {
         await uploadAndSendMessage(msgItem.media_url, msgItem.message_type, msgItem.media_name || 'file', msgItem.media_size || 0);
       }
     } else if (msgItem.text) {
+      setSendError('');
       setText(msgItem.text);
       setMessages((prev) => prev.filter((m) => m.id !== msgItem.id));
     }
@@ -1776,10 +1907,10 @@ export default function ChatDetailScreen() {
 
   useEffect(() => () => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
-    if (id && user?.uid && canSendMessages) {
-      updateDoc(doc(db, 'chats', id), { [`typing.${user.uid}`]: { is_typing: false, updated_at: serverTimestamp() } }).catch(() => {});
+    if (id && user?.uid) {
+      void setRealtimeTyping(id, user.uid, '', false);
     }
-  }, [canSendMessages, id, user?.uid]);
+  }, [id, user?.uid]);
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -1839,9 +1970,23 @@ export default function ChatDetailScreen() {
     const seenByOthers = (item.read_by?.length || 1) > 1 || (item.read_by?.length || 0) >= otherParticipantCount + 1;
 
     // Date separator logic for inverted list (index + 1 is the older item)
-    const msgDate = item.created_at?.toDate ? item.created_at.toDate() : null;
+    const rawMsgDate = item.created_at;
+    const msgDate = (rawMsgDate as any)?.toDate
+      ? (rawMsgDate as any).toDate()
+      : typeof rawMsgDate === 'number'
+      ? new Date(rawMsgDate)
+      : typeof (rawMsgDate as any)?.seconds === 'number'
+      ? new Date((rawMsgDate as any).seconds * 1000)
+      : null;
     const olderMsg = visibleMessages[index + 1];
-    const olderDate = olderMsg?.created_at?.toDate ? olderMsg.created_at.toDate() : null;
+    const rawOlderDate = olderMsg?.created_at;
+    const olderDate = (rawOlderDate as any)?.toDate
+      ? (rawOlderDate as any).toDate()
+      : typeof rawOlderDate === 'number'
+      ? new Date(rawOlderDate)
+      : typeof (rawOlderDate as any)?.seconds === 'number'
+      ? new Date((rawOlderDate as any).seconds * 1000)
+      : null;
     const isNewDay = !olderDate || (msgDate && msgDate.toDateString() !== olderDate.toDateString());
 
     return (
@@ -1956,7 +2101,7 @@ export default function ChatDetailScreen() {
           </View>
         )}
 
-        <View style={{ flex: 1, marginLeft: chat?.type === 'direct' ? 4 : 0 }}>
+        <View style={{ flex: 1, minWidth: 0, marginLeft: chat?.type === 'direct' ? 4 : 0, justifyContent: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.topTitle} numberOfLines={1}>{title}</Text>
             {chat?.type === 'direct' && otherRole ? (
@@ -1981,7 +2126,7 @@ export default function ChatDetailScreen() {
             </Text>
           ) : (
             targetPresence ? (
-              <Text style={[styles.presenceText, targetPresence.is_online && styles.presenceOnline]}>
+              <Text style={[styles.presenceText, targetPresence.is_online && styles.presenceOnline]} numberOfLines={1}>
                 {targetPresence.is_online ? '● Online' : formatLastSeen(targetPresence.last_seen)}
               </Text>
             ) : null
@@ -2000,37 +2145,14 @@ export default function ChatDetailScreen() {
         >
           <Ionicons name="search-outline" size={18} color={isSearchOpen ? '#fff' : COLORS.primary} />
         </ScalePressable>
-        <ScalePressable style={styles.backBtn} onPress={refreshMessages} disabled={manualRefreshing}>
-          {manualRefreshing ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}
-        </ScalePressable>
+
         <ScalePressable
-          style={[styles.backBtn, playThroughEarpiece && { backgroundColor: '#FEF3C7' }]}
-          onPress={() => {
-            const next = !playThroughEarpiece;
-            setPlayThroughEarpiece(next);
-            Audio.setAudioModeAsync({
-              playsInSilentModeIOS: true,
-              staysActiveInBackground: false,
-              playThroughEarpieceAndroid: next,
-            }).catch(() => {});
-            setFeedback({ type: 'success', text: next ? 'Audio: Earpiece mode (Private)' : 'Audio: Speaker mode (Loud)' });
-          }}
-          accessibilityLabel="Toggle speaker or earpiece mode"
+          style={styles.backBtn}
+          onPress={() => setShowChatOptions(true)}
+          accessibilityLabel="More options"
         >
-          <Ionicons
-            name={playThroughEarpiece ? 'headset' : 'volume-high-outline'}
-            size={18}
-            color={playThroughEarpiece ? '#D97706' : COLORS.primary}
-          />
+          <Ionicons name="ellipsis-vertical" size={18} color={COLORS.primary} />
         </ScalePressable>
-        <ScalePressable style={styles.backBtn} onPress={() => { void toggleMuteChat(); }}>
-          <Ionicons name={(chat?.muted_by || []).includes(user?.uid || '') ? 'notifications-off-outline' : 'notifications-outline'} size={18} color={COLORS.primary} />
-        </ScalePressable>
-        {chat?.type === 'direct' ? (
-          <ScalePressable style={styles.backBtn} onPress={() => { void blockOtherUser(); }}>
-            <Ionicons name="ban-outline" size={18} color="#B3261E" />
-          </ScalePressable>
-        ) : null}
       </View>
 
       {/* In-Chat Search Bar (6.3) */}
@@ -2090,6 +2212,74 @@ export default function ChatDetailScreen() {
         onClose={() => setReportTarget(null)}
         onSelectReason={(reason) => { void submitMessageReport(reason); }}
       />
+
+      {/* Chat Options Overflow Modal */}
+      <Modal
+        visible={showChatOptions}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowChatOptions(false)}
+      >
+        <TouchableOpacity
+          style={styles.menuModalBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowChatOptions(false)}
+        >
+          <View style={[styles.menuModalContent, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={styles.menuModalHandle} />
+            <Text style={styles.menuModalTitle}>Chat Options</Text>
+
+            <TouchableOpacity
+              style={styles.menuOptionRow}
+              onPress={() => {
+                setShowChatOptions(false);
+                refreshMessages();
+              }}
+            >
+              <Ionicons name="refresh" size={20} color={COLORS.primary} style={styles.menuOptionIcon} />
+              <Text style={styles.menuOptionText}>Refresh Messages</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuOptionRow}
+              onPress={() => {
+                setShowChatOptions(false);
+                void toggleMuteChat();
+              }}
+            >
+              <Ionicons
+                name={(chat?.muted_by || []).includes(user?.uid || '') ? 'notifications-off-outline' : 'notifications-outline'}
+                size={20}
+                color={COLORS.primary}
+                style={styles.menuOptionIcon}
+              />
+              <Text style={styles.menuOptionText}>
+                {(chat?.muted_by || []).includes(user?.uid || '') ? 'Unmute Notifications' : 'Mute Notifications'}
+              </Text>
+            </TouchableOpacity>
+
+            {chat?.type === 'direct' && (
+              <TouchableOpacity
+                style={[styles.menuOptionRow, { borderBottomWidth: 0 }]}
+                onPress={() => {
+                  setShowChatOptions(false);
+                  void blockOtherUser();
+                }}
+              >
+                <Ionicons name="ban-outline" size={20} color="#B3261E" style={styles.menuOptionIcon} />
+                <Text style={[styles.menuOptionText, { color: '#B3261E' }]}>Block User</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={styles.menuCancelBtn}
+              onPress={() => setShowChatOptions(false)}
+            >
+              <Text style={styles.menuCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Message Action & Reactions Sheet Modal */}
       <Modal
@@ -2303,81 +2493,39 @@ export default function ChatDetailScreen() {
 
         {sendError ? <Text style={styles.sendError}>{sendError}</Text> : null}
         
-        {isRecording ? (
-          /* Voice Recording in Progress UI */
-          <View style={styles.recordingRow}>
-            <View style={styles.recordingIndicatorWrap}>
-              <View style={styles.recordingPulseDot} />
-              <Text style={styles.recordingTimerText}>
-                {`0:${recordingDuration < 10 ? '0' : ''}${recordingDuration} / 0:30`}
-              </Text>
-            </View>
+        <View style={[styles.inputRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+          {canSendMessages && (
+            <TouchableOpacity
+              style={styles.attachBtn}
+              activeOpacity={0.7}
+              onPress={() => setShowAttachments(true)}
+              disabled={uploadingMedia}
+              accessibilityLabel="Attach media or document"
+            >
+              <Ionicons name="add" size={24} color={COLORS.primary} />
+            </TouchableOpacity>
+          )}
 
-            <View style={styles.recordingActions}>
-              <TouchableOpacity
-                style={styles.recordingCancelBtn}
-                onPress={() => void cancelVoiceRecording()}
-                accessibilityLabel="Cancel recording"
-              >
-                <Ionicons name="trash-outline" size={20} color="#B3261E" />
-              </TouchableOpacity>
+          <TextInput
+            style={[styles.input, isComposerBlocked && styles.inputDisabled]}
+            value={text}
+            onChangeText={onType}
+            placeholder={isComposerBlocked ? 'Only admins can send broadcast messages' : 'Type a message...'}
+            placeholderTextColor={COLORS.textMuted}
+            editable={!isComposerBlocked}
+            multiline
+          />
 
-              <TouchableOpacity
-                style={styles.recordingSendBtn}
-                onPress={() => void stopAndSendVoiceRecording()}
-                accessibilityLabel="Send voice note"
-              >
-                <Ionicons name="send" size={18} color="#fff" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.inputRow}>
-            {canSendMessages && (
-              <TouchableOpacity
-                style={styles.attachBtn}
-                activeOpacity={0.7}
-                onPress={() => setShowAttachments(true)}
-                disabled={uploadingMedia}
-                accessibilityLabel="Attach media or document"
-              >
-                <Ionicons name="add" size={24} color={COLORS.primary} />
-              </TouchableOpacity>
-            )}
-
-            <TextInput
-              style={[styles.input, isComposerBlocked && styles.inputDisabled]}
-              value={text}
-              onChangeText={onType}
-              placeholder={isComposerBlocked ? 'Only admins can send broadcast messages' : 'Type a message...'}
-              placeholderTextColor={COLORS.textMuted}
-              editable={!isComposerBlocked}
-              multiline
-            />
-
-            {text.trim().length > 0 ? (
-              <TouchableOpacity
-                style={[styles.sendBtn, !canSend && { opacity: 0.5 }]}
-                activeOpacity={0.7}
-                onPress={() => { void send(); }}
-                disabled={!canSend}
-                accessibilityLabel="Send message"
-              >
-                <Ionicons name="send" size={18} color="#fff" />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={[styles.sendBtn, !canSendMessages && { opacity: 0.5 }]}
-                activeOpacity={0.7}
-                onPress={() => void startVoiceRecording()}
-                disabled={!canSendMessages || uploadingMedia}
-                accessibilityLabel="Record voice note"
-              >
-                <Ionicons name="mic" size={20} color="#fff" />
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
+          <TouchableOpacity
+            style={[styles.sendBtn, (!canSend || text.trim().length === 0) && { opacity: 0.4 }]}
+            activeOpacity={0.7}
+            onPress={() => { void send(); }}
+            disabled={!canSend || text.trim().length === 0}
+            accessibilityLabel="Send message"
+          >
+            <Ionicons name="send" size={18} color="#fff" />
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </View>
   );
@@ -2393,7 +2541,7 @@ const styles = StyleSheet.create({
   backPlainText: { color: COLORS.textMain, fontWeight: '600' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SPACING.md, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.surface },
   backBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surfaceAlt },
-  topTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textMain },
+  topTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textMain, flexShrink: 1 },
   typingText: { fontSize: 12, color: COLORS.secondary, marginTop: 1 },
   list: { padding: SPACING.md, gap: 8 },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: SPACING.xl, gap: 8 },
@@ -2632,10 +2780,12 @@ const styles = StyleSheet.create({
   headerRoleBadge: {
     backgroundColor: COLORS.surfaceAlt,
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 1.5,
     borderRadius: 4,
     borderWidth: 1,
     borderColor: COLORS.border,
+    flexShrink: 0,
+    alignSelf: 'center',
   },
   headerRoleTeacher: {
     backgroundColor: '#EDE9FE',
@@ -2853,6 +3003,61 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...SHADOWS.card,
+  },
+  menuModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  menuModalContent: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+  },
+  menuModalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.border,
+    alignSelf: 'center',
+    marginBottom: SPACING.md,
+  },
+  menuModalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textMain,
+    marginBottom: SPACING.md,
+  },
+  menuOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  menuOptionIcon: {
+    width: 28,
+    marginRight: 12,
+  },
+  menuOptionText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: COLORS.textMain,
+    flex: 1,
+  },
+  menuCancelBtn: {
+    marginTop: SPACING.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceAlt,
+  },
+  menuCancelText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.textMuted,
   },
 });
 

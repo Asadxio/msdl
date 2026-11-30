@@ -170,18 +170,19 @@ export default function ForgotPasswordScreen() {
                   { 
                     backgroundColor: isFormValid 
                       ? '#005F46' 
-                      : (isDarkMode ? '#1B3B32' : '#85B5A8'),
+                      : (isDarkMode ? '#1B2E26' : '#E2E8E5'),
                     shadowColor: isFormValid ? '#005F46' : 'transparent',
                     shadowOffset: { width: 0, height: 6 },
                     shadowOpacity: isFormValid ? 0.35 : 0,
                     shadowRadius: 12,
                     elevation: isFormValid ? 5 : 0,
                   },
-                  (!isFormValid || loading) && styles.btnDisabled
                 ]} 
                 onPress={handleReset} 
-                disabled={loading} 
+                disabled={loading || !isFormValid} 
                 testID="forgot-submit-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Send Reset Link"
               >
                 {loading ? (
                   <View style={styles.loaderContainer}>
@@ -190,8 +191,18 @@ export default function ForgotPasswordScreen() {
                   </View>
                 ) : (
                   <View style={styles.primaryBtnInnerRow}>
-                    <Text style={styles.primaryBtnText}>Send Reset Link</Text>
-                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                    <Text style={[
+                      styles.primaryBtnText,
+                      { color: isFormValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B') }
+                    ]}>
+                      Send Reset Link
+                    </Text>
+                    <Ionicons 
+                      name="arrow-forward" 
+                      size={18} 
+                      color={isFormValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B')} 
+                      style={{ marginLeft: 8 }} 
+                    />
                   </View>
                 )}
               </TouchableOpacity>
@@ -208,9 +219,9 @@ const styles = StyleSheet.create({
   body: { 
     flexGrow: 1, 
     paddingHorizontal: 20, 
-    paddingTop: 16,
-    paddingBottom: 40,
-    justifyContent: 'center',
+    paddingTop: 20,
+    paddingBottom: 60,
+    justifyContent: 'flex-start',
   },
   backRow: { 
     flexDirection: 'row', 

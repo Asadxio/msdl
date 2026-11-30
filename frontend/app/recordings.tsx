@@ -14,14 +14,22 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { prepareExternalUrl } from '@/lib/links';
-import { EmptyState, FullScreenLoader, RetryState } from '@/components/ui';
+import { EmptyState, FullScreenLoader, RetryState, ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
+import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import {
   formatDuration,
   formatFileSize,
   deleteClassRecording,
   getLocalClassRecordings,
 } from '@/lib/classRecording';
+import {
+  uploadClassRecordingToCloud,
+  publishCloudRecording,
+  updateCloudRecordingDetails,
+  deleteCloudClassRecording,
+} from '@/lib/classRecordingCloud';
 import {
   isAudioCached,
   getPlayableAudioUri,
@@ -105,6 +113,10 @@ type RecordingItem = {
   recorded_at?: any;
   created_at?: any;
   is_local_only?: boolean;
+  is_published?: boolean;
+  recording_status?: 'draft' | 'uploaded' | 'published' | 'archived';
+  visibility?: 'course_enrolled' | 'organization' | 'private';
+  is_deleted?: boolean;
 };
 
 type CourseMap = Record<string, string>;
@@ -114,6 +126,7 @@ export default function RecordingsScreen() {
   const router = useRouter();
   const { user, profile } = useAuth();
   const { activeOrgId, isDefaultOrg } = useActiveOrganization();
+  const { currentTrack, stopTrack: stopGlobalTrack } = useGlobalAudio();
   const searchParams = useLocalSearchParams<{ recording_id?: string; course_id?: string }>();
   const deepLinkRecordingId = Array.isArray(searchParams.recording_id) ? searchParams.recording_id[0] : searchParams.recording_id;
   const deepLinkCourseId = Array.isArray(searchParams.course_id) ? searchParams.course_id[0] : searchParams.course_id;
@@ -142,10 +155,18 @@ export default function RecordingsScreen() {
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
   const [fullPlayerVisible, setFullPlayerVisible] = useState(false);
 
-  // Dars Notes State
+  // Dars Notes & Cloud Details State
   const [editingNotesModal, setEditingNotesModal] = useState(false);
   const [notesInput, setNotesInput] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
+
+  // Cloud Management State (Teacher / Admin)
+  const [cloudUploadingMap, setCloudUploadingMap] = useState<Record<string, number>>({});
+  const [editingDetailsModal, setEditingDetailsModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<RecordingItem | null>(null);
+  const [editTitleInput, setEditTitleInput] = useState('');
+  const [editDescInput, setEditDescInput] = useState('');
+  const [savingDetails, setSavingDetails] = useState(false);
 
   // Offline Caching State
   const [offlineMap, setOfflineMap] = useState<Record<string, boolean>>({});
@@ -186,9 +207,11 @@ export default function RecordingsScreen() {
     setPlaybackDurationMs(0);
   }, [soundObj]);
 
-  const fetchRecordings = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
+  const fetchRecordings = useCallback(async (isInitial = true) => {
+    if (isInitial) {
+      setLoading(true);
+      setLoadError('');
+    }
     try {
       const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
 
@@ -232,12 +255,23 @@ export default function RecordingsScreen() {
 
       const next: RecordingItem[] = [];
       recordingSnap.forEach((d) => {
-        const data = d.data() as Partial<RecordingItem>;
+        const data = d.data() as Partial<RecordingItem> & { status?: string };
         const courseId = data.course_id ? String(data.course_id) : '';
 
         // Academic Isolation: If student, they MUST be enrolled in the course to access recordings
         if (isStudentRole && enrolledCourseIds && (!courseId || !enrolledCourseIds.has(courseId))) {
           return; // Skip non-enrolled recording
+        }
+
+        // Purdah & Publication Gate: Students can ONLY see published and non-deleted recordings
+        const isPub = data.is_published === true || data.status === 'published' || (data as any).recording_status === 'published';
+        const isDel = data.is_deleted === true || data.status === 'deleted';
+        if (isStudentRole && (!isPub || isDel)) {
+          return; // Skip unpublished or deleted
+        }
+
+        if (isDel && !isAdmin) {
+          return; // Skip soft-deleted for non-admins
         }
 
         next.push({
@@ -256,6 +290,10 @@ export default function RecordingsScreen() {
           size_bytes: typeof data.size_bytes === 'number' ? data.size_bytes : 0,
           recorded_at: data.recorded_at,
           created_at: data.created_at,
+          is_published: isPub,
+          recording_status: (data.recording_status as any) || (isPub ? 'published' : 'draft'),
+          visibility: (data.visibility as any) || 'course_enrolled',
+          is_deleted: !!isDel,
         });
       });
       // Phase P0.1: Merge On-Device Local Recordings for Teachers
@@ -280,6 +318,10 @@ export default function RecordingsScreen() {
               recorded_at: loc.recorded_at,
               created_at: loc.created_at,
               is_local_only: true,
+              is_published: false,
+              recording_status: 'draft',
+              visibility: 'private',
+              is_deleted: false,
             });
           }
         } catch (locErr) {
@@ -316,11 +358,20 @@ export default function RecordingsScreen() {
         },
         error
       );
-      setLoadError('Could not load recordings. Please refresh.');
+      if (isInitial) {
+        setLoadError('Could not load recordings. Please refresh.');
+      }
+      throw error;
     } finally {
-      setLoading(false);
+      if (isInitial) {
+        setLoading(false);
+      }
     }
   }, [profile?.role, profile?.status, user?.uid, activeOrgId, isDefaultOrg, deepLinkCourseId, deepLinkRecordingId, checkOfflineCacheForItems]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(useCallback(async () => {
+    await fetchRecordings(false);
+  }, [fetchRecordings]));
 
   // Tenant Switch Cleanup: Stop playing audio and clear state when active tenant changes
   useEffect(() => {
@@ -352,6 +403,11 @@ export default function RecordingsScreen() {
 
     setPlaybackLoadingId(item.id);
     try {
+      // Stop conflicting Quran or devotional global audio if currently active
+      if (currentTrack) {
+        await stopGlobalTrack().catch(() => {});
+      }
+
       if (soundObj) {
         await soundObj.stopAsync().catch(() => {});
         await soundObj.unloadAsync().catch(() => {});
@@ -506,6 +562,150 @@ export default function RecordingsScreen() {
     }
   };
 
+  const handleUploadToCloud = async (item: RecordingItem) => {
+    try {
+      setCloudUploadingMap((prev) => ({ ...prev, [item.id]: 1 }));
+      await uploadClassRecordingToCloud(
+        {
+          id: item.id,
+          title: item.title,
+          description: item.description || '',
+          file_url: item.file_url,
+          storage_path: item.storage_path || item.file_url,
+          duration_sec: item.duration_sec || 0,
+          size_bytes: item.size_bytes || 0,
+          created_at: item.created_at || new Date().toISOString(),
+          class_id: item.id.replace('rec_local_', ''),
+          course_id: item.course_id || '',
+          teacher_id: item.teacher_id || user?.uid || '',
+          teacher_name: item.teacher_name || profile?.name || 'Ustaadha',
+          organization_id: item.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID,
+        },
+        {
+          publishImmediately: false,
+          onProgress: (pct) => {
+            setCloudUploadingMap((prev) => ({ ...prev, [item.id]: pct }));
+          },
+        }
+      );
+      Alert.alert(
+        'Uploaded to Cloud ✓',
+        `"${item.title}" is now backed up in Madrasa Cloud Storage. Tap "Publish" whenever you want students to access it.`
+      );
+      await fetchRecordings(false);
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Failed',
+        `${err?.message || 'Could not upload recording to cloud.'}\n\nYour recording has been preserved safely on this device.`
+      );
+    } finally {
+      setCloudUploadingMap((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+    }
+  };
+
+  const handleTogglePublish = (item: RecordingItem) => {
+    const newStatus = !item.is_published;
+    const actionLabel = newStatus ? 'Publish Recording' : 'Unpublish Recording';
+    Alert.alert(
+      actionLabel,
+      newStatus
+        ? `Publish "${item.title}" so enrolled students can listen and download?\n(کیا آپ یہ ریکارڈنگ طالبات کے لیے شائع کرنا چاہتے ہیں؟)`
+        : `Unpublish "${item.title}"? Enrolled students will no longer be able to see or stream it.\n(طالبات کے لیے ریکارڈنگ غیر شائع کریں؟)`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: newStatus ? 'Publish (شائع کریں)' : 'Unpublish (چھپائیں)',
+          style: newStatus ? 'default' : 'destructive',
+          onPress: async () => {
+            setUpdatingId(item.id);
+            try {
+              await publishCloudRecording(item.id, newStatus);
+              setItems((prev) =>
+                prev.map((it) =>
+                  it.id === item.id
+                    ? { ...it, is_published: newStatus, recording_status: newStatus ? 'published' : 'draft' }
+                    : it
+                )
+              );
+              Alert.alert('Status Updated ✓', newStatus ? 'Recording is now published for enrolled students.' : 'Recording unpublished.');
+            } catch (err: any) {
+              Alert.alert('Update Failed', err?.message || 'Could not change publication status.');
+            } finally {
+              setUpdatingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleOpenEditDetails = (item: RecordingItem) => {
+    setEditingItem(item);
+    setEditTitleInput(item.title || '');
+    setEditDescInput(item.description || '');
+    setNotesInput(item.notes_text || '');
+    setEditingDetailsModal(true);
+  };
+
+  const handleSaveRecordingDetails = async () => {
+    if (!editingItem) return;
+    if (!editTitleInput.trim()) {
+      Alert.alert('Required', 'Please enter a recording title.');
+      return;
+    }
+    setSavingDetails(true);
+    try {
+      if (!editingItem.is_local_only) {
+        await updateCloudRecordingDetails(editingItem.id, {
+          title: editTitleInput.trim(),
+          description: editDescInput.trim(),
+          notes_text: notesInput.trim(),
+        });
+      } else {
+        await updateDoc(doc(db, 'recordings', editingItem.id), {
+          title: editTitleInput.trim(),
+          description: editDescInput.trim(),
+          notes_text: notesInput.trim(),
+        }).catch(() => {});
+      }
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === editingItem.id
+            ? {
+                ...it,
+                title: editTitleInput.trim(),
+                description: editDescInput.trim(),
+                notes_text: notesInput.trim(),
+              }
+            : it
+        )
+      );
+      if (activePlayingItem?.id === editingItem.id) {
+        setActivePlayingItem((prev) =>
+          prev
+            ? {
+                ...prev,
+                title: editTitleInput.trim(),
+                description: editDescInput.trim(),
+                notes_text: notesInput.trim(),
+              }
+            : null
+        );
+      }
+      setEditingDetailsModal(false);
+      setEditingItem(null);
+      Alert.alert('Details Saved ✓', 'Recording title and information updated.');
+    } catch (err: any) {
+      Alert.alert('Save Failed', err?.message || 'Could not save details.');
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
   const handleDeleteRecording = (item: RecordingItem) => {
     if (!isDefaultOrg && activeOrgId && item.organization_id && item.organization_id !== activeOrgId) {
       Alert.alert('Permission Denied', 'Cannot delete a recording belonging to another organization.');
@@ -514,11 +714,10 @@ export default function RecordingsScreen() {
     const canDelete = isAdmin || (isTeacher && item.teacher_id === user?.uid);
     if (!canDelete) return;
 
-
     const alertTitle = item.is_local_only ? 'Delete Local Recording' : 'Delete Recording';
     const alertMsg = item.is_local_only
       ? `Delete "${item.title || 'recording'}" permanently from this device storage? This action cannot be undone.`
-      : `Delete "${item.title || 'recording'}" permanently from the Madrasa library?`;
+      : `Delete "${item.title || 'recording'}" permanently from the Madrasa library? Enrolled students will lose access immediately.`;
 
     Alert.alert(alertTitle, alertMsg, [
       { text: 'Cancel', style: 'cancel' },
@@ -535,13 +734,10 @@ export default function RecordingsScreen() {
               await deleteClassRecording(item.id);
             } else {
               await deleteCachedAudio(item.id);
-              if (item.storage_path) {
-                await deleteClassRecording(item.id, item.storage_path);
-              } else {
-                await deleteDoc(doc(db, 'recordings', item.id));
-              }
+              await deleteCloudClassRecording(item.id);
             }
-            await fetchRecordings();
+            setItems((prev) => prev.filter((it) => it.id !== item.id));
+            Alert.alert('Deleted ✓', 'Recording removed successfully.');
           } catch (error: unknown) {
             logFirestoreFailure(
               {
@@ -758,6 +954,7 @@ export default function RecordingsScreen() {
             windowSize={5}
             data={sortedItems}
             keyExtractor={(item) => item.id}
+            refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             contentContainerStyle={[styles.list, activePlayingItem ? { paddingBottom: 130 } : null]}
             renderItem={({ item }) => {
               const isThisPlaying = activePlayingId === item.id && isPlaying;
@@ -765,14 +962,17 @@ export default function RecordingsScreen() {
               const isLoadingThis = playbackLoadingId === item.id;
               const isOffline = Boolean(offlineMap[item.id]);
               const downloadPercent = downloadProgressMap[item.id];
-              const canDelete = isAdmin || (isTeacher && item.teacher_id === user?.uid);
+              const isCloudUploading = cloudUploadingMap[item.id] !== undefined;
+              const canManage = isAdmin || (isTeacher && item.teacher_id === user?.uid);
 
               return (
                 <View style={[styles.card, isThisLoaded && styles.cardActive]}>
                   {/* Card Header Info */}
                   <View style={styles.cardHeader}>
                     <View style={styles.cardInfo}>
-                      <Text style={styles.cardTitle}>{item.title || 'Live Class Recording'}</Text>
+                      <View style={styles.cardTitleRow}>
+                        <Text style={styles.cardTitle}>{item.title || 'Live Class Recording'}</Text>
+                      </View>
                       <View style={styles.metaRow}>
                         <View style={styles.dateMetaBadge}>
                           <Ionicons name="calendar-outline" size={11} color={COLORS.primary} />
@@ -804,18 +1004,34 @@ export default function RecordingsScreen() {
                     </Text>
                   ) : null}
 
-                  {/* Phase P0.1: On-Device & Offline Badges */}
-                  {item.is_local_only ? (
-                    <View style={styles.localPurdahBadge}>
-                      <Ionicons name="shield-checkmark" size={13} color="#059669" />
-                      <Text style={styles.localPurdahBadgeText}>On-Device Only • Purdah Protected</Text>
-                    </View>
-                  ) : isOffline ? (
-                    <View style={styles.offlineNotice}>
-                      <Ionicons name="checkmark-circle" size={13} color={COLORS.success} />
-                      <Text style={styles.offlineNoticeText}>Saved on device • Plays without internet</Text>
-                    </View>
-                  ) : null}
+                  {/* Badges: Publication Status, On-Device & Offline */}
+                  <View style={styles.cardBadgesRow}>
+                    {(isTeacher || isAdmin) && (
+                      item.is_local_only ? (
+                        <View style={styles.localPurdahBadge}>
+                          <Ionicons name="shield-checkmark" size={12} color="#059669" />
+                          <Text style={styles.localPurdahBadgeText}>On-Device Only • Purdah Protected</Text>
+                        </View>
+                      ) : item.is_published ? (
+                        <View style={styles.pubBadge}>
+                          <Ionicons name="checkmark-circle" size={12} color="#065F46" />
+                          <Text style={styles.pubBadgeText}>Published (شائع شدہ)</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.draftBadge}>
+                          <Ionicons name="eye-off-outline" size={12} color="#B45309" />
+                          <Text style={styles.draftBadgeText}>Private Draft (غیر شائع)</Text>
+                        </View>
+                      )
+                    )}
+
+                    {!item.is_local_only && isOffline && (
+                      <View style={styles.offlineNotice}>
+                        <Ionicons name="checkmark-circle" size={12} color={COLORS.success} />
+                        <Text style={styles.offlineNoticeText}>Offline Saved</Text>
+                      </View>
+                    )}
+                  </View>
 
                   {/* Actions Row */}
                   <View style={styles.cardActionsRow}>
@@ -840,6 +1056,52 @@ export default function RecordingsScreen() {
                         </>
                       )}
                     </TouchableOpacity>
+
+                    {/* Upload to Cloud Button (Teachers with local-only recordings) */}
+                    {item.is_local_only && canManage && (
+                      isCloudUploading ? (
+                        <View style={styles.uploadProgressBtn}>
+                          <ActivityIndicator size="small" color={COLORS.primary} />
+                          <Text style={styles.uploadProgressText}>{cloudUploadingMap[item.id]}%</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.cloudUploadBtn}
+                          onPress={() => void handleUploadToCloud(item)}
+                        >
+                          <Ionicons name="cloud-upload-outline" size={14} color="#fff" />
+                          <Text style={styles.cloudUploadBtnText}>Upload ☁️</Text>
+                        </TouchableOpacity>
+                      )
+                    )}
+
+                    {/* Publish / Unpublish Toggle (Cloud recordings) */}
+                    {!item.is_local_only && canManage && (
+                      <TouchableOpacity
+                        style={[styles.publishToggleBtn, item.is_published && styles.unpublishBtn]}
+                        onPress={() => handleTogglePublish(item)}
+                        disabled={updatingId === item.id}
+                      >
+                        <Ionicons
+                          name={item.is_published ? 'eye-off-outline' : 'share-outline'}
+                          size={14}
+                          color={item.is_published ? '#991B1B' : '#065F46'}
+                        />
+                        <Text style={[styles.publishToggleText, item.is_published && styles.unpublishText]}>
+                          {item.is_published ? 'Unpublish' : 'Publish'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {/* Edit Details Button */}
+                    {canManage && (
+                      <TouchableOpacity
+                        style={styles.editBtn}
+                        onPress={() => handleOpenEditDetails(item)}
+                      >
+                        <Ionicons name="pencil-outline" size={15} color={COLORS.primary} />
+                      </TouchableOpacity>
+                    )}
 
                     {/* Offline Download / Delete Button (Hidden for on-device recordings) */}
                     {!item.is_local_only &&
@@ -872,7 +1134,7 @@ export default function RecordingsScreen() {
                     )}
 
                     {/* Delete Option */}
-                    {canDelete && (
+                    {canManage && (
                       <TouchableOpacity
                         style={styles.deleteBtn}
                         onPress={() => handleDeleteRecording(item)}
@@ -1226,6 +1488,86 @@ export default function RecordingsScreen() {
               </View>
             </Modal>
           )}
+
+          {/* Edit Recording Details Modal (Title, Description, Notes) */}
+          <Modal
+            visible={editingDetailsModal}
+            animationType="fade"
+            transparent
+            onRequestClose={() => {
+              setEditingDetailsModal(false);
+              setEditingItem(null);
+            }}
+          >
+            <View style={styles.notesModalOverlay}>
+              <View style={styles.notesModalCard}>
+                <View style={styles.notesModalHeader}>
+                  <Text style={styles.notesModalTitle}>Edit Recording Details</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setEditingDetailsModal(false);
+                      setEditingItem(null);
+                    }}
+                  >
+                    <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.detailsInputLabel}>Title (عنوان):</Text>
+                <TextInput
+                  style={styles.detailsTextInput}
+                  placeholder="Recording title..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={editTitleInput}
+                  onChangeText={setEditTitleInput}
+                />
+
+                <Text style={styles.detailsInputLabel}>Description / Topic (تفصیل / موضوع):</Text>
+                <TextInput
+                  style={styles.detailsTextInput}
+                  placeholder="e.g. Surah Al-Baqarah Ayah 255-257 Tilawat & Tajweed..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={editDescInput}
+                  onChangeText={setEditDescInput}
+                />
+
+                <Text style={styles.detailsInputLabel}>Dars Notes & Homework (درسی نوٹس):</Text>
+                <TextInput
+                  style={[styles.notesTextInput, { height: 90 }]}
+                  multiline
+                  numberOfLines={3}
+                  placeholder="Tajweed rules, notes, or homework for students..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={notesInput}
+                  onChangeText={setNotesInput}
+                  textAlignVertical="top"
+                />
+
+                <View style={styles.notesModalActions}>
+                  <TouchableOpacity
+                    style={styles.notesCancelBtn}
+                    onPress={() => {
+                      setEditingDetailsModal(false);
+                      setEditingItem(null);
+                    }}
+                  >
+                    <Text style={styles.notesCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.notesSaveBtn, savingDetails && { opacity: 0.7 }]}
+                    onPress={handleSaveRecordingDetails}
+                    disabled={savingDetails}
+                  >
+                    {savingDetails ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={styles.notesSaveText}>Save Changes</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
         </>
       )}
     </View>
@@ -1908,6 +2250,127 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: COLORS.primaryDeep,
+  },
+  cardBadgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pubBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D1FAE5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+    gap: 4,
+  },
+  pubBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  draftBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+    gap: 4,
+  },
+  draftBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  cloudUploadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    gap: 4,
+  },
+  cloudUploadBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  uploadProgressBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#E8F5EE',
+    gap: 4,
+  },
+  uploadProgressText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  publishToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    gap: 4,
+  },
+  unpublishBtn: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  publishToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  unpublishText: {
+    color: '#991B1B',
+  },
+  editBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailsInputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textMain,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  detailsTextInput: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: COLORS.textMain,
   },
 });
 

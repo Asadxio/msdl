@@ -1462,6 +1462,7 @@
         <li><a href="#purdah">Purdah Standard</a></li>
         <li><a href="#directory">Campuses</a></li>
         <li><a href="#sanad-check">Verify Sanad</a></li>
+        <li><a href="javascript:void(0)" onclick="openFeatureModal()">💡 Request Feature</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
 
@@ -1483,6 +1484,7 @@
     <a href="#purdah" onclick="closeDrawer()">🛡️ Strict Purdah Standards</a>
     <a href="#directory" onclick="closeDrawer()">🏛️ Global Madrasa Directory</a>
     <a href="#sanad-check" onclick="closeDrawer()">📜 Verify Sanad Certificate</a>
+    <a href="javascript:void(0)" onclick="closeDrawer(); openFeatureModal();" style="color:var(--gold-primary);">💡 Request a Feature</a>
     <a href="#faq" onclick="closeDrawer()">❓ Frequently Asked Questions</a>
     <a href="javascript:void(0)" onclick="closeDrawer(); openDemoModal();" style="color:var(--gold-primary); font-weight:800;">🏛️ Register Your Madrasa</a>
     <a href="#download" onclick="closeDrawer()" style="color:var(--green-primary); font-weight:800;">📥 Download APK</a>
@@ -2398,6 +2400,7 @@
         <a href="#flagship">Flagship MSLB</a>
         <a href="privacy-policy.html">Privacy Policy</a>
         <a href="account-deletion.html">Account Deletion</a>
+        <a href="javascript:void(0)" onclick="openFeatureModal()">💡 Request a Feature</a>
         <a href="mailto:support@suffahportal.com">Support Desk</a>
       </div>
 
@@ -2658,11 +2661,134 @@
       }, 1200);
     }
 
+    // Feature Request Modal Handlers
+    function openFeatureModal() {
+      document.getElementById('feature-modal').classList.add('active');
+    }
+
+    function closeFeatureModal() {
+      document.getElementById('feature-modal').classList.remove('active');
+    }
+
+    function submitFeatureSuggestionWeb(e) {
+      e.preventDefault();
+      const name = document.getElementById('feat-name').value;
+      const email = document.getElementById('feat-email').value;
+      const madrasa = document.getElementById('feat-madrasa').value || 'Not specified';
+      const category = document.getElementById('feat-category').value;
+      const role = document.getElementById('feat-role').value;
+      const title = document.getElementById('feat-title').value;
+      const desc = document.getElementById('feat-desc').value;
+
+      const subject = encodeURIComponent(`[Suffah Web Suggestion] [${category}]: ${title}`);
+      const body = encodeURIComponent(
+        `Feature Suggestion from Suffah Web Portal\n\n` +
+        `• Title: ${title}\n` +
+        `• Category: ${category}\n` +
+        `• From: ${name} (${email})\n` +
+        `• Role: ${role}\n` +
+        `• Madrasa/Campus: ${madrasa}\n\n` +
+        `Problem Statement & Description:\n${desc}\n\n` +
+        `---\nSubmitted via suffahportal.com`
+      );
+
+      document.getElementById('feature-request-web-form').style.display = 'none';
+      document.getElementById('feat-success-msg').style.display = 'block';
+
+      // Open email client
+      setTimeout(() => {
+        window.location.href = `mailto:support@suffahportal.com?subject=${subject}&body=${body}`;
+      }, 1000);
+    }
+
     // Initialize calculator
     document.addEventListener('DOMContentLoaded', () => {
       updateRoiCalc();
     });
   </script>
+
+  <!-- Feature Request Modal for Website Visitors -->
+  <div id="feature-modal" class="modal-overlay">
+    <div class="modal-content-wrap">
+      <button class="modal-close-btn" onclick="closeFeatureModal()">&times;</button>
+      <div class="modal-title">💡 Request a Feature / نئی تجویز</div>
+      <p class="modal-sub">
+        Have an idea to improve Suffah or want a custom tool for your Madrasa? Share it directly with our product team!
+      </p>
+
+      <div style="background:#F0FDF4; border:1px solid #BBF7D0; border-radius:10px; padding:12px; margin-bottom:16px;">
+        <p style="margin:0; font-size:13px; color:#064E3B; line-height:18px;">
+          📱 <strong>Registered Madrasa Students &amp; Teachers:</strong> You can also submit directly inside the <strong>Suffah Mobile App</strong> (Settings &rarr; Support &rarr; Request a Feature) to attach screenshots, track status updates, and receive push notifications when your suggestion is reviewed!
+        </p>
+      </div>
+
+      <form id="feature-request-web-form" onsubmit="submitFeatureSuggestionWeb(event)">
+        <div class="form-field">
+          <label for="feat-name">Your Name *</label>
+          <input type="text" id="feat-name" required placeholder="e.g. Abdullah / Fatima / Maulana..." />
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="form-field">
+            <label for="feat-email">Email Address *</label>
+            <input type="email" id="feat-email" required placeholder="name@example.com" />
+          </div>
+          <div class="form-field">
+            <label for="feat-madrasa">Madrasa / Campus Name</label>
+            <input type="text" id="feat-madrasa" placeholder="e.g. Madrasa Noor-ul-Huda..." />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="form-field">
+            <label for="feat-category">Category *</label>
+            <select id="feat-category">
+              <option value="New Feature">New Feature</option>
+              <option value="UI/UX Improvement">UI/UX Improvement</option>
+              <option value="Islamic Content">Islamic Content</option>
+              <option value="Courses & Learning">Courses & Learning</option>
+              <option value="Live Classroom">Live Classroom</option>
+              <option value="Performance">Performance</option>
+              <option value="Bug Report">Bug Report</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="feat-role">Your Role</label>
+            <select id="feat-role">
+              <option value="Student">Student / متعلم</option>
+              <option value="Teacher">Teacher / استاد</option>
+              <option value="Madrasa Admin / Mudir">Madrasa Admin / مہتمم</option>
+              <option value="Parent / Community">Parent / Community</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="feat-title">Feature Title *</label>
+          <input type="text" id="feat-title" required placeholder="e.g. Offline Quran Audio Cache, Tajweed Practice Audio..." />
+        </div>
+
+        <div class="form-field">
+          <label for="feat-desc">Problem Statement &amp; Suggested Improvement *</label>
+          <textarea id="feat-desc" rows="4" required placeholder="Explain what problem this solves and how you envision it working in Suffah..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-gold" style="width:100%; border:none; cursor:pointer; padding:14px; font-size:15px; font-weight:800;">
+          🚀 Send Feature Suggestion
+        </button>
+      </form>
+
+      <div id="feat-success-msg" style="display:none; text-align:center; padding:24px 12px;">
+        <div style="font-size:44px; margin-bottom:12px;">🎉</div>
+        <h3 style="color:#005F46; font-size:18px; margin-bottom:8px;">JazakAllah Khair! / تجویز موصول ہوئی</h3>
+        <p style="color:#4B5563; font-size:14px; line-height:20px;">
+          Thank you for helping us make Suffah better. Your suggestion has been forwarded to our product design and engineering desk.
+        </p>
+        <button onclick="closeFeatureModal()" class="btn btn-outline" style="margin-top:16px;">Close</button>
+      </div>
+    </div>
+  </div>
 
 </body>
 </html>

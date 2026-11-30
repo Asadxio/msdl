@@ -1,98 +1,79 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useData } from '@/context/DataContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
-import { SabaqDiaryEntry, getCachedStudentSabaqDiary } from '@/lib/sabaqDiary';
+import { SabaqDiaryEntry, subscribeToStudentSabaqDiary } from '@/lib/sabaqDiary';
+import { subscribeScopedLiveClasses, type LiveClassListItem } from '@/lib/liveClasses';
 
 export function StudentTodayHeroCard() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const { courses, isEnrolledInCourse } = useData();
   const { activeOrgId } = useActiveOrganization();
 
-  const [activeLiveClass, setActiveLiveClass] = useState<any | null>(null);
+  const [activeLiveClass, setActiveLiveClass] = useState<LiveClassListItem | null>(null);
   const [latestSabaq, setLatestSabaq] = useState<SabaqDiaryEntry | null>(null);
   const [loading, setLoading] = useState(true);
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  // 1. Listen for active Live Class in real-time
-  useEffect(() => {
-    const orgId = activeOrgId || DEFAULT_ORGANIZATION_ID;
-    const qLive = query(
-      collection(db, 'live_classes'),
-      where('status', '==', 'live'),
-      limit(3)
-    );
+  // Compute enrolled course IDs for rule-compliant scoped subscription
+  const enrolledCourseIds = useMemo(() => {
+    if (!courses || courses.length === 0) return [];
+    return courses.filter((c) => isEnrolledInCourse(c.id)).map((c) => c.id);
+  }, [courses, isEnrolledInCourse]);
 
-    const unsubLive = onSnapshot(
-      qLive,
-      (snap) => {
-        let found: any = null;
-        snap.forEach((d) => {
-          const data = d.data();
-          if (!data.organization_id || data.organization_id === orgId) {
-            if (!found) {
-              found = { id: d.id, ...data };
-            }
-          }
-        });
-        setActiveLiveClass(found);
+  // 1. Listen for active Live Class in real-time using rule-compliant scoped subscription
+  useEffect(() => {
+    if (!profile) {
+      setActiveLiveClass(null);
+      return;
+    }
+
+    const unsubLive = subscribeScopedLiveClasses(
+      {
+        userUid: user?.uid,
+        profile,
+        enrolledCourseIds,
+        assignedCourseIds: [],
+        organizationId: activeOrgId || DEFAULT_ORGANIZATION_ID,
+        isDefaultOrg: (activeOrgId || DEFAULT_ORGANIZATION_ID) === DEFAULT_ORGANIZATION_ID,
       },
-      (err) => {
-        console.warn('[StudentTodayHeroCard] Live class listener error:', err);
+      (classes) => {
+        const live = classes.find((c) => c.status === 'live');
+        setActiveLiveClass(live || null);
       }
     );
 
     return () => unsubLive();
-  }, [activeOrgId]);
+  }, [user?.uid, profile, activeOrgId, enrolledCourseIds]);
 
-  // 2. Fetch latest Sabaq entry (cached first, then real-time Firestore)
+  // 2. Fetch latest Sabaq entry (cached first, then real-time Firestore via subscribeToStudentSabaqDiary)
   useEffect(() => {
     if (!user?.uid) {
       setLoading(false);
       return;
     }
 
-    // Load from cache first for instant offline UI
-    getCachedStudentSabaqDiary(user.uid).then((cached) => {
-      if (cached && cached.length > 0) {
-        setLatestSabaq(cached[0]);
-        setLoading(false);
-      }
-    });
-
-    const qSabaq = query(
-      collection(db, 'sabaq_records'),
-      where('student_id', '==', user.uid),
-      orderBy('date', 'desc'),
-      limit(1)
-    );
-
-    const unsubSabaq = onSnapshot(
-      qSabaq,
-      (snap) => {
-        if (!snap.empty) {
-          const docData = snap.docs[0].data() as SabaqDiaryEntry;
-          setLatestSabaq({
-            ...docData,
-            id: snap.docs[0].id,
-          });
+    const unsubSabaq = subscribeToStudentSabaqDiary(
+      user.uid,
+      (entries) => {
+        if (entries && entries.length > 0) {
+          setLatestSabaq(entries[0]);
+        } else {
+          setLatestSabaq(null);
         }
         setLoading(false);
       },
-      (err) => {
-        console.warn('[StudentTodayHeroCard] Sabaq listener error:', err);
-        setLoading(false);
-      }
+      activeOrgId || DEFAULT_ORGANIZATION_ID
     );
 
     return () => unsubSabaq();
-  }, [user?.uid]);
+  }, [user?.uid, activeOrgId]);
 
   const isSabaqFromToday = latestSabaq?.date === todayStr;
 

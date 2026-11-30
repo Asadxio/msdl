@@ -1,0 +1,16 @@
+[
+  {
+    "actionType": "ENTER_TEXT",
+    "resourceName": "login-email-input",
+    "inputText": "playreview@suffah.edu"
+  },
+  {
+    "actionType": "ENTER_TEXT",
+    "resourceName": "login-password-input",
+    "inputText": "SuffahReview@2026"
+  },
+  {
+    "actionType": "CLICK",
+    "resourceName": "login-submit-btn"
+  }
+]

@@ -339,6 +339,18 @@ service firebase.storage {
       allow write: if isApprovedVerifiedUser() && isTenantMember(orgId) && request.auth.uid == userId;
     }
 
+    // 3b. Feature Request Screenshots (Images up to 10MB)
+    match /organizations/{orgId}/feature_suggestions/{userId}/{requestId}/{fileName} {
+      allow read: if isSuperAdmin()
+        || (isApprovedVerifiedUser() && isTenantMember(orgId) && (request.auth.uid == userId || isTenantTeacherOrAdmin(orgId)));
+      allow create: if isApprovedVerifiedUser()
+        && isTenantMember(orgId)
+        && request.auth.uid == userId
+        && isSafeImageUpload(10485760);
+      allow delete: if isSuperAdmin()
+        || (isApprovedVerifiedUser() && isTenantMember(orgId) && (request.auth.uid == userId || isTenantTeacherOrAdmin(orgId)));
+    }
+
     // 4. Multi-tenant fallback / super admin catch-all partition
     match /organizations/{orgId}/{allPaths=**} {
       // Platform super admin can read/write across any tenant

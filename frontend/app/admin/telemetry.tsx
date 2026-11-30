@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import {
   TelemetryErrorDoc,
   TelemetrySeverity,
@@ -57,6 +61,27 @@ export default function AdminTelemetryScreen() {
 
     return () => unsub();
   }, [activeTab]);
+
+  const handleRefresh = useCallback(async () => {
+    try {
+      const colRef = collection(db, 'telemetry_errors');
+      const effectiveStatus = activeTab === 'all' || activeTab === 'critical' ? 'all' : activeTab;
+      const q = effectiveStatus !== 'all'
+        ? query(colRef, where('status', '==', effectiveStatus), orderBy('created_at', 'desc'), limit(150))
+        : query(colRef, orderBy('created_at', 'desc'), limit(150));
+      const snapshot = await getDocs(q);
+      const list: TelemetryErrorDoc[] = [];
+      snapshot.forEach((docSnap) => {
+        list.push(docSnap.data() as TelemetryErrorDoc);
+      });
+      setErrors(list);
+    } catch (err) {
+      console.warn('[Telemetry] pull to refresh error:', err);
+      throw err;
+    }
+  }, [activeTab]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   const metrics = useMemo(() => {
     const active = errors.filter((e) => e.status === 'active').length;
@@ -210,7 +235,11 @@ export default function AdminTelemetryScreen() {
       </View>
 
       {/* Main List */}
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={COLORS.primary} />

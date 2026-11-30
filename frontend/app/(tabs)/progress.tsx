@@ -12,11 +12,12 @@ import {
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { format } from 'date-fns';
-import { ScalePressable } from '@/components/ui';
+import { ScalePressable, ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
@@ -124,6 +125,44 @@ export default function ProgressScreen() {
       attUnsub();
     };
   }, [user?.uid]);
+
+  const handleRefresh = useCallback(async () => {
+    if (!user?.uid) return;
+    try {
+      const quizQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
+        : query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), orderBy('created_at', 'desc'));
+      const quizSnap = await getDocs(quizQ);
+      const quizArr: QuizResult[] = [];
+      quizSnap.forEach((d) => {
+        const data = d.data() as any;
+        if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== effectiveOrgId) return;
+        quizArr.push({ id: d.id, ...data });
+      });
+      setQuizResults(quizArr);
+
+      const attQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'attendance'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId))
+        : query(collection(db, 'attendance'), where('user_id', '==', user.uid));
+      const attSnap = await getDocs(attQ);
+      const attArr: AttendanceRecord[] = [];
+      attSnap.forEach((d) => {
+        const data = d.data() as any;
+        if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== effectiveOrgId) return;
+        attArr.push({ id: d.id, ...data });
+      });
+      setAttendanceRecords(attArr);
+
+      const val = await loadWeeklyGoal(user.uid);
+      setWeeklyGoal(val);
+      setGoalInput(String(val));
+    } catch (err) {
+      console.warn('[ProgressScreen] pull to refresh error:', err);
+      throw err;
+    }
+  }, [user?.uid, effectiveOrgId]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
 
   // Derived Analytics (STRICT ZERO REGRESSION - Exact existing calculations)
   const totalAttempts = quizResults.length;
@@ -322,7 +361,7 @@ export default function ProgressScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <StatusBar barStyle="dark-content" />
       
       {/* ─── Hero Header with 4.4 Export Action ─── */}
@@ -358,7 +397,11 @@ export default function ProgressScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         
         {/* ─── 4.2 & 4.3 Interactive Study Streak & Weekly Goal Banner ─── */}
         <View style={styles.sectionBlock}>

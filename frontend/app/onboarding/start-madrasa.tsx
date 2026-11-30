@@ -20,6 +20,7 @@ import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY } from '@/constants/theme'
 import { useAuth } from '@/context/AuthContext';
 import { setActiveOrganizationId } from '@/lib/tenantContext';
 import { parseCSVToStudentRows, validateStudentImportRows, type RawImportRow } from '@/lib/bulkStudentImport';
+import { goBackOrReplace } from '@/lib/navigation';
 
 interface OrgCreateResponse {
   success: boolean;
@@ -102,7 +103,7 @@ export default function StartMadrasaScreen() {
     if (currentStep > 1) {
       setCurrentStep((prev) => prev - 1);
     } else {
-      router.back();
+      goBackOrReplace(router, '/select-madrasa');
     }
   };
 

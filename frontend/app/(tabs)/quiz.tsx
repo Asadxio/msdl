@@ -13,7 +13,8 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { QUIZ_SESSION_TTL_MS, clearQuizSession, loadQuizSession, saveQuizSession, saveQuizCounts, loadQuizCounts, clearQuizCounts } from '@/lib/lmsHardening';
-import { FeedbackBanner, SkeletonCard } from '@/components/ui';
+import { FeedbackBanner, SkeletonCard, ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { UIButton } from '@/components/ui/Button';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { trackSecurity } from '@/lib/securityMonitor';
@@ -24,6 +25,7 @@ import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
 import { saveQuizCertificate, type QuizCertificateData } from '@/lib/quizCertificate';
 import { withTimeout } from '@/lib/errors';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { useGlobalAudio } from '@/context/GlobalAudioContext';
 
 
 type QuizQuestion = {
@@ -65,6 +67,8 @@ function shuffle<T>(arr: T[]): T[] {
 export default function QuizScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { isMiniPlayerVisible, currentTrack } = useGlobalAudio();
+  const hasActiveMiniPlayer = isMiniPlayerVisible && Boolean(currentTrack);
   const params = useLocalSearchParams<{ courseId?: string; course_id?: string; category?: string }>();
   const { user, profile } = useAuth();
   const { activeOrg, activeOrgId } = useActiveOrganization();
@@ -143,6 +147,24 @@ export default function QuizScreen() {
     fetchCounts();
     return () => { mounted = false; };
   }, [effectiveOrgId]);
+
+  const refetchCategoryCounts = useCallback(async () => {
+    try {
+      const getCountsFn = httpsCallable<{ organization_id?: string }, { counts: Record<string, number>; fetchedAt: number }>(
+        functions,
+        'getQuizCategoryCounts'
+      );
+      const res = await getCountsFn({ organization_id: effectiveOrgId });
+      const counts = res.data.counts ?? {};
+      setCategoryCounts(counts);
+      await saveQuizCounts(counts, effectiveOrgId).catch(() => {});
+    } catch (e) {
+      console.warn('[QuizScreen] refetchCategoryCounts failed', e);
+      throw e;
+    }
+  }, [effectiveOrgId]);
+
+  const { refreshing: refreshingCategories, onRefresh: onRefreshCategories } = usePullToRefresh(refetchCategoryCounts);
 
   const displayCategories = useMemo(() => {
     const countsKeys = Object.keys(categoryCounts).filter((k) => (categoryCounts[k] || 0) > 0);
@@ -672,7 +694,10 @@ export default function QuizScreen() {
             <Text style={{ marginTop: 10, color: COLORS.textMuted }}>Loading categories...</Text>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={styles.categoryGrid}>
+          <ScrollView
+            contentContainerStyle={styles.categoryGrid}
+            refreshControl={<ScreenRefreshControl refreshing={refreshingCategories} onRefresh={onRefreshCategories} />}
+          >
             {/* Admin Action Banners */}
             {isAdmin && (
               <View style={{ gap: 8, marginBottom: 4 }}>
@@ -868,7 +893,7 @@ export default function QuizScreen() {
           <TouchableOpacity style={styles.btn} onPress={() => loadQuiz(selectedCategory)}><Text style={styles.btnText}>Retry</Text></TouchableOpacity>
         </View>
       ) : result ? (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: (hasActiveMiniPlayer ? 130 : 32) + insets.bottom }]}>
           <View style={styles.resultCard}>
             <Text style={styles.resultTitle}>Your Score</Text>
             <Text style={styles.resultScore}>{result.score} / {result.total}</Text>
@@ -1024,7 +1049,7 @@ export default function QuizScreen() {
           <TouchableOpacity style={styles.btn} onPress={quitQuiz}><Text style={styles.btnText}>Back to Categories</Text></TouchableOpacity>
         </ScrollView>
       ) : (
-        <View style={styles.body}>
+        <View style={[styles.body, { paddingBottom: (hasActiveMiniPlayer ? 100 : 16) + insets.bottom }]}>
           {/* Question Counter & 3.1 Per-Question Countdown Timer Badge */}
           <View style={styles.questionHeaderRow}>
             <View style={styles.questionCountBadge}>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, SafeAreaView, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +14,7 @@ export default function CallScreen() {
   const callId = String(id || '');
   const { user } = useAuth();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   
   const [call, setCall] = useState<CallSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,7 @@ export default function CallScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.content}>
         <Text style={styles.title}>{isCaller ? 'Outgoing Call' : 'Incoming Call'}</Text>
@@ -78,7 +80,7 @@ export default function CallScreen() {
           </TouchableOpacity>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

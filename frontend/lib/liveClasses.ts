@@ -54,6 +54,11 @@ export type LiveClass = {
   active_speaker_name?: string;
   active_speaker_uid?: string;
   recitation_queue?: RecitationQueueItem[];
+  chat_enabled?: boolean;
+  muted_chat_uids?: string[];
+  pinned_message_id?: string | null;
+  pinned_announcement?: string | null;
+  announcement_updated_at_ms?: number | null;
   started_at?: { toDate?: () => Date } | null;
   scheduled_start_at?: { toDate?: () => Date } | null;
   ended_at?: { toDate?: () => Date } | null;
@@ -417,6 +422,7 @@ export type LiveClassListItem = {
   class_time?: string;
   time?: string;
   course_id?: string;
+  course_name?: string;
   organization_id?: string;
 };
 

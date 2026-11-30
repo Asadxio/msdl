@@ -13,6 +13,7 @@ const firebaseConfig = {
   storageBucket: "madrasa-app-50d6c.appspot.com",
   messagingSenderId: "675123731963",
   appId: "1:675123731963:web:2b892063276a7c452cbf5e",
+  databaseURL: "https://madrasa-app-50d6c-default-rtdb.firebaseio.com",
 };
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -51,8 +52,17 @@ try {
 
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
+import { getDatabase, type Database } from 'firebase/database';
 
 const functions = getFunctions(app, 'us-central1');
 const storage = getStorage(app);
+let rtdb: Database;
+try {
+  rtdb = getDatabase(app);
+  startupLog('Firebase RTDB initialized', { status: 'ready' });
+} catch (err) {
+  startupLog('Firebase RTDB init error', { error: String(err) });
+  rtdb = getDatabase(app);
+}
 
-export { db, auth, functions, storage, app };
+export { db, rtdb, auth, functions, storage, app };

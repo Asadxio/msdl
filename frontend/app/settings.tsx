@@ -1202,6 +1202,17 @@ export default function SettingsScreen() {
                 <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
               </TouchableOpacity>
 
+              <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/feature-requests' as any)}>
+                <View style={styles.linkRowLeft}>
+                  <Ionicons name="list-outline" size={20} color="#005F46" />
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.linkText}>My Feature Requests / میری تجاویز</Text>
+                    <Text style={styles.linkSubtext} numberOfLines={1}>Track submitted ideas, statuses & admin replies</Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+              </TouchableOpacity>
+
               <TouchableOpacity style={styles.linkRow} onPress={() => setFaqModalVisible(true)}>
                 <View style={styles.linkRowLeft}>
                   <Ionicons name="chatbubbles-outline" size={20} color={COLORS.primary} />
@@ -1246,6 +1257,17 @@ export default function SettingsScreen() {
               onOpenLogs={() => setDiagLogsVisible(true)}
               checkDiagnosticsParent={checkDiagnostics}
             />
+
+            <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/admin/feature-requests' as any)}>
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="bulb-outline" size={20} color="#F59E0B" />
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.linkText}>Feature Requests Portal</Text>
+                  <Text style={styles.linkSubtext} numberOfLines={1}>Review student suggestions, update statuses & notify users</Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            </TouchableOpacity>
           </SettingsSection>
         )}
 

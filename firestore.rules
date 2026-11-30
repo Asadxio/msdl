@@ -1546,7 +1546,9 @@ service cloud.firestore {
           'highlighted_words', 'recitation_queue', 'active_speaker_name', 'active_speaker_uid',
           'class_time', 'time', 'participant_count', 'organization_id',
           'agora_app_id', 'telecom_failover_count',
-          'audio_muted_all', 'camera_disabled_all', 'privacy_updated_at_ms'
+          'audio_muted_all', 'camera_disabled_all', 'privacy_updated_at_ms',
+          'chat_enabled', 'muted_chat_uids', 'pinned_message_id',
+          'pinned_announcement', 'announcement_updated_at_ms'
         ])
         && request.resource.data.course_id is string
         && request.resource.data.course_id.size() > 0
@@ -1577,6 +1579,11 @@ service cloud.firestore {
         && (!('participant_count' in request.resource.data) || (request.resource.data.participant_count is number && request.resource.data.participant_count >= 0 && request.resource.data.participant_count <= 500))
         && (!('agora_app_id' in request.resource.data) || (request.resource.data.agora_app_id is string && request.resource.data.agora_app_id.size() <= 64))
         && (!('telecom_failover_count' in request.resource.data) || (request.resource.data.telecom_failover_count is number && request.resource.data.telecom_failover_count >= 0))
+        && (!('chat_enabled' in request.resource.data) || request.resource.data.chat_enabled is bool)
+        && (!('muted_chat_uids' in request.resource.data) || (request.resource.data.muted_chat_uids is list && request.resource.data.muted_chat_uids.size() <= 200))
+        && (!('pinned_message_id' in request.resource.data) || request.resource.data.pinned_message_id == null || (request.resource.data.pinned_message_id is string && request.resource.data.pinned_message_id.size() <= 128))
+        && (!('pinned_announcement' in request.resource.data) || request.resource.data.pinned_announcement == null || (request.resource.data.pinned_announcement is string && request.resource.data.pinned_announcement.size() <= 500))
+        && (!('announcement_updated_at_ms' in request.resource.data) || request.resource.data.announcement_updated_at_ms is number)
         && request.resource.data.updated_at is timestamp;
     }
 
@@ -1689,6 +1696,8 @@ service cloud.firestore {
             && data.course_id is string
             && data.course_id.size() > 0
             && hasActiveEnrollmentForCourse(data.course_id)
+            && (!('is_deleted' in data) || data.is_deleted == false)
+            && (!('is_published' in data) || data.is_published == true || data.get('status', '') == 'published' || data.get('recording_status', '') == 'published')
           )
         )
       );
@@ -1700,7 +1709,9 @@ service cloud.firestore {
           [
             'title', 'description', 'notes_text', 'file_url', 'url', 'recording_url', 'storage_path',
             'course_id', 'lesson_id', 'class_id', 'teacher_id', 'teacher_name', 'created_by',
-            'status', 'duration', 'file_size', 'mime_type', 'organization_id', 'created_at', 'updated_at'
+            'status', 'duration', 'file_size', 'mime_type', 'organization_id', 'created_at', 'updated_at',
+            'is_published', 'is_deleted', 'file_name', 'recording_status', 'visibility',
+            'duration_sec', 'size_bytes', 'uploaded_at', 'published_at'
           ]
         )
         && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 200))
@@ -1721,6 +1732,15 @@ service cloud.firestore {
         && (!('file_size' in request.resource.data) || (request.resource.data.file_size is number && request.resource.data.file_size >= 0))
         && (!('mime_type' in request.resource.data) || (request.resource.data.mime_type is string && request.resource.data.mime_type.size() <= 120))
         && (!('organization_id' in request.resource.data) || (request.resource.data.organization_id is string && request.resource.data.organization_id.size() > 0 && request.resource.data.organization_id.size() <= 64))
+        && (!('is_published' in request.resource.data) || request.resource.data.is_published is bool)
+        && (!('is_deleted' in request.resource.data) || request.resource.data.is_deleted is bool)
+        && (!('recording_status' in request.resource.data) || (request.resource.data.recording_status is string && request.resource.data.recording_status in ['ready', 'recording', 'paused', 'processing', 'uploading', 'upload_failed', 'uploaded', 'published', 'archived', 'failed']))
+        && (!('visibility' in request.resource.data) || (request.resource.data.visibility is string && request.resource.data.visibility in ['private', 'enrolled_students']))
+        && (!('file_name' in request.resource.data) || (request.resource.data.file_name is string && request.resource.data.file_name.size() <= 160))
+        && (!('duration_sec' in request.resource.data) || (request.resource.data.duration_sec is number && request.resource.data.duration_sec >= 0))
+        && (!('size_bytes' in request.resource.data) || (request.resource.data.size_bytes is number && request.resource.data.size_bytes >= 0))
+        && (!('uploaded_at' in request.resource.data) || request.resource.data.uploaded_at is timestamp)
+        && (!('published_at' in request.resource.data) || request.resource.data.published_at == null || request.resource.data.published_at is timestamp)
         && (!('created_at' in request.resource.data) || request.resource.data.created_at is timestamp)
         && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is timestamp);
     }
@@ -2674,6 +2694,55 @@ service cloud.firestore {
         allow create: if isValidLiveModerationEventCreate(classId);
         allow update, delete: if false;
       }
+
+      match /messages/{messageId} {
+        allow read: if canReadLiveClassData(liveClassDoc(classId).data);
+
+        allow create: if canReadLiveClassData(liveClassDoc(classId).data)
+          && hasOnlyAllowedKeys(request.resource.data, [
+            'id', 'class_id', 'organization_id', 'sender_id', 'sender_name', 'sender_role',
+            'text', 'is_announcement', 'is_pinned', 'is_deleted', 'created_at', 'updated_at'
+          ])
+          && request.resource.data.class_id == classId
+          && request.resource.data.sender_id == request.auth.uid
+          && request.resource.data.organization_id == liveClassOrgId(liveClassDoc(classId).data)
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.sender_name is string
+          && request.resource.data.sender_name.size() > 0
+          && request.resource.data.sender_name.size() <= 100
+          && request.resource.data.is_deleted == false
+          && request.resource.data.created_at is timestamp
+          && (
+            isLiveClassTeacherOrAdmin(liveClassDoc(classId).data)
+            || (
+              (!('chat_enabled' in liveClassDoc(classId).data) || liveClassDoc(classId).data.chat_enabled == true)
+              && (!('muted_chat_uids' in liveClassDoc(classId).data) || !(request.auth.uid in liveClassDoc(classId).data.muted_chat_uids))
+              && (!('is_announcement' in request.resource.data) || request.resource.data.is_announcement == false)
+              && (!('is_pinned' in request.resource.data) || request.resource.data.is_pinned == false)
+            )
+          );
+
+        allow update: if (
+            isLiveClassTeacherOrAdmin(liveClassDoc(classId).data)
+            && hasOnlyAllowedKeys(request.resource.data, [
+              'id', 'class_id', 'organization_id', 'sender_id', 'sender_name', 'sender_role',
+              'text', 'is_announcement', 'is_pinned', 'is_deleted', 'created_at', 'updated_at'
+            ])
+            && request.resource.data.class_id == resource.data.class_id
+            && request.resource.data.sender_id == resource.data.sender_id
+            && request.resource.data.organization_id == resource.data.organization_id
+            && request.resource.data.created_at == resource.data.created_at
+          )
+          || (
+            request.auth.uid == resource.data.sender_id
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_deleted', 'updated_at'])
+            && request.resource.data.is_deleted == true
+          );
+
+        allow delete: if isLiveClassTeacherOrAdmin(liveClassDoc(classId).data) || isSuperAdmin();
+      }
     }
 
     match /legal_audit_events/{eventId} {
@@ -2962,11 +3031,17 @@ service cloud.firestore {
     }
 
     match /feature_suggestions/{id} {
-      allow read, delete: if isSuperAdmin() || isTenantAdmin(resourceOrgId());
-      allow update: if isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId();
+      allow read: if isSuperAdmin()
+        || isTenantAdmin(resourceOrgId())
+        || (
+          isApprovedVerifiedUser()
+          && isMemberOfOrg(resourceOrgId())
+          && resource.data.userId == request.auth.uid
+        );
+
       allow create: if isApprovedVerifiedUser()
         && isMemberOfOrg(requestOrgId())
-        && hasOnlyAllowedKeys(request.resource.data, ['userId', 'userEmail', 'userName', 'organization_id', 'organization_name', 'title', 'description', 'category', 'votes', 'createdAt'])
+        && hasOnlyAllowedKeys(request.resource.data, ['userId', 'userEmail', 'userName', 'organization_id', 'organizationId', 'organization_name', 'title', 'problem', 'description', 'expectedSolution', 'screenshots', 'category', 'priority', 'status', 'votes', 'createdAt'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
@@ -2974,7 +3049,46 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.description.size() > 0
         && request.resource.data.description.size() <= 4000
-        && request.resource.data.createdAt is timestamp;
+        && (!('problem' in request.resource.data) || (request.resource.data.problem is string && request.resource.data.problem.size() <= 2000))
+        && (!('expectedSolution' in request.resource.data) || (request.resource.data.expectedSolution is string && request.resource.data.expectedSolution.size() <= 2000))
+        && request.resource.data.category is string
+        && request.resource.data.category.size() <= 100
+        && (!('priority' in request.resource.data) || (request.resource.data.priority is string && request.resource.data.priority in ['low', 'normal', 'high', 'critical', 'Low', 'Normal', 'High', 'Critical']))
+        && (!('status' in request.resource.data) || (request.resource.data.status is string && request.resource.data.status in ['pending', 'new']))
+        && (!('screenshots' in request.resource.data) || (request.resource.data.screenshots is list && request.resource.data.screenshots.size() <= 5))
+        && request.resource.data.createdAt is timestamp
+        && !('adminResponse' in request.resource.data)
+        && !('adminNotes' in request.resource.data);
+
+      allow update: if (isSuperAdmin() || (isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId()))
+        && hasOnlyAllowedKeys(request.resource.data, ['userId', 'userEmail', 'userName', 'organization_id', 'organizationId', 'organization_name', 'title', 'problem', 'description', 'expectedSolution', 'screenshots', 'category', 'priority', 'status', 'votes', 'createdAt', 'adminResponse', 'adminNotes', 'updatedAt', 'updatedBy'])
+        && request.resource.data.userId == resource.data.userId
+        && requestOrgId() == resourceOrgId()
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (!('status' in request.resource.data) || (request.resource.data.status is string && request.resource.data.status in ['pending', 'under_review', 'approved', 'in_development', 'completed', 'rejected', 'new']))
+        && (!('adminResponse' in request.resource.data) || (request.resource.data.adminResponse is string && request.resource.data.adminResponse.size() <= 2000))
+        && (!('adminNotes' in request.resource.data) || (request.resource.data.adminNotes is string && request.resource.data.adminNotes.size() <= 2000))
+        && (!('priority' in request.resource.data) || (request.resource.data.priority is string && request.resource.data.priority in ['low', 'normal', 'high', 'critical', 'Low', 'Normal', 'High', 'Critical']))
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+
+      allow delete: if isSuperAdmin() || isTenantAdmin(resourceOrgId());
+
+      match /history/{historyId} {
+        allow read: if isSuperAdmin()
+          || isTenantAdmin(resourceOrgId())
+          || (
+            isApprovedVerifiedUser()
+            && isMemberOfOrg(resourceOrgId())
+            && get(/databases/$(database)/documents/feature_suggestions/$(id)).data.userId == request.auth.uid
+          );
+        allow create: if isSuperAdmin()
+          || (isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId());
+        allow update, delete: if false;
+      }
+
+      match /admin_notes/{noteId} {
+        allow read, write: if isSuperAdmin() || isTenantAdmin(resourceOrgId());
+      }
     }
 
     match /fatawa_questions/{questionId} {

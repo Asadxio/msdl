@@ -6,12 +6,13 @@ import {
   ActivityIndicator,
   Alert,
   StyleSheet,
-  SafeAreaView,
   Linking,
   ScrollView,
   Animated,
   Modal,
+  TextInput,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,9 +41,12 @@ import {
   startClassRecording,
   stopAndSaveRecording,
   cancelClassRecording,
+  pauseClassRecording,
+  resumeClassRecording,
   formatDuration,
   type SavedRecording,
 } from '@/lib/classRecording';
+import { uploadClassRecordingToCloud } from '@/lib/classRecordingCloud';
 import type { Audio } from 'expo-av';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -50,12 +54,26 @@ import { dispatchNotification } from '@/lib/dispatchNotification';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { getAttendanceDocId, getInstitutionalDateString } from '@/lib/attendanceId';
 import { agoraVoice, getAgoraAppId, type AgoraSpeakerInfo, type AgoraConnectionStatus } from '@/lib/agoraVoice';
+import { LiveClassChatDrawer } from '@/components/classroom/LiveClassChatDrawer';
+import { subscribeLiveClassMessages } from '@/lib/liveClassChat';
+import {
+  isTeacherAssignedToClass,
+  joinClassAsParticipant,
+  leaveClassAsParticipant,
+  subscribeLiveParticipants,
+  subscribeMyParticipantRecord,
+  moderateParticipantMute,
+  removeParticipantFromClass,
+  broadcastClassAnnouncement,
+  type LiveParticipant,
+} from '@/lib/liveClassParticipants';
 
 
 export default function LiveClassroomScreen() {
   const { id } = useLocalSearchParams();
   const classId = Array.isArray(id) ? id[0] : id;
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
 
@@ -77,8 +95,11 @@ export default function LiveClassroomScreen() {
   // Inbuilt Audio Recording State
   const [recordingInstance, setRecordingInstance] = useState<Audio.Recording | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [isRecordingPaused, setIsRecordingPaused] = useState(false);
   const [recordingDurationSec, setRecordingDurationSec] = useState(0);
   const [isSavingRecording, setIsSavingRecording] = useState(false);
+  const [isUploadingRecording, setIsUploadingRecording] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [saveProgress, setSaveProgress] = useState(0);
   const [savedRecording, setSavedRecording] = useState<SavedRecording | null>(null);
 
@@ -99,6 +120,20 @@ export default function LiveClassroomScreen() {
   const [mutingAll, setMutingAll] = useState(false);
   const [togglingVideo, setTogglingVideo] = useState(false);
   const [togglingShield, setTogglingShield] = useState(false);
+
+  // Real-Time Google Meet-Style Live Classroom Chat State
+  const [chatDrawerVisible, setChatDrawerVisible] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+
+  // Stage F: Live Participant Roster & Classroom Moderation State
+  const [participants, setParticipants] = useState<LiveParticipant[]>([]);
+  const [rosterModalVisible, setRosterModalVisible] = useState(false);
+  const [moderatingUid, setModeratingUid] = useState<string | null>(null);
+
+  // Stage F: Pinned Announcement State
+  const [announcementModalVisible, setAnnouncementModalVisible] = useState(false);
+  const [announcementInput, setAnnouncementInput] = useState('');
+  const [isUpdatingAnnouncement, setIsUpdatingAnnouncement] = useState(false);
 
   useEffect(() => {
     if (!classId) {
@@ -125,7 +160,46 @@ export default function LiveClassroomScreen() {
     return () => unsub();
   }, [classId, router]);
 
-  const isTeacher = profile?.role === 'teacher' || profile?.role === 'admin';
+  // Unread live classroom chat counter subscription
+  useEffect(() => {
+    if (!classId) return;
+    let initialized = false;
+    let lastSeenCount = 0;
+
+    const unsubChat = subscribeLiveClassMessages(
+      classId as string,
+      (messages) => {
+        if (!initialized) {
+          lastSeenCount = messages.length;
+          initialized = true;
+          return;
+        }
+
+        if (!chatDrawerVisible) {
+          const newMessagesCount = messages.length - lastSeenCount;
+          if (newMessagesCount > 0) {
+            const newUnread = messages
+              .slice(-newMessagesCount)
+              .filter((m) => m.sender_id !== user?.uid && !m.is_deleted).length;
+            setUnreadChatCount((prev) => prev + newUnread);
+          }
+        }
+        lastSeenCount = messages.length;
+      },
+      50,
+      (err) => {
+        console.warn('[LiveClassroom] chat listener error:', err);
+      }
+    );
+
+    return () => unsubChat();
+  }, [classId, chatDrawerVisible, user?.uid]);
+
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
+  const isTeacher = useMemo(() => {
+    return isTeacherAssignedToClass(liveClass, user?.uid, profile);
+  }, [liveClass, user?.uid, profile]);
+
   const isSpeaking =
     liveClass?.active_speaker_uid === user?.uid ||
     (isTeacher && !liveClass?.active_speaker_uid && !micMuted) ||
@@ -140,6 +214,62 @@ export default function LiveClassroomScreen() {
     }
     return (Math.abs(hash) % 899999) + 100000;
   }, [user?.uid]);
+
+  // Stage F: Participant Roster Registration Lifecycle (join on enter, leave on exit)
+  useEffect(() => {
+    if (!classId || !user?.uid) return;
+    joinClassAsParticipant(classId as string, profile, numericUid).catch((err) => {
+      console.warn('[LiveClassroom] Failed to register as participant:', err);
+    });
+
+    return () => {
+      leaveClassAsParticipant(classId as string, user.uid).catch(() => {});
+    };
+  }, [classId, user?.uid, numericUid, profile]);
+
+  // Stage F: Subscribe to live participant roster
+  useEffect(() => {
+    if (!classId) return;
+    const unsubRoster = subscribeLiveParticipants(
+      classId as string,
+      (roster) => {
+        setParticipants(roster);
+      },
+      (err) => {
+        console.warn('[LiveClassroom] Participant roster error:', err);
+      }
+    );
+    return () => unsubRoster();
+  }, [classId]);
+
+  // Stage F: Detect teacher moderation targeting current user (force-mute or remove)
+  useEffect(() => {
+    if (!classId || !user?.uid) return;
+    const unsubSelf = subscribeMyParticipantRecord(classId as string, user.uid, (selfRecord) => {
+      if (!selfRecord) return;
+
+      // 1. Participant was removed/kicked by teacher
+      if (selfRecord.moderation?.removed) {
+        userExplicitlyLeftRef.current = true;
+        agoraVoice.leaveVoiceRoom().catch(() => {});
+        Alert.alert(
+          'Removed from Live Class • کلاس سے اخراج',
+          selfRecord.moderation.moderation_reason ||
+            'You have been removed from this live class session by the Ustaadha for classroom discipline.\n(آپ کو استاذہ کی جانب سے کلاس سے الگ کر دیا گیا ہے)'
+        );
+        goBackOrReplace(router, '/(tabs)/courses');
+        return;
+      }
+
+      // 2. Participant was force-muted by teacher
+      if (selfRecord.force_muted && !isTeacher) {
+        setMicMuted(true);
+        agoraVoice.setMute(true).catch(() => {});
+      }
+    });
+
+    return () => unsubSelf();
+  }, [classId, user?.uid, isTeacher, router]);
 
   // Phase 80: Realtime In-App Voice Engine via Agora.io RTC
   useEffect(() => {
@@ -294,17 +424,17 @@ export default function LiveClassroomScreen() {
   // Recording Timer effect
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
-    if (isRecording) {
+    if (isRecording && !isRecordingPaused) {
       timer = setInterval(() => {
         setRecordingDurationSec((prev) => prev + 1);
       }, 1000);
-    } else {
+    } else if (!isRecording) {
       setRecordingDurationSec(0);
     }
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, [isRecording]);
+  }, [isRecording, isRecordingPaused]);
 
   // Phase 79: Safety unmount cleanup to release microphone if screen is closed during active recording
   useEffect(() => {
@@ -322,9 +452,30 @@ export default function LiveClassroomScreen() {
       const rec = await startClassRecording();
       setRecordingInstance(rec);
       setIsRecording(true);
+      setIsRecordingPaused(false);
       setSavedRecording(null);
     } catch (err: any) {
       Alert.alert('Recording Error', err?.message || 'Could not start recording. Please check microphone permission.');
+    }
+  };
+
+  const handlePauseAudioRecording = async () => {
+    if (!recordingInstance || !isRecording || isRecordingPaused) return;
+    try {
+      await pauseClassRecording(recordingInstance);
+      setIsRecordingPaused(true);
+    } catch (err: any) {
+      Alert.alert('Pause Error', err?.message || 'Could not pause recording.');
+    }
+  };
+
+  const handleResumeAudioRecording = async () => {
+    if (!recordingInstance || !isRecording || !isRecordingPaused) return;
+    try {
+      await resumeClassRecording(recordingInstance);
+      setIsRecordingPaused(false);
+    } catch (err: any) {
+      Alert.alert('Resume Error', err?.message || 'Could not resume recording.');
     }
   };
 
@@ -347,14 +498,16 @@ export default function LiveClassroomScreen() {
             } catch {}
             setRecordingInstance(null);
             setIsRecording(false);
+            setIsRecordingPaused(false);
             setRecordingDurationSec(0);
           },
         },
         {
-          text: 'Stop & Save',
+          text: 'Save Locally Only',
           onPress: async () => {
             setIsSavingRecording(true);
             setIsRecording(false);
+            setIsRecordingPaused(false);
             try {
               const saved = await stopAndSaveRecording(
                 currentRec,
@@ -381,6 +534,65 @@ export default function LiveClassroomScreen() {
             } finally {
               setIsSavingRecording(false);
               setSaveProgress(0);
+            }
+          },
+        },
+        {
+          text: 'Save & Publish to Cloud',
+          onPress: async () => {
+            setIsSavingRecording(true);
+            setIsRecording(false);
+            setIsRecordingPaused(false);
+            let savedLocal: SavedRecording | null = null;
+            try {
+              savedLocal = await stopAndSaveRecording(
+                currentRec,
+                {
+                  classId: (classId as string) || '',
+                  classTitle: liveClass.title || 'Live Class Session',
+                  courseId: liveClass.course_id || '',
+                  teacherId: user.uid,
+                  teacherName: profile.name || liveClass.teacher_name || 'Ustaadha',
+                  organizationId: (liveClass as any)?.organization_id || activeOrgId || undefined,
+                  durationSec: currentDuration,
+                },
+                (progress) => setSaveProgress(progress)
+              );
+              setRecordingInstance(null);
+              setSavedRecording(savedLocal);
+            } catch (err: any) {
+              setRecordingInstance(null);
+              setIsSavingRecording(false);
+              setSaveProgress(0);
+              Alert.alert('Save Failed', err?.message || 'Could not save local recording.');
+              return;
+            }
+
+            setIsSavingRecording(false);
+            setSaveProgress(0);
+
+            // Cloud Upload & Publication
+            if (savedLocal) {
+              setIsUploadingRecording(true);
+              setUploadProgress(0);
+              try {
+                await uploadClassRecordingToCloud(savedLocal, {
+                  publishImmediately: true,
+                  onProgress: (pct) => setUploadProgress(pct),
+                });
+                Alert.alert(
+                  'Recording Published ✓',
+                  `"${savedLocal.title}" has been securely uploaded to Madrasa Cloud Storage and published for enrolled students.`
+                );
+              } catch (uploadErr: any) {
+                Alert.alert(
+                  'Cloud Upload Failed',
+                  `${uploadErr?.message || 'Could not upload to cloud storage.'}\n\nYour recording has been safely preserved on this device. You can retry the upload anytime from the Madrasa Recordings library.`
+                );
+              } finally {
+                setIsUploadingRecording(false);
+                setUploadProgress(0);
+              }
             }
           },
         },
@@ -860,6 +1072,109 @@ export default function LiveClassroomScreen() {
     return liveClass.recitation_queue.some((q) => q.uid === user.uid && q.status === 'waiting');
   }, [user?.uid, liveClass?.recitation_queue]);
 
+  // Stage F: Participant Moderation Handlers
+  const handleToggleParticipantMute = async (participant: LiveParticipant) => {
+    if (!isTeacher || !classId || !user?.uid) return;
+    if (participant.user_id === user.uid) {
+      Alert.alert('Notice', 'Use the main microphone button to mute or unmute yourself.');
+      return;
+    }
+    const isCurrentlyForceMuted = !!participant.force_muted;
+    setModeratingUid(participant.user_id);
+    try {
+      await moderateParticipantMute(
+        classId as string,
+        participant.user_id,
+        participant.agora_uid,
+        participant.name,
+        participant.role,
+        !isCurrentlyForceMuted,
+        user.uid
+      );
+    } catch (err: any) {
+      Alert.alert('Moderation Error', err?.message || 'Failed to update participant mute state.');
+    } finally {
+      setModeratingUid(null);
+    }
+  };
+
+  const handleRemoveParticipant = (participant: LiveParticipant) => {
+    if (!isTeacher || !classId || !user?.uid) return;
+    if (participant.user_id === user.uid) {
+      Alert.alert('Notice', 'You cannot remove yourself. Use "Leave Class" or "End Class" instead.');
+      return;
+    }
+    if (participant.role === 'teacher' || participant.role === 'admin' || participant.role === 'super_admin') {
+      Alert.alert('Notice', 'Teachers and administrators cannot be removed from the classroom.');
+      return;
+    }
+
+    Alert.alert(
+      'Remove Participant • طالبہ کو الگ کریں',
+      `Are you sure you want to remove "${participant.name}" from this live session?\n\n(کیا آپ واقعی اس طالبہ کو کلاس سے الگ کرنا چاہتے ہیں؟)`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove (الگ کریں)',
+          style: 'destructive',
+          onPress: async () => {
+            setModeratingUid(participant.user_id);
+            try {
+              await removeParticipantFromClass(
+                classId as string,
+                participant.user_id,
+                participant.agora_uid,
+                participant.name,
+                participant.role,
+                user.uid,
+                'Removed by Ustaadha for classroom discipline'
+              );
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Failed to remove participant.');
+            } finally {
+              setModeratingUid(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Stage F: Classroom Announcement Handlers
+  const handleOpenAnnouncementModal = () => {
+    setAnnouncementInput(liveClass?.pinned_announcement || '');
+    setAnnouncementModalVisible(true);
+  };
+
+  const handleSaveAnnouncement = async () => {
+    if (!classId || !isTeacher) return;
+    setIsUpdatingAnnouncement(true);
+    try {
+      await broadcastClassAnnouncement(classId as string, announcementInput.trim());
+      setAnnouncementModalVisible(false);
+      Alert.alert('Announcement Broadcast ✓', 'Pinned announcement has been published to all students.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to broadcast announcement.');
+    } finally {
+      setIsUpdatingAnnouncement(false);
+    }
+  };
+
+  const handleClearAnnouncement = async () => {
+    if (!classId || !isTeacher) return;
+    setIsUpdatingAnnouncement(true);
+    try {
+      await broadcastClassAnnouncement(classId as string, null);
+      setAnnouncementInput('');
+      setAnnouncementModalVisible(false);
+      Alert.alert('Announcement Cleared', 'Pinned announcement removed from classroom.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to clear announcement.');
+    } finally {
+      setIsUpdatingAnnouncement(false);
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -885,7 +1200,7 @@ export default function LiveClassroomScreen() {
   const activeSpeakerName = liveClass.active_speaker_name || liveClass.teacher_name;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <Stack.Screen options={{ headerShown: false }} />
 
       {/* Header */}
@@ -899,13 +1214,56 @@ export default function LiveClassroomScreen() {
           </Text>
           <Text style={styles.subtitle}>Ustaadha: {liveClass.teacher_name}</Text>
         </View>
-        <View style={styles.livePill}>
-          <View style={styles.liveDot} />
-          <Text style={styles.livePillText}>LIVE</Text>
+        <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={styles.rosterHeaderBtn}
+            onPress={() => setRosterModalVisible(true)}
+            accessibilityLabel="View Active Participants"
+          >
+            <Ionicons name="people" size={14} color={COLORS.primary} />
+            <Text style={styles.rosterHeaderBtnText}>
+              {participants.length > 0 ? participants.length : remoteCount + 1}
+            </Text>
+          </TouchableOpacity>
+          <View style={styles.livePill}>
+            <View style={styles.liveDot} />
+            <Text style={styles.livePillText}>LIVE</Text>
+          </View>
         </View>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Stage F: Pinned Classroom Announcement Banner */}
+        {liveClass.pinned_announcement ? (
+          <View style={styles.announcementBanner}>
+            <View style={styles.announcementIconBox}>
+              <Ionicons name="megaphone" size={18} color="#0D9488" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.announcementHeaderRow}>
+                <Text style={styles.announcementTitle}>اعلان • Classroom Announcement</Text>
+                {isTeacher && (
+                  <TouchableOpacity
+                    style={styles.announcementEditBtn}
+                    onPress={handleOpenAnnouncementModal}
+                  >
+                    <Ionicons name="create-outline" size={13} color="#0D9488" />
+                    <Text style={styles.announcementEditBtnText}>Edit</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <Text style={styles.announcementText}>{liveClass.pinned_announcement}</Text>
+            </View>
+          </View>
+        ) : isTeacher ? (
+          <TouchableOpacity
+            style={styles.addAnnouncementBanner}
+            onPress={handleOpenAnnouncementModal}
+          >
+            <Ionicons name="megaphone-outline" size={16} color={COLORS.primary} />
+            <Text style={styles.addAnnouncementText}>+ Pin Announcement for Classroom (اعلان لگائیں)</Text>
+          </TouchableOpacity>
+        ) : null}
         {/* Emergency Privacy Shield Banner (Shown when Lockdown is engaged) */}
         {liveClass.privacy_shield_active && (
           <View style={styles.emergencyShieldBanner}>
@@ -1118,6 +1476,28 @@ export default function LiveClassroomScreen() {
                 </>
               )}
             </TouchableOpacity>
+
+            {/* Stage F: Live Operations & Participant Control Quick Bar */}
+            <View style={styles.rosterActionRow}>
+              <TouchableOpacity
+                style={styles.rosterOpenBtn}
+                onPress={() => setRosterModalVisible(true)}
+              >
+                <Ionicons name="people" size={15} color={COLORS.primary} />
+                <Text style={styles.rosterOpenBtnText}>
+                  Active Participants ({participants.length}) • Moderation
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.announcementTriggerBtn}
+                onPress={handleOpenAnnouncementModal}
+              >
+                <Ionicons name="megaphone" size={15} color="#0D9488" />
+                <Text style={styles.announcementTriggerBtnText}>
+                  {liveClass.pinned_announcement ? 'Edit Announcement' : 'Pin Announcement'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -1218,37 +1598,66 @@ export default function LiveClassroomScreen() {
           <View style={[styles.recordingCard, isRecording && styles.recordingCardActive]}>
             <View style={styles.recordingHeader}>
               <View style={styles.recordingTitleRow}>
-                <Ionicons name="mic-circle" size={22} color={isRecording ? COLORS.error : COLORS.primary} />
-                <View>
+                <Ionicons name="mic-circle" size={22} color={isRecording ? (isRecordingPaused ? '#D97706' : COLORS.error) : COLORS.primary} />
+                <View style={{ flex: 1 }}>
                   <Text style={styles.recordingTitle}>Inbuilt Class Audio Recording</Text>
                   <Text style={styles.recordingSub}>
                     {isRecording
-                      ? 'Microphone audio recording in progress'
+                      ? (isRecordingPaused ? 'Recording paused • Tap Resume to continue' : 'Microphone audio recording in progress')
                       : 'Auto-saves to Madrasa Recordings library'}
                   </Text>
                 </View>
               </View>
               {isRecording && (
-                <View style={styles.recBadge}>
-                  <View style={styles.recDot} />
-                  <Text style={styles.recText}>REC {formatDuration(recordingDurationSec)}</Text>
+                <View style={[styles.recBadge, isRecordingPaused && styles.recBadgePaused]}>
+                  <View style={[styles.recDot, isRecordingPaused && styles.recDotPaused]} />
+                  <Text style={[styles.recText, isRecordingPaused && styles.recTextPaused]}>
+                    {isRecordingPaused ? `PAUSED (${formatDuration(recordingDurationSec)})` : `REC ${formatDuration(recordingDurationSec)}`}
+                  </Text>
                 </View>
               )}
             </View>
 
-            {isSavingRecording ? (
+            <Text style={styles.recordingDiscloseNote}>
+              🎙️ Teacher Microphone Audio (استاذہ کی آواز) • Student VoIP audio is excluded to preserve student purdah & modesty.
+            </Text>
+
+            {isSavingRecording || isUploadingRecording ? (
               <View style={styles.savingRow}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
-                <Text style={styles.savingText}>Uploading to Madrasa Cloud Storage ({saveProgress}%)...</Text>
+                <Text style={styles.savingText}>
+                  {isUploadingRecording
+                    ? `Uploading to Madrasa Cloud Storage (${uploadProgress}%)...`
+                    : `Saving recording locally (${saveProgress}%)...`}
+                </Text>
               </View>
             ) : isRecording ? (
-              <TouchableOpacity
-                style={styles.stopRecBtn}
-                onPress={handleStopAndSaveAudioRecording}
-              >
-                <Ionicons name="stop" size={18} color="#fff" />
-                <Text style={styles.stopRecBtnText}>Stop & Save Class Recording</Text>
-              </TouchableOpacity>
+              <View style={styles.recControlsRow}>
+                {isRecordingPaused ? (
+                  <TouchableOpacity
+                    style={styles.resumeRecBtn}
+                    onPress={handleResumeAudioRecording}
+                  >
+                    <Ionicons name="play" size={16} color="#fff" />
+                    <Text style={styles.resumeRecBtnText}>Resume</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.pauseRecBtn}
+                    onPress={handlePauseAudioRecording}
+                  >
+                    <Ionicons name="pause" size={16} color="#4B5563" />
+                    <Text style={styles.pauseRecBtnText}>Pause</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.stopRecBtnFlex}
+                  onPress={handleStopAndSaveAudioRecording}
+                >
+                  <Ionicons name="stop" size={16} color="#fff" />
+                  <Text style={styles.stopRecBtnText}>Stop & Save Class Recording</Text>
+                </TouchableOpacity>
+              </View>
             ) : (
               <TouchableOpacity
                 style={styles.startRecBtn}
@@ -1259,7 +1668,7 @@ export default function LiveClassroomScreen() {
               </TouchableOpacity>
             )}
 
-            {savedRecording && !isRecording && !isSavingRecording && (
+            {savedRecording && !isRecording && !isSavingRecording && !isUploadingRecording && (
               <View style={styles.savedNotice}>
                 <Ionicons name="checkmark-circle" size={16} color={COLORS.success} />
                 <Text style={styles.savedNoticeText} numberOfLines={1}>
@@ -1415,6 +1824,27 @@ export default function LiveClassroomScreen() {
             )}
           </TouchableOpacity>
 
+          {/* Real-time Live Classroom Chat / Discussion Button */}
+          <TouchableOpacity
+            style={styles.chatEntryBtn}
+            onPress={() => {
+              setUnreadChatCount(0);
+              setChatDrawerVisible(true);
+            }}
+          >
+            <View style={styles.chatEntryBtnLeft}>
+              <Ionicons name="chatbubbles-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.chatEntryBtnText}>In-Class Chat & Q&A (گفتگو)</Text>
+            </View>
+            {unreadChatCount > 0 ? (
+              <View style={styles.chatBadgeInline}>
+                <Text style={styles.chatBadgeInlineText}>{unreadChatCount} new</Text>
+              </View>
+            ) : (
+              <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
+            )}
+          </TouchableOpacity>
+
           {/* Explicit Leave Call Button for All (Students, Teachers, Admins) */}
           <TouchableOpacity
             style={styles.leaveCallBtn}
@@ -1539,7 +1969,271 @@ export default function LiveClassroomScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+
+      {/* Stage F: Active Participant Roster & Moderation Modal */}
+      <Modal
+        visible={rosterModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setRosterModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>
+                  حاضرینِ کلاس • Active Participants ({participants.length})
+                </Text>
+                <Text style={styles.modalSubtitle} numberOfLines={1}>
+                  {liveClass.title}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setRosterModalVisible(false)}
+              >
+                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.rosterList} showsVerticalScrollIndicator={false}>
+              {participants.length === 0 ? (
+                <View style={styles.rosterEmptyContainer}>
+                  <Ionicons name="people-outline" size={36} color={COLORS.textSecondary} />
+                  <Text style={styles.rosterEmptyText}>No active participants connected yet.</Text>
+                </View>
+              ) : (
+                participants.map((p) => {
+                  const isCurrent = p.user_id === user?.uid;
+                  const isParticipantTeacher =
+                    p.role === 'teacher' || p.role === 'admin' || p.role === 'super_admin';
+                  const isParticipantSpeaking =
+                    p.is_speaking ||
+                    (p.agora_uid && agoraActiveSpeakers.includes(p.agora_uid)) ||
+                    (isParticipantTeacher && !p.force_muted && isSpeaking);
+
+                  return (
+                    <View key={p.user_id} style={styles.rosterItem}>
+                      <View style={styles.rosterAvatar}>
+                        <Text style={styles.rosterAvatarText}>
+                          {(p.name || 'T').charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+
+                      <View style={styles.rosterInfo}>
+                        <View style={styles.rosterNameRow}>
+                          <Text style={styles.rosterName} numberOfLines={1}>
+                            {p.name} {isCurrent ? '(You)' : ''}
+                          </Text>
+                          <View
+                            style={[
+                              styles.rosterRoleBadge,
+                              isParticipantTeacher ? styles.rosterRoleTeacher : styles.rosterRoleStudent,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.rosterRoleText,
+                                isParticipantTeacher
+                                  ? styles.rosterRoleTextTeacher
+                                  : styles.rosterRoleTextStudent,
+                              ]}
+                            >
+                              {p.role === 'admin' || p.role === 'super_admin'
+                                ? 'Admin'
+                                : p.role === 'teacher'
+                                ? 'Ustaadha'
+                                : 'Taliba'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Mic / Audio Status indicator */}
+                        <View style={styles.rosterAudioStatusRow}>
+                          {isParticipantSpeaking ? (
+                            <View style={styles.speakingIndicator}>
+                              <Ionicons name="volume-high" size={13} color="#059669" />
+                              <Text style={styles.speakingText}>Speaking...</Text>
+                            </View>
+                          ) : p.force_muted ? (
+                            <View style={styles.forceMutedIndicator}>
+                              <Ionicons name="lock-closed" size={12} color="#D97706" />
+                              <Text style={styles.forceMutedText}>Force Muted</Text>
+                            </View>
+                          ) : p.audio_enabled ? (
+                            <View style={styles.micOpenIndicator}>
+                              <Ionicons name="mic" size={12} color="#059669" />
+                              <Text style={styles.micOpenText}>Mic Available</Text>
+                            </View>
+                          ) : (
+                            <View style={styles.micMutedIndicator}>
+                              <Ionicons name="mic-off" size={12} color={COLORS.textSecondary} />
+                              <Text style={styles.micMutedText}>Muted</Text>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+
+                      {/* Teacher Moderation Controls */}
+                      {isTeacher && !isCurrent && (
+                        <View style={styles.rosterModerationActions}>
+                          <TouchableOpacity
+                            style={[
+                              styles.rosterMuteBtn,
+                              p.force_muted && styles.rosterUnmuteBtn,
+                              moderatingUid === p.user_id && { opacity: 0.6 },
+                            ]}
+                            onPress={() => handleToggleParticipantMute(p)}
+                            disabled={moderatingUid === p.user_id}
+                          >
+                            <Ionicons
+                              name={p.force_muted ? 'mic' : 'mic-off'}
+                              size={13}
+                              color={p.force_muted ? '#059669' : '#DC2626'}
+                            />
+                            <Text
+                              style={[
+                                styles.rosterMuteBtnText,
+                                p.force_muted && styles.rosterUnmuteBtnText,
+                              ]}
+                            >
+                              {p.force_muted ? 'Unmute' : 'Mute'}
+                            </Text>
+                          </TouchableOpacity>
+
+                          {!isParticipantTeacher && (
+                            <TouchableOpacity
+                              style={[
+                                styles.rosterKickBtn,
+                                moderatingUid === p.user_id && { opacity: 0.6 },
+                              ]}
+                              onPress={() => handleRemoveParticipant(p)}
+                              disabled={moderatingUid === p.user_id}
+                            >
+                              <Ionicons name="person-remove" size={13} color="#DC2626" />
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Stage F: Pinned Announcement Modal */}
+      <Modal
+        visible={announcementModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setAnnouncementModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>📢 Pinned Announcement</Text>
+                <Text style={styles.modalSubtitle}>
+                  Broadcast a sticky banner at the top of the classroom for all students.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setAnnouncementModalVisible(false)}
+              >
+                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.announcementInputContainer}>
+              <TextInput
+                style={styles.announcementTextInput}
+                value={announcementInput}
+                onChangeText={setAnnouncementInput}
+                placeholder="Type important classroom announcement or instruction here... (مثلاً: صفحہ نمبر 45 کھولیں، تلاوت شروع ہو چکی ہے)"
+                placeholderTextColor={COLORS.textSecondary}
+                multiline
+                numberOfLines={4}
+                maxLength={500}
+                textAlignVertical="top"
+              />
+              <Text style={styles.charCountText}>
+                {announcementInput.length} / 500 characters
+              </Text>
+            </View>
+
+            <View style={styles.announcementActionsRow}>
+              {liveClass.pinned_announcement && (
+                <TouchableOpacity
+                  style={[styles.clearAnnouncementBtn, isUpdatingAnnouncement && { opacity: 0.6 }]}
+                  onPress={handleClearAnnouncement}
+                  disabled={isUpdatingAnnouncement}
+                >
+                  <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                  <Text style={styles.clearAnnouncementBtnText}>Clear Banner</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={[styles.saveAnnouncementBtn, isUpdatingAnnouncement && { opacity: 0.7 }]}
+                onPress={handleSaveAnnouncement}
+                disabled={isUpdatingAnnouncement || announcementInput.trim().length === 0}
+              >
+                {isUpdatingAnnouncement ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="megaphone" size={16} color="#fff" />
+                    <Text style={styles.saveAnnouncementBtnText}>Broadcast Announcement</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Floating Action Button for In-Class Chat */}
+      <TouchableOpacity
+        style={[
+          styles.floatingChatFab,
+          { bottom: Math.max(insets.bottom, SPACING.md) + 20 },
+        ]}
+        onPress={() => {
+          setUnreadChatCount(0);
+          setChatDrawerVisible(true);
+        }}
+        activeOpacity={0.85}
+        accessibilityLabel="Open In-Class Chat"
+      >
+        <Ionicons name="chatbubble-ellipses" size={24} color="#FFFFFF" />
+        {unreadChatCount > 0 && (
+          <View style={styles.chatFabBadge}>
+            <Text style={styles.chatFabBadgeText}>
+              {unreadChatCount > 99 ? '99+' : unreadChatCount}
+            </Text>
+          </View>
+        )}
+      </TouchableOpacity>
+
+      {/* Google Meet-Style Live Class Chat Drawer */}
+      <LiveClassChatDrawer
+        visible={chatDrawerVisible}
+        onClose={() => setChatDrawerVisible(false)}
+        classId={classId as string}
+        orgId={liveClass?.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID}
+        isTeacher={isTeacher}
+        currentUserId={user?.uid || ''}
+        currentUserName={profile?.name || user?.displayName || 'Participant'}
+        currentUserRole={profile?.role || 'student'}
+        chatEnabled={liveClass?.chat_enabled ?? true}
+        mutedChatUids={liveClass?.muted_chat_uids || []}
+        pinnedMessageId={liveClass?.pinned_message_id}
+      />
+    </View>
   );
 }
 
@@ -1992,16 +2686,81 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     gap: 5,
   },
+  recBadgePaused: {
+    backgroundColor: '#FEF3C7',
+  },
   recDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: COLORS.error,
   },
+  recDotPaused: {
+    backgroundColor: '#D97706',
+  },
   recText: {
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.error,
+  },
+  recTextPaused: {
+    color: '#B45309',
+  },
+  recordingDiscloseNote: {
+    fontSize: 10,
+    color: COLORS.textSecondary,
+    lineHeight: 14,
+    backgroundColor: '#F9FAFB',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  recControlsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  pauseRecBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E5E7EB',
+    borderRadius: RADIUS.full,
+    paddingVertical: 12,
+    gap: 6,
+  },
+  pauseRecBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  resumeRecBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D97706',
+    borderRadius: RADIUS.full,
+    paddingVertical: 12,
+    gap: 6,
+  },
+  resumeRecBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  stopRecBtnFlex: {
+    flex: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.error,
+    borderRadius: RADIUS.full,
+    paddingVertical: 12,
+    gap: 6,
   },
   startRecBtn: {
     flexDirection: 'row',
@@ -2398,5 +3157,446 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F4F6',
     borderColor: '#E5E7EB',
     opacity: 0.7,
+  },
+  // In-Class Chat Entry & FAB Styles
+  chatEntryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: SPACING.xs,
+  },
+  chatEntryBtnLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  chatEntryBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  chatBadgeInline: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+  },
+  chatBadgeInlineText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  floatingChatFab: {
+    position: 'absolute',
+    right: SPACING.md,
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOWS.md,
+    elevation: 6,
+    zIndex: 50,
+  },
+  chatFabBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#DC2626',
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  chatFabBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+
+  // Stage F: Header right actions & participant roster badge
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rosterHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  rosterHeaderBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+
+  // Stage F: Pinned Announcement Banner
+  announcementBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#F0FDFA',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    gap: 10,
+  },
+  announcementIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  announcementHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  announcementTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F766E',
+  },
+  announcementEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: '#CCFBF1',
+    borderRadius: RADIUS.sm,
+  },
+  announcementEditBtnText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#0F766E',
+  },
+  announcementText: {
+    fontSize: 12,
+    color: '#134E4A',
+    lineHeight: 17,
+  },
+  addAnnouncementBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0FDFA',
+    borderRadius: RADIUS.lg,
+    paddingVertical: 9,
+    paddingHorizontal: SPACING.md,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderStyle: 'dashed',
+    gap: 6,
+  },
+  addAnnouncementText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+
+  // Stage F: Teacher Control Center Roster & Announcement Quick Bar
+  rosterActionRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  rosterOpenBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0FDF4',
+    borderRadius: RADIUS.md,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+    gap: 5,
+  },
+  rosterOpenBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  announcementTriggerBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0FDFA',
+    borderRadius: RADIUS.md,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    gap: 5,
+  },
+  announcementTriggerBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0D9488',
+  },
+
+  // Stage F: Modals Layout
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    maxHeight: '82%',
+    paddingBottom: 28,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  modalCloseBtn: {
+    padding: SPACING.xs,
+  },
+
+  // Stage F: Participant Roster List
+  rosterList: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+  },
+  rosterEmptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 36,
+    gap: SPACING.sm,
+  },
+  rosterEmptyText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  rosterItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.background,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  rosterAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E0F2FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: SPACING.sm,
+  },
+  rosterAvatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0369A1',
+  },
+  rosterInfo: {
+    flex: 1,
+    marginRight: SPACING.xs,
+  },
+  rosterNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rosterName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.text,
+    flexShrink: 1,
+  },
+  rosterRoleBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: RADIUS.full,
+  },
+  rosterRoleTeacher: {
+    backgroundColor: '#FEF3C7',
+  },
+  rosterRoleStudent: {
+    backgroundColor: '#DCFCE7',
+  },
+  rosterRoleText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  rosterRoleTextTeacher: {
+    color: '#B45309',
+  },
+  rosterRoleTextStudent: {
+    color: '#15803D',
+  },
+  rosterAudioStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  speakingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  speakingText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  forceMutedIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  forceMutedText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#D97706',
+  },
+  micOpenIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  micOpenText: {
+    fontSize: 10.5,
+    color: '#059669',
+  },
+  micMutedIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  micMutedText: {
+    fontSize: 10.5,
+    color: COLORS.textSecondary,
+  },
+  rosterModerationActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rosterMuteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 8,
+    paddingVertical: 4.5,
+    borderRadius: RADIUS.sm,
+    gap: 3,
+  },
+  rosterUnmuteBtn: {
+    backgroundColor: '#ECFDF5',
+  },
+  rosterMuteBtnText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+  rosterUnmuteBtnText: {
+    color: '#059669',
+  },
+  rosterKickBtn: {
+    backgroundColor: '#FEE2E2',
+    padding: 5.5,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Stage F: Announcement Input & Actions
+  announcementInputContainer: {
+    padding: SPACING.md,
+  },
+  announcementTextInput: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    fontSize: 14,
+    color: COLORS.text,
+    minHeight: 100,
+  },
+  charCountText: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    textAlign: 'right',
+    marginTop: 4,
+  },
+  announcementActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+  },
+  clearAnnouncementBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEE2E2',
+    paddingVertical: 10,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    gap: 4,
+  },
+  clearAnnouncementBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+  saveAnnouncementBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingVertical: 10,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    gap: 6,
+  },
+  saveAnnouncementBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#fff',
   },
 });

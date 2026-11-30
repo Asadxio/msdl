@@ -3,6 +3,7 @@ import { AppState, AppStateStatus, Platform } from 'react-native';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { initUserPresence } from '@/lib/realtimeChatService';
 
 export function usePresence() {
   const { user } = useAuth();
@@ -11,13 +12,17 @@ export function usePresence() {
   useEffect(() => {
     if (!user?.uid) return;
 
+    // 1. Automatic Realtime Database Presence with onDisconnect
+    const cleanupRtdbPresence = initUserPresence(user.uid);
+
+    // 2. Legacy Firestore Presence sync
     const updatePresence = async (isOnline: boolean) => {
       try {
         await setDoc(doc(db, 'presence', user.uid), {
           is_online: isOnline,
           last_seen: serverTimestamp(),
           device_type: Platform.OS,
-        });
+        }, { merge: true });
       } catch {
         // Silently fail if offline or permissions issue
       }
@@ -42,6 +47,7 @@ export function usePresence() {
     });
 
     return () => {
+      cleanupRtdbPresence();
       subscription.remove();
       void updatePresence(false);
     };

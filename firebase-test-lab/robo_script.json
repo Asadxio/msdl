@@ -1,0 +1,39 @@
+[
+  {
+    "eventType": "VIEW_TEXT_CHANGED",
+    "timestamp": 1000,
+    "action": null,
+    "elementDescriptors": [
+      {
+        "resourceName": "login-email-input"
+      }
+    ],
+    "replacementText": "playreview@suffah.edu"
+  },
+  {
+    "eventType": "VIEW_TEXT_CHANGED",
+    "timestamp": 2500,
+    "action": null,
+    "elementDescriptors": [
+      {
+        "resourceName": "login-password-input"
+      }
+    ],
+    "replacementText": "SuffahReview@2026"
+  },
+  {
+    "eventType": "VIEW_CLICKED",
+    "timestamp": 4000,
+    "action": null,
+    "elementDescriptors": [
+      {
+        "resourceName": "login-submit-btn"
+      }
+    ]
+  },
+  {
+    "eventType": "DELAYED_MESSAGE_POSTED",
+    "timestamp": 7000,
+    "delayTime": 3000
+  }
+]

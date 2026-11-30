@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -18,10 +18,13 @@ import { httpsCallable } from 'firebase/functions';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { functions, db } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrganizationMetadata } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
+import { goBackOrReplace } from '@/lib/navigation';
 
 export default function OrganizationSettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -92,6 +95,81 @@ export default function OrganizationSettingsScreen() {
       setTelegramLink(activeOrg.telegram_link || '');
     }
   }, [activeOrg]);
+
+  const populateFromOrg = (org: any) => {
+    setName(org.name || '');
+    setNameArabic(org.name_arabic || '');
+    setTagline(org.tagline || '');
+    setAboutMadrasa(org.about_madrasa || '');
+    setLogoUrl(org.logo_url || '');
+    setPhone(org.phone || '');
+    setEmail(org.email || '');
+    setAddress(org.address || '');
+    setCity(org.city || '');
+    setStateName(org.state || '');
+    setCountry(org.country || 'India');
+    setTimezone(org.timezone || 'Asia/Kolkata');
+    setPrimaryColor(org.primary_color || '#005F46');
+    setSecondaryColor(org.secondary_color || '#C8A84E');
+    setUpiId(org.upi_id || '');
+    setUpiName(org.upi_name || '');
+    setBankName(org.bank_name || '');
+    setAccountNumber(org.account_number || '');
+    setIfscCode(org.ifsc_code || '');
+    setAccountHolder(org.account_holder || '');
+    setFeeInstructions(org.fee_instructions || '');
+    setWebsite(org.website || '');
+    setWhatsappChannel(org.whatsapp_channel || '');
+    setWhatsappContact(org.whatsapp_contact || '');
+    setInstagram(org.instagram || '');
+    setYoutubeLink(org.youtube_link || '');
+    setTelegramLink(org.telegram_link || '');
+  };
+
+  const hasUnsavedChanges = Boolean(
+    activeOrg && (
+      name !== (activeOrg.name || '') ||
+      nameArabic !== (activeOrg.name_arabic || '') ||
+      phone !== (activeOrg.phone || '') ||
+      email !== (activeOrg.email || '') ||
+      upiId !== (activeOrg.upi_id || '') ||
+      bankName !== (activeOrg.bank_name || '') ||
+      accountNumber !== (activeOrg.account_number || '')
+    )
+  );
+
+  const handleRefreshSettings = useCallback(async () => {
+    if (hasUnsavedChanges) {
+      return new Promise<void>((resolve) => {
+        Alert.alert(
+          'Unsaved Edits',
+          'You have unsaved changes in your settings. Discard and reload latest server settings?',
+          [
+            { text: 'Keep Edits', style: 'cancel', onPress: () => resolve() },
+            {
+              text: 'Discard & Reload',
+              style: 'destructive',
+              onPress: async () => {
+                const fresh = await getOrganizationMetadata(activeOrgId || DEFAULT_ORGANIZATION_ID);
+                if (fresh) populateFromOrg(fresh);
+                resolve();
+              },
+            },
+          ]
+        );
+      });
+    }
+
+    try {
+      const fresh = await getOrganizationMetadata(activeOrgId || DEFAULT_ORGANIZATION_ID);
+      if (fresh) populateFromOrg(fresh);
+    } catch (err) {
+      console.warn('[OrgSettings] pull to refresh failed:', err);
+      throw err;
+    }
+  }, [activeOrgId, hasUnsavedChanges, activeOrg, name, nameArabic, phone, email, upiId, bankName, accountNumber]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefreshSettings);
 
   const handleSaveSettings = async () => {
     if (!name.trim()) {
@@ -182,7 +260,7 @@ export default function OrganizationSettingsScreen() {
     >
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')}>
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Madrasa Profile & Settings</Text>
@@ -191,7 +269,11 @@ export default function OrganizationSettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="always">
+      <ScrollView
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="always"
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         {/* Status Card */}
         <View style={styles.statusCard}>
           <View style={styles.statusHeader}>

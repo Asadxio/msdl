@@ -453,7 +453,7 @@ export default function SignupScreen() {
       >
         <ScrollView
           ref={scrollViewRef}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 60 }]}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews={false}
@@ -874,8 +874,8 @@ export default function SignupScreen() {
                   styles.primaryBtn, 
                   { 
                     backgroundColor: formIsValid 
-                      ? (isDarkMode ? '#005F46' : '#005F46') 
-                      : (isDarkMode ? '#1B3B32' : '#85B5A8'),
+                      ? '#005F46' 
+                      : (isDarkMode ? '#1B2E26' : '#E2E8E5'),
                     shadowColor: formIsValid ? '#005F46' : 'transparent',
                     shadowOffset: { width: 0, height: 6 },
                     shadowOpacity: formIsValid ? 0.35 : 0,
@@ -888,7 +888,7 @@ export default function SignupScreen() {
                   try { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
                   handleSignup();
                 }} 
-                disabled={loading} 
+                disabled={loading || !formIsValid} 
                 testID="signup-submit-btn"
                 accessibilityLabel="Create Account button"
               >
@@ -899,8 +899,8 @@ export default function SignupScreen() {
                   </View>
                 ) : (
                   <View style={styles.primaryBtnInnerRow}>
-                    <Text style={styles.primaryBtnText}>Create Account</Text>
-                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                    <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B') }]}>Create Account</Text>
+                    <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B')} style={{ marginLeft: 8 }} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -1009,10 +1009,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: 20,
-    paddingTop: 30,
-    paddingBottom: 40,
+    paddingTop: 16,
+    paddingBottom: 60,
   },
   headerSection: { 
     alignItems: 'center', 

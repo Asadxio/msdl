@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { ScreenRefreshControl } from '@/components/ui';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
@@ -154,6 +156,20 @@ export default function AdminIslamicContentScreen() {
     }, 1200);
   };
 
+  const handleRefresh = useCallback(async () => {
+    try {
+      await calculateCacheUsage();
+      if (activeTab === 'audit') {
+        handleRunIntegrityAudit();
+      }
+    } catch (err) {
+      console.warn('[AdminIslamicContent] pull to refresh error:', err);
+      throw err;
+    }
+  }, [activeTab]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
@@ -226,7 +242,10 @@ export default function AdminIslamicContentScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         {activeTab === 'overview' ? (
           <View>
             <Text style={styles.sectionTitle}>فعال اسلامی ماڈیولز کی صورتحال (Active Modules)</Text>

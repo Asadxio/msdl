@@ -48,15 +48,13 @@ export function QuickAccessGrid() {
             </View>
 
             <View style={styles.textCol}>
-              <Text style={styles.cardTitle} numberOfLines={1}>
+              <Text style={styles.cardTitle} numberOfLines={2}>
                 {item.name}
               </Text>
               <Text style={styles.cardSubtitle} numberOfLines={1}>
                 {item.subtitle}
               </Text>
             </View>
-
-            <Ionicons name="chevron-forward" size={13} color="#C6A15B" />
           </TouchableOpacity>
         ))}
       </View>
@@ -114,14 +112,15 @@ const styles = StyleSheet.create({
     width: '48.5%',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    padding: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
     borderWidth: 1,
     borderColor: '#E7E4DA',
     ...SHADOWS.card,
-    minHeight: 64,
+    minHeight: 68,
   },
   iconBox: {
     width: 38,
@@ -135,15 +134,17 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
+    justifyContent: 'center',
   },
   cardTitle: {
     fontSize: 12.5,
+    lineHeight: 16,
     fontWeight: '700',
     color: '#17332C',
   },
   cardSubtitle: {
-    fontSize: 10.5,
+    fontSize: 10,
     color: '#71817B',
-    marginTop: 1,
+    marginTop: 2,
   },
 });

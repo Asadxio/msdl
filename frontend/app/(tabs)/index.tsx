@@ -308,7 +308,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 52 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 64 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
@@ -392,12 +392,22 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            {/* Institutional Tagline */}
-            <View style={styles.taglineRow}>
+            {/* Institutional Campus Switcher / Tagline */}
+            <TouchableOpacity
+              style={styles.taglineRow}
+              onPress={() => router.push('/select-madrasa')}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Current Madrasa: ${activeOrg?.name || 'Suffah Digital Madrasa'}. Tap to switch campus.`}
+            >
               <View style={styles.goldLine} />
-              <Text style={styles.tagline}>{activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH DIGITAL MADRASA'}</Text>
+              <Ionicons name="business-outline" size={13} color="#C6A15B" />
+              <Text style={styles.tagline} numberOfLines={1}>
+                {activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH DIGITAL MADRASA'}
+              </Text>
+              <Ionicons name="chevron-forward" size={11} color="#C6A15B" />
               <View style={styles.goldLine} />
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -432,22 +442,6 @@ export default function HomeScreen() {
           completionPercent={activeCourseProgress?.completionPercent}
           coursesCount={courses?.length}
         />
-
-        {/* Global Quick Search Bar */}
-        <TouchableOpacity
-          style={styles.homeSearchBar}
-          onPress={() => router.push('/search')}
-          activeOpacity={0.85}
-          accessible={true}
-          accessibilityRole="button"
-          accessibilityLabel="Search everything in app"
-        >
-          <Ionicons name="search" size={18} color="#075B49" />
-          <Text style={styles.homeSearchPlaceholder}>Search courses, lessons, library and more...</Text>
-          <View style={styles.searchPillBadge}>
-            <Text style={styles.searchPillBadgeText}>Search</Text>
-          </View>
-        </TouchableOpacity>
 
         {/* Section 3: Daily Wisdom */}
         <DailyWisdomCard
@@ -595,23 +589,11 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {/* Section 12: Phase 7 — Footer Polish */}
+        {/* Section 12: Clean Elegant Footer */}
         <Animated.View style={[styles.footerContainer, { opacity: fadeAnim }]}>
           <View style={styles.footerDivider} />
-          <TouchableOpacity
-            style={styles.websiteFooterBtn}
-            onPress={() => Linking.openURL(MADRASA_WEBSITE_URL)}
-            accessible={true}
-            accessibilityRole="button"
-            accessibilityLabel="Visit Official Madrasa Website"
-          >
-            <Ionicons name="globe-outline" size={16} color={COLORS.primary} />
-            <Text style={styles.websiteFooterBtnText}>Visit Official Website</Text>
-            <Ionicons name="open-outline" size={13} color={COLORS.primary} />
-          </TouchableOpacity>
           <Text style={styles.ornamentText}>❁ ❖ ❁</Text>
           <Text style={styles.footerQuote}>&quot;{randomQuote.text}&quot;</Text>
-          <Text style={styles.footerInstitutionText}>{(activeOrg?.name || 'Suffah Digital Madrasa')} • Nurturing Faith & Excellence</Text>
         </Animated.View>
 
       </ScrollView>

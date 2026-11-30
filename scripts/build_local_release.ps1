@@ -19,10 +19,10 @@ Write-Host "ANDROID_HOME: $env:ANDROID_HOME"
 Set-Location "X:\frontend\android"
 Write-Host "Working Directory: $(Get-Location)"
 
-# Clean old .cxx cache if present to ensure clean short-path CMake generation
-if (Test-Path "app\.cxx") {
-    Remove-Item -Recurse -Force "app\.cxx" -ErrorAction SilentlyContinue
-}
+# Keep .cxx cache for fast incremental builds unless clean is requested
+# if (Test-Path "app\.cxx") {
+#     Remove-Item -Recurse -Force "app\.cxx" -ErrorAction SilentlyContinue
+# }
 
 # Remove existing release apk & aab to ensure fresh build verification
 if (Test-Path "app\build\outputs\apk\release\app-release.apk") {
@@ -57,16 +57,20 @@ if (Test-Path $apkSource) {
     Copy-Item $apkSource "C:\Users\xioas\.gemini\antigravity\scratch\msdl\mslb-release-v50.apk" -Force
     Copy-Item $apkSource "X:\web\suffah-release-v50.apk" -Force
 
-    # Automatically copy to Google Drive if available
-    $googleDriveReleases = "G:\My Drive\MSLB_App_Releases"
-    if (Test-Path "G:\My Drive") {
-        if (!(Test-Path $googleDriveReleases)) {
-            New-Item -ItemType Directory -Path $googleDriveReleases -Force | Out-Null
+    # Automatically copy to Google Drive if available (non-blocking)
+    try {
+        $googleDriveReleases = "G:\My Drive\MSLB_App_Releases"
+        if (Test-Path "G:\My Drive") {
+            if (!(Test-Path $googleDriveReleases)) {
+                New-Item -ItemType Directory -Path $googleDriveReleases -Force | Out-Null
+            }
+            Copy-Item $apkSource "$googleDriveReleases\suffah-app-latest.apk" -Force -ErrorAction SilentlyContinue
+            Copy-Item $apkSource "$googleDriveReleases\suffah-app-v1.0.13-b50.apk" -Force -ErrorAction SilentlyContinue
+            Copy-Item $apkSource "$googleDriveReleases\mslb-app-latest.apk" -Force -ErrorAction SilentlyContinue
+            Write-Host "✓ Copied APK to Google Drive: $googleDriveReleases\suffah-app-latest.apk"
         }
-        Copy-Item $apkSource "$googleDriveReleases\suffah-app-latest.apk" -Force
-        Copy-Item $apkSource "$googleDriveReleases\suffah-app-v1.0.13-b50.apk" -Force
-        Copy-Item $apkSource "$googleDriveReleases\mslb-app-latest.apk" -Force
-        Write-Host "✓ Automatically copied APK to Google Drive: $googleDriveReleases\suffah-app-latest.apk"
+    } catch {
+        Write-Warning "Google Drive copy skipped: $_"
     }
     
     $hash = Get-FileHash -Algorithm SHA256 $apkSource
@@ -83,4 +87,11 @@ if (Test-Path $aabSource) {
     
     $aabHash = Get-FileHash -Algorithm SHA256 $aabSource
     Write-Host "AAB SHA-256: $($aabHash.Hash)"
+}
+
+# Cleanly unmap virtual drive X: and return to original directory
+Set-Location "C:\Users\xioas\.gemini\antigravity\scratch\msdl"
+if (Test-Path "X:\") {
+    subst X: /D
+    Write-Host "Cleanly unmapped virtual drive X:"
 }
