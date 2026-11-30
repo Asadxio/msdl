@@ -7,24 +7,23 @@
       }
     },
     "typing": {
-      ".read": "auth != null",
       "$chatId": {
+        ".read": "auth != null",
         "$uid": {
           ".write": "auth != null && auth.uid === $uid"
         }
       }
     },
     "messages": {
-      ".read": "auth != null",
       "$chatId": {
+        ".read": "auth != null",
         ".indexOn": ["created_at"],
         "$messageId": {
-          ".write": "auth != null && (!data.exists() || data.child('sender_id').val() === auth.uid)"
+          ".write": "auth != null && (data.exists() ? data.child('sender_id').val() === auth.uid && (!newData.exists() || newData.child('sender_id').val() === auth.uid) : newData.child('sender_id').val() === auth.uid)"
         }
       }
     },
     "conversations": {
-      ".read": "auth != null",
       "$chatId": {
         ".write": "auth != null"
       }
