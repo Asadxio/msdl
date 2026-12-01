@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, Animated, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated, Platform, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
@@ -11,23 +11,19 @@ import { useData } from '@/context/DataContext';
 import { calculatePrayerTimes, getPrayerCalculationSettings, getPrayerWindow, PrayerTime } from '@/lib/prayerTimes';
 import { loadPrayerSettings, PrayerSettings, subscribeToPrayerSettings } from '@/lib/prayerStorage';
 import { scheduleOfflinePrayerAlarms } from '@/lib/prayerAlarmService';
-import { DAILY_WISDOM, MASNOON_DUAS, HADITHS, MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
+import { MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { TeacherDashboard } from '@/components/teacher/TeacherDashboard';
-import { MADRASA_WEBSITE_URL } from '@/lib/links';
 import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSwitcherSheet } from '@/components/LanguageSwitcherSheet';
 import { StudentLearningCard } from '@/components/dashboard/StudentLearningCard';
 import { PremiumWelcomeCard } from '@/components/dashboard/PremiumWelcomeCard';
 import { StudentFeeDueCard } from '@/components/dashboard/StudentFeeDueCard';
 import { StudentTodayHeroCard } from '@/components/dashboard/StudentTodayHeroCard';
-import { DailyWisdomCard } from '@/components/dashboard/DailyWisdomCard';
-import { SpiritualMomentsRow } from '@/components/dashboard/SpiritualMomentsRow';
 import { PrayerTimesHeroCard } from '@/components/dashboard/PrayerTimesHeroCard';
-import { TodaysJourneyCard } from '@/components/dashboard/TodaysJourneyCard';
 import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
-import { IslamicKnowledgeHub } from '@/components/dashboard/IslamicKnowledgeHub';
+import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
 
 const HIJRI_MONTH_NORMALIZATION: Record<string, string> = {
   "Dhuʻl-Qiʻdah": 'Zul Qidah', 'Dhu’l-Qi’dah': 'Zul Qidah',
@@ -122,9 +118,6 @@ export default function HomeScreen() {
   // 1.4 — Dynamic countdown interval: 1s when namaz < 5 min, 10s otherwise
   // 1.4 — Dynamic countdown interval managed via a separate effect AFTER prayerWindow is available
 
-  const randomWisdom = useMemo(() => DAILY_WISDOM[Math.floor(Math.random() * DAILY_WISDOM.length)], []);
-  const randomDua = useMemo(() => MASNOON_DUAS[Math.floor(Math.random() * MASNOON_DUAS.length)], []);
-  const randomHadith = useMemo(() => HADITHS[Math.floor(Math.random() * HADITHS.length)], []);
   const randomQuote = useMemo(() => MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)], []);
 
   const hijriDate = useMemo(() => formatHijri(now), [now]);
@@ -196,66 +189,31 @@ export default function HomeScreen() {
     return getCourseProgress(resume.courseId);
   }, [resume, getCourseProgress]);
   
-  // Calculate verified academic statistics scoped to enrolled courses
-  const { completedLessonsCount, quizAttemptsCount, coursesCompletedCount } = useMemo(() => {
-    let lCount = 0;
-    let qCount = 0;
-    if (lessonProgress) {
-      Object.values(lessonProgress).forEach(p => {
-        if (p.completed) lCount += 1;
-        if (p.quizCompleted) qCount += 1;
-      });
-    }
-    let cCount = 0;
-    if (courses && courses.length > 0) {
-      const candidateCourses = profile?.role === 'student'
-        ? courses.filter(c => isEnrolledInCourse(c.id))
-        : courses;
-      candidateCourses.forEach(c => {
-        const prog = getCourseProgress(c.id);
-        if (prog && prog.totalLessons > 0 && prog.completionPercent === 100) {
-          cCount += 1;
-        }
-      });
-    }
-    return { completedLessonsCount: lCount, quizAttemptsCount: qCount, coursesCompletedCount: cCount };
-  }, [lessonProgress, courses, getCourseProgress, profile?.role, isEnrolledInCourse]);
+  // Calculate verified academic statistics scoped to enrolled courses via shared helper
+  const { quizAttemptsCount } = useMemo(
+    () =>
+      computeDashboardStats({
+        lessonProgress,
+        courses,
+        getCourseProgress,
+        role: profile?.role,
+        isEnrolledInCourse,
+      }),
+    [lessonProgress, courses, getCourseProgress, profile?.role, isEnrolledInCourse]
+  );
 
-  // Generate dynamic Today's Goal checklist from existing activity
-  const checklistItems = useMemo(() => {
-    const isLessonDone = resume && lessonProgress[resume.lessonId]?.completed;
-    const isAnyQuizDone = quizAttemptsCount > 0;
-    return [
-      {
-        id: 'continue_course',
-        title: resume ? `Continue "${resume.courseName}"` : 'Enroll in a Course',
-        subtitle: resume ? `Next lesson: ${resume.lessonTitle}` : 'Explore subjects in our catalog',
-        completed: !!isLessonDone,
-        route: resume ? `/course/${resume.courseId}` : '/(tabs)/courses',
-      },
-      {
-        id: 'complete_quiz',
-        title: 'Complete a Lesson Quiz',
-        subtitle: 'Test your understanding and earn progress',
-        completed: !!isAnyQuizDone,
-        route: '/(tabs)/quiz',
-      },
-      {
-        id: 'read_library',
-        title: 'Read Islamic Library Book',
-        subtitle: 'Enhance knowledge from classic texts',
-        completed: false, // Always keep open for daily reading engagement
-        route: '/(tabs)/library',
-      },
-      {
-        id: 'prayer_check',
-        title: 'Check Daily Prayer Times',
-        subtitle: 'Stay punctual with local prayer schedules',
-        completed: !!(currentPrayer && nextPrayer),
-        route: '/prayer-times',
-      },
-    ];
-  }, [resume, lessonProgress, quizAttemptsCount, currentPrayer, nextPrayer]);
+  // Generate dynamic Today's Goal summary count for compact Progress link
+  const checklistItems = useMemo(
+    () =>
+      buildTodaysJourneyChecklist({
+        resume,
+        lessonProgress,
+        quizAttemptsCount,
+        hasPrayerWindow: Boolean(currentPrayer && nextPrayer),
+      }),
+    [resume, lessonProgress, quizAttemptsCount, currentPrayer, nextPrayer]
+  );
+  const completedGoalsCount = checklistItems.filter((item) => item.completed).length;
 
   // 1.1 — Time-based Islamic greeting
   const islamicGreeting = useMemo(() => {
@@ -307,6 +265,8 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#043C32" />
+      <View style={{ height: insets.top, backgroundColor: '#043C32' }} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 64 }}
         showsVerticalScrollIndicator={false}
@@ -323,7 +283,7 @@ export default function HomeScreen() {
           />
           <View style={styles.heroOverlay} />
 
-          <View style={[styles.heroContent, { paddingTop: insets.top + SPACING.xs }]}>
+          <View style={[styles.heroContent, { paddingTop: SPACING.xs }]}>
             {/* Top Navigation Row */}
             <View style={styles.headerActionsRow}>
               {/* 1-Tap Language Quick Switcher */}
@@ -411,7 +371,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Section 1.5: Premium In-App Welcome Card (Student Onboarding) */}
+        {/* Section 2: Premium In-App Welcome Card (keeps current show/dismiss behaviour) */}
         {(!profile?.role || profile?.role === 'student') && (
           <PremiumWelcomeCard
             profile={profile}
@@ -419,12 +379,12 @@ export default function HomeScreen() {
           />
         )}
 
-        {/* Section 1.6: Daily Sabaq & Active Live Dars Hero Card (Ghalati 4 Fix) */}
+        {/* Section 3: Today's Sabaq / Active Live Class Hero Card */}
         {(!profile?.role || profile?.role === 'student') && (
           <StudentTodayHeroCard />
         )}
 
-        {/* Section 1.75: Student Monthly Fee Due Badge / Payment Card */}
+        {/* Section 4: Student Monthly Fee Due Card (full when due, compact row when paid) */}
         {(!profile?.role || profile?.role === 'student') && (
           <StudentFeeDueCard
             organizationId={activeOrg?.id}
@@ -433,30 +393,7 @@ export default function HomeScreen() {
           />
         )}
 
-        {/* Section 2: Student Identity & Learning Card */}
-        <StudentLearningCard
-          profile={profile}
-          resumeCourseName={resume?.courseName}
-          totalLessons={activeCourseProgress?.totalLessons}
-          lessonsDone={activeCourseProgress?.lessonsDone}
-          completionPercent={activeCourseProgress?.completionPercent}
-          coursesCount={courses?.length}
-        />
-
-        {/* Section 3: Daily Wisdom */}
-        <DailyWisdomCard
-          arabic={randomWisdom.arabic}
-          translation={randomWisdom.translation}
-          reference={randomWisdom.reference}
-        />
-
-        {/* Section 4: Today's Spiritual Moments (Dua + Hadith) */}
-        <SpiritualMomentsRow
-          dua={randomDua}
-          hadith={randomHadith}
-        />
-
-        {/* Section 5: Prayer Times Hero Card */}
+        {/* Section 5: Compact Prayer Times Card */}
         <PrayerTimesHeroCard
           city={prayerSettings?.city}
           state={prayerSettings?.state}
@@ -470,124 +407,44 @@ export default function HomeScreen() {
           formatTime={formatTime}
         />
 
-        {/* Section 5.5: Islamic Knowledge & Worship Hub */}
-        <IslamicKnowledgeHub />
-
-        {/* Section 6: Continue Learning */}
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Continue Learning</Text>
-          {dataLoading ? (
-            <View style={styles.skeletonContinueCard}>
-              <View style={styles.skeletonRow}>
-                <View style={styles.skeletonIconBox} />
-                <View style={styles.skeletonTextCol}>
-                  <View style={[styles.skeletonLine, { width: '70%' }]} />
-                  <View style={[styles.skeletonLine, { width: '50%', marginTop: 6 }]} />
-                </View>
-              </View>
-              <View style={[styles.skeletonLine, { width: '100%', height: 8, marginTop: 16, borderRadius: 4 }]} />
-              <View style={[styles.skeletonLine, { width: '40%', height: 10, marginTop: 8 }]} />
-            </View>
-          ) : resume && activeCourseProgress ? (
-            <TouchableOpacity 
-               style={styles.continueCard}
-               onPress={() => router.push(`/course/${resume.courseId}` as any)}
-               accessible={true}
-               accessibilityRole="button"
-               accessibilityLabel={`Continue ${resume.courseName}, lesson ${resume.lessonTitle}`}
-               activeOpacity={0.85}
-            >
-               <View style={styles.continueHeaderRow}>
-                 <View style={styles.resumeIconWrapper}>
-                   <View style={styles.resumeIconBox}>
-                     <Ionicons name="play" size={18} color="#FFFFFF" />
-                   </View>
-                   {isLessonPending && (
-                     <Animated.View style={[styles.pendingPulseDot, { opacity: pulseAnim }]} />
-                   )}
-                 </View>
-                 <View style={styles.resumeTextCol}>
-                   <Text style={styles.resumeCourseName} numberOfLines={1}>{resume.courseName}</Text>
-                   <Text style={styles.resumeLessonName} numberOfLines={1}>{resume.lessonTitle}</Text>
-                   {isLessonPending && (
-                     <Text style={styles.pendingLessonLabel}>⏳ Sabaq mukammal nahi hua</Text>
-                   )}
-                 </View>
-               </View>
-               <View style={styles.progressBarContainer}>
-                 <View style={styles.progressTrackBar}>
-                   <View style={[styles.progressFillBar, { width: `${activeCourseProgress.completionPercent}%` }]} />
-                 </View>
-                 <Text style={styles.progressPercentText}>{activeCourseProgress.lessonsDone}/{activeCourseProgress.totalLessons} Lessons ({activeCourseProgress.completionPercent}%)</Text>
-               </View>
-               <View style={styles.continueBtnRow}>
-                 <Text style={styles.continueBtnText}>Continue Learning</Text>
-                 <Ionicons name="arrow-forward" size={14} color="#075B49" />
-               </View>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.emptyLearningCard}>
-              <View style={styles.emptyLearningIconBox}>
-                <Ionicons name="book-outline" size={26} color="#075B49" />
-              </View>
-              <View style={styles.emptyLearningTextCol}>
-                <Text style={styles.emptyLearningTitle}>Start Your Journey</Text>
-                <Text style={styles.emptyLearningSubtitle}>
-                  You haven&apos;t started any courses yet. Explore our structured curriculum and enroll today.
-                </Text>
-              </View>
-              <TouchableOpacity 
-                style={styles.exploreBtn} 
-                onPress={() => router.push('/(tabs)/courses')}
-                accessible={true}
-                accessibilityRole="button"
-                accessibilityLabel="Explore Courses"
-                activeOpacity={0.8}
-              >
-                <Text style={styles.exploreBtnText}>Explore Courses</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-        {/* Section 7: Today's Journey Checklist */}
-        <TodaysJourneyCard
-          items={checklistItems}
-          loading={dataLoading}
+        {/* Section 6: Continue Learning (merged StudentLearningCard + Continue Learning) */}
+        <StudentLearningCard
+          profile={profile}
+          resumeCourseName={resume?.courseName}
+          totalLessons={activeCourseProgress?.totalLessons}
+          lessonsDone={activeCourseProgress?.lessonsDone}
+          completionPercent={activeCourseProgress?.completionPercent}
+          coursesCount={courses?.length}
+          resume={resume}
+          isLessonPending={isLessonPending}
+          dataLoading={dataLoading}
+          pulseAnim={pulseAnim}
         />
 
-        {/* Section 8: Quick Access Grid (ALL 18 SERVICES including Islamic Utilities: Smart Tasbeeh -> /tasbeeh) */}
+        {/* Section 7: 8 Quick Access Shortcuts (includes Smart Tasbeeh -> /tasbeeh) + "View all services" to /more */}
         <QuickAccessGrid />
 
-        {/* Section 11: Phase 4 — Dashboard Statistics */}
-        {(completedLessonsCount > 0 || quizAttemptsCount > 0 || coursesCompletedCount > 0) ? (
-          <View style={styles.sectionContainer}>
-             <Text style={styles.sectionTitle}>Dashboard Statistics</Text>
-             <View style={styles.statsGrid}>
-                {completedLessonsCount > 0 && (
-                  <View style={styles.statCard}>
-                    <Ionicons name="checkmark-circle-outline" size={24} color={COLORS.primary} style={styles.statIcon} />
-                    <Text style={styles.statValue}>{completedLessonsCount}</Text>
-                    <Text style={styles.statLabel}>Lessons Done</Text>
-                  </View>
-                )}
-                {quizAttemptsCount > 0 && (
-                  <View style={styles.statCard}>
-                    <Ionicons name="ribbon-outline" size={24} color={COLORS.primary} style={styles.statIcon} />
-                    <Text style={styles.statValue}>{quizAttemptsCount}</Text>
-                    <Text style={styles.statLabel}>Quiz Attempts</Text>
-                  </View>
-                )}
-                {coursesCompletedCount > 0 && (
-                  <View style={styles.statCard}>
-                    <Ionicons name="trophy-outline" size={24} color="#C59B27" style={styles.statIcon} />
-                    <Text style={styles.statValue}>{coursesCompletedCount}</Text>
-                    <Text style={styles.statLabel}>Courses Done</Text>
-                  </View>
-                )}
-             </View>
+        {/* Section 8: Compact link to Progress screen (Today's Journey + Statistics) */}
+        <TouchableOpacity
+          style={styles.progressLinkCard}
+          onPress={() => router.push('/(tabs)/progress')}
+          accessibilityRole="button"
+          accessibilityLabel="View Today's Journey and Progress Analytics"
+          activeOpacity={0.75}
+        >
+          <View style={styles.progressLinkIcon}>
+            <Ionicons name="stats-chart" size={16} color={COLORS.primary} />
           </View>
-        ) : null}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.progressLinkTitle}>
+              Today&apos;s Goals ({completedGoalsCount}/{checklistItems.length} Done) &amp; Progress
+            </Text>
+            <Text style={styles.progressLinkSub}>
+              View checklist, streak, attendance &amp; stats
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+        </TouchableOpacity>
 
         {/* Section 12: Clean Elegant Footer */}
         <Animated.View style={[styles.footerContainer, { opacity: fadeAnim }]}>
@@ -618,7 +475,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
-    paddingBottom: 38,
+    paddingBottom: 22,
     ...SHADOWS.header,
   },
   heroBackgroundImage: {
@@ -684,8 +541,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
     borderColor: 'rgba(200, 168, 78, 0.4)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 48,
     borderRadius: RADIUS.full,
     gap: 5,
   },
@@ -695,9 +553,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   headerActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -750,7 +608,9 @@ const styles = StyleSheet.create({
   taglineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 10,
+    justifyContent: 'center',
+    marginTop: 6,
+    minHeight: 48,
     gap: 10,
   },
   goldLine: {
@@ -761,7 +621,7 @@ const styles = StyleSheet.create({
   },
   tagline: {
     color: '#C6A15B',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1.1,
   },
@@ -1503,5 +1363,38 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#128C7E',
     writingDirection: 'rtl',
+  },
+  progressLinkCard: {
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.lg,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#E7E4DA',
+    ...SHADOWS.card,
+  },
+  progressLinkIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressLinkTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#17332C',
+  },
+  progressLinkSub: {
+    fontSize: 12,
+    color: '#71817B',
+    marginTop: 1,
   },
 });

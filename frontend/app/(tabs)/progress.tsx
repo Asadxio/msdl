@@ -21,7 +21,12 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useData } from '@/context/DataContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { calculatePrayerTimes, getPrayerCalculationSettings, getPrayerWindow } from '@/lib/prayerTimes';
+import { loadPrayerSettings, subscribeToPrayerSettings } from '@/lib/prayerStorage';
+import { TodaysJourneyCard } from '@/components/dashboard/TodaysJourneyCard';
+import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
 import {
   calculateStudyStreak,
   loadWeeklyGoal,
@@ -53,10 +58,21 @@ export default function ProgressScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, profile } = useAuth();
+  const {
+    courses,
+    loading: dataLoading,
+    getResumeLearning,
+    getCourseProgress,
+    lessonProgress,
+    isEnrolledInCourse,
+    refetch,
+    refetchLearning,
+  } = useData();
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const [loading, setLoading] = useState(true);
   const [quizResults, setQuizResults] = useState<QuizResult[]>([]);
+  const [hasPrayerWindow, setHasPrayerWindow] = useState(false);
 
   // 4.1 Attendance State
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
@@ -120,9 +136,24 @@ export default function ProgressScreen() {
       setGoalInput(String(val));
     });
 
+    const checkPrayer = (st: any) => {
+      if (!st?.latitude || !st?.longitude) {
+        setHasPrayerWindow(false);
+        return;
+      }
+      const now = new Date();
+      const calc = getPrayerCalculationSettings(st.method === 'auto' ? st.country : st.method);
+      const prayers = calculatePrayerTimes(now, st.latitude, st.longitude, calc, st.altitude);
+      const win = getPrayerWindow(prayers, now, st.latitude, st.longitude, calc, st.altitude);
+      setHasPrayerWindow(Boolean(win.current && win.next));
+    };
+    loadPrayerSettings().then(checkPrayer).catch(() => {});
+    const prayerUnsub = subscribeToPrayerSettings(checkPrayer);
+
     return () => {
       quizUnsub();
       attUnsub();
+      prayerUnsub();
     };
   }, [user?.uid]);
 
@@ -156,13 +187,40 @@ export default function ProgressScreen() {
       const val = await loadWeeklyGoal(user.uid);
       setWeeklyGoal(val);
       setGoalInput(String(val));
+
+      refetch();
+      await refetchLearning();
     } catch (err) {
       console.warn('[ProgressScreen] pull to refresh error:', err);
       throw err;
     }
-  }, [user?.uid, effectiveOrgId]);
+  }, [user?.uid, effectiveOrgId, refetch, refetchLearning]);
 
   const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
+
+  const resume = useMemo(() => getResumeLearning(), [getResumeLearning]);
+  const { completedLessonsCount, quizAttemptsCount, coursesCompletedCount } = useMemo(
+    () =>
+      computeDashboardStats({
+        lessonProgress,
+        courses,
+        getCourseProgress,
+        role: profile?.role,
+        isEnrolledInCourse,
+      }),
+    [lessonProgress, courses, getCourseProgress, profile?.role, isEnrolledInCourse]
+  );
+
+  const checklistItems = useMemo(
+    () =>
+      buildTodaysJourneyChecklist({
+        resume,
+        lessonProgress,
+        quizAttemptsCount,
+        hasPrayerWindow,
+      }),
+    [resume, lessonProgress, quizAttemptsCount, hasPrayerWindow]
+  );
 
   // Derived Analytics (STRICT ZERO REGRESSION - Exact existing calculations)
   const totalAttempts = quizResults.length;
@@ -340,25 +398,7 @@ export default function ProgressScreen() {
     );
   }
 
-  if (totalAttempts === 0) {
-    return (
-      <View style={styles.container}>
-        <StatusBar barStyle="dark-content" />
-        <View style={[styles.heroHeader, { paddingTop: insets.top + 16 }]}>
-          <View style={styles.heroContent}>
-            <View style={[styles.heroIconBadge, { backgroundColor: '#EEF2FF' }]}>
-              <Ionicons name="stats-chart" size={28} color="#4F46E5" />
-            </View>
-            <View style={styles.heroTextContainer}>
-              <Text style={styles.heroTitle}>Analytics Dashboard</Text>
-              <Text style={styles.heroSubtitle}>Track your learning journey, performance metrics, and skill mastery</Text>
-            </View>
-          </View>
-        </View>
-        {renderEmptyState()}
-      </View>
-    );
-  }
+  const showDashboardStats = completedLessonsCount > 0 || quizAttemptsCount > 0 || coursesCompletedCount > 0;
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
@@ -373,27 +413,33 @@ export default function ProgressScreen() {
             </View>
             <View style={styles.heroTextContainer}>
               <Text style={styles.heroTitle}>Analytics Dashboard</Text>
-              <Text style={styles.heroSubtitle}>Track your learning journey, attendance, and study goals</Text>
+              <Text style={styles.heroSubtitle}>
+                {totalAttempts === 0
+                  ? 'Track your daily goals, performance metrics, and skill mastery'
+                  : 'Track your learning journey, attendance, and study goals'}
+              </Text>
             </View>
           </View>
 
           {/* 4.4 Export My Progress Action */}
-          <TouchableOpacity
-            style={styles.exportProgressBtn}
-            onPress={handleExportProgress}
-            disabled={exporting}
-            accessibilityRole="button"
-            accessibilityLabel="Export My Progress"
-          >
-            {exporting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <>
-                <Ionicons name="download-outline" size={15} color="#FFFFFF" />
-                <Text style={styles.exportProgressText}>Export</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          {totalAttempts > 0 && (
+            <TouchableOpacity
+              style={styles.exportProgressBtn}
+              onPress={handleExportProgress}
+              disabled={exporting}
+              accessibilityRole="button"
+              accessibilityLabel="Export My Progress"
+            >
+              {exporting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="download-outline" size={15} color="#FFFFFF" />
+                  <Text style={styles.exportProgressText}>Export</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -402,7 +448,47 @@ export default function ProgressScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        
+        {/* Today's Journey Daily Goals (moved from Home) */}
+        <TodaysJourneyCard
+          items={checklistItems}
+          loading={dataLoading}
+          noHorizontalMargin={true}
+        />
+
+        {/* Dashboard Statistics (moved from Home) */}
+        {showDashboardStats && (
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionTitle}>📊  DASHBOARD STATISTICS</Text>
+            <View style={styles.dashboardStatsGrid}>
+              {completedLessonsCount > 0 && (
+                <View style={styles.dashboardStatCard}>
+                  <Ionicons name="checkmark-circle-outline" size={24} color={COLORS.primary} style={{ marginBottom: 6 }} />
+                  <Text style={styles.dashboardStatValue}>{completedLessonsCount}</Text>
+                  <Text style={styles.dashboardStatLabel}>Lessons Done</Text>
+                </View>
+              )}
+              {quizAttemptsCount > 0 && (
+                <View style={styles.dashboardStatCard}>
+                  <Ionicons name="ribbon-outline" size={24} color={COLORS.primary} style={{ marginBottom: 6 }} />
+                  <Text style={styles.dashboardStatValue}>{quizAttemptsCount}</Text>
+                  <Text style={styles.dashboardStatLabel}>Quiz Attempts</Text>
+                </View>
+              )}
+              {coursesCompletedCount > 0 && (
+                <View style={styles.dashboardStatCard}>
+                  <Ionicons name="trophy-outline" size={24} color="#C59B27" style={{ marginBottom: 6 }} />
+                  <Text style={styles.dashboardStatValue}>{coursesCompletedCount}</Text>
+                  <Text style={styles.dashboardStatLabel}>Courses Done</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+
+        {totalAttempts === 0 ? (
+          renderEmptyState()
+        ) : (
+          <>
         {/* ─── 4.2 & 4.3 Interactive Study Streak & Weekly Goal Banner ─── */}
         <View style={styles.sectionBlock}>
           <View style={styles.streakGoalRow}>
@@ -961,6 +1047,8 @@ export default function ProgressScreen() {
             })}
           </View>
         </View>
+          </>
+        )}
 
       </ScrollView>
 
@@ -1998,5 +2086,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  dashboardStatsGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  dashboardStatCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    ...SHADOWS.card,
+  },
+  dashboardStatValue: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  dashboardStatLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 2,
+    textAlign: 'center',
   },
 });

@@ -16,6 +16,7 @@ interface SpiritualMomentsRowProps {
     translation: string;
     reference: string;
   };
+  noHorizontalMargin?: boolean;
 }
 
 interface ModalContent {
@@ -29,7 +30,7 @@ interface ModalContent {
   moduleBtnText: string;
 }
 
-export function SpiritualMomentsRow({ dua, hadith }: SpiritualMomentsRowProps) {
+export function SpiritualMomentsRow({ dua, hadith, noHorizontalMargin }: SpiritualMomentsRowProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const [selectedMoment, setSelectedMoment] = useState<ModalContent | null>(null);
@@ -47,7 +48,7 @@ export function SpiritualMomentsRow({ dua, hadith }: SpiritualMomentsRowProps) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, noHorizontalMargin && { marginHorizontal: 0 }]}>
       <View style={styles.sectionHeader}>
         <View style={[styles.iconTag, { backgroundColor: isDark ? '#2A200B' : '#FEF9C3' }]}>
           <Ionicons name="sparkles" size={14} color={colors.gold} />
@@ -181,6 +182,7 @@ export function SpiritualMomentsRow({ dua, hadith }: SpiritualMomentsRowProps) {
                 <TouchableOpacity
                   onPress={() => setSelectedMoment(null)}
                   style={styles.closeBtn}
+                  accessibilityRole="button"
                   accessibilityLabel="Close detail"
                 >
                   <Ionicons name="close" size={20} color={colors.textSecondary} />
@@ -225,6 +227,8 @@ export function SpiritualMomentsRow({ dua, hadith }: SpiritualMomentsRowProps) {
                   ]}
                   onPress={() => handleShare(selectedMoment)}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Share on WhatsApp"
                 >
                   <Ionicons name="logo-whatsapp" size={16} color={colors.primary} />
                   <Text style={[styles.modalShareBtnText, { color: colors.primary }]}>
@@ -236,6 +240,8 @@ export function SpiritualMomentsRow({ dua, hadith }: SpiritualMomentsRowProps) {
                   style={[styles.modalDismissBtn, { backgroundColor: colors.surfaceAlt }]}
                   onPress={() => setSelectedMoment(null)}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
                 >
                   <Text style={[styles.modalDismissBtnText, { color: colors.textSecondary }]}>
                     Close
@@ -297,9 +303,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardCategory: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
   arabicText: {
     fontSize: 16,
@@ -325,7 +331,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   referenceText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     flex: 1,
     marginRight: 4,
@@ -361,8 +367,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   closeBtn: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -393,6 +400,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: SPACING.sm,
     paddingHorizontal: SPACING.md,
+    minHeight: 48,
     borderRadius: RADIUS.md,
     gap: 6,
     marginBottom: SPACING.md,
@@ -412,6 +420,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
+    minHeight: 48,
     borderRadius: RADIUS.md,
   },
   modalShareBtnText: {
@@ -421,6 +430,8 @@ const styles = StyleSheet.create({
   modalDismissBtn: {
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: RADIUS.md,
   },
   modalDismissBtnText: {

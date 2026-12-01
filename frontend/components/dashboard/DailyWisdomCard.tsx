@@ -10,9 +10,10 @@ interface DailyWisdomCardProps {
   arabic: string;
   translation: string;
   reference: string;
+  noHorizontalMargin?: boolean;
 }
 
-export function DailyWisdomCard({ arabic, translation, reference }: DailyWisdomCardProps) {
+export function DailyWisdomCard({ arabic, translation, reference, noHorizontalMargin }: DailyWisdomCardProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
 
@@ -35,6 +36,7 @@ export function DailyWisdomCard({ arabic, translation, reference }: DailyWisdomC
     <View
       style={[
         styles.cardContainer,
+        noHorizontalMargin && { marginHorizontal: 0 },
         {
           backgroundColor: isDark ? '#0D2721' : '#FCFBF7',
           borderColor: isDark ? '#1C4A3E' : '#EFECE2',
@@ -148,19 +150,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.0,
   },
   hadithLibBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    minHeight: 48,
   },
   hadithLibText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   arabicText: {
@@ -173,10 +176,10 @@ const styles = StyleSheet.create({
     fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
   },
   translationText: {
-    fontSize: 13.5,
+    fontSize: 14,
     textAlign: 'center',
     fontStyle: 'italic',
-    lineHeight: 21,
+    lineHeight: 22,
     marginTop: 4,
     marginBottom: 12,
   },
@@ -188,7 +191,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   referenceText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.4,
   },
@@ -197,12 +200,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
+    minHeight: 48,
     borderRadius: 14,
     borderWidth: 1,
   },
   shareBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
 });

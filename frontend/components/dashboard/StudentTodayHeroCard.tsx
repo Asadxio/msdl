@@ -102,6 +102,8 @@ export function StudentTodayHeroCard() {
           style={styles.liveHeroCard}
           onPress={() => router.push(`/live-class/${activeLiveClass.id}` as any)}
           activeOpacity={0.9}
+          accessibilityRole="button"
+          accessibilityLabel="Join Live Dars Now"
         >
           <View style={styles.liveHeroTop}>
             <View style={styles.livePulseBadge}>
@@ -245,18 +247,22 @@ export function StudentTodayHeroCard() {
               <TouchableOpacity
                 style={styles.openDiaryBtn}
                 onPress={() => router.push('/sabaq-diary' as any)}
-                activeOpacity={0.8}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Open Full Diary"
               >
-                <Ionicons name="journal-outline" size={15} color={COLORS.primary} />
-                <Text style={styles.openDiaryBtnText}>Open Full Diary • مکمل ڈائری</Text>
+                <Ionicons name="journal-outline" size={15} color="#FFFFFF" />
+                <Text style={styles.openDiaryBtnText}>Open Diary • مکمل ڈائری</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.openQuranBtn}
-                onPress={() => router.push('/(tabs)/quran' as any)}
+                onPress={() => router.push('/quran' as any)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Open Quran"
               >
-                <Ionicons name="book-outline" size={15} color="#065F46" />
+                <Ionicons name="book-outline" size={15} color={COLORS.primary} />
                 <Text style={styles.openQuranBtnText}>Open Quran</Text>
               </TouchableOpacity>
             </View>
@@ -271,18 +277,22 @@ export function StudentTodayHeroCard() {
               <TouchableOpacity
                 style={styles.openDiaryBtn}
                 onPress={() => router.push('/sabaq-diary' as any)}
-                activeOpacity={0.8}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Open Diary"
               >
-                <Ionicons name="journal-outline" size={15} color={COLORS.primary} />
+                <Ionicons name="journal-outline" size={15} color="#FFFFFF" />
                 <Text style={styles.openDiaryBtnText}>Open Diary • ڈائری دیکھیں</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.openQuranBtn}
-                onPress={() => router.push('/(tabs)/quran' as any)}
+                onPress={() => router.push('/quran' as any)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Read Quran"
               >
-                <Ionicons name="book-outline" size={15} color="#065F46" />
+                <Ionicons name="book-outline" size={15} color={COLORS.primary} />
                 <Text style={styles.openQuranBtnText}>Read Quran</Text>
               </TouchableOpacity>
             </View>
@@ -329,7 +339,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
   },
   livePulseText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FEE2E2',
     letterSpacing: 0.5,
@@ -357,6 +367,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#DC2626',
     paddingVertical: 10,
+    minHeight: 48,
     borderRadius: RADIUS.md,
     gap: 8,
     borderWidth: 1,
@@ -404,7 +415,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMain,
   },
   sabaqCardUrdu: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 1,
   },
@@ -414,7 +425,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   statusBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   sabaqBody: {
@@ -439,12 +450,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   pillarLabel: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.textSecondary,
   },
   pillarGrade: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
   },
   pillarText: {
@@ -454,7 +465,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   mistakesText: {
-    fontSize: 9,
+    fontSize: 12,
     color: '#DC2626',
     fontWeight: '600',
     marginTop: 3,
@@ -473,7 +484,7 @@ const styles = StyleSheet.create({
   },
   teacherNoteText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 12,
     fontStyle: 'italic',
     color: '#065F46',
   },
@@ -487,47 +498,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F0FDF4',
-    paddingVertical: 9,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 10,
+    minHeight: 48,
     borderRadius: RADIUS.md,
     gap: 6,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
   },
   openDiaryBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    color: COLORS.primary,
+    color: '#FFFFFF',
   },
   openQuranBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F3F4F6',
-    paddingVertical: 9,
+    backgroundColor: 'transparent',
+    paddingVertical: 10,
+    minHeight: 48,
     borderRadius: RADIUS.md,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#A7F3D0',
   },
   openQuranBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textMain,
+    color: COLORS.primary,
   },
   emptySabaqBody: {
     paddingVertical: SPACING.sm,
   },
   emptySabaqTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.textMain,
   },
   emptySabaqSubtitle: {
-    fontSize: 11,
+    fontSize: 14,
     color: COLORS.textSecondary,
-    lineHeight: 16,
+    lineHeight: 20,
     marginTop: 2,
     marginBottom: SPACING.xs,
   },

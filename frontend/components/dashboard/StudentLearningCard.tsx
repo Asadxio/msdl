@@ -1,9 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { UserProfile } from '@/context/AuthContext';
+
+interface ResumeLearningInfo {
+  courseId: string;
+  courseName: string;
+  lessonId: string;
+  lessonTitle: string;
+}
 
 interface StudentLearningCardProps {
   profile: UserProfile | null;
@@ -12,6 +19,10 @@ interface StudentLearningCardProps {
   lessonsDone?: number;
   completionPercent?: number;
   coursesCount?: number;
+  resume?: ResumeLearningInfo | null;
+  isLessonPending?: boolean;
+  dataLoading?: boolean;
+  pulseAnim?: Animated.Value;
 }
 
 export function StudentLearningCard({
@@ -21,6 +32,10 @@ export function StudentLearningCard({
   lessonsDone = 0,
   completionPercent = 0,
   coursesCount = 1,
+  resume,
+  isLessonPending = false,
+  dataLoading = false,
+  pulseAnim,
 }: StudentLearningCardProps) {
   const router = useRouter();
 
@@ -32,7 +47,7 @@ export function StudentLearningCard({
       ? 'USTAADHA • FACULTY'
       : 'TALIBA • STUDENT';
 
-  const courseDisplay = resumeCourseName || (coursesCount > 0 ? 'Darse Nizami & Classical Studies' : 'Islamic Scholarship');
+  const courseDisplay = resume?.courseName || resumeCourseName || (coursesCount > 0 ? 'Darse Nizami & Classical Studies' : 'Islamic Scholarship');
 
   const hasLessons = totalLessons > 0;
   const safePercent = Math.min(100, Math.max(0, completionPercent));
@@ -52,7 +67,7 @@ export function StudentLearningCard({
 
         <View style={styles.studentInfoCol}>
           <View style={styles.statusRow}>
-            <Text style={styles.myLearningEyebrow}>MY LEARNING</Text>
+            <Text style={styles.myLearningEyebrow}>CONTINUE LEARNING</Text>
             <View style={styles.activePill}>
               <View style={styles.activeDot} />
               <Text style={styles.activeText}>Active</Text>
@@ -75,45 +90,140 @@ export function StudentLearningCard({
         </TouchableOpacity>
       </View>
 
-      {/* Course & Subjects Summary */}
-      <View style={styles.courseMetaBox}>
-        <View style={styles.courseIconBox}>
-          <Ionicons name="school" size={18} color="#C6A15B" />
+      {dataLoading ? (
+        <View style={styles.skeletonWrap}>
+          <View style={styles.skeletonLineWide} />
+          <View style={styles.skeletonLineNarrow} />
+          <View style={styles.skeletonTrack} />
         </View>
-        <View style={styles.courseTextCol}>
-          <Text style={styles.courseTitle} numberOfLines={1}>
-            {courseDisplay}
-          </Text>
-          <Text style={styles.courseSubtitle}>
-            {hasLessons ? `${totalLessons} Lessons Enrolled` : 'Enrolled Curriculum'}
-          </Text>
-        </View>
-        <View style={styles.percentBadge}>
-          <Text style={styles.percentText}>{hasLessons ? `${safePercent}%` : 'Enrolled'}</Text>
-        </View>
-      </View>
-
-      {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${hasLessons ? safePercent : 0}%` }]} />
-        </View>
-        <View style={styles.progressFooterRow}>
-          <Text style={styles.progressMetaText}>
-            {hasLessons
-              ? `${lessonsDone} of ${totalLessons} Lessons Completed`
-              : 'Ready to continue study track'}
-          </Text>
+      ) : resume ? (
+        <>
+          {/* Enrolled Course & Next Lesson Resume Box */}
           <TouchableOpacity
-            onPress={() => router.push('/(tabs)/about')}
-            style={styles.viewProfileLink}
-            activeOpacity={0.7}
+            style={styles.courseMetaBox}
+            onPress={() => router.push(`/course/${resume.courseId}` as any)}
+            accessibilityRole="button"
+            accessibilityLabel={`Continue ${resume.courseName}, lesson ${resume.lessonTitle}`}
+            activeOpacity={0.85}
           >
-            <Text style={styles.viewProfileText}>View Profile</Text>
-            <Ionicons name="arrow-forward" size={12} color={COLORS.primary} />
+            <View style={styles.courseIconBox}>
+              <Ionicons name="play" size={16} color="#C6A15B" />
+              {isLessonPending && pulseAnim && (
+                <Animated.View style={[styles.pendingPulseDot, { opacity: pulseAnim }]} />
+              )}
+            </View>
+            <View style={styles.courseTextCol}>
+              <Text style={styles.courseTitle} numberOfLines={1}>
+                {courseDisplay}
+              </Text>
+              <Text style={styles.courseSubtitle} numberOfLines={1}>
+                {resume.lessonTitle}
+              </Text>
+              {isLessonPending && (
+                <Text style={styles.pendingLessonLabel}>⏳ Sabaq mukammal nahi hua</Text>
+              )}
+            </View>
+            <View style={styles.percentBadge}>
+              <Text style={styles.percentText}>{hasLessons ? `${safePercent}%` : 'Enrolled'}</Text>
+            </View>
           </TouchableOpacity>
-        </View>
-      </View>
+
+          {/* Progress Bar */}
+          <View style={styles.progressContainer}>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${hasLessons ? safePercent : 0}%` }]} />
+            </View>
+            <View style={styles.progressFooterRow}>
+              <Text style={styles.progressMetaText}>
+                {hasLessons
+                  ? `${lessonsDone}/${totalLessons} Lessons (${safePercent}%)`
+                  : 'Ready to continue study track'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/(tabs)/about')}
+                style={styles.viewProfileLink}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="View Profile"
+              >
+                <Text style={styles.viewProfileText}>View Profile</Text>
+                <Ionicons name="arrow-forward" size={12} color={COLORS.primary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.primaryCtaBtn}
+            onPress={() => router.push(`/course/${resume.courseId}` as any)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Continue Learning"
+          >
+            <Text style={styles.primaryCtaText}>Continue Learning</Text>
+            <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+          </TouchableOpacity>
+        </>
+      ) : (
+        <>
+          {/* Course Summary + Start Your Journey Empty State */}
+          <View style={styles.courseMetaBox}>
+            <View style={styles.courseIconBox}>
+              <Ionicons name="school" size={18} color="#C6A15B" />
+            </View>
+            <View style={styles.courseTextCol}>
+              <Text style={styles.courseTitle} numberOfLines={1}>
+                {courseDisplay}
+              </Text>
+              <Text style={styles.courseSubtitle}>
+                {hasLessons ? `${totalLessons} Lessons Enrolled` : 'Enrolled Curriculum'}
+              </Text>
+            </View>
+            <View style={styles.percentBadge}>
+              <Text style={styles.percentText}>{hasLessons ? `${safePercent}%` : 'Enrolled'}</Text>
+            </View>
+          </View>
+
+          <View style={styles.progressContainer}>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${hasLessons ? safePercent : 0}%` }]} />
+            </View>
+            <View style={styles.progressFooterRow}>
+              <Text style={styles.progressMetaText}>
+                {hasLessons
+                  ? `${lessonsDone} of ${totalLessons} Lessons Completed`
+                  : 'Ready to continue study track'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/(tabs)/about')}
+                style={styles.viewProfileLink}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="View Profile"
+              >
+                <Text style={styles.viewProfileText}>View Profile</Text>
+                <Ionicons name="arrow-forward" size={12} color={COLORS.primary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.emptyJourneyBox}>
+            <Text style={styles.emptyJourneyTitle}>Start Your Journey</Text>
+            <Text style={styles.emptyJourneySubtitle}>
+              You haven&apos;t started any courses yet. Explore our structured curriculum and enroll today.
+            </Text>
+            <TouchableOpacity
+              style={styles.primaryCtaBtn}
+              onPress={() => router.push('/(tabs)/courses')}
+              accessibilityRole="button"
+              accessibilityLabel="Explore Courses"
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryCtaText}>Explore Courses</Text>
+              <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -123,7 +233,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     marginHorizontal: SPACING.lg,
-    marginTop: -28,
+    marginTop: SPACING.md,
     padding: SPACING.md,
     borderWidth: 1,
     borderColor: '#E7E4DA',
@@ -174,10 +284,10 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   myLearningEyebrow: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#71817B',
-    letterSpacing: 1.1,
+    letterSpacing: 1.0,
   },
   activePill: {
     flexDirection: 'row',
@@ -195,7 +305,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#075B49',
   },
   activeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: '#075B49',
     letterSpacing: 0.3,
@@ -207,16 +317,16 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   roleTag: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#C6A15B',
     marginTop: 1,
     letterSpacing: 0.6,
   },
   profileBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: '#F7F5EF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -251,7 +361,7 @@ const styles = StyleSheet.create({
     color: '#17332C',
   },
   courseSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#71817B',
     marginTop: 1,
   },
@@ -262,7 +372,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   percentText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
   },
@@ -287,18 +397,94 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   progressMetaText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#71817B',
     fontWeight: '500',
   },
   viewProfileLink: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 48,
+    paddingHorizontal: 4,
     gap: 4,
   },
   viewProfileText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#075B49',
+  },
+  pendingPulseDot: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#F59E0B',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  pendingLessonLabel: {
+    fontSize: 12,
+    color: '#D97706',
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  primaryCtaBtn: {
+    marginTop: 12,
+    backgroundColor: COLORS.primary,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  primaryCtaText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  emptyJourneyBox: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EFECE2',
+  },
+  emptyJourneyTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#17332C',
+  },
+  emptyJourneySubtitle: {
+    fontSize: 14,
+    color: '#71817B',
+    lineHeight: 20,
+    marginTop: 3,
+  },
+  skeletonWrap: {
+    marginTop: 14,
+    gap: 8,
+  },
+  skeletonLineWide: {
+    height: 14,
+    width: '72%',
+    borderRadius: 6,
+    backgroundColor: '#EFECE2',
+  },
+  skeletonLineNarrow: {
+    height: 11,
+    width: '48%',
+    borderRadius: 6,
+    backgroundColor: '#F5F2EA',
+  },
+  skeletonTrack: {
+    height: 8,
+    width: '100%',
+    borderRadius: 4,
+    backgroundColor: '#EFECE2',
+    marginTop: 4,
   },
 });

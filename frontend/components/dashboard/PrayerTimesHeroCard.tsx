@@ -73,6 +73,7 @@ export function PrayerTimesHeroCard({
               <TouchableOpacity
                 style={styles.locationPromptBadge}
                 onPress={() => router.push('/prayer-times')}
+                hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
                 accessibilityRole="button"
                 accessibilityLabel="Enable Location or Select City"
                 activeOpacity={0.8}
@@ -91,6 +92,7 @@ export function PrayerTimesHeroCard({
             <TouchableOpacity
               style={styles.viewAllBtn}
               onPress={() => router.push('/azaan-audio' as any)}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Azaan Audio & Notifications"
               activeOpacity={0.8}
@@ -102,6 +104,7 @@ export function PrayerTimesHeroCard({
             <TouchableOpacity
               style={styles.viewAllBtn}
               onPress={() => router.push('/prayer-times')}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="View All Prayer Times and Compass"
               activeOpacity={0.8}
@@ -149,6 +152,8 @@ export function PrayerTimesHeroCard({
                 style={styles.countdownBanner}
                 onPress={() => router.push('/prayer-times')}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="View prayer countdown schedule"
               >
                 <Ionicons name="hourglass-outline" size={14} color="#C6A15B" />
                 <Text style={styles.countdownText}>{urduCountdown}</Text>
@@ -200,6 +205,8 @@ export function PrayerTimesHeroCard({
               style={styles.fallbackBtn}
               onPress={() => router.push('/prayer-times')}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Select City for Prayer Times"
             >
               <Text style={styles.fallbackBtnText}>Select City</Text>
             </TouchableOpacity>
@@ -239,13 +246,14 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   contentWrap: {
-    padding: SPACING.lg,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 14,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
+    alignItems: 'center',
+    marginBottom: 10,
   },
   locationCol: {
     flex: 1,
@@ -256,7 +264,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#C6A15B',
     letterSpacing: 1.2,
@@ -272,8 +280,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: 'rgba(198, 161, 91, 0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 12,
     marginTop: 4,
     alignSelf: 'flex-start',
@@ -281,17 +289,18 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(198, 161, 91, 0.4)',
   },
   locationPromptText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#D8C28A',
   },
   viewAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
     backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
@@ -306,8 +315,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: 'rgba(0, 0, 0, 0.2)',
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: 'rgba(198, 161, 91, 0.2)',
   },
@@ -315,34 +325,34 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   focusLabel: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#D8C28A',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
   },
   focusName: {
-    fontSize: 19,
+    fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
-    marginTop: 2,
+    marginTop: 1,
   },
   focusTime: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.8)',
+    color: 'rgba(255,255,255,0.85)',
     marginTop: 1,
   },
   focusDivider: {
     width: 1,
-    height: 38,
+    height: 30,
     backgroundColor: 'rgba(255,255,255,0.15)',
-    marginHorizontal: 12,
+    marginHorizontal: 10,
   },
   progressTrack: {
-    height: 4,
+    height: 3,
     backgroundColor: 'rgba(255,255,255,0.15)',
     borderRadius: 2,
-    marginTop: 12,
+    marginTop: 8,
     overflow: 'hidden',
   },
   progressFill: {
@@ -355,10 +365,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: 'rgba(7, 91, 73, 0.5)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: 10,
+    paddingHorizontal: 10,
     paddingVertical: 8,
-    marginTop: 10,
+    minHeight: 48,
+    marginTop: 8,
     borderWidth: 1,
     borderColor: 'rgba(198, 161, 91, 0.3)',
   },
@@ -373,15 +384,15 @@ const styles = StyleSheet.create({
   timelineRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
+    marginTop: 10,
     gap: 4,
   },
   timelineItem: {
     flex: 1,
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 12,
-    paddingVertical: 8,
+    borderRadius: 10,
+    paddingVertical: 6,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
@@ -393,15 +404,15 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   timelineName: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.75)',
   },
   timelineNameCurrent: {
     color: '#FFFFFF',
   },
   timelineTime: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 2,
@@ -423,16 +434,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   fallbackText: {
-    fontSize: 12,
+    fontSize: 14,
     color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 20,
   },
   fallbackBtn: {
     marginTop: 10,
     backgroundColor: '#C6A15B',
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: 12,
   },
   fallbackBtnText: {

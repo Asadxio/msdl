@@ -15,9 +15,10 @@ interface ChecklistItem {
 interface TodaysJourneyCardProps {
   items: ChecklistItem[];
   loading?: boolean;
+  noHorizontalMargin?: boolean;
 }
 
-export function TodaysJourneyCard({ items, loading }: TodaysJourneyCardProps) {
+export function TodaysJourneyCard({ items, loading, noHorizontalMargin }: TodaysJourneyCardProps) {
   const router = useRouter();
 
   const completedCount = items.filter((i) => i.completed).length;
@@ -25,7 +26,7 @@ export function TodaysJourneyCard({ items, loading }: TodaysJourneyCardProps) {
   const percentage = Math.round((completedCount / totalCount) * 100);
 
   return (
-    <View style={styles.cardContainer}>
+    <View style={[styles.cardContainer, noHorizontalMargin && { marginHorizontal: 0, marginTop: 0 }]}>
       {/* Header */}
       <View style={styles.headerRow}>
         <View style={styles.titleCol}>

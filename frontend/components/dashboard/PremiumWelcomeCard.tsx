@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   portalTagText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#075B49',
     letterSpacing: 0.6,
@@ -314,8 +314,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeButton: {
-    padding: 6,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 24,
     backgroundColor: '#F7FAFC',
   },
   greetingContainer: {
@@ -323,7 +326,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   welcomeEyebrow: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#C6A15B',
     letterSpacing: 1,
@@ -337,9 +340,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   introParagraph: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#4A5568',
-    lineHeight: 19,
+    lineHeight: 20,
   },
   infoBox: {
     backgroundColor: '#F0F9F5',
@@ -368,9 +371,9 @@ const styles = StyleSheet.create({
     color: '#059669',
   },
   infoBoxBody: {
-    fontSize: 12,
+    fontSize: 14,
     color: '#2D3748',
-    lineHeight: 17,
+    lineHeight: 20,
   },
   featuresList: {
     marginVertical: SPACING.xs,
@@ -393,12 +396,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   featureHeading: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: '#2D3748',
   },
   featureSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#718096',
   },
   levelsContainer: {
@@ -406,7 +409,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   levelsEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#718096',
     marginBottom: 4,
@@ -425,7 +428,7 @@ const styles = StyleSheet.create({
     borderColor: '#E8DFD1',
   },
   levelBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#8C6D23',
   },
@@ -441,6 +444,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#075B49',
     paddingVertical: 10,
+    minHeight: 48,
     borderRadius: RADIUS.md,
     ...SHADOWS.card,
   },
@@ -458,6 +462,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#25D366',
     paddingVertical: 10,
+    minHeight: 48,
     borderRadius: RADIUS.md,
   },
   whatsAppButtonText: {
@@ -466,7 +471,7 @@ const styles = StyleSheet.create({
     color: '#128C7E',
   },
   disclaimerText: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#A0AEC0',
     textAlign: 'center',
     marginTop: 10,

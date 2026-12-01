@@ -112,38 +112,26 @@ export function StudentFeeDueCard({
   }
 
   if (loading) {
-    return (
-      <View style={styles.loadingWrap}>
-        <ActivityIndicator size="small" color="#059669" />
-      </View>
-    );
+    return null;
   }
 
   const madrasaName = organizationName || DEFAULT_ORGANIZATION_NAME;
 
   if (isFeePaid) {
     return (
-      <View style={styles.paidContainer}>
-        <View style={styles.paidIconWrap}>
-          <Ionicons name="checkmark-circle" size={24} color="#059669" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <View style={styles.paidBadgeRow}>
-            <Text style={styles.paidBadgeText}>✓ {monthName} Fee Paid (ادا شدہ)</Text>
-          </View>
-          <Text style={styles.paidSubtitle}>
-            {madrasaName} • Monthly fee is cleared{paidPaymentDate ? ` on ${paidPaymentDate}` : ''}.
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={styles.paidHistoryBtn}
-          onPress={() => router.push('/payment')}
-          accessibilityRole="button"
-          accessibilityLabel="View payment history"
-        >
-          <Text style={styles.paidHistoryBtnText}>Receipts</Text>
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        style={styles.paidRow}
+        onPress={() => router.push('/payment')}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="Fee paid, view receipts"
+      >
+        <Ionicons name="checkmark-circle" size={16} color="#059669" />
+        <Text style={styles.paidRowText} numberOfLines={1}>
+          Fee paid · Receipts
+        </Text>
+        <Ionicons name="chevron-forward" size={14} color="#059669" />
+      </TouchableOpacity>
     );
   }
 
@@ -203,48 +191,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  paidContainer: {
-    marginHorizontal: SPACING.md,
+  paidRow: {
+    marginHorizontal: SPACING.lg,
     marginTop: SPACING.sm,
-    marginBottom: SPACING.xs,
-    padding: SPACING.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 48,
     backgroundColor: '#ECFDF5',
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.full,
     borderWidth: 1,
     borderColor: '#A7F3D0',
     flexDirection: 'row',
     alignItems: 'center',
-    ...SHADOWS.card,
+    gap: 8,
   },
-  paidIconWrap: {
-    marginRight: 10,
-  },
-  paidBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  paidBadgeText: {
-    fontSize: 13,
+  paidRowText: {
+    flex: 1,
+    fontSize: 14,
     fontWeight: '700',
     color: '#065F46',
-  },
-  paidSubtitle: {
-    fontSize: 11,
-    color: '#047857',
-    marginTop: 2,
-  },
-  paidHistoryBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.md,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#6EE7B7',
-  },
-  paidHistoryBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#059669',
   },
 
   dueContainer: {
@@ -270,7 +235,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   dueTagText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#92400E',
     letterSpacing: 0.5,
@@ -284,7 +249,7 @@ const styles = StyleSheet.create({
     borderColor: '#FDE68A',
   },
   monthBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#B45309',
   },
@@ -302,16 +267,16 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   dueTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: '#1F2937',
     marginTop: 2,
   },
   dueDescription: {
-    fontSize: 11.5,
+    fontSize: 14,
     color: '#4B5563',
     marginTop: 2,
-    lineHeight: 16,
+    lineHeight: 20,
   },
   btnRow: {
     flexDirection: 'row',
@@ -327,24 +292,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#059669',
     paddingVertical: 10,
     paddingHorizontal: 12,
+    minHeight: 48,
     borderRadius: RADIUS.md,
     ...SHADOWS.card,
   },
   payNowBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   concessionBtn: {
     paddingVertical: 10,
     paddingHorizontal: 12,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: RADIUS.md,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#D1D5DB',
   },
   concessionBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#6B7280',
   },

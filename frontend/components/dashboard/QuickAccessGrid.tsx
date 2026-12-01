@@ -8,8 +8,22 @@ import { ALL_QUICK_ACCESS_SERVICES, type QuickAccessService } from '@/lib/quickA
 export { ALL_QUICK_ACCESS_SERVICES };
 export type { QuickAccessService };
 
+const HOME_SHORTCUT_NAMES = [
+  'Quran Karim',
+  'Quiz',
+  'Library',
+  'Dars Audio',
+  'Qibla Finder',
+  'Smart Tasbeeh',
+  'Dar-ul-Iftaa',
+  'Pay Fees',
+] as const;
+
 export function QuickAccessGrid() {
   const router = useRouter();
+  const homeShortcuts = HOME_SHORTCUT_NAMES.map((name) =>
+    ALL_QUICK_ACCESS_SERVICES.find((service) => service.name === name)
+  ).filter((service): service is QuickAccessService => Boolean(service));
 
   return (
     <View style={styles.container}>
@@ -25,16 +39,16 @@ export function QuickAccessGrid() {
           onPress={() => router.push('/more')}
           style={styles.viewAllBtn}
           accessibilityRole="button"
-          accessibilityLabel="View All Services Directory"
+          accessibilityLabel="View all services"
           activeOpacity={0.7}
         >
-          <Text style={styles.viewAllText}>View All Services</Text>
+          <Text style={styles.viewAllText}>View all services</Text>
           <Ionicons name="arrow-forward" size={12} color="#075B49" />
         </TouchableOpacity>
       </View>
 
       <View style={styles.grid}>
-        {ALL_QUICK_ACCESS_SERVICES.map((item) => (
+        {homeShortcuts.map((item) => (
           <TouchableOpacity
             key={item.name}
             style={styles.card}
@@ -58,6 +72,18 @@ export function QuickAccessGrid() {
           </TouchableOpacity>
         ))}
       </View>
+
+      <TouchableOpacity
+        onPress={() => router.push('/more')}
+        style={styles.viewAllFooterBtn}
+        accessibilityRole="button"
+        accessibilityLabel="View all services"
+        activeOpacity={0.75}
+      >
+        <Ionicons name="grid-outline" size={16} color="#075B49" />
+        <Text style={styles.viewAllFooterText}>View all services</Text>
+        <Ionicons name="arrow-forward" size={14} color="#075B49" />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -95,6 +121,8 @@ const styles = StyleSheet.create({
   viewAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 48,
+    paddingHorizontal: 4,
     gap: 4,
   },
   viewAllText: {
@@ -143,8 +171,27 @@ const styles = StyleSheet.create({
     color: '#17332C',
   },
   cardSubtitle: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#71817B',
     marginTop: 2,
+  },
+  viewAllFooterBtn: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D5DFD9',
+  },
+  viewAllFooterText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#075B49',
   },
 });

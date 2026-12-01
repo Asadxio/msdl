@@ -1,17 +1,20 @@
 import { ScreenRefreshControl, ScalePressable } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 
 import { COLORS, SHADOWS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { useData } from '@/context/DataContext';
+import { DAILY_WISDOM, MASNOON_DUAS, HADITHS } from '@/constants/wisdomData';
 import { TeacherAccessCodeModal } from '@/components/teacher/TeacherAccessCodeModal';
+import { DailyWisdomCard } from '@/components/dashboard/DailyWisdomCard';
+import { SpiritualMomentsRow } from '@/components/dashboard/SpiritualMomentsRow';
 
 /* ─────────────────────────────────── Types ──────────────────────────────── */
 
@@ -60,63 +63,71 @@ const QUICK_ACTIONS: QuickAction[] = [
 
 const MENU_SECTIONS: MenuSection[] = [
   {
-    title: 'Islamic Knowledge & Worship',
-    emoji: '🕌',
-    colorBg: '#ECFDF5',
-    colorIcon: '#059669',
-    items: [
-      { label: 'Hadith Library (Kutub as-Sittah)', subtitle: 'Bukhari, Muslim, Abu Dawud, Tirmidhi & more with Urdu/Eng', icon: 'library-outline', route: '/hadith', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Duas & Azkar (Hisn al-Muslim)', subtitle: 'Masnoon supplications with repeat counter & authentic citations', icon: 'book-outline', route: '/duas', colorBg: '#FEF3C7', colorIcon: '#D97706' },
-      { label: 'Asma-ul-Husna (99 Names)', subtitle: '99 Beautiful Names of Allah, meanings, reflections & audio', icon: 'sparkles-outline', route: '/asma-ul-husna', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
-      { label: 'Salah Guide & Step Player', subtitle: "Step-by-step visual & audio prayer tutorial (Hanafi & Shafi'i)", icon: 'body-outline', route: '/salah-guide', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
-      { label: 'Six Kalmas (6 Foundations)', subtitle: 'Arabic text, transliteration, Urdu & English meanings', icon: 'shield-checkmark-outline', route: '/six-kalmas', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Zakat & Nisab Calculator', subtitle: 'Gold & Silver Nisab threshold calculator at 2.5%', icon: 'calculator-outline', route: '/zakat', colorBg: '#FEF3C7', colorIcon: '#D97706' },
-      { label: 'Azaan & Prayer Audio', subtitle: 'Makkah, Madinah, Al-Aqsa & Alafasy Azaans & prayer alerts', icon: 'mic-outline', route: '/azaan-audio', colorBg: '#FFF7ED', colorIcon: '#EA580C' },
-      { label: 'Live Islamic Radio (24/7)', subtitle: 'Stream Haramain, Urdu Translation & Famous Reciters live', icon: 'radio-outline', route: '/islamic-radio', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Nearby Masjids & Halal Compass', subtitle: 'GPS mosque & halal food locator with map directions', icon: 'location-outline', route: '/nearby-masjids', colorBg: '#CCFBF1', colorIcon: '#0F766E' },
-      { label: 'Asma-un-Nabi (ﷺ) & Seerah Timeline', subtitle: '99 Blessed Names of Prophet ﷺ & Makki/Madani milestones', icon: 'star-outline', route: '/asma-un-nabi', colorBg: '#FEF3C7', colorIcon: '#B45309' },
-      { label: 'Muhasabah & Sadaqah Journal', subtitle: 'Daily deeds accountability & private charity log', icon: 'heart-circle-outline', route: '/muhasabah', colorBg: '#ECFDF5', colorIcon: '#047857' },
-      { label: 'Wirasat (Mirath) Inheritance Guide', subtitle: 'Qur’anic inheritance shares calculator & quick guide', icon: 'pie-chart-outline', route: '/wirasat', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
-      { label: 'Umrah & Hajj Guide + Tawaf Counter', subtitle: 'Step-by-step Makkah/Madinah guide & live 7-round counter', icon: 'cube-outline', route: '/umrah-hajj', colorBg: '#ECFDF5', colorIcon: '#059669' },
-    ]
-  },
-  {
-    title: 'Learning',
+    title: 'Padhai',
     emoji: '📚',
     colorBg: '#EEF2FF',
     colorIcon: '#4F46E5',
     items: [
-      { label: 'Dar-ul-Iftaa (Fatwa Library)', subtitle: 'Private Islamic questions & official fatwa library', icon: 'ribbon-outline', route: '/fatawa', colorBg: '#FEF3C7', colorIcon: '#D97706' },
-      { label: 'Sabaq, Sabqi & Manzil Diary', subtitle: 'Daily Hifz & Dars evaluations with WhatsApp reports', icon: 'journal-outline', route: '/sabaq-diary', colorBg: '#ECFDF5', colorIcon: '#047857' },
-      { label: 'Islamic Flashcards', subtitle: 'Memorize Duas, Hadiths & Fiqh rules', icon: 'card-outline', route: '/flashcards', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'The Holy Quran (Roman Urdu)', subtitle: 'Read, Khatam & Hifz tracker — exclusive Roman Urdu!', icon: 'book-outline', route: '/quran', colorBg: '#FFF7ED', colorIcon: '#C8A84E' },
-      { label: 'Applications', subtitle: 'Islamic tools and features', icon: 'apps-outline', route: '/more/applications' },
-      { label: 'Attendance', subtitle: 'Track your attendance', icon: 'calendar-outline', route: '/more/attendance', colorBg: '#ECFDF5', colorIcon: '#10B981' },
-      { label: 'Recordings', subtitle: 'Watch lesson recordings', icon: 'play-circle-outline', route: '/recordings' },
-      { label: 'Announcements', subtitle: 'Live status and announcements', icon: 'radio-outline', route: '/status', colorBg: '#FFF7ED', colorIcon: '#EA580C' },
-      { label: 'Teachers', subtitle: 'Meet your teachers', icon: 'people-outline', route: '/more/teachers' },
-    ]
-  },
-  {
-    title: 'Student Services',
-    emoji: '💳',
-    colorBg: '#ECFDF5',
-    colorIcon: '#10B981',
-    items: [
-      { label: 'Taharat & Purity Tracker', subtitle: '100% Private Islamic purity & habit tracker', icon: 'heart-outline', route: '/taharat-tracker', colorBg: '#FDF2F8', colorIcon: '#DB2777' },
-      { label: 'AI Sabaq Assistant', subtitle: '24/7 Islamic study & vocabulary assistant', icon: 'sparkles-outline', route: '/ai-assistant', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
-      { label: 'Pay Fees & Payments', subtitle: 'Course fees and platform support', icon: 'card-outline', route: '/payment', colorBg: '#FEF3C7', colorIcon: '#D97706' },
-      { label: 'Certificates & Sanad', subtitle: 'View your certificates', icon: 'ribbon-outline', route: '/(tabs)/certificate', colorBg: '#F5F3FF', colorIcon: '#7C3AED' },
+      { label: 'My Courses', subtitle: 'Your enrolled courses & syllabus', icon: 'school-outline', route: '/(tabs)/courses', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Live Classes', subtitle: 'Join live & upcoming Dars', icon: 'videocam-outline', route: '/live-class', colorBg: '#FEF2F2', colorIcon: '#DC2626' },
+      { label: 'Quiz', subtitle: 'Test & revise interactive quizzes', icon: 'help-circle-outline', route: '/(tabs)/quiz', colorBg: '#FEF3C7', colorIcon: '#D97706' },
+      { label: 'Library', subtitle: 'Islamic books & digital kutubkhana', icon: 'library-outline', route: '/(tabs)/library', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
+      { label: 'Dars Audio (Recordings)', subtitle: 'Listen to saved lesson recordings', icon: 'headset-outline', route: '/recordings', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
+      { label: 'Progress & Quiz Analytics', subtitle: 'Daily goals, study streak & performance', icon: 'stats-chart-outline', route: '/(tabs)/progress', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
+      { label: 'Certificates & Sanad', subtitle: 'View your earned sanads & certificates', icon: 'ribbon-outline', route: '/(tabs)/certificate', colorBg: '#F5F3FF', colorIcon: '#7C3AED' },
       { label: 'Verify Sanad Online', subtitle: 'Verify official certificate online', icon: 'shield-checkmark-outline', route: '/verify-sanad', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Quiz Analytics', subtitle: 'Track your quiz performance', icon: 'stats-chart-outline', route: '/(tabs)/progress', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
+      { label: 'Islamic Flashcards', subtitle: 'Memorize Duas, Hadiths & Fiqh rules', icon: 'layers-outline', route: '/flashcards', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Sabaq, Sabqi & Manzil Diary', subtitle: 'Daily Hifz & Dars evaluations with WhatsApp reports', icon: 'journal-outline', route: '/sabaq-diary', colorBg: '#ECFDF5', colorIcon: '#047857' },
+      { label: 'AI Sabaq Assistant', subtitle: '24/7 Islamic study & vocabulary assistant', icon: 'sparkles-outline', route: '/ai-assistant', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
+      { label: 'Attendance', subtitle: 'Track your attendance', icon: 'calendar-outline', route: '/more/attendance', colorBg: '#ECFDF5', colorIcon: '#10B981' },
+      { label: 'Teachers', subtitle: 'Meet your teachers', icon: 'people-outline', route: '/more/teachers', colorBg: '#F8FAFC', colorIcon: '#475569' },
     ]
   },
   {
-    title: 'App Features',
-    emoji: '⚙️',
+    title: 'Ibadat',
+    emoji: '🕌',
+    colorBg: '#ECFDF5',
+    colorIcon: '#059669',
+    items: [
+      { label: 'The Holy Quran (Roman Urdu)', subtitle: 'Read, Khatam & Hifz tracker — exclusive Roman Urdu!', icon: 'book-outline', route: '/quran', colorBg: '#FFF7ED', colorIcon: '#C8A84E' },
+      { label: 'Duas & Azkar (Hisn al-Muslim)', subtitle: 'Masnoon supplications with repeat counter & authentic citations', icon: 'heart-outline', route: '/duas', colorBg: '#FEF3C7', colorIcon: '#D97706' },
+      { label: 'Hadith Library (Kutub as-Sittah)', subtitle: 'Bukhari, Muslim, Abu Dawud, Tirmidhi & more with Urdu/Eng', icon: 'library-outline', route: '/hadith', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Qibla Finder', subtitle: 'Accurate Kaaba direction compass', icon: 'compass-outline', route: '/qibla', colorBg: '#FEF3C7', colorIcon: '#D97706' },
+      { label: 'Smart Tasbeeh', subtitle: 'Digital Dhikr counter & targets', icon: 'finger-print-outline', route: '/tasbeeh', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
+      { label: 'Hijri Calendar', subtitle: 'Islamic dates, fasting alerts & events', icon: 'calendar-number-outline', route: '/islamic-calendar', colorBg: '#F5F3FF', colorIcon: '#7C3AED' },
+      { label: 'Prayer Times', subtitle: 'Daily Salah timings & schedule', icon: 'time-outline', route: '/prayer-times', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Azaan & Prayer Audio', subtitle: 'Makkah, Madinah, Al-Aqsa & Alafasy Azaans & prayer alerts', icon: 'mic-outline', route: '/azaan-audio', colorBg: '#FFF7ED', colorIcon: '#EA580C' },
+    ]
+  },
+  {
+    title: 'Seekhein',
+    emoji: '📖',
+    colorBg: '#FEF3C7',
+    colorIcon: '#B45309',
+    items: [
+      { label: 'Salah Guide & Step Player', subtitle: "Step-by-step visual & audio prayer tutorial (Hanafi & Shafi'i)", icon: 'body-outline', route: '/salah-guide', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
+      { label: 'Six Kalmas (6 Foundations)', subtitle: 'Arabic text, transliteration, Urdu & English meanings', icon: 'shield-checkmark-outline', route: '/six-kalmas', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Asma-ul-Husna (99 Names)', subtitle: '99 Beautiful Names of Allah, meanings, reflections & audio', icon: 'sparkles-outline', route: '/asma-ul-husna', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
+      { label: 'Asma-un-Nabi (ﷺ) & Seerah Timeline', subtitle: '99 Blessed Names of Prophet ﷺ & Makki/Madani milestones', icon: 'star-outline', route: '/asma-un-nabi', colorBg: '#FEF3C7', colorIcon: '#B45309' },
+      { label: 'Zakat & Nisab Calculator', subtitle: 'Gold & Silver Nisab threshold calculator at 2.5%', icon: 'calculator-outline', route: '/zakat', colorBg: '#FEF3C7', colorIcon: '#D97706' },
+      { label: 'Wirasat (Mirath) Inheritance Guide', subtitle: 'Qur’anic inheritance shares calculator & quick guide', icon: 'pie-chart-outline', route: '/wirasat', colorBg: '#EEF2FF', colorIcon: '#4F46E5' },
+      { label: 'Umrah & Hajj Guide + Tawaf Counter', subtitle: 'Step-by-step Makkah/Madinah guide & live 7-round counter', icon: 'cube-outline', route: '/umrah-hajj', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Dar-ul-Iftaa (Fatwa Library)', subtitle: 'Private Islamic questions & official fatwa library', icon: 'ribbon-outline', route: '/fatawa', colorBg: '#FEF3C7', colorIcon: '#D97706' },
+    ]
+  },
+  {
+    title: 'Aur',
+    emoji: '✨',
     colorBg: '#F8FAFC',
     colorIcon: '#64748B',
     items: [
+      { label: 'Live Islamic Radio (24/7)', subtitle: 'Stream Haramain, Urdu Translation & Famous Reciters live', icon: 'radio-outline', route: '/islamic-radio', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Nearby Masjids & Halal Compass', subtitle: 'GPS mosque & halal food locator with map directions', icon: 'location-outline', route: '/nearby-masjids', colorBg: '#CCFBF1', colorIcon: '#0F766E' },
+      { label: 'Muhasabah & Sadaqah Journal', subtitle: 'Daily deeds accountability & private charity log', icon: 'heart-circle-outline', route: '/muhasabah', colorBg: '#ECFDF5', colorIcon: '#047857' },
+      { label: 'Taharat & Purity Tracker', subtitle: '100% Private Islamic purity & habit tracker', icon: 'water-outline', route: '/taharat-tracker', colorBg: '#FDF2F8', colorIcon: '#DB2777' },
+      { label: 'Pay Fees & Payments', subtitle: 'Course fees, receipts and platform support', icon: 'card-outline', route: '/payment', colorBg: '#FEF3C7', colorIcon: '#D97706' },
+      { label: 'Applications', subtitle: 'Islamic tools and features', icon: 'apps-outline', route: '/more/applications' },
+      { label: 'Announcements', subtitle: 'Live status and announcements', icon: 'megaphone-outline', route: '/status', colorBg: '#FFF7ED', colorIcon: '#EA580C' },
       { label: 'Settings', subtitle: 'App preferences and account', icon: 'settings-outline', route: '/settings' },
       { label: 'Start a Madrasa', subtitle: 'Onboard a new digital Islamic campus', icon: 'add-circle-outline', route: '/register-madrasa', colorBg: '#ECFDF5', colorIcon: '#059669' },
       { label: 'Switch Madrasa / Campus', subtitle: 'Browse directory or switch institution', icon: 'business-outline', route: '/select-madrasa', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
@@ -206,14 +217,19 @@ export default function MoreLandingScreen() {
   }, [lessonProgress]);
   
   const appVersion = Constants.expoConfig?.version || '1.0.0';
+  const dailyWisdom = useMemo(() => DAILY_WISDOM[new Date().getDate() % DAILY_WISDOM.length], []);
+  const dailyDua = useMemo(() => MASNOON_DUAS[new Date().getDate() % MASNOON_DUAS.length], []);
+  const dailyHadith = useMemo(() => HADITHS[new Date().getDate() % HADITHS.length], []);
 
   return (
-    <ScrollView 
-      style={styles.container} 
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 40 }]} 
-      showsVerticalScrollIndicator={false} 
-      refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <ScrollView 
+        style={styles.container} 
+        contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 40 }]} 
+        showsVerticalScrollIndicator={false} 
+        refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
       {/* ─── Header ─── */}
       <View style={styles.header}>
         <Text style={styles.title}>Student Services</Text>
@@ -356,6 +372,21 @@ export default function MoreLandingScreen() {
               </ScalePressable>
             ))}
           </View>
+          {section.title === 'Ibadat' && (
+            <View style={{ marginTop: 12 }}>
+              <DailyWisdomCard
+                arabic={dailyWisdom.arabic}
+                translation={dailyWisdom.translation}
+                reference={dailyWisdom.reference}
+                noHorizontalMargin={true}
+              />
+              <SpiritualMomentsRow
+                dua={dailyDua}
+                hadith={dailyHadith}
+                noHorizontalMargin={true}
+              />
+            </View>
+          )}
         </View>
       ))}
 
@@ -370,7 +401,8 @@ export default function MoreLandingScreen() {
         visible={teacherCodeModalVisible}
         onClose={() => setTeacherCodeModalVisible(false)}
       />
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -573,7 +605,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   quickLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
     textAlign: 'center',
