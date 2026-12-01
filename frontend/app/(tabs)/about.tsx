@@ -1371,7 +1371,7 @@ export default function AboutScreen() {
 
                 {/* ─── 3. Earned Achievements ─── */}
                 <View style={styles.statsSectionContainer}>
-                  <Text style={styles.sectionSubtitleText}>🏆 Earned Badges & Badges</Text>
+                  <Text style={styles.sectionSubtitleText}>🏆 Earned Badges</Text>
                   {earnedBadges.length === 0 ? (
                     <View style={styles.emptyBadgesCard}>
                       <Ionicons name="trophy-outline" size={28} color={THEME.textMuted} />
@@ -1807,7 +1807,7 @@ export default function AboutScreen() {
 
               {/* Aspect Highlights Pill Selection */}
               <Text style={[styles.inputLabel, { marginTop: 10 }]}>What do you appreciate the most?</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.aspectPillsRow}>
+              <View style={styles.aspectPillsRow}>
                 {[
                   'Live Audio Classes',
                   'Tajweed & Makharij',
@@ -1828,7 +1828,7 @@ export default function AboutScreen() {
                     </TouchableOpacity>
                   );
                 })}
-              </ScrollView>
+              </View>
 
               {/* Message Input */}
               <Text style={[styles.inputLabel, { marginTop: 10 }]}>Your Comments / Review Message:</Text>
@@ -1941,6 +1941,7 @@ export default function AboutScreen() {
                     {[1, 2, 3, 4, 5].map((s) => (
                       <TouchableOpacity
                         key={s}
+                        style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
                         onPress={() => setEditingFeedbackRating(s)}
                         accessibilityRole="button"
                         accessibilityLabel={`${s} Stars`}
@@ -1986,6 +1987,7 @@ export default function AboutScreen() {
                       style={[styles.secondaryBtn, { flex: 1, backgroundColor: '#F1F5F9' }]}
                       onPress={() => setEditingFeedbackId(null)}
                       accessibilityRole="button"
+                      accessibilityLabel="Cancel Editing Feedback"
                     >
                       <Text style={[styles.secondaryBtnText, { color: '#64748B' }]}>Cancel</Text>
                     </TouchableOpacity>
@@ -2292,6 +2294,8 @@ export default function AboutScreen() {
                 style={styles.modalCloseBtn}
                 onPress={() => setEditNameModalVisible(false)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close Edit Profile Name Modal"
               >
                 <Ionicons name="close" size={22} color={THEME.textMuted} />
               </TouchableOpacity>
@@ -2392,8 +2396,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   editNameIconBtn: {
-    padding: 5,
-    borderRadius: 8,
+    minWidth: 48,
+    minHeight: 48,
+    padding: 8,
+    borderRadius: 12,
     backgroundColor: '#E8F5EE',
     borderWidth: 1,
     borderColor: '#A7F3D0',
@@ -2447,7 +2453,11 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   modalCloseBtn: {
-    padding: 6,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cooldownAlertBox: {
     flexDirection: 'row',
@@ -2520,12 +2530,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   modalNameInputHelpText: {
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.textMuted,
     flex: 1,
   },
   charCountText: {
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.textMuted,
     marginLeft: 8,
   },
@@ -2600,9 +2610,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   headerSettingBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: THEME.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2830,7 +2840,7 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   scorecardTotalText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#64748B',
     textTransform: 'uppercase',
@@ -2851,7 +2861,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scoreStatText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#334155',
   },
@@ -2870,35 +2880,44 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   feedbackFormSub: {
-    fontSize: 11.5,
+    fontSize: 14,
     color: '#64748B',
     marginTop: 2,
     marginBottom: 10,
+    lineHeight: 20,
   },
   interactiveStarBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
     marginVertical: 4,
     flexWrap: 'wrap',
   },
   interactiveStarBtn: {
-    padding: 2,
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 4,
   },
   starLabelText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#005F46',
     marginLeft: 6,
   },
   aspectPillsRow: {
-    gap: 6,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     paddingVertical: 4,
   },
   aspectPill: {
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: RADIUS.full,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -2908,7 +2927,7 @@ const styles = StyleSheet.create({
     borderColor: '#10B981',
   },
   aspectPillText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
     fontWeight: '600',
   },
@@ -2987,7 +3006,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   testimonialDateText: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#94A3B8',
     marginLeft: 4,
   },
@@ -2998,14 +3017,14 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   tagBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#92400E',
   },
   luxuryMessageText: {
-    fontSize: 13,
+    fontSize: 14,
     color: '#334155',
-    lineHeight: 19,
+    lineHeight: 20,
     fontStyle: 'italic',
   },
   feedbackActions: {
@@ -3310,11 +3329,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   badgeDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.textMuted,
     textAlign: 'center',
     marginTop: 2,
-    lineHeight: 14,
+    lineHeight: 16,
   },
   emptyBadgesCard: {
     backgroundColor: THEME.surfaceAlt,
@@ -3331,10 +3350,10 @@ const styles = StyleSheet.create({
     color: THEME.textMain,
   },
   emptyBadgesDesc: {
-    fontSize: 12,
+    fontSize: 14,
     color: THEME.textMuted,
     textAlign: 'center',
-    lineHeight: 16,
+    lineHeight: 20,
   },
 
   // Quick Actions (2-Column Responsive Layout)
@@ -3348,7 +3367,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   quickActionCategoryTitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: THEME.textMuted,
     textTransform: 'uppercase',
@@ -3389,12 +3408,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   quickActionText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: THEME.textMain,
   },
   quickActionSubText: {
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.textMuted,
     marginTop: 1,
     fontWeight: '500',
@@ -3668,7 +3687,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.goldBorder,
   },
   inspirationBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#92400E',
     textTransform: 'uppercase',
@@ -3677,10 +3696,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    padding: 4,
+    paddingHorizontal: 8,
+    minHeight: 48,
   },
   inspirationRotateText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#92400E',
   },
@@ -3693,7 +3713,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
   inspirationTranslation: {
-    fontSize: 13.5,
+    fontSize: 14,
     color: THEME.textMain,
     textAlign: 'center',
     fontStyle: 'italic',
@@ -3701,7 +3721,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   inspirationSource: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#92400E',
   },
