@@ -43,6 +43,12 @@ describe('Phase 49 — Notification System & Delivery Pipeline Tests', () => {
       const route = resolveRouteFromNotificationData({});
       expect(route).toBe('/(tabs)/notifications');
     });
+
+    test('normalizes legacy /(tabs)/quran screen route to /quran for previously scheduled notifications', () => {
+      expect(resolveRouteFromNotificationData({ screen: '/(tabs)/quran', type: 'daily_tilawat' })).toBe('/quran');
+      expect(resolveRouteFromNotificationData({ screen: '/(tabs)/quran', type: 'jummah_kahf' })).toBe('/quran');
+      expect(resolveRouteFromNotificationData({ screen: '/quran', type: 'daily_tilawat' })).toBe('/quran');
+    });
   });
 
   describe('Notification Payload Builder', () => {

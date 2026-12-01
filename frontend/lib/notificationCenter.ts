@@ -69,20 +69,29 @@ export function dedupeNotificationEvent(key: string): boolean {
   return false;
 }
 
+const LEGACY_ROUTE_ALIASES: Record<string, string> = {
+  '/(tabs)/quran': '/quran',
+};
+
+function normalizeNotificationRoute(route: string): string {
+  return LEGACY_ROUTE_ALIASES[route] || route;
+}
+
 export function resolveRouteFromNotificationData(data: Record<string, unknown>): string | null {
   if (!data) return '/(tabs)/notifications';
 
   // Handle case where route is passed as object { pathname: '...' }
   if (typeof data.route === 'object' && data.route !== null) {
     const objRoute = (data.route as any).pathname || (data.route as any).url;
-    if (typeof objRoute === 'string' && objRoute.startsWith('/')) return objRoute;
+    if (typeof objRoute === 'string' && objRoute.startsWith('/')) return normalizeNotificationRoute(objRoute);
   }
 
   const directUrl = String(data.url || data.route || data.screen || '').trim();
-  if (directUrl && directUrl.startsWith('/')) return directUrl;
+  if (directUrl && directUrl.startsWith('/')) return normalizeNotificationRoute(directUrl);
 
   const notifType = String(data.type || data.event || '').toLowerCase();
   if (notifType === 'prayer_alarm') return '/prayer-times';
+  if (notifType === 'daily_tilawat' || notifType === 'jummah_kahf') return '/quran';
   if (notifType === 'approval' || notifType === 'account_approved' || notifType === 'welcome') return '/(tabs)/courses';
 
   const callId = String(data.call_id || '').trim();

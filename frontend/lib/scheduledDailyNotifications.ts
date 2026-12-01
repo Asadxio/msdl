@@ -208,7 +208,7 @@ export async function scheduleDailyTilawatReminder(enabled: boolean): Promise<vo
         data: {
           channelId: 'spiritual',
           type: 'daily_tilawat',
-          screen: '/(tabs)/quran',
+          screen: '/quran',
         },
       },
       trigger: {
@@ -276,7 +276,7 @@ export async function scheduleJummahReminders(enabled: boolean): Promise<void> {
         data: {
           channelId: 'spiritual',
           type: 'jummah_kahf',
-          screen: '/(tabs)/quran',
+          screen: '/quran',
         },
       },
       trigger: {
