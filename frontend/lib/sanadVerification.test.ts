@@ -3,42 +3,59 @@ import {
   getSanadQrCodeUrl,
   verifySanadById,
 } from './sanadVerification';
+import { doc, getDoc } from 'firebase/firestore';
 
 // Mock Firestore
 jest.mock('firebase/firestore', () => {
   const actual = jest.requireActual('firebase/firestore');
   return {
     ...actual,
-    collection: jest.fn(() => ({ id: 'certificates' })),
+    collection: jest.fn(),
     doc: jest.fn((...args: any[]) => {
+      const col = args[1] || 'certificate_verifications';
       const docId = args[args.length - 1] || 'test_cert_id';
-      return { id: docId, path: 'certificates/' + docId };
+      return { id: docId, path: `${col}/${docId}` };
     }),
     getDoc: jest.fn((docRef: any) => {
-      if (docRef.id === 'MSLB-VALID-123') {
+      if (docRef.path === 'certificate_verifications/MSLB-VALID-123') {
         return Promise.resolve({
           exists: () => true,
           data: () => ({
-            user_name: 'Fatima Zahra',
-            course_name: 'Fiqh & Hadith Course',
-            completion_date: '2026-09-02',
-            hijri_date: '1448ھ',
-            grade_label: 'ممتاز (Distinction)',
-            percentage: 98,
+            certificateId: 'MSLB-VALID-123',
+            studentNameMasked: 'Fatima (محفوظ)',
+            courseTitle: 'Fiqh & Hadith Course',
+            completionDate: '2026-09-02',
+            hijriDate: '1448 AH',
+            gradeLabel: 'ممتاز (Distinction)',
+            institution: 'Madrasatu-s-Salikat Lil Banat',
+            status: 'issued',
+          }),
+        });
+      }
+      if (docRef.path === 'certificate_verifications/CERT-MINIMAL-NO-DEFAULTS') {
+        return Promise.resolve({
+          exists: () => true,
+          data: () => ({
+            certificateId: 'CERT-MINIMAL-NO-DEFAULTS',
+            studentNameMasked: 'Ayesha (محفوظ)',
+            courseTitle: 'Quiz: Tajweed',
+            status: 'issued',
+          }),
+        });
+      }
+      if (docRef.path === 'certificate_verifications/CERT-REVOKED-01') {
+        return Promise.resolve({
+          exists: () => true,
+          data: () => ({
+            certificateId: 'CERT-REVOKED-01',
+            studentNameMasked: 'Test (محفوظ)',
+            courseTitle: 'Quiz: Fiqh',
+            status: 'revoked',
           }),
         });
       }
       return Promise.resolve({ exists: () => false });
     }),
-    getDocs: jest.fn(() =>
-      Promise.resolve({
-        empty: true,
-        docs: [],
-      })
-    ),
-    query: jest.fn(),
-    where: jest.fn(),
-    limit: jest.fn(),
   };
 });
 
@@ -54,13 +71,31 @@ describe('Sanad Verification & QR Code Module', () => {
     expect(qrUrl).toContain('005F46');
   });
 
-  it('verifies an authentic Sanad document correctly', async () => {
+  it('verifies an authentic Sanad document from certificate_verifications', async () => {
     const result = await verifySanadById('MSLB-VALID-123');
+    expect(doc).toHaveBeenCalledWith(expect.anything(), 'certificate_verifications', 'MSLB-VALID-123');
+    expect(getDoc).toHaveBeenCalled();
     expect(result).not.toBeNull();
     expect(result?.verified).toBe(true);
-    expect(result?.studentName).toBe('Fatima Zahra');
+    expect(result?.studentName).toBe('Fatima (محفوظ)');
     expect(result?.courseName).toBe('Fiqh & Hadith Course');
     expect(result?.gradeLabel).toContain('ممتاز');
+    expect(result?.scorePercentage).toBeUndefined();
+  });
+
+  it('does not invent fake defaults when optional fields are missing', async () => {
+    const result = await verifySanadById('CERT-MINIMAL-NO-DEFAULTS');
+    expect(result).not.toBeNull();
+    expect(result?.completionDate).toBe('');
+    expect(result?.hijriDate).toBeUndefined();
+    expect(result?.gradeLabel).toBeUndefined();
+    expect(result?.scorePercentage).toBeUndefined();
+    expect(result?.issuingAuthority).toBe('');
+  });
+
+  it('returns null for revoked verification records', async () => {
+    const result = await verifySanadById('CERT-REVOKED-01');
+    expect(result).toBeNull();
   });
 
   it('gracefully returns null for fabricated/invalid certificate IDs', async () => {

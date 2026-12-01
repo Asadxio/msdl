@@ -1,13 +1,9 @@
 import {
-  collection,
   doc,
   getDoc,
-  getDocs,
-  query,
-  where,
-  limit,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { MADRASA_WEBSITE_URL } from '@/lib/links';
 
 export interface VerifiedSanad {
   certificateId: string;
@@ -23,8 +19,6 @@ export interface VerifiedSanad {
   verified: boolean;
   issuedAtTimestamp?: number;
 }
-
-import { MADRASA_WEBSITE_URL } from '@/lib/links';
 
 export function getSanadVerificationUrl(certificateId: string): string {
   const cleanId = encodeURIComponent(certificateId || '');
@@ -42,53 +36,44 @@ export async function verifySanadById(rawCertificateId: string): Promise<Verifie
   if (!certId || certId.length < 3) return null;
 
   try {
-    // 1. Direct doc lookup in certificates collection
-    const directRef = doc(db, 'certificates', certId);
-    const directSnap = await getDoc(directRef);
+    // Public QR verification reads masked records in certificate_verifications only
+    const verificationRef = doc(db, 'certificate_verifications', certId);
+    const verificationSnap = await getDoc(verificationRef);
 
-    if (directSnap.exists()) {
-      const data = directSnap.data();
-      return {
-        certificateId: certId,
-        studentName: data.user_name || data.student_name || 'طالبہ',
-        courseName: data.course_name || data.quiz_category || 'علومِ اسلامیہ و فقہ',
-        completionDate: data.completion_date || '2026',
-        hijriDate: data.hijri_date || '1448ھ',
-        gradeLabel: data.grade_label || 'ممتاز (Distinction)',
-        scorePercentage: data.percentage || data.score || 100,
-        issuingAuthority: data.issuing_authority || data.organization_name || 'شعبۂ امتحانات و اسناد',
-        organizationName: data.organization_name || data.institution_name,
-        organizationId: data.organization_id,
-        verified: true,
-      };
+    if (!verificationSnap.exists()) {
+      return null;
     }
 
-    // 2. Lookup by certificate_id field
-    const q = query(
-      collection(db, 'certificates'),
-      where('certificate_id', '==', certId),
-      limit(1)
-    );
-    const qSnap = await getDocs(q);
-
-    if (!qSnap.empty) {
-      const data = qSnap.docs[0].data();
-      return {
-        certificateId: certId,
-        studentName: data.user_name || data.student_name || 'طالبہ',
-        courseName: data.course_name || data.quiz_category || 'علومِ اسلامیہ و فقہ',
-        completionDate: data.completion_date || '2026',
-        hijriDate: data.hijri_date || '1448ھ',
-        gradeLabel: data.grade_label || 'ممتاز (Distinction)',
-        scorePercentage: data.percentage || data.score || 100,
-        issuingAuthority: data.issuing_authority || data.organization_name || 'شعبۂ امتحانات و اسناد',
-        organizationName: data.organization_name || data.institution_name,
-        organizationId: data.organization_id,
-        verified: true,
-      };
+    const data = verificationSnap.data() || {};
+    if (String(data.status || '').toLowerCase() === 'revoked') {
+      return null;
     }
 
-    return null;
+    const institution = typeof data.institution === 'string' && data.institution.trim()
+      ? data.institution.trim()
+      : (typeof data.organization_name === 'string' && data.organization_name.trim() ? data.organization_name.trim() : '');
+
+    return {
+      certificateId: String(data.certificateId || data.certificate_id || certId),
+      studentName: String(data.studentNameMasked || data.user_name || data.student_name || ''),
+      courseName: String(data.courseTitle || data.course_name || data.quiz_category || ''),
+      completionDate: String(data.completionDate || data.completion_date || ''),
+      hijriDate: typeof data.hijriDate === 'string' && data.hijriDate.trim()
+        ? data.hijriDate.trim()
+        : (typeof data.hijri_date === 'string' && data.hijri_date.trim() ? data.hijri_date.trim() : undefined),
+      gradeLabel: typeof data.gradeLabel === 'string' && data.gradeLabel.trim()
+        ? data.gradeLabel.trim()
+        : (typeof data.grade_label === 'string' && data.grade_label.trim() ? data.grade_label.trim() : undefined),
+      scorePercentage: typeof data.scorePercentage === 'number'
+        ? data.scorePercentage
+        : (typeof data.percentage === 'number' ? data.percentage : undefined),
+      issuingAuthority: String(data.issuing_authority || institution),
+      organizationName: institution || undefined,
+      organizationId: typeof data.organization_id === 'string' && data.organization_id.trim()
+        ? data.organization_id.trim()
+        : undefined,
+      verified: true,
+    };
   } catch (err) {
     console.warn('[SanadVerification] Verification query failed:', err);
     return null;
