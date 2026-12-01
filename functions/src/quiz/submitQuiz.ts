@@ -6,6 +6,12 @@ import { requireAuthenticatedUser } from "../auth/verifyAuth";
 import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError } from "../shared/errors";
 import { collections } from "../shared/firestore";
+import {
+  buildNeutralExplanation,
+  formatHijriDate,
+  maskStudentName,
+  querySafeQuizDocs,
+} from "./quizHelpers";
 
 interface SubmitQuizRequest {
   category: string;
@@ -13,8 +19,25 @@ interface SubmitQuizRequest {
   nonce: string;                   // dedup / attempt ID from client
   startedAtMs?: number;            // for timing analysis (not trusted for security)
   course_id?: string;              // course ID if submitted within a course
-  student_name?: string;           // student name for academic visibility
+  student_name?: string;           // optional legacy payload field (server reads users/{uid} instead)
   organization_id?: string;        // target organization for multi-tenant isolation
+}
+
+interface CertificateSummary {
+  certificateId: string;
+  serialId: string;
+  userId: string;
+  studentName: string;
+  quizCategory: string;
+  score: number;
+  totalQuestions: number;
+  percentage: number;
+  issueDateGregorian: string;
+  issueDateHijri: string;
+  gradeLabel: string;
+  createdAtMs: number;
+  institutionName: string;
+  institutionArabic: string;
 }
 
 interface SubmitQuizResponse {
@@ -24,6 +47,9 @@ interface SubmitQuizResponse {
   passed: boolean;
   resultId: string;
   certificateId?: string;
+  certificateSaved?: boolean;
+  certificateError?: string;
+  certificateData?: CertificateSummary;
   duplicate?: boolean;
   breakdown?: {
     id: string;
@@ -60,6 +86,8 @@ export const submitQuiz = onCall(
       throw invalidArgumentError('nonce is required.');
     }
 
+    const cleanCategory = category.trim();
+
     // Resolve Organization profile for multi-tenant isolation & branding
     let orgSlug = 'MSLB';
     let orgName = 'Madrasatu-s-Salikat Lil Banat';
@@ -77,7 +105,7 @@ export const submitQuiz = onCall(
     }
 
     // Deduplication check
-    const dedupeKey = `quiz:${user.uid}:${category}:${nonce}`;
+    const dedupeKey = `quiz:${user.uid}:${cleanCategory}:${nonce}`;
     const dedupeRef = collections.operationDedupe().doc(dedupeKey);
     const existing = await dedupeRef.get();
     if (existing.exists) {
@@ -88,66 +116,71 @@ export const submitQuiz = onCall(
         percentage: existingData.percentage ?? 0,
         passed: existingData.passed ?? false,
         resultId: existingData.resultId ?? '',
+        certificateId: existingData.certificateId,
+        certificateSaved: existingData.certificateSaved,
+        certificateError: existingData.certificateError,
+        certificateData: existingData.certificateData,
         duplicate: true,
         breakdown: existingData.breakdown ?? [],
       };
     }
 
-    // Load quiz questions WITH correct answers server-side (Admin SDK reads all fields)
-    let quizQuery: FirebaseFirestore.Query = db.collection('quizzes')
-      .where('category', '==', category.trim());
-    if (targetOrg !== 'mslb-main') {
-      quizQuery = quizQuery.where('organization_id', '==', targetOrg);
-    }
-    const snapshot = await quizQuery.get();
-
-    const validDocs = snapshot.docs.filter((doc) => {
-      if (targetOrg === 'mslb-main') {
-        const docOrg = doc.data().organization_id;
-        return !docOrg || docOrg === 'mslb-main';
+    // Read verified student name from users/{uid} (never trust client-submitted student_name)
+    let studentName = String(user.email || 'Student').trim() || 'Student';
+    try {
+      const userSnap = await collections.users().doc(user.uid).get();
+      if (userSnap.exists) {
+        const uData = userSnap.data() || {};
+        const profileName = String(uData.name || uData.full_name || '').trim();
+        if (profileName) {
+          studentName = profileName;
+        }
       }
-      return true;
+    } catch (userErr) {
+      logger.warn(`[submitQuiz] Failed to read users/${user.uid} for student name`, userErr);
+    }
+
+    // Load exact same question set as getQuizQuestions (same limit(60) & filters)
+    const validDocs = await querySafeQuizDocs(db, {
+      category: cleanCategory,
+      targetOrg,
     });
 
     if (validDocs.length === 0) {
-      throw invalidArgumentError(`No quiz found for category: ${category}`);
+      throw invalidArgumentError(`No quiz found for category: ${cleanCategory}`);
     }
 
     // Build answer key & explanation map: { docId -> { correctAnswer, explanation } }
     const answerKeyMap: Record<string, { correctAnswer: string; explanation: string }> = {};
-    validDocs.forEach((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+    validDocs.forEach((doc) => {
       const data = doc.data();
-      // Support both field names used in production data
       const correctAnswer = String(data.correctAnswer ?? data.correct_answer ?? '');
       const rawExplanation = String(data.explanation ?? data.wazahat ?? data.notes ?? data.daleel ?? '').trim();
-      const fallbackExplanation = correctAnswer
-        ? `اس سوال کا صحیح جواب اسلامی کتب اور فقہی احکام کے مطابق "${correctAnswer}" ہے۔`
-        : 'اس سوال کا صحیح جواب اسلامی فقہ کی روشنی میں درج ہے۔';
-      const explanation = rawExplanation || fallbackExplanation;
+      const explanation = rawExplanation || buildNeutralExplanation(correctAnswer);
       answerKeyMap[doc.id] = { correctAnswer, explanation };
     });
 
+    // Server-derived question count — never trust client for total
     const total = validDocs.length;
 
-    // Timing check (from quizSecurity.py logic)
+    // Timing check
     if (startedAtMs && typeof startedAtMs === 'number') {
       const elapsedMs = Date.now() - startedAtMs;
-      const minExpectedMs = total * 3000; // 3 seconds minimum per question
+      const minExpectedMs = total * 3000;
       if (elapsedMs < minExpectedMs) {
         logger.warn(`[submitQuiz] Suspicious timing uid=${user.uid} elapsed=${elapsedMs}ms expected>=${minExpectedMs}ms`);
-        // Log but do not reject — legitimate fast users should not be penalized
         await collections.securityEvents().add({
           event: 'quiz_suspicious_timing',
           uid: user.uid,
-          category,
+          category: cleanCategory,
           elapsedMs,
           minExpectedMs,
           createdAtMs: Date.now(),
-        }).catch(() => {}); // Non-fatal
+        }).catch(() => {});
       }
     }
 
-    // Server-side grading — compare submitted answers to server answer key
+    // Server-side grading — grade submitted answers only for docs in the queried quiz set
     let score = 0;
     const breakdown: {
       id: string;
@@ -155,34 +188,34 @@ export const submitQuiz = onCall(
       correctAnswer: string;
       explanation: string;
     }[] = [];
-    
+
     for (const [docId, submittedAnswer] of Object.entries(answers)) {
       const info = answerKeyMap[docId];
-      const correctAnswer = info?.correctAnswer || '';
-      const explanation = info?.explanation || '';
-      const wasCorrect = (correctAnswer && submittedAnswer === correctAnswer) || false;
+      if (!info) continue;
+      const wasCorrect = Boolean(info.correctAnswer && submittedAnswer === info.correctAnswer);
       if (wasCorrect) {
         score++;
       }
       breakdown.push({
         id: docId,
         wasCorrect,
-        correctAnswer,
-        explanation,
+        correctAnswer: info.correctAnswer,
+        explanation: info.explanation,
       });
     }
 
     const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-    const passThreshold = 50; // Default — can be made configurable per quiz
+    const passThreshold = 50;
     const passed = percentage >= passThreshold;
 
-    // Write result via Admin SDK
+    // Write quiz_results via Admin SDK before attempting certificate write
     const resultDocData: Record<string, any> = {
       uid: user.uid,
-      user_id: user.uid, // backward compat with existing quiz_results schema
+      user_id: user.uid,
       organization_id: targetOrg,
       institution_name: orgName,
-      category: category.trim(),
+      category: cleanCategory,
+      student_name: studentName,
       score,
       total_questions: total,
       total,
@@ -191,23 +224,20 @@ export const submitQuiz = onCall(
       nonce,
       submittedAtMs: Date.now(),
       submittedAt: FieldValue.serverTimestamp(),
-      created_at: FieldValue.serverTimestamp(), // backward compat
+      created_at: FieldValue.serverTimestamp(),
     };
 
     if (request.data?.course_id) {
       resultDocData.course_id = String(request.data.course_id).trim();
     }
-    if (request.data?.student_name) {
-      resultDocData.student_name = String(request.data.student_name).trim();
-    }
 
     const resultRef = collections.quizResults().add(resultDocData);
 
-    // Write dedupe BEFORE awaiting result (prevent race condition)
+    // Reserve dedupe entry right away
     await dedupeRef.set({
       uid: user.uid,
       organization_id: targetOrg,
-      category,
+      category: cleanCategory,
       nonce,
       score,
       total,
@@ -222,16 +252,21 @@ export const submitQuiz = onCall(
 
     logger.info(`[submitQuiz] Result written resultId=${resultId} uid=${user.uid} org=${targetOrg} score=${score}/${total}`);
 
-    // If student passed with >= 60%, automatically persist verified certificate via Admin SDK
+    // Persist verified certificate + public verification record if score >= 60%.
+    // Certificate failure MUST NOT fail the saved quiz result, and MUST be reported to client.
     let certificateId: string | undefined = undefined;
+    let certificateSaved: boolean | undefined = undefined;
+    let certificateError: string | undefined = undefined;
+    let certificateData: CertificateSummary | undefined = undefined;
+
     if (percentage >= 60) {
-      certificateId = `cert_quiz_${user.uid}_${category.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}`;
-      const serialCat = category.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'GEN';
+      const now = new Date();
+      const generatedCertId = `cert_quiz_${user.uid}_${cleanCategory.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}`;
+      const serialCat = cleanCategory.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'GEN';
       const serialUser = user.uid.slice(-3).toUpperCase();
       const serialSalt = Math.random().toString(36).slice(2, 6).toUpperCase();
-      const serialId = `${orgSlug}-QZ-${new Date().getFullYear()}-${serialCat}-${serialUser}${serialSalt}`;
+      const serialId = `${orgSlug}-QZ-${now.getFullYear()}-${serialCat}-${serialUser}${serialSalt}`;
 
-      const studentName = String(request.data?.student_name || user.email || 'Student').trim();
       const gradeLabel = percentage >= 90
         ? 'Distinction (Mumtaz - ممتاز)'
         : percentage >= 80
@@ -240,30 +275,99 @@ export const submitQuiz = onCall(
         ? 'Very Good (Jayyid - جيد)'
         : 'Pass (Maqbool - مقبول)';
 
-      await collections.certificates().doc(certificateId).set({
-        certificate_id: certificateId,
-        serial_id: serialId,
-        user_id: user.uid,
-        user_name: studentName,
-        course_name: `Quiz: ${category}`,
-        type: 'quiz_assessment',
-        quiz_category: category,
-        score,
-        total_questions: total,
-        percentage,
-        grade_label: gradeLabel,
-        organization_id: targetOrg,
-        institution_name: orgName,
-        institution_arabic: orgArabic,
-        completion_date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-        hijri_date: '1447 AH',
-        created_at: FieldValue.serverTimestamp(),
-      }).catch((certErr: any) => {
-        logger.warn(`[submitQuiz] Certificate creation warning:`, certErr);
+      const completionDate = now.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
       });
+      const hijriDate = formatHijriDate(now);
+      const issuedAtMs = now.getTime();
+
+      try {
+        await collections.certificates().doc(generatedCertId).set({
+          certificate_id: generatedCertId,
+          serial_id: serialId,
+          user_id: user.uid,
+          user_name: studentName,
+          course_name: `Quiz: ${cleanCategory}`,
+          type: 'quiz_assessment',
+          quiz_category: cleanCategory,
+          score,
+          total_questions: total,
+          percentage,
+          grade_label: gradeLabel,
+          organization_id: targetOrg,
+          institution_name: orgName,
+          institution_arabic: orgArabic,
+          completion_date: completionDate,
+          hijri_date: hijriDate,
+          created_at: FieldValue.serverTimestamp(),
+        });
+
+        await collections.certificateVerifications().doc(generatedCertId).set({
+          certificateId: generatedCertId,
+          serialId,
+          courseTitle: `Quiz: ${cleanCategory}`,
+          studentNameMasked: maskStudentName(studentName),
+          gradeLabel,
+          completionDate,
+          hijriDate,
+          issuedAt: FieldValue.serverTimestamp(),
+          status: 'issued',
+          institution: orgName,
+          organization_id: targetOrg,
+        });
+
+        certificateId = generatedCertId;
+        certificateSaved = true;
+        certificateData = {
+          certificateId: generatedCertId,
+          serialId,
+          userId: user.uid,
+          studentName,
+          quizCategory: cleanCategory,
+          score,
+          totalQuestions: total,
+          percentage,
+          issueDateGregorian: completionDate,
+          issueDateHijri: hijriDate,
+          gradeLabel,
+          createdAtMs: issuedAtMs,
+          institutionName: orgName,
+          institutionArabic: orgArabic,
+        };
+      } catch (certErr: any) {
+        logger.warn(`[submitQuiz] Certificate creation failed (quiz result preserved):`, certErr);
+        certificateSaved = false;
+        certificateId = undefined;
+        certificateError = 'Quiz score saved, but certificate generation failed. Please check Certificates later or contact support.';
+      }
     }
 
-    // Return graded result with breakdown and explanations for revision mode
-    return { score, total, percentage, passed, resultId, certificateId, breakdown };
+    await dedupeRef.set(
+      {
+        resultId,
+        ...(certificateId !== undefined ? { certificateId } : {}),
+        ...(certificateSaved !== undefined ? { certificateSaved } : {}),
+        ...(certificateError !== undefined ? { certificateError } : {}),
+        ...(certificateData !== undefined ? { certificateData } : {}),
+      },
+      { merge: true }
+    ).catch((dedupeErr: any) => {
+      logger.warn(`[submitQuiz] Non-fatal dedupe metadata update error:`, dedupeErr);
+    });
+
+    return {
+      score,
+      total,
+      percentage,
+      passed,
+      resultId,
+      certificateId,
+      certificateSaved,
+      certificateError,
+      certificateData,
+      breakdown,
+    };
   }
 );

@@ -80,12 +80,13 @@ async function test(name, fn) {
     assert.strictEqual(dashboardContent.includes("reviewed_at: serverTimestamp()"), true);
   });
 
-  await test("ARCH-05: Cloud Function submitQuiz receives and records course_id & student_name", () => {
+  await test("ARCH-05: Cloud Function submitQuiz receives course_id and resolves verified student_name from users/{uid}", () => {
     const fnContent = fs.readFileSync(path.join(repoRoot, "functions/src/quiz/submitQuiz.ts"), "utf8");
     assert.strictEqual(fnContent.includes("course_id?: string"), true);
     assert.strictEqual(fnContent.includes("student_name?: string"), true);
     assert.strictEqual(fnContent.includes("resultDocData.course_id = String(request.data.course_id).trim()"), true);
-    assert.strictEqual(fnContent.includes("resultDocData.student_name = String(request.data.student_name).trim()"), true);
+    assert.strictEqual(fnContent.includes("student_name: studentName"), true);
+    assert.strictEqual(fnContent.includes("collections.users().doc(user.uid).get()"), true);
   });
 
   await test("ARCH-06: Client quiz.tsx captures course_id and forwards to submitQuiz", () => {

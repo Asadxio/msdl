@@ -13,6 +13,7 @@ import { db } from "../config/admin";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
 import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError, internalError } from "../shared/errors";
+import { extractQuizOptions, querySafeQuizDocs } from "./quizHelpers";
 
 // Safe question type — does NOT include correctAnswer or correct_answer
 export interface SafeQuizQuestion {
@@ -48,47 +49,26 @@ export const getQuizQuestions = onCall(
       throw invalidArgumentError('Invalid category.');
     }
 
-    // 3. Build Firestore query
+    // 3. Build Firestore query via shared helper (exact parity with submitQuiz)
     try {
-      let query: FirebaseFirestore.Query = db.collection('quizzes');
-      if (targetOrg !== 'mslb-main') {
-        query = query.where('organization_id', '==', targetOrg);
-      }
-      if (category && category.trim().length > 0) {
-        query = query.where('category', '==', category.trim());
-      }
-      // Limit to prevent abuse
-      query = query.limit(60);
-
-      const snapshot = await query.get();
+      const validDocs = await querySafeQuizDocs(db, {
+        category,
+        targetOrg,
+      });
 
       // 4. Strip answer keys — ONLY return safe fields using allowlist
-      const questions: SafeQuizQuestion[] = snapshot.docs
-        .filter((doc) => {
-          if (targetOrg === 'mslb-main') {
-            const docOrg = doc.data().organization_id;
-            return !docOrg || docOrg === 'mslb-main';
-          }
-          return true;
-        })
-        .map((doc) => {
-          const data = doc.data();
-        
-        let options: string[] = [];
-        if (Array.isArray(data.options)) {
-          options = data.options;
-        } else {
-          options = [data.option1, data.option2, data.option3, data.option4].filter(Boolean) as string[];
-        }
+      const questions: SafeQuizQuestion[] = validDocs.map((doc) => {
+        const data = doc.data();
+        const options = extractQuizOptions(data);
 
         // CRITICAL: Explicit allowlist — correctAnswer and correct_answer are intentionally excluded
         return {
           id: doc.id,
           question: String(data.question ?? ''),
-          options: options.map(String),
+          options,
           category: String(data.category ?? ''),
         };
-      }).filter((q) => q.question.length > 0 && q.options.length >= 2);
+      });
 
       logger.info(`[getQuizQuestions] Returning ${questions.length} questions (answer keys stripped)`);
       return { questions };
