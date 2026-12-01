@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import {
   Image,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -49,6 +50,7 @@ export default function OnboardingEntryScreen() {
   const { height } = useWindowDimensions();
   const { user } = useAuth();
   const { markEntryCompleteInSession } = useOnboardingSession();
+  const isCompactHeight = height < 680;
   
   // Interaction Values
   const progress = useSharedValue(0);
@@ -223,71 +225,116 @@ export default function OnboardingEntryScreen() {
         </View>
       </Animated.View>
 
-      <View style={[styles.content, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 36 }]}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1 }}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+      >
+        <View
+          style={[
+            styles.content,
+            {
+              paddingTop: insets.top + (isCompactHeight ? 8 : 24),
+              paddingBottom: Math.max(insets.bottom, 12) + (isCompactHeight ? 8 : 16),
+            },
+          ]}
+        >
         
-        {/* Top Text Group */}
-        <Animated.View style={[styles.topTextGroup, textGroupStyle]}>
-          <Text style={styles.bismillah}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
-        </Animated.View>
+          {/* Top Text Group */}
+          <Animated.View style={[styles.topTextGroup, isCompactHeight && { marginTop: 2 }, textGroupStyle]}>
+            <Text style={[styles.bismillah, isCompactHeight && { fontSize: 16 }]}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
+          </Animated.View>
 
-        {/* Center Logo / Pure Emblem */}
-        <Animated.View style={[styles.hero, logoStyle]}>
-          {/* Noor Glow Layer */}
-          <Animated.View style={[styles.noorGlow, noorStyle]} />
-          <Animated.View style={[styles.noorGlowCore, noorStyle]} />
-          
-          <View style={styles.logoRing}>
-            <Image 
-              source={require('../assets/images/emblem_pure.png')} 
-              style={styles.logoImage} 
-              resizeMode="contain" 
+          {/* Center Logo / Pure Emblem */}
+          <Animated.View style={[styles.hero, isCompactHeight && { marginVertical: 2 }, logoStyle]}>
+            {/* Noor Glow Layer */}
+            <Animated.View
+              style={[
+                styles.noorGlow,
+                isCompactHeight && { width: 132, height: 132, borderRadius: 66 },
+                noorStyle,
+              ]}
             />
-          </View>
-        </Animated.View>
+            <Animated.View
+              style={[
+                styles.noorGlowCore,
+                isCompactHeight && { width: 92, height: 92, borderRadius: 46 },
+                noorStyle,
+              ]}
+            />
+            
+            <View
+              style={[
+                styles.logoRing,
+                isCompactHeight && { width: 100, height: 100, borderRadius: 50, padding: 8 },
+              ]}
+            >
+              <Image 
+                source={require('../assets/images/emblem_pure.png')} 
+                style={[
+                  styles.logoImage,
+                  isCompactHeight && { width: 84, height: 84 },
+                ]} 
+                resizeMode="contain" 
+              />
+            </View>
+          </Animated.View>
 
-        {/* Typography Group */}
-        <Animated.View style={[styles.copy, textGroupStyle]}>
-          <Text style={styles.arabicName}>صُـفَّـة • جامع المدارس الإسلامية</Text>
-          <Text style={styles.englishName}>SUFFAH • DIGITAL MADRASA</Text>
-          
-          {/* Animated Gold Divider */}
-          <Animated.View style={[styles.divider, dividerStyle]} />
-          
-          <Text style={styles.subtitle}>Universal Learning Platform for Islamic Institutions</Text>
-          <Text style={styles.secondarySubtitle}>Nurturing Faith, Sacred Knowledge & Noble Adab</Text>
-        </Animated.View>
+          {/* Single Crisp Typography & Tagline Group */}
+          <Animated.View style={[styles.copy, textGroupStyle]}>
+            <Text style={[styles.arabicName, isCompactHeight && { fontSize: 19, marginBottom: 2 }]}>صُـفَّـة • جامع المدارس الإسلامية</Text>
+            <Text style={[styles.englishName, isCompactHeight && { fontSize: 11.5, letterSpacing: 2 }]}>SUFFAH • DIGITAL MADRASA</Text>
+            
+            {/* Animated Gold Divider */}
+            <Animated.View style={[styles.divider, isCompactHeight && { marginVertical: 6 }, dividerStyle]} />
+            
+            <Text style={[styles.taglineText, isCompactHeight && { fontSize: 12.5, lineHeight: 17 }]}>
+              Universal Learning Platform for Islamic Institutions{'\n'}
+              <Text style={[styles.secondarySubtitle, isCompactHeight && { fontSize: 11 }]}>
+                Nurturing Faith, Sacred Knowledge &amp; Noble Adab
+              </Text>
+            </Text>
+          </Animated.View>
 
-        {/* Intuitive CTA with Tap + Swipe Up */}
-        <GestureDetector gesture={panGesture}>
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={triggerFinish}
-            testID="goto-begin-journey-btn"
-            accessibilityRole="button"
-            accessibilityLabel="Begin your journey. Tap or swipe up to enter"
-            style={[styles.swipeZone, { bottom: insets.bottom + 28 }]}
-          >
-            <Animated.View style={handleContainerStyle}>
-              {/* Pulsing guidance indicator above pill */}
-              <View style={styles.hintIndicator}>
-                <Ionicons name="chevron-up" size={18} color="#D4AF37" />
-                <Text style={styles.hintText}>Swipe up or tap to enter</Text>
-              </View>
-
-              <Animated.View style={[styles.swipePill, handlePillStyle]}>
-                <View style={styles.swipeGlow} />
-                <Text style={styles.swipeArabic}>ابدئي رحلتكِ</Text>
-                <View style={styles.swipeEnglishRow}>
-                  <Ionicons name="sparkles" size={12} color="#D4AF37" style={{ marginRight: 6 }} />
-                  <Text style={styles.swipeEnglish}>BEGIN YOUR JOURNEY</Text>
-                  <Ionicons name="arrow-up" size={12} color="#D4AF37" style={{ marginLeft: 6 }} />
+          {/* Intuitive CTA with Tap + Swipe Up (in-flow so it never overlaps tagline) */}
+          <GestureDetector gesture={panGesture}>
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={triggerFinish}
+              testID="goto-begin-journey-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Begin your journey. Tap or swipe up to enter"
+              style={styles.swipeZone}
+            >
+              <Animated.View style={handleContainerStyle}>
+                {/* Pulsing guidance indicator above pill */}
+                <View style={[styles.hintIndicator, isCompactHeight && { marginBottom: 4 }]}>
+                  <Ionicons name="chevron-up" size={isCompactHeight ? 15 : 18} color="#D4AF37" />
+                  <Text style={[styles.hintText, isCompactHeight && { fontSize: 10.5 }]}>Swipe up or tap to enter</Text>
                 </View>
-              </Animated.View>
-            </Animated.View>
-          </TouchableOpacity>
-        </GestureDetector>
 
-      </View>
+                <Animated.View
+                  style={[
+                    styles.swipePill,
+                    isCompactHeight && { height: 56, width: 232, borderRadius: 28 },
+                    handlePillStyle,
+                  ]}
+                >
+                  <View style={styles.swipeGlow} />
+                  <Text style={[styles.swipeArabic, isCompactHeight && { fontSize: 15 }]}>ابدئي رحلتكِ</Text>
+                  <View style={styles.swipeEnglishRow}>
+                    <Ionicons name="sparkles" size={12} color="#D4AF37" style={{ marginRight: 6 }} />
+                    <Text style={[styles.swipeEnglish, isCompactHeight && { fontSize: 10 }]}>BEGIN YOUR JOURNEY</Text>
+                    <Ionicons name="arrow-up" size={12} color="#D4AF37" style={{ marginLeft: 6 }} />
+                  </View>
+                </Animated.View>
+              </Animated.View>
+            </TouchableOpacity>
+          </GestureDetector>
+
+        </View>
+      </ScrollView>
 
       {/* Golden Light Sweep on Completion */}
       <Animated.View pointerEvents="none" style={[styles.sweepOverlay, sweepStyle]}>
@@ -406,7 +453,7 @@ const styles = StyleSheet.create({
   },
   copy: {
     alignItems: 'center',
-    marginBottom: 90,
+    paddingHorizontal: 8,
   },
   arabicName: {
     color: EMERALD,
@@ -428,30 +475,31 @@ const styles = StyleSheet.create({
   divider: {
     height: 1.5,
     backgroundColor: ROYAL_GOLD,
-    marginVertical: 16,
+    marginVertical: 14,
     borderRadius: 1,
   },
-  subtitle: {
+  taglineText: {
     color: EMERALD,
-    fontSize: 15,
+    fontSize: 14.5,
+    lineHeight: 22,
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
     fontWeight: '600',
     textAlign: 'center',
     fontStyle: 'italic',
-    marginBottom: 6,
   },
   secondarySubtitle: {
-    color: 'rgba(6,78,59,0.7)',
+    color: 'rgba(6,78,59,0.78)',
     fontSize: 12.5,
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif' }),
     fontWeight: '500',
     textAlign: 'center',
+    fontStyle: 'normal',
   },
   swipeZone: {
-    position: 'absolute',
     alignItems: 'center',
     width: '100%',
     zIndex: 20,
+    marginTop: 8,
   },
   hintIndicator: {
     alignItems: 'center',

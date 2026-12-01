@@ -213,6 +213,7 @@ export default function SignupScreen() {
   const [guardianConsent, setGuardianConsent] = useState(false);
 
   // UI State
+  const [step, setStep] = useState<1 | 2>(1);
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [error, setError] = useState('');
@@ -288,6 +289,55 @@ export default function SignupScreen() {
     if (!submitted || confirmPassword.length === 0) return false;
     return confirmPassword !== password;
   }, [submitted, password, confirmPassword]);
+
+  // Determine if Step 1 is ready to advance
+  const step1IsValid = useMemo(() => {
+    const cleanedMobile = mobile.replace(/\s+/g, '');
+    return (
+      name.trim().length >= 3 &&
+      !/\d/.test(name) &&
+      /^\d{10}$/.test(cleanedMobile) &&
+      emailValid &&
+      passwordValidation.isValid &&
+      confirmPassword === password &&
+      !loading
+    );
+  }, [name, mobile, emailValid, passwordValidation.isValid, confirmPassword, password, loading]);
+
+  const handleNextStep = () => {
+    Keyboard.dismiss();
+    setSubmitted(true);
+    const cleanedMobile = mobile.replace(/\s+/g, '');
+    if (name.trim().length < 3 || /\d/.test(name)) {
+      setError('Please enter a valid full name (letters only, at least 3 characters).');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanedMobile)) {
+      setError('Please enter a valid 10-digit mobile number.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    if (!emailValid) {
+      setError('Please enter a valid email address.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    if (!passwordValidation.isValid) {
+      setError('Password does not meet the security requirements.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    setError('');
+    setSubmitted(false);
+    setStep(2);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+  };
 
   // Determine if form is ready to submit
   const formIsValid = useMemo(() => {
@@ -443,7 +493,7 @@ export default function SignupScreen() {
   ), [colors]);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'right', 'bottom', 'left']}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -453,7 +503,7 @@ export default function SignupScreen() {
       >
         <ScrollView
           ref={scrollViewRef}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 60 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 }]}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews={false}
@@ -478,39 +528,61 @@ export default function SignupScreen() {
             </Text>
           </FadeInView>
 
-          <FadeInView delay={40}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => router.push('/select-madrasa')}
-              style={[
-                styles.campusSelectorCard,
-                {
-                  backgroundColor: isDarkMode ? '#132C23' : '#FFFFFF',
-                  borderColor: isDarkMode ? '#2E5043' : '#E2E8E5',
-                },
-              ]}
-              accessibilityLabel="Select Madrasa Campus"
-            >
-              <View style={styles.campusIconCircle}>
-                <Ionicons name="school" size={15} color="#FFFFFF" />
-              </View>
-              <View style={styles.campusInfo}>
-                <Text style={[styles.campusLabel, { color: colors.textMuted }]}>
-                  Enrolling for Madrasa Campus:
-                </Text>
-                <Text style={[styles.campusName, { color: colors.text }]} numberOfLines={1}>
-                  {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
-                </Text>
-              </View>
-              <View style={styles.campusChangePill}>
-                <Text style={styles.campusChangeText}>Change</Text>
-                <Ionicons name="swap-horizontal" size={12} color={COLORS.primary} style={{ marginLeft: 3 }} />
-              </View>
-            </TouchableOpacity>
-          </FadeInView>
+          {step === 1 && (
+            <FadeInView delay={40}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => router.push('/select-madrasa')}
+                style={[
+                  styles.campusSelectorCard,
+                  {
+                    backgroundColor: isDarkMode ? '#132C23' : '#FFFFFF',
+                    borderColor: isDarkMode ? '#2E5043' : '#E2E8E5',
+                  },
+                ]}
+                accessibilityLabel="Select Madrasa Campus"
+              >
+                <View style={styles.campusIconCircle}>
+                  <Ionicons name="school" size={15} color="#FFFFFF" />
+                </View>
+                <View style={styles.campusInfo}>
+                  <Text style={[styles.campusLabel, { color: colors.textMuted }]}>
+                    Enrolling for Madrasa Campus:
+                  </Text>
+                  <Text style={[styles.campusName, { color: colors.text }]} numberOfLines={1}>
+                    {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
+                  </Text>
+                </View>
+                <View style={styles.campusChangePill}>
+                  <Text style={styles.campusChangeText}>Change</Text>
+                  <Ionicons name="swap-horizontal" size={12} color={COLORS.primary} style={{ marginLeft: 3 }} />
+                </View>
+              </TouchableOpacity>
+            </FadeInView>
+          )}
 
           <FadeInView delay={60}>
             <View style={[styles.formCard, { backgroundColor: isDarkMode ? '#102820' : '#FFFFFF', borderColor: colors.border }]}>
+
+              {/* Compact 2-Step Indicator */}
+              <View style={styles.stepHeader}>
+                <View style={styles.stepTitleRow}>
+                  <Text style={[styles.stepBadgeText, { color: isDarkMode ? '#34D399' : '#005F46' }]}>
+                    STEP {step} OF 2
+                  </Text>
+                  <Text style={[styles.stepSubtitleText, { color: colors.textMuted }]}>
+                    {step === 1 ? 'Account Details' : 'Age Group & Consent'}
+                  </Text>
+                </View>
+                <View style={[styles.stepTrack, { backgroundColor: isDarkMode ? '#1B2E26' : '#E2E8E5' }]}>
+                  <View
+                    style={[
+                      styles.stepFill,
+                      { width: step === 1 ? '50%' : '100%', backgroundColor: isDarkMode ? '#10B981' : '#005F46' },
+                    ]}
+                  />
+                </View>
+              </View>
               
               {error ? (
                 <View style={[styles.errorBox, { backgroundColor: isDarkMode ? '#2D0A0A' : '#FEE4E2' }]} testID="signup-error">
@@ -519,396 +591,479 @@ export default function SignupScreen() {
                 </View>
               ) : null}
 
-              {/* 1. Full Name */}
-              <PremiumInput
-                label="Full Name"
-                leftIcon="person-outline"
-                placeholder="Enter your full name"
-                value={name}
-                onChangeText={setName}
-                error={nameError}
-                success={name.length >= 3 && !nameError}
-                disabled={loading}
-                autoCapitalize="words"
-                autoComplete="name"
-                textContentType="name"
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => mobileRef.current?.focus()}
-                testID="signup-name-input"
-              />
+              {step === 1 ? (
+                <>
+                  {/* 1. Full Name */}
+                  <PremiumInput
+                    label="Full Name"
+                    leftIcon="person-outline"
+                    placeholder="Enter your full name"
+                    value={name}
+                    onChangeText={setName}
+                    error={nameError}
+                    success={name.length >= 3 && !nameError}
+                    disabled={loading}
+                    autoCapitalize="words"
+                    autoComplete="name"
+                    textContentType="name"
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => mobileRef.current?.focus()}
+                    testID="signup-name-input"
+                  />
 
-              {/* 2. Mobile Number */}
-              <PremiumInput
-                ref={mobileRef}
-                label="Mobile Number"
-                leftIcon="phone-portrait-outline"
-                placeholder="00000 00000"
-                value={mobile}
-                onChangeText={setMobile}
-                prefix={phonePrefix}
-                keyboardType="numeric"
-                autoComplete="tel"
-                textContentType="telephoneNumber"
-                error={mobileError}
-                success={mobile.length === 10 && !mobileError}
-                disabled={loading}
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => emailRef.current?.focus()}
-                testID="signup-mobile-input"
-              />
+                  {/* 2. Mobile Number */}
+                  <PremiumInput
+                    ref={mobileRef}
+                    label="Mobile Number"
+                    leftIcon="phone-portrait-outline"
+                    placeholder="00000 00000"
+                    value={mobile}
+                    onChangeText={setMobile}
+                    prefix={phonePrefix}
+                    keyboardType="numeric"
+                    autoComplete="tel"
+                    textContentType="telephoneNumber"
+                    error={mobileError}
+                    success={mobile.length === 10 && !mobileError}
+                    disabled={loading}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => emailRef.current?.focus()}
+                    testID="signup-mobile-input"
+                  />
 
-              {/* 3. Email Address */}
-              <PremiumInput
-                ref={emailRef}
-                label="Email Address"
-                leftIcon="mail-outline"
-                placeholder="Enter your email address"
-                value={email}
-                onChangeText={setEmail}
-                error={emailError}
-                success={emailValid}
-                disabled={loading}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                textContentType="emailAddress"
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => passwordRef.current?.focus()}
-                testID="signup-email-input"
-              />
+                  {/* 3. Email Address */}
+                  <PremiumInput
+                    ref={emailRef}
+                    label="Email Address"
+                    leftIcon="mail-outline"
+                    placeholder="Enter your email address"
+                    value={email}
+                    onChangeText={setEmail}
+                    error={emailError}
+                    success={emailValid}
+                    disabled={loading}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                    testID="signup-email-input"
+                  />
 
-              {/* 4. Password */}
-              <View>
-                <PremiumInput
-                  ref={passwordRef}
-                  label="Password"
-                  leftIcon="lock-closed-outline"
-                  placeholder="Create password"
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPass}
-                  disabled={loading}
-                  success={passwordValidation.isValid}
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="password"
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-                  rightElement={
-                    <TouchableOpacity 
-                      onPress={() => setShowPass(v => !v)} 
-                      style={styles.eyeBtn} 
-                      accessibilityLabel={showPass ? 'Hide password' : 'Show password'}
-                      accessibilityRole="button"
-                      focusable={false}
-                    >
-                      <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  }
-                  testID="signup-password-input"
-                />
-
-                {/* Password Strength Checklist */}
-                {password.length > 0 && (
-                  <View style={[styles.strengthContainer, { backgroundColor: isDarkMode ? '#132C23' : '#F8FAFC' }]}>
-                    <Text style={[styles.strengthTitle, { color: colors.text }]}>Password Requirements:</Text>
-                    <View style={styles.requirementRow}>
-                      <Ionicons name={passwordValidation.hasMinLen ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasMinLen ? '#10B981' : colors.textMuted} />
-                      <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasMinLen && styles.requirementActive]}>✓ Minimum 8 characters</Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons name={passwordValidation.hasUpper ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasUpper ? '#10B981' : colors.textMuted} />
-                      <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasUpper && styles.requirementActive]}>✓ One uppercase</Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons name={passwordValidation.hasLower ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasLower ? '#10B981' : colors.textMuted} />
-                      <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasLower && styles.requirementActive]}>✓ One lowercase</Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons name={passwordValidation.hasNumber ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasNumber ? '#10B981' : colors.textMuted} />
-                      <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasNumber && styles.requirementActive]}>✓ One number</Text>
-                    </View>
-                    <View style={styles.requirementRow}>
-                      <Ionicons name={passwordValidation.hasSpecial ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasSpecial ? '#10B981' : colors.textMuted} />
-                      <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasSpecial && styles.requirementActive]}>✓ One special character</Text>
-                    </View>
-                  </View>
-                )}
-              </View>
-
-              {/* 5. Confirm Password */}
-              <View>
-                <PremiumInput
-                  ref={confirmPasswordRef}
-                  label="Confirm Password"
-                  leftIcon="lock-closed-outline"
-                  placeholder="Repeat password"
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry={!showConfirmPass}
-                  disabled={loading}
-                  success={confirmPassword.length > 0 && confirmPassword === password}
-                  error={confirmPasswordIsError ? 'Passwords do not match' : undefined}
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="password"
-                  returnKeyType="done"
-                  blurOnSubmit={true}
-                  rightElement={
-                    <TouchableOpacity 
-                      onPress={() => setShowConfirmPass(v => !v)} 
-                      style={styles.eyeBtn} 
-                      accessibilityLabel={showConfirmPass ? 'Hide confirm password' : 'Show confirm password'}
-                      accessibilityRole="button"
-                      focusable={false}
-                    >
-                      <Ionicons name={showConfirmPass ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  }
-                  testID="signup-confirm-password-input"
-                />
-                
-                {confirmPasswordMessage ? (
-                  <Text style={[
-                    styles.confirmMessageText, 
-                    { color: confirmPasswordIsError ? colors.error : '#10B981' }
-                  ]}>
-                    {confirmPasswordMessage}
-                  </Text>
-                ) : null}
-              </View>
-
-              {/* 6. Student Age Category & Child Safety (Phase 45A) */}
-              {role === 'student' && (
-                <View style={styles.ageSection}>
-                  <Text style={[styles.inputLabel, { color: colors.textMuted }]}>
-                    Student Age Group (Google Play Child Safety)
-                  </Text>
-                  <View style={styles.ageToggleRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.ageToggleBtn,
-                        ageCategory === 'adult' && styles.ageToggleBtnActive,
-                        { 
-                          borderColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#E2E8E5'),
-                          backgroundColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
-                        }
-                      ]}
-                      onPress={() => {
-                        if (ageCategory !== 'adult') {
-                          try { void Haptics.selectionAsync(); } catch {}
-                          setAgeCategory('adult');
-                        }
-                      }}
+                  {/* 4. Password */}
+                  <View>
+                    <PremiumInput
+                      ref={passwordRef}
+                      label="Password"
+                      leftIcon="lock-closed-outline"
+                      placeholder="Create password"
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry={!showPass}
                       disabled={loading}
-                    >
-                      <Ionicons
-                        name="person"
-                        size={15}
-                        color={ageCategory === 'adult' ? '#FFFFFF' : colors.textMuted}
-                      />
-                      <Text
-                        style={[
-                          styles.ageToggleText,
-                          { color: ageCategory === 'adult' ? '#FFFFFF' : colors.textMuted }
-                        ]}
-                      >
-                        18+ Years (Adult)
-                      </Text>
-                    </TouchableOpacity>
+                      success={passwordValidation.isValid}
+                      autoCapitalize="none"
+                      autoComplete="new-password"
+                      textContentType="password"
+                      returnKeyType="next"
+                      blurOnSubmit={false}
+                      onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                      rightElement={
+                        <TouchableOpacity 
+                          onPress={() => setShowPass(v => !v)} 
+                          style={styles.eyeBtn} 
+                          accessibilityLabel={showPass ? 'Hide password' : 'Show password'}
+                          accessibilityRole="button"
+                          focusable={false}
+                        >
+                          <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                      }
+                      testID="signup-password-input"
+                    />
 
-                    <TouchableOpacity
-                      style={[
-                        styles.ageToggleBtn,
-                        ageCategory === 'minor' && styles.ageToggleBtnActive,
-                        { 
-                          borderColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#E2E8E5'),
-                          backgroundColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
-                        }
-                      ]}
-                      onPress={() => {
-                        if (ageCategory !== 'minor') {
-                          try { void Haptics.selectionAsync(); } catch {}
-                          setAgeCategory('minor');
-                        }
-                      }}
-                      disabled={loading}
-                    >
-                      <Ionicons
-                        name="school"
-                        size={15}
-                        color={ageCategory === 'minor' ? '#FFFFFF' : colors.textMuted}
-                      />
-                      <Text
-                        style={[
-                          styles.ageToggleText,
-                          { color: ageCategory === 'minor' ? '#FFFFFF' : colors.textMuted }
-                        ]}
-                      >
-                        Under 18 (Minor / Child)
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {ageCategory === 'minor' && (
-                    <View style={[styles.guardianCard, { backgroundColor: isDarkMode ? '#0E231B' : '#F0FDF4', borderColor: isDarkMode ? '#1E4D3A' : '#DCFCE7' }]}>
-                      <View style={styles.guardianCardHeader}>
-                        <Ionicons name="shield-checkmark" size={16} color="#059669" />
-                        <Text style={styles.guardianCardTitle}>Parent / Guardian Consent Required</Text>
+                    {/* Password Strength Checklist */}
+                    {password.length > 0 && (
+                      <View style={[styles.strengthContainer, { backgroundColor: isDarkMode ? '#132C23' : '#F8FAFC' }]}>
+                        <Text style={[styles.strengthTitle, { color: colors.text }]}>Password Requirements:</Text>
+                        <View style={styles.requirementRow}>
+                          <Ionicons name={passwordValidation.hasMinLen ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasMinLen ? '#10B981' : colors.textMuted} />
+                          <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasMinLen && styles.requirementActive]}>✓ Minimum 8 characters</Text>
+                        </View>
+                        <View style={styles.requirementRow}>
+                          <Ionicons name={passwordValidation.hasUpper ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasUpper ? '#10B981' : colors.textMuted} />
+                          <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasUpper && styles.requirementActive]}>✓ One uppercase</Text>
+                        </View>
+                        <View style={styles.requirementRow}>
+                          <Ionicons name={passwordValidation.hasLower ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasLower ? '#10B981' : colors.textMuted} />
+                          <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasLower && styles.requirementActive]}>✓ One lowercase</Text>
+                        </View>
+                        <View style={styles.requirementRow}>
+                          <Ionicons name={passwordValidation.hasNumber ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasNumber ? '#10B981' : colors.textMuted} />
+                          <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasNumber && styles.requirementActive]}>✓ One number</Text>
+                        </View>
+                        <View style={styles.requirementRow}>
+                          <Ionicons name={passwordValidation.hasSpecial ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasSpecial ? '#10B981' : colors.textMuted} />
+                          <Text style={[styles.requirementText, { color: colors.textMuted }, passwordValidation.hasSpecial && styles.requirementActive]}>✓ One special character</Text>
+                        </View>
                       </View>
-                      <Text style={[styles.guardianCardDesc, { color: colors.textMuted }]}>
-                        For student safety and institutional supervision, parent or guardian contact details are required.
+                    )}
+                  </View>
+
+                  {/* 5. Confirm Password */}
+                  <View>
+                    <PremiumInput
+                      ref={confirmPasswordRef}
+                      label="Confirm Password"
+                      leftIcon="lock-closed-outline"
+                      placeholder="Repeat password"
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      secureTextEntry={!showConfirmPass}
+                      disabled={loading}
+                      success={confirmPassword.length > 0 && confirmPassword === password}
+                      error={confirmPasswordIsError ? 'Passwords do not match' : undefined}
+                      autoCapitalize="none"
+                      autoComplete="new-password"
+                      textContentType="password"
+                      returnKeyType="done"
+                      blurOnSubmit={true}
+                      onSubmitEditing={handleNextStep}
+                      rightElement={
+                        <TouchableOpacity 
+                          onPress={() => setShowConfirmPass(v => !v)} 
+                          style={styles.eyeBtn} 
+                          accessibilityLabel={showConfirmPass ? 'Hide confirm password' : 'Show confirm password'}
+                          accessibilityRole="button"
+                          focusable={false}
+                        >
+                          <Ionicons name={showConfirmPass ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                      }
+                      testID="signup-confirm-password-input"
+                    />
+                    
+                    {confirmPasswordMessage ? (
+                      <Text style={[
+                        styles.confirmMessageText, 
+                        { color: confirmPasswordIsError ? colors.error : '#10B981' }
+                      ]}>
+                        {confirmPasswordMessage}
                       </Text>
+                    ) : null}
+                  </View>
 
-                      <PremiumInput
-                        label="Parent / Guardian Full Name"
-                        leftIcon="person-circle-outline"
-                        placeholder="Enter parent or guardian name"
-                        value={guardianName}
-                        onChangeText={setGuardianName}
-                        error={guardianNameError}
-                        success={guardianName.trim().length >= 3 && !guardianNameError}
-                        disabled={loading}
-                        autoCapitalize="words"
-                        testID="signup-guardian-name-input"
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    style={[
+                      styles.primaryBtn,
+                      {
+                        backgroundColor: step1IsValid
+                          ? '#005F46'
+                          : (isDarkMode ? '#1B2E26' : '#DCE6E2'),
+                        borderWidth: step1IsValid ? 0 : 1.5,
+                        borderColor: step1IsValid ? 'transparent' : (isDarkMode ? '#355A4B' : '#94A3B8'),
+                        shadowColor: step1IsValid ? '#005F46' : 'transparent',
+                        shadowOffset: { width: 0, height: 6 },
+                        shadowOpacity: step1IsValid ? 0.35 : 0,
+                        shadowRadius: 12,
+                        elevation: step1IsValid ? 5 : 0,
+                      },
+                    ]}
+                    onPress={() => {
+                      try { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+                      handleNextStep();
+                    }}
+                    disabled={loading}
+                    testID="signup-next-step-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel="Continue to Age Group and Consent"
+                  >
+                    <View style={styles.primaryBtnInnerRow}>
+                      <Text style={[styles.primaryBtnText, { color: step1IsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B') }]}>
+                        Continue
+                      </Text>
+                      <Ionicons
+                        name="arrow-forward"
+                        size={18}
+                        color={step1IsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B')}
+                        style={{ marginLeft: 8 }}
                       />
+                    </View>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  {/* Step 2 Header Bar with Back & Summary */}
+                  <View style={styles.stepBackBar}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setError('');
+                        setStep(1);
+                        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+                      }}
+                      disabled={loading}
+                      style={[
+                        styles.backStepBtn,
+                        {
+                          backgroundColor: isDarkMode ? '#132C23' : '#F1F5F9',
+                          borderColor: isDarkMode ? '#2E5043' : '#CBD5E1',
+                        },
+                      ]}
+                      testID="signup-prev-step-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel="Back to Account Details"
+                    >
+                      <Ionicons name="arrow-back" size={16} color={isDarkMode ? '#34D399' : '#005F46'} />
+                      <Text style={[styles.backStepText, { color: isDarkMode ? '#34D399' : '#005F46' }]}>
+                        Back
+                      </Text>
+                    </TouchableOpacity>
+                    <View style={styles.stepSummaryChip}>
+                      <Text style={[styles.stepSummaryText, { color: colors.textMuted }]} numberOfLines={1}>
+                        {name.trim()} · {email.trim()}
+                      </Text>
+                    </View>
+                  </View>
 
-                      <PremiumInput
-                        label="Parent / Guardian Mobile Number"
-                        leftIcon="call-outline"
-                        placeholder="10-digit mobile number"
-                        value={guardianPhone}
-                        onChangeText={setGuardianPhone}
-                        prefix={phonePrefix}
-                        keyboardType="numeric"
-                        error={guardianPhoneError}
-                        success={guardianPhone.length === 10 && !guardianPhoneError}
-                        disabled={loading}
-                        testID="signup-guardian-phone-input"
-                      />
-
-                      <View style={styles.consentRow}>
-                        <Pressable
-                          onPress={() => !loading && setGuardianConsent(v => !v)}
-                          style={styles.checkboxTouch}
-                          accessibilityRole="checkbox"
-                          accessibilityLabel="Parental Consent Acceptance"
-                          accessibilityState={{ checked: guardianConsent }}
+                  {/* 6. Student Age Category & Child Safety (Phase 45A) */}
+                  {role === 'student' && (
+                    <View style={styles.ageSection}>
+                      <Text style={[styles.inputLabel, { color: colors.textMuted }]}>
+                        Student Age Group (Google Play Child Safety)
+                      </Text>
+                      <View style={styles.ageToggleRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.ageToggleBtn,
+                            ageCategory === 'adult' && styles.ageToggleBtnActive,
+                            { 
+                              borderColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                              backgroundColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
+                            }
+                          ]}
+                          onPress={() => {
+                            if (ageCategory !== 'adult') {
+                              try { void Haptics.selectionAsync(); } catch {}
+                              setAgeCategory('adult');
+                            }
+                          }}
                           disabled={loading}
-                          testID="signup-guardian-consent-checkbox"
+                          testID="signup-age-adult-btn"
                         >
                           <Ionicons
-                            name={guardianConsent ? 'checkbox' : 'square-outline'}
-                            size={22}
-                            color={guardianConsent ? (isDarkMode ? '#10B981' : '#0F7660') : colors.textMuted}
+                            name="person"
+                            size={15}
+                            color={ageCategory === 'adult' ? '#FFFFFF' : colors.textMuted}
                           />
-                        </Pressable>
-                        <Text style={[styles.consentLabel, { color: colors.textMain }]}>
-                          I am the parent/guardian or have parental consent for this student to enroll at {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}.
-                        </Text>
+                          <Text
+                            numberOfLines={2}
+                            style={[
+                              styles.ageToggleText,
+                              { color: ageCategory === 'adult' ? '#FFFFFF' : colors.text }
+                            ]}
+                          >
+                            18+ Years (Adult)
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[
+                            styles.ageToggleBtn,
+                            ageCategory === 'minor' && styles.ageToggleBtnActive,
+                            { 
+                              borderColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                              backgroundColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
+                            }
+                          ]}
+                          onPress={() => {
+                            if (ageCategory !== 'minor') {
+                              try { void Haptics.selectionAsync(); } catch {}
+                              setAgeCategory('minor');
+                            }
+                          }}
+                          disabled={loading}
+                          testID="signup-age-minor-btn"
+                        >
+                          <Ionicons
+                            name="school"
+                            size={15}
+                            color={ageCategory === 'minor' ? '#FFFFFF' : colors.textMuted}
+                          />
+                          <Text
+                            numberOfLines={2}
+                            style={[
+                              styles.ageToggleText,
+                              { color: ageCategory === 'minor' ? '#FFFFFF' : colors.text }
+                            ]}
+                          >
+                            Under 18 (Minor / Child)
+                          </Text>
+                        </TouchableOpacity>
                       </View>
+
+                      {ageCategory === 'minor' && (
+                        <View style={[styles.guardianCard, { backgroundColor: isDarkMode ? '#0E231B' : '#F0FDF4', borderColor: isDarkMode ? '#1E4D3A' : '#DCFCE7' }]}>
+                          <View style={styles.guardianCardHeader}>
+                            <Ionicons name="shield-checkmark" size={16} color="#059669" />
+                            <Text style={styles.guardianCardTitle}>Parent / Guardian Consent Required</Text>
+                          </View>
+                          <Text style={[styles.guardianCardDesc, { color: colors.textMuted }]}>
+                            For student safety and institutional supervision, parent or guardian contact details are required.
+                          </Text>
+
+                          <PremiumInput
+                            label="Parent / Guardian Full Name"
+                            leftIcon="person-circle-outline"
+                            placeholder="Enter parent or guardian name"
+                            value={guardianName}
+                            onChangeText={setGuardianName}
+                            error={guardianNameError}
+                            success={guardianName.trim().length >= 3 && !guardianNameError}
+                            disabled={loading}
+                            autoCapitalize="words"
+                            testID="signup-guardian-name-input"
+                          />
+
+                          <PremiumInput
+                            label="Parent / Guardian Mobile Number"
+                            leftIcon="call-outline"
+                            placeholder="10-digit mobile number"
+                            value={guardianPhone}
+                            onChangeText={setGuardianPhone}
+                            prefix={phonePrefix}
+                            keyboardType="numeric"
+                            error={guardianPhoneError}
+                            success={guardianPhone.length === 10 && !guardianPhoneError}
+                            disabled={loading}
+                            testID="signup-guardian-phone-input"
+                          />
+
+                          <View style={styles.consentRow}>
+                            <Pressable
+                              onPress={() => !loading && setGuardianConsent(v => !v)}
+                              style={styles.checkboxTouch}
+                              accessibilityRole="checkbox"
+                              accessibilityLabel="Parental Consent Acceptance"
+                              accessibilityState={{ checked: guardianConsent }}
+                              disabled={loading}
+                              testID="signup-guardian-consent-checkbox"
+                            >
+                              <Ionicons
+                                name={guardianConsent ? 'checkbox' : 'square-outline'}
+                                size={22}
+                                color={guardianConsent ? (isDarkMode ? '#10B981' : '#0F7660') : colors.textMuted}
+                              />
+                            </Pressable>
+                            <Text style={[styles.consentLabel, { color: colors.textMain }]}>
+                              I am the parent/guardian or have parental consent for this student to enroll at {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}.
+                            </Text>
+                          </View>
+                        </View>
+                      )}
                     </View>
                   )}
-                </View>
-              )}
 
-              {/* Required Consent checkbox */}
-              <View style={styles.consentRow}>
-                <Pressable
-                  onPress={() => !loading && setTermsAccepted(v => !v)}
-                  style={styles.checkboxTouch}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel="Accept Terms and Conditions and Privacy Policy"
-                  accessibilityState={{ checked: termsAccepted }}
-                  disabled={loading}
-                  testID="signup-terms-checkbox"
-                >
-                  <Ionicons 
-                    name={termsAccepted ? 'checkbox' : 'square-outline'} 
-                    size={22} 
-                    color={termsAccepted ? (isDarkMode ? '#10B981' : '#0F7660') : colors.textMuted} 
-                  />
-                </Pressable>
-                <Text style={[styles.consentLabel, { color: colors.textMain }]}>
-                  I agree to the{' '}
-                  <Text style={styles.hyperlink} onPress={() => router.push('/terms')}>
-                    Terms & Conditions
-                  </Text>{' '}
-                  and{' '}
-                  <Text style={styles.hyperlink} onPress={() => router.push('/privacy')}>
-                    Privacy Policy
-                  </Text>.
-                </Text>
-              </View>
-
-              {/* 8B. WhatsApp Communication Consent (Optional / Transparent) */}
-              <View style={[styles.consentRow, { marginTop: 10 }]}>
-                <Pressable
-                  onPress={() => !loading && setWhatsappConsent(v => !v)}
-                  style={styles.checkboxTouch}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel="I agree to receive important admission and Madrasa updates on WhatsApp"
-                  accessibilityState={{ checked: whatsappConsent }}
-                  disabled={loading}
-                  testID="signup-whatsapp-consent-checkbox"
-                >
-                  <Ionicons 
-                    name={whatsappConsent ? 'checkbox' : 'square-outline'} 
-                    size={22} 
-                    color={whatsappConsent ? (isDarkMode ? '#10B981' : '#0F7660') : colors.textMuted} 
-                  />
-                </Pressable>
-                <Text style={[styles.consentLabel, { color: colors.textMain }]}>
-                  I agree to receive admission & Madrasa updates on WhatsApp (+91 63669 19122).
-                </Text>
-              </View>
-
-              {/* Submit Button & Creating Account Loader overlay details */}
-              <TouchableOpacity 
-                activeOpacity={0.85}
-                style={[
-                  styles.primaryBtn, 
-                  { 
-                    backgroundColor: formIsValid 
-                      ? '#005F46' 
-                      : (isDarkMode ? '#1B2E26' : '#E2E8E5'),
-                    shadowColor: formIsValid ? '#005F46' : 'transparent',
-                    shadowOffset: { width: 0, height: 6 },
-                    shadowOpacity: formIsValid ? 0.35 : 0,
-                    shadowRadius: 12,
-                    elevation: formIsValid ? 5 : 0,
-                  },
-                  !formIsValid && styles.btnDisabled
-                ]} 
-                onPress={() => {
-                  try { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
-                  handleSignup();
-                }} 
-                disabled={loading || !formIsValid} 
-                testID="signup-submit-btn"
-                accessibilityLabel="Create Account button"
-              >
-                {loading ? (
-                  <View style={styles.loaderContainer}>
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                    <Text style={styles.loaderText}>Creating your account...</Text>
+                  {/* Required Consent checkbox */}
+                  <View style={styles.consentRow}>
+                    <Pressable
+                      onPress={() => !loading && setTermsAccepted(v => !v)}
+                      style={styles.checkboxTouch}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel="Accept Terms and Conditions and Privacy Policy"
+                      accessibilityState={{ checked: termsAccepted }}
+                      disabled={loading}
+                      testID="signup-terms-checkbox"
+                    >
+                      <Ionicons 
+                        name={termsAccepted ? 'checkbox' : 'square-outline'} 
+                        size={22} 
+                        color={termsAccepted ? (isDarkMode ? '#10B981' : '#0F7660') : colors.textMuted} 
+                      />
+                    </Pressable>
+                    <Text style={[styles.consentLabel, { color: colors.textMain }]}>
+                      I agree to the{' '}
+                      <Text style={styles.hyperlink} onPress={() => router.push('/terms')}>
+                        Terms & Conditions
+                      </Text>{' '}
+                      and{' '}
+                      <Text style={styles.hyperlink} onPress={() => router.push('/privacy')}>
+                        Privacy Policy
+                      </Text>.
+                    </Text>
                   </View>
-                ) : (
-                  <View style={styles.primaryBtnInnerRow}>
-                    <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B') }]}>Create Account</Text>
-                    <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B')} style={{ marginLeft: 8 }} />
-                  </View>
-                )}
-              </TouchableOpacity>
 
-              {loading && (
-                <Text style={[styles.loaderSubtext, { color: colors.textMuted }]}>
-                  Please wait...
-                </Text>
+                  {/* 8B. WhatsApp Communication Consent (Optional / Transparent) */}
+                  <View style={[styles.consentRow, { marginTop: 10 }]}>
+                    <Pressable
+                      onPress={() => !loading && setWhatsappConsent(v => !v)}
+                      style={styles.checkboxTouch}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel="I agree to receive important admission and Madrasa updates on WhatsApp"
+                      accessibilityState={{ checked: whatsappConsent }}
+                      disabled={loading}
+                      testID="signup-whatsapp-consent-checkbox"
+                    >
+                      <Ionicons 
+                        name={whatsappConsent ? 'checkbox' : 'square-outline'} 
+                        size={22} 
+                        color={whatsappConsent ? (isDarkMode ? '#10B981' : '#0F7660') : colors.textMuted} 
+                      />
+                    </Pressable>
+                    <Text style={[styles.consentLabel, { color: colors.textMain }]}>
+                      I agree to receive admission & Madrasa updates on WhatsApp (+91 63669 19122).
+                    </Text>
+                  </View>
+
+                  {/* Submit Button & Creating Account Loader overlay details */}
+                  <TouchableOpacity 
+                    activeOpacity={0.85}
+                    style={[
+                      styles.primaryBtn, 
+                      { 
+                        backgroundColor: formIsValid 
+                          ? '#005F46' 
+                          : (isDarkMode ? '#1B2E26' : '#DCE6E2'),
+                        borderWidth: formIsValid ? 0 : 1.5,
+                        borderColor: formIsValid ? 'transparent' : (isDarkMode ? '#355A4B' : '#94A3B8'),
+                        shadowColor: formIsValid ? '#005F46' : 'transparent',
+                        shadowOffset: { width: 0, height: 6 },
+                        shadowOpacity: formIsValid ? 0.35 : 0,
+                        shadowRadius: 12,
+                        elevation: formIsValid ? 5 : 0,
+                      },
+                    ]} 
+                    onPress={() => {
+                      try { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+                      handleSignup();
+                    }} 
+                    disabled={loading || !formIsValid} 
+                    testID="signup-submit-btn"
+                    accessibilityLabel="Create Account button"
+                  >
+                    {loading ? (
+                      <View style={styles.loaderContainer}>
+                        <ActivityIndicator color="#FFFFFF" size="small" />
+                        <Text style={styles.loaderText}>Creating your account...</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.primaryBtnInnerRow}>
+                        <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B') }]}>Create Account</Text>
+                        <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B')} style={{ marginLeft: 8 }} />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+
+                  {loading && (
+                    <Text style={[styles.loaderSubtext, { color: colors.textMuted }]}>
+                      Please wait...
+                    </Text>
+                  )}
+                </>
               )}
 
             </View>
@@ -918,23 +1073,33 @@ export default function SignupScreen() {
           <View style={styles.footerRow}>
             <Text style={[styles.footerText, { color: colors.textMuted }]}>Already have an account? </Text>
             <TouchableOpacity 
+              style={styles.inlineLinkTouch}
               onPress={() => router.replace('/auth/login')} 
               testID="goto-login-btn"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Sign In to existing account"
             >
               <Text style={[styles.footerLink, { color: isDarkMode ? '#10B981' : '#005F46' }]}>Sign In</Text>
             </TouchableOpacity>
           </View>
 
           {/* Institutional Customer Onboarding Link */}
-          <View style={[styles.footerRow, { marginTop: 4, marginBottom: 8 }]}>
+          <View style={[styles.footerRow, { marginTop: 0, marginBottom: 4 }]}>
             <Text style={[styles.footerText, { color: colors.textMuted, fontSize: 13 }]}>Setting up for your Madrasa? </Text>
-            <TouchableOpacity onPress={() => router.push('/register-madrasa')} testID="start-madrasa-btn">
+            <TouchableOpacity
+              style={styles.inlineLinkTouch}
+              onPress={() => router.push('/register-madrasa')}
+              testID="start-madrasa-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Register Madrasa"
+            >
               <Text style={[styles.footerLink, { color: isDarkMode ? '#34D399' : '#005F46', fontWeight: '700', fontSize: 13 }]}>Register Madrasa</Text>
             </TouchableOpacity>
           </View>
           
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Need Help? Contact WhatsApp Support"
             style={[
               styles.helpBtn, 
               { 
@@ -1011,72 +1176,72 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-start',
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 60,
+    paddingTop: 10,
+    paddingBottom: 32,
   },
   headerSection: { 
     alignItems: 'center', 
-    marginBottom: 20, 
+    marginBottom: 12, 
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
   },
   emblemAura: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(212,175,55,0.08)',
     shadowColor: '#D4AF37',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 4,
-    marginBottom: 12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 3,
+    marginBottom: 6,
   },
   logoContainer: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: 'rgba(212,175,55,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
+    padding: 4,
   },
   logoImage: {
     width: '100%',
     height: '100%',
   },
   bismillahHeader: {
-    fontSize: 15,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#005F46',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: 2,
   },
   title: { 
-    fontSize: 26, 
+    fontSize: 22, 
     fontWeight: '800', 
     textAlign: 'center',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   institutionArabic: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: '#005F46',
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: 2,
   },
   subtitle: { 
-    fontSize: 13.5,
+    fontSize: 12.5,
     textAlign: 'center', 
-    lineHeight: 19,
+    lineHeight: 17,
     paddingHorizontal: 16,
   },
   campusSelectorCard: {
@@ -1106,13 +1271,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   campusLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   campusName: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
     marginTop: 1,
   },
@@ -1127,7 +1292,7 @@ const styles = StyleSheet.create({
     borderColor: '#C2E5D9',
   },
   campusChangeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
   },
@@ -1241,6 +1406,9 @@ const styles = StyleSheet.create({
   // Show/Hide Password Eye Button
   eyeBtn: {
     height: '100%',
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
     justifyContent: 'center',
     paddingLeft: 8,
   },
@@ -1283,16 +1451,16 @@ const styles = StyleSheet.create({
   },
   checkboxTouch: {
     paddingVertical: 2,
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: 48,
+    minWidth: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: -8,
   },
   consentLabel: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: '500',
   },
   hyperlink: {
@@ -1344,8 +1512,13 @@ const styles = StyleSheet.create({
   footerRow: { 
     flexDirection: 'row', 
     justifyContent: 'center', 
-    marginTop: 22,
+    marginTop: 10,
     alignItems: 'center',
+  },
+  inlineLinkTouch: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   footerText: { 
     ...TYPOGRAPHY.body,
@@ -1358,11 +1531,11 @@ const styles = StyleSheet.create({
   },
   helpBtn: { 
     alignSelf: 'center', 
-    marginTop: 18, 
+    marginTop: 10, 
     paddingHorizontal: 18, 
     paddingVertical: 10, 
     borderRadius: 20, 
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     shadowColor: '#25D366',
     shadowOffset: { width: 0, height: 2 },
@@ -1443,6 +1616,62 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
+  // Stepper & Age Styles
+  stepHeader: {
+    gap: 6,
+    marginBottom: 2,
+  },
+  stepTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stepBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  stepSubtitleText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  stepTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  stepFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  stepBackBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  backStepBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  backStepText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  stepSummaryChip: {
+    flex: 1,
+    alignItems: 'flex-end',
+  },
+  stepSummaryText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
   // Phase 45A Age & Guardian Consent Styles
   ageSection: {
     gap: 8,
@@ -1459,7 +1688,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
+    minHeight: 48,
     borderRadius: 14,
     borderWidth: 1.2,
   },
@@ -1469,6 +1699,9 @@ const styles = StyleSheet.create({
   ageToggleText: {
     fontSize: 12,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
+    lineHeight: 16,
   },
   guardianCard: {
     borderRadius: RADIUS.lg,

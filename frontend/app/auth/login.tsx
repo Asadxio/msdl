@@ -219,7 +219,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'right', 'bottom', 'left']}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -228,7 +228,7 @@ export default function LoginScreen() {
         style={styles.flex}
       >
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 48 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 }]}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews={false}
@@ -371,15 +371,16 @@ export default function LoginScreen() {
                   styles.primaryBtn, 
                   { 
                     backgroundColor: formIsValid 
-                      ? (isDarkMode ? '#005F46' : '#005F46') 
-                      : (isDarkMode ? '#1B2E26' : '#E2E8E5'),
+                      ? '#005F46'
+                      : (isDarkMode ? '#1B2E26' : '#DCE6E2'),
+                    borderWidth: formIsValid ? 0 : 1.5,
+                    borderColor: formIsValid ? 'transparent' : (isDarkMode ? '#355A4B' : '#94A3B8'),
                     shadowColor: formIsValid ? '#005F46' : 'transparent',
                     shadowOffset: { width: 0, height: 6 },
                     shadowOpacity: formIsValid ? 0.35 : 0,
                     shadowRadius: 12,
                     elevation: formIsValid ? 5 : 0,
                   },
-                  !formIsValid && { opacity: 0.9 }
                 ]} 
                 onPress={() => {
                   try { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
@@ -395,8 +396,8 @@ export default function LoginScreen() {
                   </View>
                 ) : (
                   <View style={styles.primaryBtnInnerRow}>
-                    <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B') }]}>Sign In</Text>
-                    <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B')} style={{ marginLeft: 8 }} />
+                    <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B') }]}>Sign In</Text>
+                    <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B')} style={{ marginLeft: 8 }} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -413,20 +414,34 @@ export default function LoginScreen() {
           {/* Secondary Actions */}
           <View style={styles.footerRow}>
             <Text style={[styles.footerText, { color: colors.textMuted }]}>Don&apos;t have an account? </Text>
-            <TouchableOpacity onPress={() => router.replace('/auth/signup')} testID="goto-signup-btn">
+            <TouchableOpacity
+              style={styles.inlineLinkTouch}
+              onPress={() => router.replace('/auth/signup')}
+              testID="goto-signup-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Sign Up for a new account"
+            >
               <Text style={[styles.footerLink, { color: isDarkMode ? '#10B981' : '#005F46' }]}>Sign Up</Text>
             </TouchableOpacity>
           </View>
 
           {/* Institutional Customer Onboarding Link */}
-          <View style={[styles.footerRow, { marginTop: 4, marginBottom: 8 }]}>
+          <View style={[styles.footerRow, { marginTop: 0, marginBottom: 4 }]}>
             <Text style={[styles.footerText, { color: colors.textMuted, fontSize: 13 }]}>Setting up for your Madrasa? </Text>
-            <TouchableOpacity onPress={() => router.push('/register-madrasa')} testID="start-madrasa-btn">
+            <TouchableOpacity
+              style={styles.inlineLinkTouch}
+              onPress={() => router.push('/register-madrasa')}
+              testID="start-madrasa-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Register Madrasa"
+            >
               <Text style={[styles.footerLink, { color: isDarkMode ? '#34D399' : '#005F46', fontWeight: '700', fontSize: 13 }]}>Register Madrasa</Text>
             </TouchableOpacity>
           </View>
           
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Need Help? Contact WhatsApp Support"
             style={[
               styles.helpBtn, 
               { 
@@ -483,36 +498,36 @@ const styles = StyleSheet.create({
   },
   headerSection: { 
     alignItems: 'center', 
-    marginBottom: 20, 
+    marginBottom: 12, 
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
   },
   emblemAura: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(212,175,55,0.08)',
     shadowColor: '#D4AF37',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 4,
-    marginBottom: 12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 3,
+    marginBottom: 8,
   },
   logoContainer: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: 'rgba(212,175,55,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
+    padding: 5,
   },
   logoImage: {
     width: '100%',
@@ -541,9 +556,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   subtitle: { 
-    fontSize: 13.5,
+    fontSize: 14,
     textAlign: 'center', 
-    lineHeight: 19,
+    lineHeight: 20,
     paddingHorizontal: 16,
   },
   campusSelectorCard: {
@@ -573,13 +588,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   campusLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   campusName: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
     marginTop: 1,
   },
@@ -594,7 +609,7 @@ const styles = StyleSheet.create({
     borderColor: '#C2E5D9',
   },
   campusChangeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
   },
@@ -674,8 +689,10 @@ const styles = StyleSheet.create({
   },
   forgotRow: { 
     alignSelf: 'flex-end', 
-    paddingVertical: 4,
-    paddingHorizontal: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   forgotText: { 
     fontSize: 13,
@@ -685,6 +702,9 @@ const styles = StyleSheet.create({
   // Show/Hide Password Eye Button
   eyeBtn: {
     height: '100%',
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
     justifyContent: 'center',
     paddingLeft: 8,
   },
@@ -733,8 +753,13 @@ const styles = StyleSheet.create({
   footerRow: { 
     flexDirection: 'row', 
     justifyContent: 'center', 
-    marginTop: 22,
+    marginTop: 10,
     alignItems: 'center',
+  },
+  inlineLinkTouch: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   footerText: { 
     ...TYPOGRAPHY.body,
@@ -747,11 +772,11 @@ const styles = StyleSheet.create({
   },
   helpBtn: { 
     alignSelf: 'center', 
-    marginTop: 18, 
+    marginTop: 10, 
     paddingHorizontal: 18, 
     paddingVertical: 10, 
     borderRadius: 20, 
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     shadowColor: '#25D366',
     shadowOffset: { width: 0, height: 2 },
