@@ -22,7 +22,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { QUIZ_CATEGORIES } from '@/constants/quizCategories';
 import { Ionicons } from '@expo/vector-icons';
 import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
-import { saveQuizCertificate, type QuizCertificateData } from '@/lib/quizCertificate';
+import { resolveQuizCertificateFromSubmit, type QuizCertificateData } from '@/lib/quizCertificate';
 import { withTimeout } from '@/lib/errors';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
@@ -442,24 +442,27 @@ export default function QuizScreen() {
         })
       );
 
-      // Trigger Official Certificate generation if passed (>= 60%)
+      // Trigger Official Certificate modal from server-issued certificateId (with legacy fallback)
       const percentage = serverResult.total > 0 ? Math.round((serverResult.score / serverResult.total) * 100) : 0;
       if (percentage >= 60 && user?.uid) {
-        saveQuizCertificate(
-          user.uid,
-          profile?.name || user.displayName || 'Student',
-          selectedCategory || 'Islamic Assessment',
-          serverResult.score,
-          serverResult.total,
-          {
+        resolveQuizCertificateFromSubmit({
+          serverResult,
+          userId: user.uid,
+          studentName: profile?.name || user.displayName || 'Student',
+          quizCategory: selectedCategory || 'Islamic Assessment',
+          options: {
             organizationId: effectiveOrgId,
             institutionName: activeOrg?.name || (effectiveOrgId === 'mslb-main' ? 'Madrasatu-s-Salikat Lil Banat' : 'Suffah Madrasa'),
             institutionArabic: activeOrg?.name_arabic || (effectiveOrgId === 'mslb-main' ? 'مدرسۃ السالکات للبنات' : ''),
             orgSlug: activeOrg?.slug,
+          },
+        }).then(({ cert, errorNotice }) => {
+          if (cert) {
+            setGeneratedCert(cert);
+            setCertModalVisible(true);
+          } else if (errorNotice) {
+            Alert.alert('Quiz Saved — Certificate Notice', errorNotice);
           }
-        ).then((cert) => {
-          setGeneratedCert(cert);
-          setCertModalVisible(true);
         }).catch((certErr) => {
           console.warn('[Quiz] Certificate generation notice:', certErr);
         });

@@ -139,3 +139,78 @@ export async function saveQuizCertificate(
     return certData;
   }
 }
+
+export interface SubmitQuizCertificateResolution {
+  cert: QuizCertificateData | null;
+  errorNotice?: string;
+}
+
+/**
+ * Resolves the certificate object after submitQuiz completes.
+ * - Uses server-issued certificateId / certificateData without a client Firestore write.
+ * - Surfaces server-reported certificateError without failing the quiz result.
+ * - Falls back to legacy saveQuizCertificate only when deployed backend omits certificateId.
+ */
+export async function resolveQuizCertificateFromSubmit(params: {
+  serverResult: {
+    score: number;
+    total: number;
+    certificateId?: string;
+    certificateError?: string;
+    certificateData?: Partial<QuizCertificateData>;
+  };
+  userId: string;
+  studentName: string;
+  quizCategory: string;
+  options?: SaveQuizCertificateOptions;
+}): Promise<SubmitQuizCertificateResolution> {
+  const { serverResult, userId, studentName, quizCategory, options } = params;
+  const total = Number(serverResult.total || 0);
+  const score = Number(serverResult.score || 0);
+  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+
+  if (percentage < 60 || !userId) {
+    return { cert: null };
+  }
+
+  if (serverResult.certificateId) {
+    const srv = serverResult.certificateData || {};
+    const now = new Date();
+    return {
+      cert: {
+        id: serverResult.certificateId,
+        certificateId: serverResult.certificateId,
+        userId,
+        studentName: srv.studentName || studentName.trim() || 'Student',
+        quizCategory: srv.quizCategory || quizCategory,
+        score: typeof srv.score === 'number' ? srv.score : score,
+        totalQuestions: typeof srv.totalQuestions === 'number' ? srv.totalQuestions : total,
+        percentage: typeof srv.percentage === 'number' ? srv.percentage : percentage,
+        issueDateGregorian: srv.issueDateGregorian || formatGregorianDate(now),
+        issueDateHijri: srv.issueDateHijri || formatHijriDate(now),
+        gradeLabel: srv.gradeLabel || getGradeLabel(percentage),
+        createdAtMs: typeof srv.createdAtMs === 'number' ? srv.createdAtMs : now.getTime(),
+        institutionName: srv.institutionName || options?.institutionName || 'Madrasatu-s-Salikat Lil Banat',
+        institutionArabic: srv.institutionArabic || options?.institutionArabic || 'مدرسۃ السالکات للبنات',
+      },
+    };
+  }
+
+  if (serverResult.certificateError) {
+    return {
+      cert: null,
+      errorNotice: String(serverResult.certificateError),
+    };
+  }
+
+  // Backward compatibility with legacy deployed submitQuiz (which did not return certificateId)
+  const legacyCert = await saveQuizCertificate(
+    userId,
+    studentName,
+    quizCategory,
+    score,
+    total,
+    options
+  );
+  return { cert: legacyCert };
+}

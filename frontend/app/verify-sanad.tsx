@@ -57,10 +57,10 @@ export default function VerifySanadScreen() {
     const shareMsg =
       '📜 *' + (sanad.organizationName || activeOrg?.name || DEFAULT_ORGANIZATION_NAME) + ' — Official Sanad Verification*\n\n' +
       '✅ This certificate is officially authenticated and verified:\n' +
-      'Student: ' + sanad.studentName + '\n' +
-      'Course / Discipline: ' + sanad.courseName + '\n' +
-      'Grade / Distinction: ' + (sanad.gradeLabel || 'Passed') + '\n' +
-      'Completion Date: ' + sanad.completionDate + ' (' + (sanad.hijriDate || '') + ')\n' +
+      'Student: ' + (sanad.studentName || 'Protected') + '\n' +
+      'Course / Discipline: ' + (sanad.courseName || 'Verified Certificate') + '\n' +
+      'Grade / Distinction: ' + (sanad.gradeLabel || 'Verified') + '\n' +
+      'Completion Date: ' + (sanad.completionDate || 'Verified') + (sanad.hijriDate ? (' (' + sanad.hijriDate + ')') : '') + '\n' +
       'Certificate Serial: ' + sanad.certificateId + '\n\n' +
       '🔗 Live Verification Link: ' + getSanadVerificationUrl(sanad.certificateId);
 
@@ -160,13 +160,13 @@ export default function VerifySanadScreen() {
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Grade & Distinction:</Text>
                 <Text style={[styles.detailValue, { color: '#005F46', fontWeight: '800' }]}>
-                  {sanad.gradeLabel || 'Passed'}
+                  {sanad.gradeLabel || 'Verified'}
                 </Text>
               </View>
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Completion Date:</Text>
                 <Text style={styles.detailValue}>
-                  {sanad.completionDate + (sanad.hijriDate ? (' (' + sanad.hijriDate + ')') : '')}
+                  {(sanad.completionDate || '—') + (sanad.hijriDate ? (' (' + sanad.hijriDate + ')') : '')}
                 </Text>
               </View>
               <View style={styles.detailRow}>
