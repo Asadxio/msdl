@@ -31,7 +31,12 @@ export default function AdminIslamicContentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
-  const isAdmin = isFounderEmail(profile?.email) || profile?.founder === true || hasPermission(profile, 'admin.dashboard.read');
+  const isAdmin =
+    isFounderEmail(profile?.email) ||
+    profile?.founder === true ||
+    hasPermission(profile, 'admin.academics.manage') ||
+    profile?.role === 'super_admin' ||
+    profile?.role === 'admin';
 
   const [activeTab, setActiveTab] = useState<'overview' | 'cache' | 'audit'>('overview');
   const [cacheSizeKb, setCacheSizeKb] = useState<number>(0);
