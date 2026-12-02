@@ -12,8 +12,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && pip install -r backend/requirements.txt
       - name: Backend compile check
         run: python -m compileall backend
+      - name: Run backend pytest
+        working-directory: backend
+        run: python -m pytest --tb=short -q
 
   frontend:
     runs-on: ubuntu-latest
@@ -28,6 +35,9 @@ jobs:
       - name: TypeScript check
         working-directory: frontend
         run: npx tsc --noEmit
+      - name: Run frontend Jest tests
+        working-directory: frontend
+        run: npm test -- --watchAll=false
 
   functions:
     runs-on: ubuntu-latest
@@ -42,7 +52,7 @@ jobs:
       - name: Build functions
         working-directory: functions
         run: npm run build
-      - name: Run functions tests
+      - name: Run functions CI-safe unit tests
         working-directory: functions
-        run: npm test
+        run: npm run test:ci
 
