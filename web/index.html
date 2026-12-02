@@ -6,6 +6,7 @@
   <title>Suffah (صُفَّة) — Digital Madrasa Management Platform, Purdah Online Classes &amp; Sanad Portal</title>
   <meta name="description" content="Suffah (صُفَّة) is a complete digital madrasa and madarsa management platform for Darul Ulooms, Maktabs, and Banat seminaries. Audio-only Purdah live classes, Sabaq &amp; Hifz registers, 0%-commission direct UPI fee routing, and QR-verified digital Sanad certificates." />
   <meta name="keywords" content="Suffah, Digital Madrasa, Online Madarsa, Madrasa Management Software, Darul Uloom ERP, Maktab App, Girls Madrasa Purdah Classes, Banat Madrasa Online, Hifz Sabaq Diary, Islamic Seminary LMS, Sanad Verification, Madrasatu-s-Salikat Lil Banat" />
+  <meta name="author" content="Suffah Digital Madrasa Platform" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="google-site-verification" content="M4oRZv-xIpbtOF2ljZ_id3zgZMfJuk9Yrakt2lxqq7Y" />
   <meta name="theme-color" content="#064E3B" />
@@ -39,10 +40,10 @@
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Organization",
+        "@type": "EducationalOrganization",
         "@id": "https://suffah.nooreharam.com/#organization",
         "name": "Suffah Digital Madrasa Platform",
-        "alternateName": ["Suffah", "صُفَّة", "Suffah Portal"],
+        "alternateName": ["Suffah", "صُفَّة", "Suffah Portal", "Suffah Digital Madarsa"],
         "url": "https://suffah.nooreharam.com/",
         "logo": "https://suffah.nooreharam.com/emblem_pure.png",
         "email": "support@suffahportal.com",
@@ -89,7 +90,7 @@
             "name": "Why do Madrasas switch from WhatsApp and Zoom to Suffah?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "WhatsApp and Zoom expose student contact numbers, risk accidental camera turn-on, lack Hifz Sabaq ledgers, and cut free sessions at 40 minutes. Suffah provides zero-camera audio classrooms, synchronized Mushaf pages, daily Sabaq registers, and direct institutional UPI fee tracking."
+              "text": "WhatsApp and Zoom expose phone numbers, risk accidental camera toggles, lack Hifz Sabaq registers, and interrupt free meetings every 40 minutes. Suffah provides zero-camera audio classrooms, daily academic tracking, and direct institutional UPI fee reminders."
             }
           },
           {
@@ -97,7 +98,7 @@
             "name": "How does the Barakah Free plan work for small Maktabs?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Small village Maktabs and independent teachers with up to 25 students and 1 teacher can use Suffah free without a credit card or time limit, with optional upgrades as enrollment grows."
+              "text": "Small Maktabs and independent teachers with up to 25 students and 1 teacher can run classes, attendance, and direct UPI fee collection free without a credit card or time limit."
             }
           },
           {
@@ -105,15 +106,23 @@
             "name": "Does Suffah charge commission on Madrasa student fees?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Suffah charges 0% platform commission on student tuition fees. Direct institutional UPI links route 100% of funds straight into the Madrasa's designated bank account."
+              "text": "No — 0% platform commission. When parents pay through your configured institutional UPI VPA, 100% of tuition funds settle straight into your Madrasa's bank account."
             }
           },
           {
             "@type": "Question",
-            "name": "How does Purdah protection work in live online Madrasa classes?",
+            "name": "How does Purdah protection work in live online classes?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Video camera capture is omitted at the code and permission level. Live classes run strictly audio-first with teacher-moderated recitation turns and shielded student phone numbers."
+              "text": "Video camera streaming is omitted at the codebase and permission level. Live classes run strictly audio-first with a teacher-moderated Tilawat queue and shielded student contact info."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can students or teachers of one Madrasa see another campus?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Suffah enforces multi-tenant isolation via Google Cloud Firestore security rules so courses, enrollments, chats, and fee ledgers stay strictly scoped to each organization."
             }
           },
           {
@@ -121,7 +130,7 @@
             "name": "How can anyone verify an official Madrasa Sanad or certificate?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Every digital Sanad includes a unique serial number and QR verification link that resolves publicly at verify-sanad.html with issuing campus and credential details."
+              "text": "Each certificate carries a serial ID and QR link that can be verified publicly on verify-sanad.html."
             }
           }
         ]
@@ -138,6 +147,7 @@
       --green-dark: #064E3B;
       --green-primary: #005F46;
       --green-tint: #ECFDF5;
+      --green-border: #D1FAE5;
       --gold: #B48A2C;
       --gold-soft: #FBF6E8;
       --ink-main: #111827;
@@ -146,7 +156,7 @@
       --border: #E5E7EB;
       --border-strong: #D1D5DB;
       --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04);
-      --shadow-sm: 0 4px 14px rgba(6, 78, 59, 0.06);
+      --shadow-sm: 0 6px 18px rgba(6, 78, 59, 0.06);
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 16px;
@@ -162,14 +172,35 @@
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
+    body.modal-open { overflow: hidden; }
 
     a { color: inherit; }
+    :focus-visible {
+      outline: 2px solid var(--green-primary);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--green-dark);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      z-index: 2000;
+    }
+    .skip-link:focus { left: 16px; }
 
     .container {
       width: min(1140px, calc(100% - 32px));
       margin: 0 auto;
     }
-    .hero-grid > *, .split-2 > *, .sanad-card > *, .roi-box > *, .flagship-panel > *, .grid-3 > *, .campus-grid > *, .pricing-grid > *, .steps-grid > *, .faq-grid > * {
+    .hero-grid > *, .split-2 > *, .sanad-card > *, .roi-box > *, .flagship-panel > *,
+    .grid-3 > *, .campus-grid > *, .pricing-grid > *, .steps-grid > *, .faq-grid > *,
+    .workspace-grid > * {
       min-width: 0;
     }
 
@@ -182,12 +213,16 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
+      transition: box-shadow 0.2s ease;
+    }
+    .navbar.scrolled {
+      box-shadow: 0 4px 16px rgba(17, 24, 39, 0.05);
     }
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
+      gap: 20px;
       height: 68px;
     }
     .brand {
@@ -217,29 +252,33 @@
       letter-spacing: -0.02em;
     }
     .brand-sub {
-      font-size: 0.7rem;
+      font-size: 0.69rem;
       font-weight: 600;
       color: var(--ink-muted);
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 22px;
       list-style: none;
     }
     .nav-links a {
       text-decoration: none;
-      font-size: 0.875rem;
+      font-size: 0.865rem;
       font-weight: 600;
       color: var(--ink-secondary);
-      transition: color 0.15s ease;
+      padding: 6px 2px;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
       white-space: nowrap;
     }
-    .nav-links a:hover {
+    .nav-links a:hover,
+    .nav-links a.active-link {
       color: var(--green-dark);
+      border-bottom-color: var(--gold);
     }
 
     .nav-actions {
@@ -261,7 +300,7 @@
       text-decoration: none;
       cursor: pointer;
       border: 1px solid transparent;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
       white-space: nowrap;
       font-family: inherit;
     }
@@ -312,19 +351,19 @@
       display: none;
       background: #FFFFFF;
       border-bottom: 1px solid var(--border);
-      padding: 16px 20px 20px;
+      padding: 12px 20px 18px;
     }
     .mobile-drawer.active {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
     }
     .mobile-drawer a,
     .mobile-drawer button {
       text-align: left;
-      padding: 10px 8px;
+      padding: 11px 6px;
       text-decoration: none;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       font-weight: 600;
       color: var(--ink-main);
       background: none;
@@ -334,16 +373,31 @@
       font-family: inherit;
     }
 
-    /* ─── Hero: Clean Institutional Two-Column Layout ─── */
+    /* ─── Hero ─── */
     .hero {
+      position: relative;
       background: var(--bg-surface);
       border-bottom: 1px solid var(--border);
       padding: 64px 0 56px;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: url("islamic_geometric_pattern.svg");
+      background-size: 220px 220px;
+      opacity: 0.032;
+      pointer-events: none;
+    }
+    .hero .container {
+      position: relative;
+      z-index: 1;
     }
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.25fr 0.95fr;
-      gap: 48px;
+      grid-template-columns: 1.24fr 0.96fr;
+      gap: 44px;
       align-items: start;
     }
     .eyebrow {
@@ -355,7 +409,7 @@
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--green-primary);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .eyebrow::before {
       content: "";
@@ -366,39 +420,39 @@
     }
     .hero-ar {
       font-family: 'Amiri', serif;
-      font-size: 1.35rem;
+      font-size: 1.32rem;
       color: var(--gold);
       margin-bottom: 8px;
       direction: rtl;
       text-align: left;
     }
     .hero h1 {
-      font-size: clamp(2rem, 3.6vw, 2.85rem);
+      font-size: clamp(2rem, 3.6vw, 2.8rem);
       font-weight: 800;
-      line-height: 1.16;
+      line-height: 1.15;
       letter-spacing: -0.025em;
       color: var(--ink-main);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .hero-lead {
-      font-size: 1.05rem;
+      font-size: 1.03rem;
       color: var(--ink-secondary);
       line-height: 1.7;
-      margin-bottom: 26px;
-      max-width: 60ch;
+      margin-bottom: 24px;
+      max-width: 58ch;
     }
     .hero-cta-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 22px;
+      gap: 10px;
+      margin-bottom: 20px;
     }
     .hero-meta-note {
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       color: var(--ink-muted);
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 12px;
       align-items: center;
     }
     .hero-meta-note a {
@@ -414,18 +468,18 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       padding: 24px;
-      box-shadow: var(--shadow-xs);
+      box-shadow: var(--shadow-sm);
     }
     .spec-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-bottom: 14px;
+      padding-bottom: 13px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
     .spec-title {
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
@@ -437,16 +491,16 @@
       color: var(--green-dark);
       background: var(--green-tint);
       border: 1px solid #A7F3D0;
-      padding: 3px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
     }
     .spec-row {
       display: flex;
       justify-content: space-between;
-      gap: 16px;
-      padding: 11px 0;
+      gap: 14px;
+      padding: 10px 0;
       border-bottom: 1px solid #ECEAE3;
-      font-size: 0.875rem;
+      font-size: 0.865rem;
     }
     .spec-row:last-of-type { border-bottom: none; }
     .spec-k { color: var(--ink-muted); font-weight: 500; }
@@ -463,24 +517,47 @@
       grid-template-columns: repeat(4, 1fr);
       gap: 20px;
     }
+    .trust-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .icon-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--green-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .icon-badge.soft {
+      background: var(--green-tint);
+      border-color: var(--green-border);
+      width: 38px;
+      height: 38px;
+      margin-bottom: 14px;
+    }
     .trust-item strong {
       display: block;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 800;
       color: var(--green-dark);
       margin-bottom: 2px;
     }
     .trust-item span {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--ink-secondary);
       line-height: 1.45;
       display: block;
     }
 
     /* Section Foundations */
-    section {
-      padding: 72px 0;
-    }
+    section { padding: 72px 0; }
     .section-alt {
       background: var(--bg-surface);
       border-top: 1px solid var(--border);
@@ -488,7 +565,7 @@
     }
     .section-head {
       max-width: 720px;
-      margin-bottom: 40px;
+      margin-bottom: 36px;
     }
     .section-title {
       font-size: clamp(1.55rem, 2.6vw, 2.05rem);
@@ -499,9 +576,90 @@
       margin-bottom: 10px;
     }
     .section-desc {
-      font-size: 0.98rem;
+      font-size: 0.97rem;
       color: var(--ink-secondary);
       line-height: 1.65;
+    }
+
+    /* Interactive Office Workspace Preview */
+    .workspace-shell {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-xs);
+    }
+    .workspace-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .ws-tab {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      color: var(--ink-secondary);
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .ws-tab.active {
+      background: var(--green-dark);
+      border-color: var(--green-dark);
+      color: #FFFFFF;
+    }
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .ws-panel { display: none; }
+    .ws-panel.active { display: block; }
+    .ws-checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .ws-checklist li {
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      padding: 10px 12px;
+      background: var(--bg-page);
+      border: 1px solid #ECEAE3;
+      border-radius: var(--radius-sm);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ws-checklist strong { color: var(--ink-main); }
+    .demo-frame {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+    .demo-frame video {
+      width: 100%;
+      max-height: 280px;
+      border-radius: 8px;
+      background: #042F24;
+      display: block;
+    }
+    .demo-caption {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     /* 3-Column Office Pillars */
@@ -518,23 +676,28 @@
       box-shadow: var(--shadow-xs);
       display: flex;
       flex-direction: column;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .office-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
     }
     .card-kicker {
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--gold);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .office-card h3 {
-      font-size: 1.12rem;
+      font-size: 1.1rem;
       font-weight: 700;
       color: var(--ink-main);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .office-card p {
-      font-size: 0.9rem;
+      font-size: 0.89rem;
       color: var(--ink-secondary);
       margin-bottom: 16px;
     }
@@ -548,7 +711,7 @@
       border-top: 1px solid #F3F4F6;
     }
     .clean-list li {
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       color: var(--ink-secondary);
       padding-left: 16px;
       position: relative;
@@ -583,7 +746,7 @@
     }
     th {
       background: var(--bg-subtle);
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -654,6 +817,9 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       padding: 18px 20px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
     }
     .gov-item h4 {
       font-size: 0.95rem;
@@ -714,15 +880,8 @@
       font-weight: 700;
       color: var(--ink-main);
     }
-    .campus-meta {
-      font-size: 0.83rem;
-      color: var(--ink-muted);
-    }
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .campus-meta { font-size: 0.83rem; color: var(--ink-muted); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       font-size: 0.76rem;
       font-weight: 600;
@@ -752,11 +911,15 @@
       gap: 24px;
       align-items: center;
     }
+    .flagship-quote-box {
+      border-left: 1px solid var(--border);
+      padding-left: 20px;
+    }
     .steps-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 16px;
-      margin-top: 28px;
+      margin-top: 24px;
     }
     .step-card {
       background: var(--bg-surface);
@@ -765,22 +928,15 @@
       padding: 20px;
     }
     .step-num {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 800;
       color: var(--gold);
       text-transform: uppercase;
       letter-spacing: 0.06em;
       margin-bottom: 6px;
     }
-    .step-card h4 {
-      font-size: 0.96rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-    .step-card p {
-      font-size: 0.84rem;
-      color: var(--ink-secondary);
-    }
+    .step-card h4 { font-size: 0.96rem; font-weight: 700; margin-bottom: 6px; }
+    .step-card p { font-size: 0.84rem; color: var(--ink-secondary); }
 
     /* Sanad Desk */
     .sanad-card {
@@ -794,11 +950,7 @@
       align-items: center;
       box-shadow: var(--shadow-xs);
     }
-    .lookup-form {
-      display: flex;
-      gap: 10px;
-      margin: 18px 0 10px;
-    }
+    .lookup-form { display: flex; gap: 10px; margin: 18px 0 10px; }
     .lookup-input {
       flex: 1;
       padding: 11px 14px;
@@ -807,10 +959,7 @@
       font-size: 0.92rem;
       font-family: inherit;
     }
-    .lookup-input:focus {
-      outline: none;
-      border-color: var(--green-dark);
-    }
+    .lookup-input:focus { outline: none; border-color: var(--green-dark); }
     .specimen-box {
       background: var(--bg-page);
       border: 1px solid var(--border);
@@ -866,12 +1015,7 @@
     }
     .plan-name { font-size: 1rem; font-weight: 800; color: var(--ink-main); }
     .plan-sub { font-size: 0.81rem; color: var(--ink-muted); margin: 4px 0 14px; min-height: 38px; }
-    .plan-price {
-      display: flex;
-      align-items: baseline;
-      gap: 4px;
-      margin-bottom: 4px;
-    }
+    .plan-price { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; }
     .plan-price strong { font-size: 1.75rem; font-weight: 800; color: var(--green-dark); }
     .plan-price span { font-size: 0.82rem; color: var(--ink-muted); }
     .plan-note { font-size: 0.76rem; color: var(--gold); font-weight: 700; margin-bottom: 14px; }
@@ -905,11 +1049,7 @@
       font-weight: 600;
       margin-bottom: 6px;
     }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--green-dark);
-      cursor: pointer;
-    }
+    input[type="range"] { width: 100%; accent-color: var(--green-dark); cursor: pointer; }
     .roi-summary {
       background: var(--green-dark);
       color: #FFFFFF;
@@ -936,11 +1076,7 @@
     }
 
     /* FAQ Accordion */
-    .faq-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
+    .faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     details.faq-item {
       background: var(--bg-surface);
       border: 1px solid var(--border);
@@ -958,11 +1094,13 @@
       align-items: center;
       gap: 12px;
     }
+    details.faq-item summary::-webkit-details-marker { display: none; }
     details.faq-item summary::after {
       content: "+";
       font-size: 1.15rem;
       color: var(--green-dark);
       font-weight: 600;
+      flex-shrink: 0;
     }
     details.faq-item[open] summary::after { content: "−"; }
     details.faq-item p {
@@ -972,7 +1110,7 @@
       line-height: 1.6;
     }
 
-    /* Institutional Footer */
+    /* Footer */
     footer {
       background: #FFFFFF;
       border-top: 1px solid var(--border);
@@ -993,12 +1131,7 @@
       color: var(--ink-main);
       margin-bottom: 12px;
     }
-    .footer-col ul {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
     .footer-col a, .footer-col button {
       text-decoration: none;
       font-size: 0.86rem;
@@ -1075,20 +1208,12 @@
       font-size: 0.9rem;
       font-family: inherit;
     }
-    .form-row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-    .flagship-quote-box {
-      border-left: 1px solid var(--border);
-      padding-left: 20px;
-    }
     @media (max-width: 980px) {
       .nav-links, .nav-actions .btn-outline { display: none; }
       .mobile-menu-btn { display: inline-flex; }
-      .hero-grid, .split-2, .sanad-card, .roi-box, .flagship-panel { grid-template-columns: 1fr; }
+      .hero-grid, .split-2, .sanad-card, .roi-box, .flagship-panel, .workspace-grid { grid-template-columns: 1fr; }
       .flagship-quote-box {
         border-left: none;
         border-top: 1px solid var(--border);
@@ -1111,9 +1236,10 @@
   </style>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Institutional Top Bar -->
-  <header class="navbar">
+  <header class="navbar" id="top-navbar">
     <div class="container nav-inner">
       <a href="/" class="brand" aria-label="Suffah Home">
         <img src="emblem_pure.png" alt="Suffah Emblem" class="brand-logo" width="36" height="36" />
@@ -1123,9 +1249,9 @@
         </div>
       </a>
 
-      <ul class="nav-links">
+      <ul class="nav-links" id="desktop-nav">
+        <li><a href="#workspace">Workspace</a></li>
         <li><a href="#administration">Platform</a></li>
-        <li><a href="#why-suffah">Comparison</a></li>
         <li><a href="#purdah">Purdah Standard</a></li>
         <li><a href="#directory">Campuses</a></li>
         <li><a href="#sanad-check">Verify Sanad</a></li>
@@ -1140,6 +1266,7 @@
     </div>
 
     <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile Navigation">
+      <a href="#workspace" onclick="closeDrawer()">Interactive Office Preview</a>
       <a href="#administration" onclick="closeDrawer()">Platform &amp; Office Modules</a>
       <a href="#why-suffah" onclick="closeDrawer()">WhatsApp / Zoom Comparison</a>
       <a href="#purdah" onclick="closeDrawer()">Purdah &amp; Privacy Standards</a>
@@ -1153,7 +1280,7 @@
     </nav>
   </header>
 
-  <main>
+  <main id="main-content">
     <!-- Hero -->
     <section class="hero">
       <div class="container hero-grid">
@@ -1213,30 +1340,125 @@
       </div>
     </section>
 
-    <!-- Trust Strip -->
+    <!-- Trust Strip with Stroke Icons -->
     <div class="trust-strip">
       <div class="container trust-grid">
         <div class="trust-item">
-          <strong>Zero-Camera Purdah</strong>
-          <span>Video capture is omitted from app code and permissions.</span>
+          <div class="icon-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div>
+            <strong>Zero-Camera Purdah</strong>
+            <span>Video capture is omitted from app code and permissions.</span>
+          </div>
         </div>
         <div class="trust-item">
-          <strong>0% Platform Commission</strong>
-          <span>Student tuition fees transfer directly to your Madrasa bank account.</span>
+          <div class="icon-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          </div>
+          <div>
+            <strong>0% Platform Commission</strong>
+            <span>Tuition fees transfer straight to your Madrasa bank account.</span>
+          </div>
         </div>
         <div class="trust-item">
-          <strong>Private Campus Isolation</strong>
-          <span>Each seminary maintains its own faculty, students, and records.</span>
+          <div class="icon-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div>
+            <strong>Private Campus Isolation</strong>
+            <span>Each seminary maintains its own faculty, students, and records.</span>
+          </div>
         </div>
         <div class="trust-item">
-          <strong>Public Sanad Registry</strong>
-          <span>Employers and parents verify graduates online in seconds.</span>
+          <div class="icon-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z"/></svg>
+          </div>
+          <div>
+            <strong>Public Sanad Registry</strong>
+            <span>Employers and parents verify graduates online in seconds.</span>
+          </div>
         </div>
       </div>
     </div>
 
+    <!-- Interactive Workspace Desk Switcher + App Walkthrough -->
+    <section id="workspace">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">System Walkthrough</span>
+          <h2 class="section-title">Inside the Suffah Institutional Desk</h2>
+          <p class="section-desc">
+            Inspect how Mudirs, faculty, and students coordinate daily operations in one unified, distraction-free workspace.
+          </p>
+        </div>
+
+        <div class="workspace-shell">
+          <div class="workspace-tabs" role="tablist" aria-label="Suffah Roles">
+            <button type="button" class="ws-tab active" role="tab" aria-selected="true" onclick="switchWorkspace('mudir', this)">Mudir &amp; Admin Desk</button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" onclick="switchWorkspace('teacher', this)">Purdah Classroom &amp; Faculty</button>
+            <button type="button" class="ws-tab" role="tab" aria-selected="false" onclick="switchWorkspace('student', this)">Student &amp; Parent Portal</button>
+          </div>
+
+          <div class="workspace-grid">
+            <div>
+              <div class="ws-panel active" id="ws-mudir">
+                <span class="card-kicker">Administration View</span>
+                <h3 style="font-size:1.2rem; font-weight:800; margin-bottom:8px;">Central Seminary Oversight</h3>
+                <p style="font-size:0.9rem; color:var(--ink-secondary);">
+                  Approve new student admissions, generate single-use teacher access codes, monitor monthly fee collection, and issue sealed certificates from one panel.
+                </p>
+                <ul class="ws-checklist">
+                  <li><span>Student Admission &amp; Role Queue</span><strong>Org-Scoped</strong></li>
+                  <li><span>Institutional UPI VPA Settlement</span><strong>0% Fee Cut</strong></li>
+                  <li><span>Digital Sanad &amp; Annual Transcript</span><strong>QR Verified</strong></li>
+                </ul>
+              </div>
+
+              <div class="ws-panel" id="ws-teacher">
+                <span class="card-kicker">Faculty View</span>
+                <h3 style="font-size:1.2rem; font-weight:800; margin-bottom:8px;">Audio-First Classroom &amp; Sabaq Register</h3>
+                <p style="font-size:0.9rem; color:var(--ink-secondary);">
+                  Conduct live voice classes without video exposure, manage student recitation turns through a moderated Tilawat queue, and record daily Hifz progress in seconds.
+                </p>
+                <ul class="ws-checklist">
+                  <li><span>Live Dars Audio Stream</span><strong>Zero Camera</strong></li>
+                  <li><span>Tilawat Mic-Request Queue</span><strong>Teacher Controlled</strong></li>
+                  <li><span>Daily Sabaq, Sabqi &amp; Manzil Log</span><strong>Instant Sync</strong></li>
+                </ul>
+              </div>
+
+              <div class="ws-panel" id="ws-student">
+                <span class="card-kicker">Student &amp; Parent View</span>
+                <h3 style="font-size:1.2rem; font-weight:800; margin-bottom:8px;">Structured Learning &amp; Daily Ibadat</h3>
+                <p style="font-size:0.9rem; color:var(--ink-secondary);">
+                  Students access enrolled courses, attendance logs, fee receipts, offline Mushaf recitation, local prayer times, and Qibla finder inside an ad-free sanctuary.
+                </p>
+                <ul class="ws-checklist">
+                  <li><span>Contact &amp; Identity Modesty</span><strong>Phone Shielded</strong></li>
+                  <li><span>Offline Quran Mushaf &amp; Tasbeeh</span><strong>Local Storage</strong></li>
+                  <li><span>Fee Status &amp; Receipts</span><strong>Verified Ledger</strong></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="demo-frame">
+              <video controls preload="metadata" poster="emblem_pure.png" aria-label="Suffah Mobile App Walkthrough">
+                <source src="suffah_demo.mp4" type="video/mp4" />
+                Your browser does not support embedded video playback.
+              </video>
+              <div class="demo-caption">
+                <span>Suffah Mobile Experience Preview</span>
+                <a href="./suffah-release-v50.apk" download style="color:var(--green-dark); font-weight:600; text-decoration:none;">Download APK &darr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Core Office Modules -->
-    <section id="administration">
+    <section id="administration" class="section-alt">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Operational Suite</span>
@@ -1248,6 +1470,9 @@
 
         <div class="grid-3">
           <article class="office-card">
+            <div class="icon-badge soft" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/></svg>
+            </div>
             <span class="card-kicker">01 &bull; Management Desk</span>
             <h3>For Mudirs &amp; Administrators</h3>
             <p>Centralized governance for admissions, teacher permissions, fee ledgers, and official institutional announcements.</p>
@@ -1260,6 +1485,9 @@
           </article>
 
           <article class="office-card">
+            <div class="icon-badge soft" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </div>
             <span class="card-kicker">02 &bull; Teaching Desk</span>
             <h3>For Teachers &amp; Ustaadhaat</h3>
             <p>Focused classroom controls built around traditional Dars-e-Nizami, Tajweed, and Hifz workflows.</p>
@@ -1272,6 +1500,9 @@
           </article>
 
           <article class="office-card">
+            <div class="icon-badge soft" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </div>
             <span class="card-kicker">03 &bull; Student &amp; Parent Portal</span>
             <h3>For Talibaat, Students &amp; Parents</h3>
             <p>A calm, ad-free learning environment combining seminary coursework with everyday Islamic utilities.</p>
@@ -1287,7 +1518,7 @@
     </section>
 
     <!-- Governance Comparison -->
-    <section id="why-suffah" class="section-alt">
+    <section id="why-suffah">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">System Comparison</span>
@@ -1345,7 +1576,7 @@
     </section>
 
     <!-- Purdah & Privacy Architecture -->
-    <section id="purdah">
+    <section id="purdah" class="section-alt">
       <div class="container split-2">
         <div class="gov-box">
           <span class="eyebrow" style="color:#A7F3D0;">Governance &amp; Adab</span>
@@ -1361,23 +1592,38 @@
 
         <div class="gov-list">
           <div class="gov-item">
-            <h4>Code-Level Camera Omission</h4>
-            <p>Video capture is disabled across live classrooms so female students and teachers participate comfortably via moderated voice audio.</p>
+            <div class="icon-badge" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </div>
+            <div>
+              <h4>Code-Level Camera Omission</h4>
+              <p>Video capture is disabled across live classrooms so female students and teachers participate comfortably via moderated voice audio.</p>
+            </div>
           </div>
           <div class="gov-item">
-            <h4>Orderly Tilawat Recitation Queue</h4>
-            <p>Students raise a hand to request the microphone; the Ustaza grants and revokes speaking turns cleanly without background interruptions.</p>
+            <div class="icon-badge" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+            </div>
+            <div>
+              <h4>Orderly Tilawat Recitation Queue</h4>
+              <p>Students raise a hand to request the microphone; the Ustaza grants and revokes speaking turns cleanly without background interruptions.</p>
+            </div>
           </div>
           <div class="gov-item">
-            <h4>Tenant-Isolated Firestore Security</h4>
-            <p>Records, announcements, fee histories, and quizzes of one Madrasa cannot be accessed by members of another campus.</p>
+            <div class="icon-badge" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <div>
+              <h4>Tenant-Isolated Firestore Security</h4>
+              <p>Records, announcements, fee histories, and quizzes of one Madrasa cannot be accessed by members of another campus.</p>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
     <!-- Campuses, Flagship & Onboarding -->
-    <section id="directory" class="section-alt">
+    <section id="directory">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Multi-Tenant Network</span>
@@ -1514,7 +1760,7 @@
     </section>
 
     <!-- Sanad Verification Desk -->
-    <section id="sanad-check">
+    <section id="sanad-check" class="section-alt">
       <div class="container">
         <div class="sanad-card">
           <div>
@@ -1525,7 +1771,7 @@
             </p>
 
             <form class="lookup-form" onsubmit="handleQuickLookup(event)">
-              <label for="quick-cert-input" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Certificate Serial ID</label>
+              <label for="quick-cert-input" style="position:absolute;width:1px;height:1px;overflow:hidden;">Certificate Serial ID</label>
               <input
                 id="quick-cert-input"
                 class="lookup-input"
@@ -1556,7 +1802,7 @@
     </section>
 
     <!-- Transparent Institutional Plans & ROI Calculator -->
-    <section id="pricing" class="section-alt">
+    <section id="pricing">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Institutional Licensing</span>
@@ -1682,7 +1928,7 @@
     </section>
 
     <!-- Frequently Asked Questions -->
-    <section id="faq">
+    <section id="faq" class="section-alt">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Institutional Questions</span>
@@ -1742,6 +1988,7 @@
         <div class="footer-col">
           <h4>Platform</h4>
           <ul>
+            <li><a href="#workspace">Office Preview</a></li>
             <li><a href="#administration">Administration Suite</a></li>
             <li><a href="#why-suffah">System Comparison</a></li>
             <li><a href="#purdah">Purdah Standards</a></li>
@@ -1910,6 +2157,7 @@
   <script>
     const menuToggle = document.getElementById('menu-toggle');
     const mobileDrawer = document.getElementById('mobile-drawer');
+    const topNavbar = document.getElementById('top-navbar');
 
     menuToggle.addEventListener('click', () => {
       const open = mobileDrawer.classList.toggle('active');
@@ -1919,6 +2167,22 @@
     function closeDrawer() {
       mobileDrawer.classList.remove('active');
       menuToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    window.addEventListener('scroll', () => {
+      topNavbar.classList.toggle('scrolled', window.scrollY > 12);
+    }, { passive: true });
+
+    function switchWorkspace(roleKey, btn) {
+      document.querySelectorAll('.ws-tab').forEach(t => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      document.querySelectorAll('.ws-panel').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById('ws-' + roleKey);
+      if (target) target.classList.add('active');
     }
 
     function handleQuickLookup(e) {
@@ -2017,10 +2281,12 @@
         }
       }
       document.getElementById('demo-modal').classList.add('active');
+      document.body.classList.add('modal-open');
     }
 
     function closeDemoModal() {
       document.getElementById('demo-modal').classList.remove('active');
+      document.body.classList.remove('modal-open');
     }
 
     function submitMadrasaInquiry(e) {
@@ -2044,11 +2310,29 @@
 
     function openFeatureModal() {
       document.getElementById('feature-modal').classList.add('active');
+      document.body.classList.add('modal-open');
     }
 
     function closeFeatureModal() {
       document.getElementById('feature-modal').classList.remove('active');
+      document.body.classList.remove('modal-open');
     }
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          closeDemoModal();
+          closeFeatureModal();
+        }
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDemoModal();
+        closeFeatureModal();
+      }
+    });
 
     function submitFeatureSuggestionWeb(e) {
       e.preventDefault();
