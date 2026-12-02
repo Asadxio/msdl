@@ -52,27 +52,34 @@ service cloud.firestore {
     function isFounderSuperAdmin() {
       return isSignedIn()
         && userDocExists(request.auth.uid)
-        && roleOf(request.auth.uid) == 'super_admin'
+        && userDoc(request.auth.uid).role == 'super_admin'
         && userDoc(request.auth.uid).get('founder', false) == true
         && (!('status' in userDoc(request.auth.uid)) || userDoc(request.auth.uid).status in ['approved', 'active']);
     }
 
     function isVerified() {
       return isOwner()
-        || isFounderSuperAdmin()
         || (
           isSignedIn()
-          && request.auth.token.email_verified == true
           && userDocExists(request.auth.uid)
           && (!('status' in userDoc(request.auth.uid)) || userDoc(request.auth.uid).status in ['approved', 'active'])
+          && (
+            request.auth.token.email_verified == true
+            || (userDoc(request.auth.uid).role == 'super_admin' && userDoc(request.auth.uid).get('founder', false) == true)
+          )
         );
     }
 
     function isApprovedVerifiedUser() {
-      return isVerified()
-        && (
-          isOwner()
-          || (userDocExists(request.auth.uid) && userDoc(request.auth.uid).status in ['approved', 'active'])
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            request.auth.token.email_verified == true
+            || (userDoc(request.auth.uid).role == 'super_admin' && userDoc(request.auth.uid).get('founder', false) == true)
+          )
         );
     }
 
@@ -81,7 +88,17 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isOwner() || (isApprovedVerifiedUser() && roleOf(request.auth.uid) == 'super_admin');
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && userDoc(request.auth.uid).role == 'super_admin'
+          && (
+            request.auth.token.email_verified == true
+            || userDoc(request.auth.uid).get('founder', false) == true
+          )
+        );
     }
 
     function hasRole(uid, roles) {
@@ -89,7 +106,18 @@ service cloud.firestore {
     }
 
     function isModerator() {
-      return isSuperAdmin() || (isApprovedVerifiedUser() && roleOf(request.auth.uid) in ['moderator', 'admin']);
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            (userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true))
+            || (request.auth.token.email_verified == true
+              && userDoc(request.auth.uid).role in ['moderator', 'admin'])
+          )
+        );
     }
 
     function isModeratorOrAbove() {
@@ -97,12 +125,31 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return (isVerified()
-        && (isOwner() || roleOf(request.auth.uid) in ['admin', 'super_admin']));
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && (!('status' in userDoc(request.auth.uid)) || userDoc(request.auth.uid).status in ['approved', 'active'])
+          && userDoc(request.auth.uid).role in ['admin', 'super_admin']
+          && (
+            request.auth.token.email_verified == true
+            || (userDoc(request.auth.uid).role == 'super_admin' && userDoc(request.auth.uid).get('founder', false) == true)
+          )
+        );
     }
 
     function isTeacherOrAdmin() {
-      return isAdmin() || (isVerified() && roleOf(request.auth.uid) in ['teacher', 'assistant_teacher', 'moderator']);
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && (!('status' in userDoc(request.auth.uid)) || userDoc(request.auth.uid).status in ['approved', 'active'])
+          && userDoc(request.auth.uid).role in ['admin', 'super_admin', 'teacher', 'assistant_teacher', 'moderator']
+          && (
+            request.auth.token.email_verified == true
+            || (userDoc(request.auth.uid).role == 'super_admin' && userDoc(request.auth.uid).get('founder', false) == true)
+          )
+        );
     }
 
     function isApprovedTeacher() {
@@ -199,17 +246,62 @@ service cloud.firestore {
       );
     }
 
-    function isMemberOfNormalizedOrg(targetOrg) {
-      return isSuperAdmin() || (
-        isApprovedVerifiedUser()
-        && !isMembershipSuspended(targetOrg, request.auth.uid)
-        && (
-          hasActiveMembershipInOrg(targetOrg, request.auth.uid)
-          || (!hasAnyMembershipDoc(targetOrg, request.auth.uid)
-              && userDocExists(request.auth.uid)
-              && userOrgId(request.auth.uid) == targetOrg)
+    function hasOrgMembershipOrFallback(targetOrg, uid) {
+      return hasColonMembershipDoc(targetOrg, uid)
+        ? (
+          colonMembershipDoc(targetOrg, uid).get('status', 'active') == 'active'
+          && (!hasUnderscoreMembershipDoc(targetOrg, uid) || underscoreMembershipDoc(targetOrg, uid).get('status', 'active') == 'active')
         )
-      );
+        : (
+          hasUnderscoreMembershipDoc(targetOrg, uid)
+            ? underscoreMembershipDoc(targetOrg, uid).get('status', 'active') == 'active'
+            : (userDocExists(uid) && docOrgId(userDoc(uid)) == targetOrg)
+        );
+    }
+
+    function hasTenantRoleOrgAccess(targetOrg, uid, allowedRoles) {
+      return hasColonMembershipDoc(targetOrg, uid)
+        ? (
+          colonMembershipDoc(targetOrg, uid).get('status', 'active') == 'active'
+          && (
+            hasUnderscoreMembershipDoc(targetOrg, uid)
+              ? (
+                underscoreMembershipDoc(targetOrg, uid).get('status', 'active') == 'active'
+                && (
+                  colonMembershipDoc(targetOrg, uid).get('role', userDoc(uid).role) in allowedRoles
+                  || underscoreMembershipDoc(targetOrg, uid).get('role', userDoc(uid).role) in allowedRoles
+                )
+              )
+              : colonMembershipDoc(targetOrg, uid).get('role', userDoc(uid).role) in allowedRoles
+          )
+        )
+        : (
+          hasUnderscoreMembershipDoc(targetOrg, uid)
+            ? (
+              underscoreMembershipDoc(targetOrg, uid).get('status', 'active') == 'active'
+              && underscoreMembershipDoc(targetOrg, uid).get('role', userDoc(uid).role) in allowedRoles
+            )
+            : (docOrgId(userDoc(uid)) == targetOrg)
+        );
+    }
+
+    function isMemberOfNormalizedOrg(targetOrg) {
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+            )
+            || (
+              request.auth.token.email_verified == true
+              && hasOrgMembershipOrFallback(targetOrg, request.auth.uid)
+            )
+          )
+        );
     }
 
     function isMemberOfOrg(orgId) {
@@ -219,14 +311,10 @@ service cloud.firestore {
     function isMemberOfOrgForUidNormalized(uid, targetOrg) {
       return userDocExists(uid)
         && (
-          roleOf(uid) == 'super_admin'
+          userDoc(uid).role == 'super_admin'
           || (
             (!('status' in userDoc(uid)) || userDoc(uid).status in ['approved', 'active'])
-            && !isMembershipSuspended(targetOrg, uid)
-            && (
-              hasActiveMembershipInOrg(targetOrg, uid)
-              || (!hasAnyMembershipDoc(targetOrg, uid) && userOrgId(uid) == targetOrg)
-            )
+            && hasOrgMembershipOrFallback(targetOrg, uid)
           )
         );
     }
@@ -237,25 +325,27 @@ service cloud.firestore {
 
     function userBelongsToOrg(uid, orgId) {
       return userDocExists(uid)
-        && !isMembershipSuspended(orgOrDefault(orgId), uid)
-        && (
-          hasActiveMembershipInOrg(orgOrDefault(orgId), uid)
-          || (!hasAnyMembershipDoc(orgOrDefault(orgId), uid) && userOrgId(uid) == orgOrDefault(orgId))
-        );
+        && hasOrgMembershipOrFallback(orgOrDefault(orgId), uid);
     }
 
     function isTenantAdminNormalized(targetOrg) {
-      return isSuperAdmin() || (
-        isApprovedVerifiedUser()
-        && roleOf(request.auth.uid) in ['admin', 'super_admin']
-        && !isMembershipSuspended(targetOrg, request.auth.uid)
-        && (
-          hasActiveRoleMembershipInOrg(targetOrg, request.auth.uid, ['admin', 'org_admin', 'super_admin'])
-          || (!hasAnyMembershipDoc(targetOrg, request.auth.uid)
-              && userDocExists(request.auth.uid)
-              && userOrgId(request.auth.uid) == targetOrg)
-        )
-      );
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+            )
+            || (
+              request.auth.token.email_verified == true
+              && userDoc(request.auth.uid).role == 'admin'
+              && hasTenantRoleOrgAccess(targetOrg, request.auth.uid, ['admin', 'org_admin', 'super_admin'])
+            )
+          )
+        );
     }
 
     function isTenantAdmin(targetOrgId) {
@@ -263,17 +353,29 @@ service cloud.firestore {
     }
 
     function isTenantTeacherOrAdminNormalized(targetOrg) {
-      return isTenantAdminNormalized(targetOrg) || (
-        isApprovedVerifiedUser()
-        && roleOf(request.auth.uid) in ['teacher', 'assistant_teacher']
-        && !isMembershipSuspended(targetOrg, request.auth.uid)
-        && (
-          hasActiveRoleMembershipInOrg(targetOrg, request.auth.uid, ['teacher', 'assistant_teacher', 'admin', 'org_admin', 'super_admin'])
-          || (!hasAnyMembershipDoc(targetOrg, request.auth.uid)
-              && userDocExists(request.auth.uid)
-              && userOrgId(request.auth.uid) == targetOrg)
-        )
-      );
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+            )
+            || (
+              request.auth.token.email_verified == true
+              && userDoc(request.auth.uid).role in ['admin', 'teacher', 'assistant_teacher']
+              && hasTenantRoleOrgAccess(
+                targetOrg,
+                request.auth.uid,
+                userDoc(request.auth.uid).role == 'admin'
+                  ? ['admin', 'org_admin', 'super_admin']
+                  : ['teacher', 'assistant_teacher', 'admin', 'org_admin', 'super_admin']
+              )
+            )
+          )
+        );
     }
 
     function isTenantTeacherOrAdmin(orgId) {
@@ -285,11 +387,27 @@ service cloud.firestore {
     }
 
     function isTenantModeratorOrAbove(orgId) {
-      return isTenantAdmin(orgId) || (
-        isApprovedVerifiedUser()
-        && roleOf(request.auth.uid) == 'moderator'
-        && isMemberOfOrg(orgId)
-      );
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+            )
+            || (
+              request.auth.token.email_verified == true
+              && (
+                (userDoc(request.auth.uid).role == 'admin'
+                  && hasTenantRoleOrgAccess(orgOrDefault(orgId), request.auth.uid, ['admin', 'org_admin', 'super_admin']))
+                || (userDoc(request.auth.uid).role == 'moderator'
+                  && hasOrgMembershipOrFallback(orgOrDefault(orgId), request.auth.uid))
+              )
+            )
+          )
+        );
     }
 
     function courseMatchesOrg(courseId, expectedOrg) {
@@ -429,11 +547,15 @@ service cloud.firestore {
         && (!('suspension_until' in request.resource.data) || request.resource.data.suspension_until == null || request.resource.data.suspension_until is timestamp)
         && (!('moderated_at' in request.resource.data) || request.resource.data.moderated_at is timestamp)
         && (!('founder' in request.resource.data) || request.resource.data.founder is bool)
-        && (request.resource.data.get('founder', false) == resource.data.get('founder', false) || isSuperAdmin())
         && (isOwner() || request.auth.uid != resource.id || request.resource.data.role == resource.data.role)
-        && ((request.resource.data.role in ['admin', 'super_admin']) ? isSuperAdmin() : true)
-        && ((request.resource.data.role == 'assistant_teacher') ? isTenantAdmin(resourceOrgId()) : true)
-        && (!resource.data.get('founder', false) || isSuperAdmin());
+        && (
+          isSuperAdmin()
+          || (
+            request.resource.data.get('founder', false) == resource.data.get('founder', false)
+            && !(request.resource.data.role in ['admin', 'super_admin'])
+            && !resource.data.get('founder', false)
+          )
+        );
     }
 
     function isValidEmailVerifiedStudentActivation(uid) {
@@ -472,9 +594,9 @@ service cloud.firestore {
 
     function isValidStudentNameUpdate(uid) {
       return isSelf(uid)
-        && isApprovedVerifiedUser()
         && resource.data.role == 'student'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'name_updated_at', 'updated_at'])
+        && isApprovedVerifiedUser()
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 3
         && request.resource.data.name.size() <= 40
@@ -489,9 +611,8 @@ service cloud.firestore {
     }
 
     function isValidReferralCountIncrement() {
-      return isApprovedVerifiedUser()
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referral_count', 'updated_at'])
         && isMemberOfOrg(resourceOrgId())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referral_count', 'updated_at'])
         && request.resource.data.name == resource.data.name
         && request.resource.data.email == resource.data.email
         && request.resource.data.role == resource.data.role
@@ -601,9 +722,8 @@ service cloud.firestore {
         && (!('verified_at' in request.resource.data) || request.resource.data.verified_at is timestamp);
     }
 
-    function isValidTeacherSelfProfileUpdate(teacherId) {
-      return isTenantTeacherOrAdmin(resourceOrgId())
-        && (request.auth.uid == teacherId || (('user_uid' in resource.data) && resource.data.user_uid == request.auth.uid))
+    function isValidTeacherSelfProfileUpdateBody(teacherId) {
+      return (request.auth.uid == teacherId || (('user_uid' in resource.data) && resource.data.user_uid == request.auth.uid))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'title', 'bio', 'photo_url', 'qualifications', 'islamic_qualification',
           'specializations', 'experience_years', 'languages', 'updated_at'
@@ -629,6 +749,11 @@ service cloud.firestore {
         && (!('specializations' in request.resource.data) || (request.resource.data.specializations is list && request.resource.data.specializations.size() <= 30) || (request.resource.data.specializations is string && request.resource.data.specializations.size() <= 1000))
         && (!('languages' in request.resource.data) || (request.resource.data.languages is list && request.resource.data.languages.size() <= 20) || (request.resource.data.languages is string && request.resource.data.languages.size() <= 500))
         && request.resource.data.updated_at is timestamp;
+    }
+
+    function isValidTeacherSelfProfileUpdate(teacherId) {
+      return isTenantTeacherOrAdmin(resourceOrgId())
+        && isValidTeacherSelfProfileUpdateBody(teacherId);
     }
 
     function isValidLibraryWrite() {
@@ -1445,13 +1570,30 @@ service cloud.firestore {
     }
 
     function isLiveClassTeacherOrAdmin(data) {
-      return isSuperAdmin()
+      return isOwner()
         || (
-          isApprovedVerifiedUser()
-          && isMemberOfOrg(docOrgId(data))
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
           && (
-            isTenantAdmin(docOrgId(data))
-            || (isTenantTeacherOrAdmin(docOrgId(data)) && data.teacher_id == request.auth.uid)
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+            )
+            || (
+              request.auth.token.email_verified == true
+              && (
+                userDoc(request.auth.uid).role == 'admin'
+                || (userDoc(request.auth.uid).role in ['teacher', 'assistant_teacher'] && data.teacher_id == request.auth.uid)
+              )
+              && hasTenantRoleOrgAccess(
+                docOrgId(data),
+                request.auth.uid,
+                userDoc(request.auth.uid).role == 'admin'
+                  ? ['admin', 'org_admin', 'super_admin']
+                  : ['teacher', 'assistant_teacher', 'admin', 'org_admin', 'super_admin']
+              )
+            )
           )
         );
     }
@@ -1464,9 +1606,8 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/enrollments/$(enrollmentDocId(request.auth.uid, courseId)));
     }
 
-    function hasActiveEnrollmentForCourse(courseId) {
-      return isApprovedVerifiedUser()
-        && courseId is string
+    function hasActiveCourseEnrollmentRaw(courseId) {
+      return courseId is string
         && courseId.size() > 0
         && exists(/databases/$(database)/documents/enrollments/$(enrollmentDocId(request.auth.uid, courseId)))
         && activeEnrollmentDoc(courseId).data.user_id == request.auth.uid
@@ -1474,13 +1615,43 @@ service cloud.firestore {
         && activeEnrollmentDoc(courseId).data.status == 'active';
     }
 
-    function canJoinLiveClassData(data) {
+    function hasActiveEnrollmentForCourse(courseId) {
       return isApprovedVerifiedUser()
-        && isMemberOfOrg(docOrgId(data))
-        && data.status == 'live'
+        && hasActiveCourseEnrollmentRaw(courseId);
+    }
+
+    function canJoinLiveClassData(data) {
+      return data.status == 'live'
         && (
-          isTenantTeacherOrAdmin(docOrgId(data))
-          || hasActiveEnrollmentForCourse(data.course_id)
+          isOwner()
+          || (
+            isSignedIn()
+            && userDocExists(request.auth.uid)
+            && userDoc(request.auth.uid).status in ['approved', 'active']
+            && (
+              (
+                userDoc(request.auth.uid).role == 'super_admin'
+                && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+              )
+              || (
+                request.auth.token.email_verified == true
+                && hasOrgMembershipOrFallback(docOrgId(data), request.auth.uid)
+                && (
+                  (
+                    userDoc(request.auth.uid).role in ['admin', 'teacher', 'assistant_teacher']
+                    && hasTenantRoleOrgAccess(
+                      docOrgId(data),
+                      request.auth.uid,
+                      userDoc(request.auth.uid).role == 'admin'
+                        ? ['admin', 'org_admin', 'super_admin']
+                        : ['teacher', 'assistant_teacher', 'admin', 'org_admin', 'super_admin']
+                    )
+                  )
+                  || hasActiveCourseEnrollmentRaw(data.course_id)
+                )
+              )
+            )
+          )
         );
     }
 
@@ -1514,24 +1685,32 @@ service cloud.firestore {
     }
 
     function canReadLiveClassData(data) {
-      return isSuperAdmin() || (
-        isApprovedVerifiedUser()
-        && isMemberOfLiveClassOrg(data)
+      return isOwner() || (
+        isSignedIn()
+        && userDocExists(request.auth.uid)
+        && userDoc(request.auth.uid).status in ['approved', 'active']
         && (
-          isTenantAdmin(liveClassOrgId(data))
-          || (
-            roleOf(request.auth.uid) in ['teacher', 'assistant_teacher']
-            && isMemberOfOrg(liveClassOrgId(data))
-            && (
-              data.get('teacher_id', '') == request.auth.uid
-              || isTeacherAssignedToCourse(data.get('course_id', ''))
-            )
+          (
+            userDoc(request.auth.uid).role == 'super_admin'
+            && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
           )
           || (
-            roleOf(request.auth.uid) == 'student'
+            request.auth.token.email_verified == true
+            && hasOrgMembershipOrFallback(docOrgId(data), request.auth.uid)
             && (
-              ('course_id' in data && hasActiveEnrollmentForCourse(data.course_id))
-              || hasActiveEnrollmentForCourse(data.get('course_id', ''))
+              (userDoc(request.auth.uid).role == 'admin'
+                && hasTenantRoleOrgAccess(docOrgId(data), request.auth.uid, ['admin', 'org_admin', 'super_admin']))
+              || (
+                userDoc(request.auth.uid).role in ['teacher', 'assistant_teacher']
+                && (
+                  data.get('teacher_id', '') == request.auth.uid
+                  || isTeacherAssignedToCourse(data.get('course_id', ''))
+                )
+              )
+              || (
+                userDoc(request.auth.uid).role == 'student'
+                && hasActiveCourseEnrollmentRaw(data.get('course_id', ''))
+              )
             )
           )
         )
@@ -1588,9 +1767,7 @@ service cloud.firestore {
     }
 
     function isValidStudentRecitationQueueUpdate() {
-      return isApprovedVerifiedUser()
-        && canJoinLiveClassData(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recitation_queue', 'updated_at'])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recitation_queue', 'updated_at'])
         && request.resource.data.teacher_id == resource.data.teacher_id
         && request.resource.data.course_id == resource.data.course_id
         && request.resource.data.status == resource.data.status
@@ -1600,7 +1777,8 @@ service cloud.firestore {
         && ('recitation_queue' in request.resource.data)
         && request.resource.data.recitation_queue is list
         && request.resource.data.recitation_queue.size() <= 200
-        && request.resource.data.updated_at is timestamp;
+        && request.resource.data.updated_at is timestamp
+        && canJoinLiveClassData(resource.data);
     }
 
     function isValidAudioLessonWrite() {
@@ -1644,8 +1822,28 @@ service cloud.firestore {
     }
 
     function canManageAudioLesson(data) {
-      return isTenantAdmin(docOrgId(data))
-        || (isApprovedTeacher() && isMemberOfOrg(docOrgId(data)) && data.teacher_id == request.auth.uid);
+      return isOwner()
+        || (
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
+          && (
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
+            )
+            || (
+              request.auth.token.email_verified == true
+              && (
+                (userDoc(request.auth.uid).role == 'admin'
+                  && hasTenantRoleOrgAccess(docOrgId(data), request.auth.uid, ['admin', 'org_admin', 'super_admin']))
+                || (userDoc(request.auth.uid).role == 'teacher'
+                  && data.teacher_id == request.auth.uid
+                  && hasOrgMembershipOrFallback(docOrgId(data), request.auth.uid))
+              )
+            )
+          )
+        );
     }
 
     // =========================================================================
@@ -1653,27 +1851,21 @@ service cloud.firestore {
     // =========================================================================
 
     function canReadLearningContent(data) {
-      return isSuperAdmin()
-        || (isApprovedVerifiedUser() && isMemberOfOrg(docOrgId(data)));
+      return isMemberOfOrg(docOrgId(data));
     }
 
     function canReadCourseData(courseId, data) {
-      return isSuperAdmin()
-        || (isApprovedVerifiedUser() && isMemberOfOrg(docOrgId(data)));
+      return isMemberOfOrg(docOrgId(data));
     }
 
     function canReadLearningContentForCourse(data) {
-      return isSuperAdmin()
-        || (
-          isApprovedVerifiedUser()
-          && isMemberOfOrg(docOrgId(data))
-          && (
-            isTenantTeacherOrAdmin(docOrgId(data))
-            || !('course_id' in data)
-            || data.course_id == null
-            || data.course_id == ''
-            || hasActiveEnrollmentForCourse(data.course_id)
-          )
+      return isMemberOfOrg(docOrgId(data))
+        && (
+          isTenantTeacherOrAdmin(docOrgId(data))
+          || !('course_id' in data)
+          || data.course_id == null
+          || data.course_id == ''
+          || hasActiveCourseEnrollmentRaw(data.course_id)
         );
     }
 
@@ -1686,21 +1878,18 @@ service cloud.firestore {
     }
 
     function canReadRecordingData(data) {
-      return isSuperAdmin() || (
-        isApprovedVerifiedUser()
-        && isMemberOfRecordingOrg(data)
+      return isMemberOfRecordingOrg(data)
         && (
           isTenantTeacherOrAdmin(recordingOrgId(data))
           || (
             ('course_id' in data)
             && data.course_id is string
             && data.course_id.size() > 0
-            && hasActiveEnrollmentForCourse(data.course_id)
+            && hasActiveCourseEnrollmentRaw(data.course_id)
             && (!('is_deleted' in data) || data.is_deleted == false)
             && (!('is_published' in data) || data.is_published == true || data.get('status', '') == 'published' || data.get('recording_status', '') == 'published')
           )
-        )
-      );
+        );
     }
 
     function isValidRecordingPayload() {
@@ -1750,13 +1939,8 @@ service cloud.firestore {
         && (
           isSuperAdmin()
           || (
-            isApprovedVerifiedUser()
-            && ('organization_id' in data)
-            && isMemberOfRecordingOrg(data)
-            && (
-              isTenantAdmin(docOrgId(data))
-              || (isTenantTeacherOrAdmin(docOrgId(data)) && data.teacher_id == request.auth.uid)
-            )
+            ('organization_id' in data)
+            && isLiveClassTeacherOrAdmin(data)
             && (!('course_id' in data)
                 || data.course_id == null
                 || data.course_id == ''
@@ -1768,31 +1952,18 @@ service cloud.firestore {
 
     function canUpdateRecording(prev, next) {
       return isValidRecordingPayload()
+        && isLiveClassTeacherOrAdmin(prev)
         && (
           isSuperAdmin()
           || (
-            isApprovedVerifiedUser()
-            && isMemberOfRecordingOrg(prev)
-            && (
-              isTenantAdmin(docOrgId(prev))
-              || (isTenantTeacherOrAdmin(docOrgId(prev)) && prev.teacher_id == request.auth.uid)
-            )
-            && (!('course_id' in prev) || !('course_id' in next) || next.course_id == prev.course_id)
+            (!('course_id' in prev) || !('course_id' in next) || next.course_id == prev.course_id)
             && docOrgId(next) == docOrgId(prev)
           )
         );
     }
 
     function canDeleteRecording(data) {
-      return isSuperAdmin()
-        || (
-          isApprovedVerifiedUser()
-          && isMemberOfRecordingOrg(data)
-          && (
-            isTenantAdmin(docOrgId(data))
-            || (isTenantTeacherOrAdmin(docOrgId(data)) && data.teacher_id == request.auth.uid)
-          )
-        );
+      return isLiveClassTeacherOrAdmin(data);
     }
 
     // =========================================================================
@@ -1856,8 +2027,7 @@ service cloud.firestore {
     }
 
     function isValidParticipantCountOnlyUpdate(classId) {
-      return isApprovedVerifiedUser()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participant_count', 'updated_at'])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participant_count', 'updated_at'])
         && request.resource.data.participant_count is number
         && request.resource.data.participant_count >= 0
         && request.resource.data.participant_count <= 500
@@ -2083,20 +2253,19 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isSelf(uid) || isSuperAdmin() || (isTeacherOrAdmin() && isMemberOfOrg(resourceOrgId()));
       allow list: if isSuperAdmin()
-        || (isTeacherOrAdmin() && resource.data.organization_id is string && isTenantAdmin(resource.data.organization_id))
         || (isTeacherOrAdmin() && resource.data.organization_id is string && isMemberOfOrg(resource.data.organization_id));
 
       allow create: if isValidUserCreate(uid);
 
+      allow update: if isTenantAdmin(resourceOrgId()) && isValidUserUpdateByAdmin() && requestOrgId() == resourceOrgId();
       allow update: if (
-          (isTenantAdmin(resourceOrgId()) && isValidUserUpdateByAdmin())
-          || isValidEmailVerifiedStudentActivation(uid)
+          isValidEmailVerifiedStudentActivation(uid)
           || isValidSelfUserMetadataUpdate(uid)
           || isValidStudentNameUpdate(uid)
-          || isValidReferralCountIncrement()
           || isValidPendingStudentProfileUpdate(uid)
         )
         && requestOrgId() == resourceOrgId();
+      allow update: if isValidReferralCountIncrement() && requestOrgId() == resourceOrgId();
 
       allow delete: if isTenantAdmin(resourceOrgId()) && (!resource.data.get('founder', false) || isSuperAdmin());
     }
@@ -2202,8 +2371,12 @@ service cloud.firestore {
     match /teachers/{teacherId} {
       allow read: if isSuperAdmin() || isMemberOfOrg(resourceOrgId());
       allow create: if isValidTeacherWrite() && isTenantAdmin(requestOrgId());
-      allow update: if (isValidTeacherWrite() && isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId())
-        || (isValidTeacherSelfProfileUpdate(teacherId) && requestOrgId() == resourceOrgId());
+      allow update: if requestOrgId() == resourceOrgId()
+        && isTenantTeacherOrAdmin(resourceOrgId())
+        && (
+          ((isOwner() || userDoc(request.auth.uid).role in ['super_admin', 'admin']) && isValidTeacherWrite())
+          || isValidTeacherSelfProfileUpdateBody(teacherId)
+        );
       allow delete: if isTenantAdmin(resourceOrgId());
     }
 
@@ -2259,8 +2432,12 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.user_id == request.auth.uid)
         || isTenantAdmin(resourceOrgId())
         || (isApprovedTeacher() && isMemberOfOrg(resourceOrgId()) && (isTeacherAssignedToCourse(resource.data.get('course_id', '')) || resource.data.get('marked_by_uid', '') == request.auth.uid));
-      allow create: if (isTenantAdmin(requestOrgId()) || (isApprovedTeacher() && isMemberOfOrg(requestOrgId()) && (request.resource.data.marked_by_uid == request.auth.uid || isTeacherAssignedToCourse(request.resource.data.get('course_id', ''))))) && isValidAttendanceRecord();
-      allow update: if (isTenantAdmin(resourceOrgId()) || (isApprovedTeacher() && isMemberOfOrg(resourceOrgId()) && isAttendanceRecordUnchangedOwner())) && isValidAttendanceRecord() && requestOrgId() == resourceOrgId();
+      allow create: if isValidAttendanceRecord()
+        && (isOwner() || userDoc(request.auth.uid).role in ['super_admin', 'admin', 'teacher']);
+      allow update: if isValidAttendanceRecord()
+        && requestOrgId() == resourceOrgId()
+        && (isOwner() || userDoc(request.auth.uid).role in ['super_admin', 'admin', 'teacher'])
+        && (isOwner() || userDoc(request.auth.uid).role in ['super_admin', 'admin'] || isAttendanceRecordUnchangedOwner());
       allow delete: if isTenantAdmin(resourceOrgId());
     }
 
@@ -2430,10 +2607,7 @@ service cloud.firestore {
         && isValidPaymentCreate()
         && (
           isSuperAdmin()
-          || (
-            !isMembershipSuspended(requestOrgId(), request.auth.uid)
-            && (hasActiveMembershipInOrg(requestOrgId(), request.auth.uid) || (!hasAnyMembershipDoc(requestOrgId(), request.auth.uid) && userOrgId(request.auth.uid) == requestOrgId()))
-          )
+          || hasOrgMembershipOrFallback(requestOrgId(), request.auth.uid)
         );
       allow update: if (isTenantAdmin(resourceOrgId()) && isValidPaymentUpdateByAdmin() && requestOrgId() == resourceOrgId())
         || (isSignedIn() && resource.data.user_id == request.auth.uid && isValidPaymentUpdateByOwner() && requestOrgId() == resourceOrgId());
@@ -2522,12 +2696,10 @@ service cloud.firestore {
     }
 
     match /enrollments/{enrollmentId} {
-      allow read: if isSuperAdmin()
-        || (isSignedIn() && resource.data.user_id == request.auth.uid)
+      allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid)
         || isTenantAdmin(resourceOrgId())
         || (isApprovedTeacher() && isMemberOfOrg(resourceOrgId()));
-      allow create, update: if isAdmin()
-        && isTenantAdmin(requestOrgId())
+      allow create, update: if isTenantAdmin(requestOrgId())
         && hasOnlyAllowedKeys(request.resource.data, ['user_id', 'course_id', 'course_name', 'organization_id', 'status', 'enrolled_at', 'created_at', 'updated_at', 'cancelled_at', 'enrolled_by', 'source', 'payment_id'])
         && request.resource.data.user_id is string
         && request.resource.data.user_id.size() > 0
@@ -2637,26 +2809,42 @@ service cloud.firestore {
 
     match /live_classes/{classId} {
       allow get: if canReadLiveClassData(resource.data);
-      allow list: if isSuperAdmin()
+      allow list: if isOwner()
         || (
-          isApprovedVerifiedUser()
-          && isMemberOfOrg(resourceOrgId())
+          isSignedIn()
+          && userDocExists(request.auth.uid)
+          && userDoc(request.auth.uid).status in ['approved', 'active']
           && (
-            isTenantAdmin(resourceOrgId())
-            || (
-              roleOf(request.auth.uid) in ['teacher', 'assistant_teacher']
-              && (
-                resource.data.teacher_id == request.auth.uid
-                || (
-                  'course_id' in resource.data
-                  && isTeacherAssignedToCourse(resource.data.course_id)
-                )
-              )
+            (
+              userDoc(request.auth.uid).role == 'super_admin'
+              && (request.auth.token.email_verified == true || userDoc(request.auth.uid).get('founder', false) == true)
             )
             || (
-              roleOf(request.auth.uid) == 'student'
-              && 'course_id' in resource.data
-              && hasActiveEnrollmentForCourse(resource.data.course_id)
+              request.auth.token.email_verified == true
+              && (
+                (
+                  userDoc(request.auth.uid).role == 'admin'
+                  && hasOrgMembershipOrFallback(resourceOrgId(), request.auth.uid)
+                  && hasTenantRoleOrgAccess(resourceOrgId(), request.auth.uid, ['admin', 'org_admin', 'super_admin'])
+                )
+                || (
+                  userDoc(request.auth.uid).role in ['teacher', 'assistant_teacher']
+                  && hasOrgMembershipOrFallback(userOrgId(request.auth.uid), request.auth.uid)
+                  && (
+                    resource.data.teacher_id == request.auth.uid
+                    || (
+                      'course_id' in resource.data
+                      && isTeacherAssignedToCourse(resource.data.course_id)
+                    )
+                  )
+                )
+                || (
+                  userDoc(request.auth.uid).role == 'student'
+                  && hasOrgMembershipOrFallback(userOrgId(request.auth.uid), request.auth.uid)
+                  && 'course_id' in resource.data
+                  && hasActiveCourseEnrollmentRaw(resource.data.course_id)
+                )
+              )
             )
           )
         );
@@ -2904,24 +3092,82 @@ service cloud.firestore {
     }
 
     match /notification_dedupe/{dedupeId} {
-      allow read: if isSuperAdmin() || (isApprovedVerifiedUser() && isMemberOfOrg(resourceOrgId()));
+      allow get: if isApprovedVerifiedUser() && (
+        resource == null
+        || isTeacherOrAdminOfOrg(resourceOrgId())
+        || (
+          isMemberOfOrg(resourceOrgId())
+          && (
+            resource.data.get('actor_id', '') == request.auth.uid
+            || resource.data.get('user_id', '') == request.auth.uid
+            || resource.data.get('recipient_id', '') == request.auth.uid
+          )
+        )
+      );
+      allow list: if isTeacherOrAdminOfOrg(resourceOrgId());
       allow create: if isApprovedVerifiedUser()
-        && isMemberOfOrg(requestOrgId())
-        && hasOnlyAllowedKeys(request.resource.data, ['created_at', 'created_at_ms', 'dedupe_id', 'actor_id', 'organization_id', 'channel', 'event', 'title'])
-        && (!('actor_id' in request.resource.data) || request.resource.data.actor_id == request.auth.uid)
-        && request.resource.data.created_at is timestamp;
+        && hasOnlyAllowedKeys(request.resource.data, ['notification_id', 'recipient_id', 'user_id', 'actor_id', 'dedupe_id', 'organization_id', 'channel', 'event', 'title', 'created_at', 'created_at_ms'])
+        && request.resource.data.created_at is timestamp
+        && (
+          isTeacherOrAdminOfOrg(requestOrgId())
+          || (
+            isMemberOfOrg(requestOrgId())
+            && (
+              request.resource.data.get('actor_id', '') == request.auth.uid
+              || request.resource.data.get('user_id', '') == request.auth.uid
+              || request.resource.data.get('recipient_id', '') == request.auth.uid
+            )
+          )
+        );
       allow update, delete: if false;
     }
 
     match /notification_delivery_logs/{logId} {
-      allow read: if isSuperAdmin()
-        || isTenantAdmin(resourceOrgId())
-        || (isApprovedVerifiedUser() && resource.data.recipient_id == request.auth.uid && isMemberOfOrg(resourceOrgId()));
-      allow create, update: if isApprovedVerifiedUser()
-        && isMemberOfOrg(requestOrgId())
-        && (!('recipient_id' in request.resource.data) || request.resource.data.recipient_id == request.auth.uid || isTenantTeacherOrAdmin(requestOrgId()))
-        && request.resource.data.keys().size() <= 25
-        && (resource == null || requestOrgId() == resourceOrgId());
+      allow get: if isSuperAdmin()
+        || (isApprovedVerifiedUser() && (
+          resource == null
+          || isTeacherOrAdminOfOrg(resourceOrgId())
+          || (
+            isMemberOfOrg(resourceOrgId())
+            && resource.data.get('recipient_id', '') == request.auth.uid
+          )
+        ));
+      allow list: if isSuperAdmin() || isTenantAdmin(resourceOrgId());
+      allow create: if isApprovedVerifiedUser()
+        && hasOnlyAllowedKeys(request.resource.data, [
+          'notification_id', 'dedupe_id', 'recipient_id', 'user_id', 'actor_id', 'organization_id',
+          'event', 'channel', 'status', 'created_at', 'updated_at', 'retry_count', 'last_error',
+          'transport', 'device_id', 'app_state', 'route', 'app_version', 'platform',
+          'latency_ms', 'failure_category', 'sent_at', 'delivered_at', 'opened_at', 'failed_at',
+          'provider_ticket_id', 'provider_status', 'provider_receipt_id', 'receipt_latency_ms',
+          'receipt_checked_at', 'provider_error', 'provider_response'
+        ])
+        && request.resource.data.recipient_id is string
+        && (
+          isTeacherOrAdminOfOrg(requestOrgId())
+          || (
+            isMemberOfOrg(requestOrgId())
+            && request.resource.data.recipient_id == request.auth.uid
+          )
+        );
+      allow update: if isApprovedVerifiedUser()
+        && resourceOrgId() == requestOrgId()
+        && hasOnlyAllowedKeys(request.resource.data, [
+          'notification_id', 'dedupe_id', 'recipient_id', 'user_id', 'actor_id', 'organization_id',
+          'event', 'channel', 'status', 'created_at', 'updated_at', 'retry_count', 'last_error',
+          'transport', 'device_id', 'app_state', 'route', 'app_version', 'platform',
+          'latency_ms', 'failure_category', 'sent_at', 'delivered_at', 'opened_at', 'failed_at',
+          'provider_ticket_id', 'provider_status', 'provider_receipt_id', 'receipt_latency_ms',
+          'receipt_checked_at', 'provider_error', 'provider_response'
+        ])
+        && (!('recipient_id' in request.resource.data) || (('recipient_id' in resource.data) && request.resource.data.recipient_id == resource.data.recipient_id))
+        && (
+          isTeacherOrAdminOfOrg(resourceOrgId())
+          || (
+            isMemberOfOrg(resourceOrgId())
+            && resource.data.get('recipient_id', '') == request.auth.uid
+          )
+        );
       allow delete: if false;
     }
 
@@ -3198,16 +3444,19 @@ service cloud.firestore {
     match /admission_inquiries/{inquiryId} {
       allow read, delete: if isSuperAdmin() || isTenantAdmin(resourceOrgId());
       allow update: if isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId();
-      allow create: if isSignedIn()
-        && (!userDocExists(request.auth.uid) || requestOrgId() == userOrgId(request.auth.uid))
-        && hasOnlyAllowedKeys(request.resource.data, ['student_name', 'whatsapp_number', 'email', 'course_id', 'course_name', 'notes', 'organization_id', 'status', 'created_at'])
+      allow create: if hasOnlyAllowedKeys(request.resource.data, ['student_name', 'whatsapp_number', 'email', 'course_id', 'course_name', 'notes', 'organization_id', 'status', 'created_at'])
         && request.resource.data.student_name is string
         && request.resource.data.student_name.size() > 0
         && request.resource.data.student_name.size() <= 120
         && request.resource.data.whatsapp_number is string
         && request.resource.data.whatsapp_number.size() >= 7
         && request.resource.data.whatsapp_number.size() <= 30
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 160))
+        && (!('course_id' in request.resource.data) || (request.resource.data.course_id is string && request.resource.data.course_id.size() <= 128))
+        && (!('course_name' in request.resource.data) || (request.resource.data.course_name is string && request.resource.data.course_name.size() <= 200))
         && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 1500))
+        && (!('organization_id' in request.resource.data) || (request.resource.data.organization_id is string && request.resource.data.organization_id.size() <= 64))
+        && (!('status' in request.resource.data) || (request.resource.data.status is string && request.resource.data.status in ['new', 'pending']))
         && request.resource.data.created_at is timestamp;
     }
 
