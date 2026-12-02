@@ -1,0 +1,50 @@
+import React, { useEffect } from 'react';
+import { PrayerTimesHeroCard } from '@/components/dashboard/PrayerTimesHeroCard';
+import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
+import { formatTime } from '@/lib/hijriFormat';
+
+interface LivePrayerSectionProps {
+  /** Called only when schedule readiness flips between false <-> true */
+  onScheduleReadyChange?: (ready: boolean) => void;
+}
+
+/**
+ * Self-contained Prayer Times section.
+ * Owns the live 1s/10s countdown timer so ticks ONLY re-render this card
+ * instead of the entire Home screen.
+ */
+export const LivePrayerSection = React.memo(function LivePrayerSection({
+  onScheduleReadyChange,
+}: LivePrayerSectionProps) {
+  const {
+    prayerSettings,
+    now,
+    prayersList,
+    currentPrayer,
+    nextPrayer,
+    progressRatio,
+    nextPrayerCountdownUrdu,
+    isLocationUnavailable,
+  } = usePrayerSchedule({ liveTick: true });
+
+  const isReady = Boolean(currentPrayer && nextPrayer);
+
+  useEffect(() => {
+    onScheduleReadyChange?.(isReady);
+  }, [isReady, onScheduleReadyChange]);
+
+  return (
+    <PrayerTimesHeroCard
+      city={prayerSettings?.city}
+      state={prayerSettings?.state}
+      isLocationUnavailable={isLocationUnavailable}
+      currentPrayer={currentPrayer}
+      nextPrayer={nextPrayer}
+      progressRatio={progressRatio}
+      urduCountdown={nextPrayerCountdownUrdu}
+      prayers={prayersList}
+      now={now}
+      formatTime={formatTime}
+    />
+  );
+});

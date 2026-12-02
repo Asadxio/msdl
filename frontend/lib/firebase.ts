@@ -1,9 +1,13 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
+import { getFunctions } from 'firebase/functions';
+import { getStorage } from 'firebase/storage';
+import { getDatabase, type Database } from 'firebase/database';
 
 import * as FirebaseAuth from 'firebase/auth';
 import type { Auth, Persistence } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { startupLog } from '@/lib/startup';
 
 const firebaseConfig = {
@@ -27,8 +31,6 @@ try {
   startupLog('Firestore initialized', { mode: 'initializeFirestore' });
 }
 
-import { Platform } from 'react-native';
-
 let auth: Auth;
 try {
   if (Platform.OS === 'web') {
@@ -49,10 +51,6 @@ try {
   auth = FirebaseAuth.getAuth(app);
   startupLog('Firebase Auth initialized', { persistence: 'existing' });
 }
-
-import { getFunctions } from 'firebase/functions';
-import { getStorage } from 'firebase/storage';
-import { getDatabase, type Database } from 'firebase/database';
 
 const functions = getFunctions(app, 'us-central1');
 const storage = getStorage(app);

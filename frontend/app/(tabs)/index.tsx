@@ -8,9 +8,6 @@ import * as Notifications from 'expo-notifications';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
-import { calculatePrayerTimes, getPrayerCalculationSettings, getPrayerWindow, PrayerTime } from '@/lib/prayerTimes';
-import { loadPrayerSettings, PrayerSettings, subscribeToPrayerSettings } from '@/lib/prayerStorage';
-import { scheduleOfflinePrayerAlarms } from '@/lib/prayerAlarmService';
 import { MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { useActiveOrganization } from '@/lib/tenantContext';
@@ -21,28 +18,59 @@ import { StudentLearningCard } from '@/components/dashboard/StudentLearningCard'
 import { PremiumWelcomeCard } from '@/components/dashboard/PremiumWelcomeCard';
 import { StudentFeeDueCard } from '@/components/dashboard/StudentFeeDueCard';
 import { StudentTodayHeroCard } from '@/components/dashboard/StudentTodayHeroCard';
-import { PrayerTimesHeroCard } from '@/components/dashboard/PrayerTimesHeroCard';
+import { LivePrayerSection } from '@/components/dashboard/LivePrayerSection';
 import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
 import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
+import { formatHijri, formatTime } from '@/lib/hijriFormat';
+import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 
-const HIJRI_MONTH_NORMALIZATION: Record<string, string> = {
-  "Dhuʻl-Qiʻdah": 'Zul Qidah', 'Dhu’l-Qi’dah': 'Zul Qidah',
-  "Dhuʻl-Hijjah": 'Zul Hijjah', 'Dhu’l-Hijjah': 'Zul Hijjah',
-  'Dhu al-Hijjah': 'Zul Hijjah',
-  'Rabiʻ I': 'Rabi al-Awwal', 'Rabi’ I': 'Rabi al-Awwal',
-  'Rabiʻ II': 'Rabi al-Thani', 'Rabi’ II': 'Rabi al-Thani',
-};
-
-function formatHijri(date: Date) {
-  const raw = new Intl.DateTimeFormat('en-TN-u-ca-islamic', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  }).format(date);
-  return Object.entries(HIJRI_MONTH_NORMALIZATION).reduce((value, [from, to]) => value.replace(from, to), raw);
+interface StaffHomeDashboardProps {
+  kind: 'admin' | 'teacher';
+  profile: any;
+  user: any;
+  hijriDate: string;
+  onRefresh: () => Promise<void>;
+  refreshing: boolean;
 }
 
-function formatTime(date: Date) {
-  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
+const StaffHomeDashboard = React.memo(function StaffHomeDashboard({
+  kind,
+  profile,
+  user,
+  hijriDate,
+  onRefresh,
+  refreshing,
+}: StaffHomeDashboardProps) {
+  const { currentPrayer, nextPrayer } = usePrayerSchedule({ liveTick: false });
+
+  if (kind === 'admin') {
+    return (
+      <AdminDashboard
+        profile={profile}
+        user={user}
+        hijriDate={hijriDate}
+        currentPrayer={currentPrayer}
+        nextPrayer={nextPrayer}
+        formatTime={formatTime}
+        onRefresh={onRefresh}
+        refreshing={refreshing}
+      />
+    );
+  }
+
+  return (
+    <TeacherDashboard
+      profile={profile}
+      user={user}
+      hijriDate={hijriDate}
+      currentPrayer={currentPrayer}
+      nextPrayer={nextPrayer}
+      formatTime={formatTime}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+    />
+  );
+});
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -63,16 +91,13 @@ export default function HomeScreen() {
   const { languageName } = useLanguage();
   const [langSheetVisible, setLangSheetVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [prayerSettings, setPrayerSettings] = useState<PrayerSettings | null>(null);
-  const [now, setNow] = useState(new Date());
+  const [isPrayerScheduleReady, setIsPrayerScheduleReady] = useState(false);
   const [badgeCount, setBadgeCount] = useState(0);
 
   // Animation ref for subtle footer fade-in
   const fadeAnim = useRef(new Animated.Value(0)).current;
   // Blinking badge pulse animation for pending lesson
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  // Interval ref — dynamic (1s when namaz < 5 min, 10s otherwise)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -85,15 +110,6 @@ export default function HomeScreen() {
   };
 
   useEffect(() => {
-    loadPrayerSettings().then((st) => {
-      setPrayerSettings(st);
-      void scheduleOfflinePrayerAlarms(st).catch(() => {});
-    });
-    const unsub = subscribeToPrayerSettings((st) => {
-      setPrayerSettings(st);
-      void scheduleOfflinePrayerAlarms(st).catch(() => {});
-    });
-
     Notifications.getBadgeCountAsync().then(count => setBadgeCount(count)).catch(() => {});
 
     Animated.timing(fadeAnim, {
@@ -109,79 +125,11 @@ export default function HomeScreen() {
         Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
       ])
     ).start();
-
-    return () => {
-      unsub();
-    };
   }, [fadeAnim, pulseAnim]);
-
-  // 1.4 — Dynamic countdown interval: 1s when namaz < 5 min, 10s otherwise
-  // 1.4 — Dynamic countdown interval managed via a separate effect AFTER prayerWindow is available
 
   const randomQuote = useMemo(() => MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)], []);
 
-  const hijriDate = useMemo(() => formatHijri(now), [now]);
-
-  const prayerCalculationData = useMemo(() => {
-    if (!prayerSettings) return { prayers: [] as PrayerTime[], current: null, next: null, progress: 0 };
-    const calcSettings = getPrayerCalculationSettings(
-      prayerSettings.method === "auto" ? prayerSettings.country : prayerSettings.method
-    );
-    const prayers = calculatePrayerTimes(now, prayerSettings.latitude, prayerSettings.longitude, calcSettings, prayerSettings.altitude);
-    const window = getPrayerWindow(prayers, now, prayerSettings.latitude, prayerSettings.longitude, calcSettings, prayerSettings.altitude);
-    return {
-      prayers,
-      current: window.current,
-      next: window.next,
-      progress: window.progress,
-    };
-  }, [prayerSettings, now]);
-
-  const currentPrayer = prayerCalculationData.current;
-  const nextPrayer = prayerCalculationData.next;
-  const progressRatio = prayerCalculationData.progress;
-  const prayersList = prayerCalculationData.prayers;
-
-  // Urdu Next Namaz Countdown (e.g. "عصر کا وقت 35 منٹ میں شروع ہوگا")
-  const nextPrayerCountdownUrdu = useMemo(() => {
-    if (!nextPrayer) return '';
-    const msDiff = nextPrayer.time.getTime() - now.getTime();
-    if (msDiff <= 0) return '';
-    const totalMinutes = Math.max(1, Math.round(msDiff / 60000));
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-
-    const urduPrayerNames: Record<string, string> = {
-      Fajr: 'فجر',
-      Sunrise: 'طلوعِ آفتاب',
-      Zuhr: 'ظہر',
-      Asr: 'عصر',
-      Maghrib: 'مغرب',
-      Isha: 'عشاء',
-    };
-    const nameUrdu = urduPrayerNames[nextPrayer.name] || nextPrayer.name;
-
-    if (hours > 0 && minutes > 0) {
-      return `${nameUrdu} کا وقت ${hours} گھنٹے ${minutes} منٹ میں شروع ہوگا`;
-    } else if (hours > 0) {
-      return `${nameUrdu} کا وقت ${hours} گھنٹے میں شروع ہوگا`;
-    } else {
-      return `${nameUrdu} کا وقت ${minutes} منٹ میں شروع ہوگا`;
-    }
-  }, [nextPrayer, now]);
-
-  // 1.4 — Dynamic interval: 1s when next namaz < 5 min, 10s otherwise
-  const nextPrayerTimestamp = nextPrayer?.time?.getTime() ?? null;
-  useEffect(() => {
-    const getIntervalMs = () => {
-      if (!nextPrayerTimestamp) return 10000;
-      const diff = nextPrayerTimestamp - Date.now();
-      return diff > 0 && diff < 5 * 60 * 1000 ? 1000 : 10000;
-    };
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    intervalRef.current = setInterval(() => setNow(new Date()), getIntervalMs());
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [nextPrayerTimestamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hijriDate = useMemo(() => formatHijri(new Date()), []);
 
   const resume = useMemo(() => getResumeLearning(), [getResumeLearning]);
   const activeCourseProgress = useMemo(() => {
@@ -209,38 +157,34 @@ export default function HomeScreen() {
         resume,
         lessonProgress,
         quizAttemptsCount,
-        hasPrayerWindow: Boolean(currentPrayer && nextPrayer),
+        hasPrayerWindow: isPrayerScheduleReady,
       }),
-    [resume, lessonProgress, quizAttemptsCount, currentPrayer, nextPrayer]
+    [resume, lessonProgress, quizAttemptsCount, isPrayerScheduleReady]
   );
   const completedGoalsCount = checklistItems.filter((item) => item.completed).length;
 
   // 1.1 — Time-based Islamic greeting
   const islamicGreeting = useMemo(() => {
-    const hour = now.getHours();
+    const hour = new Date().getHours();
     if (hour >= 4 && hour < 7)  return 'صُبْحُكَ خَيْر'; // Fajr/Subah: Good Morning
     if (hour >= 7 && hour < 12) return 'السَّلَامُ عَلَيْكُم'; // Morning greeting
     if (hour >= 12 && hour < 15) return 'مَرْحَبًا';          // Zuhr: Welcome
     if (hour >= 15 && hour < 19) return 'مَسَاءُ الخَيْر';   // Asr/Sham: Good Evening
     if (hour >= 19 && hour < 22) return 'مَسَاءُ النُّور';   // Maghrib/Isha
     return 'لَيْلَةٌ مُبَارَكَة';                           // Late night: Blessed night
-  }, [now]);
+  }, []);
 
   // 1.2 — Is current lesson still pending (not completed)?
   const isLessonPending = !!resume && !(lessonProgress[resume.lessonId]?.completed);
 
-  const isLocationUnavailable = !prayerSettings || !prayerSettings.city || prayerSettings.city === 'Location unavailable' || prayerSettings.state === 'Permission needed';
-
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.founder;
   if (isAdmin) {
     return (
-      <AdminDashboard
+      <StaffHomeDashboard
+        kind="admin"
         profile={profile}
         user={user}
         hijriDate={hijriDate}
-        currentPrayer={currentPrayer}
-        nextPrayer={nextPrayer}
-        formatTime={formatTime}
         onRefresh={onRefresh}
         refreshing={refreshing}
       />
@@ -250,13 +194,11 @@ export default function HomeScreen() {
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
   if (isTeacher) {
     return (
-      <TeacherDashboard
+      <StaffHomeDashboard
+        kind="teacher"
         profile={profile}
         user={user}
         hijriDate={hijriDate}
-        currentPrayer={currentPrayer}
-        nextPrayer={nextPrayer}
-        formatTime={formatTime}
         onRefresh={onRefresh}
         refreshing={refreshing}
       />
@@ -394,18 +336,7 @@ export default function HomeScreen() {
         )}
 
         {/* Section 5: Compact Prayer Times Card */}
-        <PrayerTimesHeroCard
-          city={prayerSettings?.city}
-          state={prayerSettings?.state}
-          isLocationUnavailable={isLocationUnavailable}
-          currentPrayer={currentPrayer}
-          nextPrayer={nextPrayer}
-          progressRatio={progressRatio}
-          urduCountdown={nextPrayerCountdownUrdu}
-          prayers={prayersList}
-          now={now}
-          formatTime={formatTime}
-        />
+        <LivePrayerSection onScheduleReadyChange={setIsPrayerScheduleReady} />
 
         {/* Section 6: Continue Learning (merged StudentLearningCard + Continue Learning) */}
         <StudentLearningCard
