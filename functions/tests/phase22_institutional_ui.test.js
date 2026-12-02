@@ -48,10 +48,12 @@ test('P22-03: Student Identity Card presents clean institutional student summary
 });
 
 test('P22-04: Daily Wisdom and Dua/Hadith render balanced editorial cards', () => {
-  const src = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
-  assert.ok(src.includes('Daily Wisdom') || src.includes('randomWisdom'), 'Must render Daily Wisdom section');
-  assert.ok(src.includes("Today's Dua") || src.includes("Today&apos;s Dua") || src.includes('randomDua'), 'Must render Today Dua section');
-  assert.ok(src.includes("Today's Hadith") || src.includes("Today&apos;s Hadith") || src.includes('randomHadith'), 'Must render Today Hadith section');
+  const moreSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/more/index.tsx'), 'utf8');
+  const wisdomSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/dashboard/DailyWisdomCard.tsx'), 'utf8');
+  const momentsSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/dashboard/SpiritualMomentsRow.tsx'), 'utf8');
+  assert.ok(moreSrc.includes('<DailyWisdomCard') && (wisdomSrc.includes('DAILY WISDOM') || wisdomSrc.includes('Daily Wisdom')), 'Must render Daily Wisdom section');
+  assert.ok(moreSrc.includes('<SpiritualMomentsRow') && (momentsSrc.includes('Dua of the Day') || momentsSrc.includes('DUA OF THE DAY')), 'Must render Today Dua section');
+  assert.ok(momentsSrc.includes('Hadith of the Day') || momentsSrc.includes('HADITH OF THE DAY'), 'Must render Today Hadith section');
 });
 
 test('P22-05: Quick Access and Continue Learning maintain 44px+ touch targets and immediate navigation', () => {

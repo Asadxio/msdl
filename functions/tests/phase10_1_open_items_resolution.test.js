@@ -32,9 +32,11 @@ test('R1-01: HomeScreen imports loading from DataContext', () => {
 });
 
 test('R1-02: HomeScreen uses dataLoading gate for Continue Learning section', () => {
-  const src = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
-  assert.ok(src.includes('dataLoading ?') || src.includes('dataLoading&&'), 'Must use dataLoading guard');
-  assert.ok(src.includes('skeletonContinueCard'), 'Must render skeleton card when loading');
+  const indexSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
+  const cardSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/dashboard/StudentLearningCard.tsx'), 'utf8');
+  assert.ok(indexSrc.includes('<StudentLearningCard') && indexSrc.includes('dataLoading={dataLoading}'), 'Must pass dataLoading to StudentLearningCard');
+  assert.ok(cardSrc.includes('dataLoading ?') || cardSrc.includes('dataLoading&&'), 'Must use dataLoading guard');
+  assert.ok(cardSrc.includes('skeletonWrap') && cardSrc.includes('skeletonLineWide'), 'Must render skeleton card when loading');
 });
 
 test('R1-03: Skeleton styles defined in StyleSheet', () => {
@@ -45,9 +47,11 @@ test('R1-03: Skeleton styles defined in StyleSheet', () => {
 });
 
 test('R1-04: Empty state still exists after loading resolves', () => {
-  const src = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
-  assert.ok(src.includes("Start Your Journey"), 'Empty state CTA must still exist');
-  assert.ok(src.includes("Explore Courses"), 'Explore Courses button must still exist');
+  const indexSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
+  const cardSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/dashboard/StudentLearningCard.tsx'), 'utf8');
+  assert.ok(indexSrc.includes('<StudentLearningCard'), 'HomeScreen must render StudentLearningCard');
+  assert.ok(cardSrc.includes("Start Your Journey"), 'Empty state CTA must still exist');
+  assert.ok(cardSrc.includes("Explore Courses"), 'Explore Courses button must still exist');
 });
 
 test('R1-05: dataLoading does not suppress Pull-to-Refresh (RefreshControl always present)', () => {
