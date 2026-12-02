@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
 
 export default function AdminHealthDashboard({ onClearCache, onSyncData, onOpenLogs, checkDiagnosticsParent }: any) {
@@ -35,7 +36,6 @@ export default function AdminHealthDashboard({ onClearCache, onSyncData, onOpenL
     }
     
     try {
-      const { db } = require('@/config/firebase');
       setStatusDb(db ? 'Connected' : 'Disconnected');
     } catch {
       setStatusDb('Disconnected');
