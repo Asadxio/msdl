@@ -11,7 +11,7 @@ describe('Phase 42 — Teacher Workspace & Automation Engine', () => {
     expect(liveClassSrc).toContain('handleOpenAttendanceModal');
     expect(liveClassSrc).toContain('handleSubmitInClassAttendance');
     expect(liveClassSrc).toContain('attendanceStudents');
-    expect(liveClassSrc).toContain('marked_by');
+    expect(liveClassSrc).toContain('markCourseAttendanceBatch');
     expect(liveClassSrc).toContain('live_class');
     expect(liveClassSrc).toContain('attModalOverlay');
   });

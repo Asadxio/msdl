@@ -76,10 +76,10 @@ def test_live_class_messages_moderation_and_permissions():
 
     # Teacher bypass vs student restrictions
     assert "isLiveClassTeacherOrAdmin(liveClassDoc(classId).data)" in messages_block
-    assert "liveClassDoc(classId).data.chat_enabled == true" in messages_block
-    assert "!(request.auth.uid in liveClassDoc(classId).data.muted_chat_uids)" in messages_block
-    assert "request.resource.data.is_announcement == false" in messages_block
-    assert "request.resource.data.is_pinned == false" in messages_block
+    assert "liveClassDoc(classId).data.get('chat_enabled', true) == true" in messages_block
+    assert "!(request.auth.uid in liveClassDoc(classId).data.get('muted_chat_uids', []))" in messages_block
+    assert "request.resource.data.get('is_announcement', false) == false" in messages_block
+    assert "request.resource.data.get('is_pinned', false) == false" in messages_block
 
 
 def test_live_class_messages_update_and_delete():

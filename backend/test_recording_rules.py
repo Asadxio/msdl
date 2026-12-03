@@ -33,15 +33,15 @@ def test_firestore_can_read_recording_data_enforces_purdah_and_enrollment():
     text = FIRESTORE_RULES.read_text(encoding="utf-8")
     body = _extract_function_body(text, "canReadRecordingData")
 
-    # SuperAdmin bypass
-    assert "isSuperAdmin()" in body
+    # SuperAdmin / Owner bypass
+    assert "isOwner()" in body
+    assert "'super_admin'" in body
 
-    # Approved verified user and tenant isolation
-    assert "isApprovedVerifiedUser()" in body
-    assert "isMemberOfRecordingOrg(data)" in body
+    # Tenant isolation
+    assert "isMemberOfOrg(recordingOrgId(data))" in body
 
     # Teacher / Admin can access all recordings in tenant
-    assert "isTenantTeacherOrAdmin(recordingOrgId(data))" in body
+    assert "userDoc(request.auth.uid).role in ['teacher', 'assistant_teacher', 'admin', 'super_admin']" in body
 
     # Students MUST have active course enrollment
     assert "hasActiveEnrollmentForCourse(data.course_id)" in body

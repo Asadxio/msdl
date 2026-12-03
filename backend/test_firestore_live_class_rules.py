@@ -17,12 +17,14 @@ def _function_body(name: str) -> str:
 
 def test_live_class_rules_use_active_enrollment_as_student_source_of_truth():
     join_body = _function_body("canJoinLiveClassData")
-    read_body = _function_body("canReadLiveClassData")
+    read_norm_body = _function_body("canReadLiveClassDataNormalized(")
+    read_body = _function_body("canReadLiveClassData(")
 
     assert "hasActiveEnrollmentForCourse(data.course_id)" in join_body
-    assert "hasActiveEnrollmentForCourse(data.course_id)" in read_body
+    assert "hasActiveEnrollmentForCourse(data.get('course_id', ''))" in read_norm_body
+    assert "canReadLiveClassDataNormalized(data, liveClassOrgId(data))" in read_body
     assert "student_ids" not in join_body
-    assert "student_ids" not in read_body
+    assert "student_ids" not in read_norm_body
 
 
 def test_live_class_rules_check_canonical_enrollment_document():

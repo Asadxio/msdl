@@ -45,7 +45,7 @@ def test_firestore_learning_content_no_longer_uses_broad_signed_in_reads():
         assert "allow read, list: if isSignedIn()" not in block
     assert "allow read: if canReadCourseData(courseId, resource.data);" in FIRESTORE_RULES
     assert "allow read: if canReadLearningContent(resource.data);" in FIRESTORE_RULES
-    assert "allow read, list: if canReadLearningContent(resource.data);" in FIRESTORE_RULES
+    assert "allow read: if canReadLearningContentForCourse(resource.data);" in FIRESTORE_RULES
 
 
 def test_firestore_blocks_public_profile_role_spoofing_certificate_self_create_and_submission_review_escalation():

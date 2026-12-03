@@ -1,5 +1,11 @@
 let mockStore: Record<string, string> = {};
 
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache', document: 'file:///doc' },
+  Directory: jest.fn(() => ({ exists: false, list: () => [] })),
+  File: jest.fn(() => ({ exists: false, size: 0, delete: jest.fn() })),
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async (key: string, val: string) => {
     mockStore[key] = String(val);

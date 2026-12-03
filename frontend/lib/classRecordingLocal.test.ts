@@ -121,7 +121,7 @@ describe('Phase P0.1 — Strict On-Device Recording Architecture & Security', ()
 
     test('recordings screen displays Purdah & Device Retention banner for teachers', () => {
       expect(recordingsScreenSrc).toContain('purdahBanner');
-      expect(recordingsScreenSrc).toContain('Strict On-Device Recording (Purdah Protection)');
+      expect(recordingsScreenSrc).toContain('Privacy-First On-Device Recording (Purdah Protection)');
       expect(recordingsScreenSrc).toContain('Device loss, clearing app data, or uninstalling will permanently remove local recordings');
     });
 
