@@ -29,7 +29,8 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
-import { db } from '@/lib/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { filterTeacherAssignedCourses } from '@/lib/enrollments';
@@ -140,7 +141,18 @@ export default function AttendanceScreen() {
   const handleExportAttendanceCsv = async () => {
     try {
       setExportingCsv(true);
-      await exportAdminCsvAndShare('attendance', undefined, undefined, activeOrgId || DEFAULT_ORGANIZATION_ID);
+      const activeCourseObj = selectedCourseId !== 'all' ? availableCourses.find((c) => c.id === selectedCourseId) : undefined;
+      await exportAdminCsvAndShare(
+        'attendance',
+        selectedCourseId !== 'all' ? selectedCourseId : undefined,
+        activeCourseObj?.name,
+        activeOrgId || DEFAULT_ORGANIZATION_ID,
+        {
+          callerUid: user?.uid,
+          callerRole: profile?.role,
+          allowedCourseIds: availableCourses.map((c) => c.id).filter(Boolean),
+        }
+      );
     } catch (err: any) {
       Alert.alert(
         'Export Failed',
@@ -387,42 +399,43 @@ export default function AttendanceScreen() {
             setMarkingAllLoading(true);
             try {
               const cId = selectedCourseId !== 'all' ? selectedCourseId : (availableCourses.length > 0 ? availableCourses[0].id : '');
-              const CHUNK_SIZE = 100;
+              const effectiveCourseId = (cId || '').trim() || 'general';
+              const targetOrgId = targetCourse?.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
 
-              for (let i = 0; i < filteredStudents.length; i += CHUNK_SIZE) {
-                const chunk = filteredStudents.slice(i, i + CHUNK_SIZE);
-                const batch = writeBatch(db);
+              const batchCallable = httpsCallable(functions, 'markCourseAttendanceBatch');
+              const BATCH_SLICE = 250;
+              let totalMarked = 0;
+              let totalSkipped = 0;
 
-                const effectiveCourseId = (cId || '').trim() || 'general';
-                for (const student of chunk) {
-                  const docId = getAttendanceDocId(student.id, selectedDate, effectiveCourseId);
-                  const ref = doc(db, 'attendance', docId);
-
-                  const payload: any = {
-                    user_id: student.id,
-                    user_name: student.name,
-                    user_email: student.email,
+              for (let i = 0; i < filteredStudents.length; i += BATCH_SLICE) {
+                const slice = filteredStudents.slice(i, i + BATCH_SLICE);
+                const res = await withTimeout(
+                  batchCallable({
+                    courseId: effectiveCourseId,
                     date: selectedDate,
                     status: 'present',
-                    marked_by: isTeacher ? 'teacher' : 'admin',
-                    marked_by_uid: user.uid,
-                    marked_by_name: profile?.name || user.email || 'Teacher',
-                    marked_at: serverTimestamp(),
-                    updated_at: serverTimestamp(),
-                    course_id: effectiveCourseId,
-                    organization_id: targetCourse?.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID,
-                  };
-
-                  batch.set(ref, payload, { merge: true });
-                }
-
-                await withTimeout(
-                  batch.commit(),
-                  12000,
-                  'Batch marking attendance chunk timed out'
+                    organizationId: targetOrgId,
+                    markedBy: isTeacher ? 'teacher' : 'admin',
+                    students: slice.map((student) => ({
+                      userId: student.id,
+                      userName: student.name,
+                      userEmail: student.email,
+                      status: 'present',
+                    })),
+                  }),
+                  20000,
+                  'Batch marking attendance timed out'
                 );
+                const payload = (res?.data || {}) as { markedCount?: number; skippedCount?: number };
+                totalMarked += Number(payload.markedCount || 0);
+                totalSkipped += Number(payload.skippedCount || 0);
               }
-              setFeedbackMsg(`✓ Marked all ${filteredStudents.length} students PRESENT!`);
+
+              setFeedbackMsg(
+                totalSkipped > 0
+                  ? `✓ Marked ${totalMarked} students PRESENT (${totalSkipped} skipped: not enrolled or inactive).`
+                  : `✓ Marked all ${totalMarked} students PRESENT!`
+              );
               setTimeout(() => setFeedbackMsg(''), 4000);
             } catch (err: any) {
               Alert.alert('Batch Error', err?.message || 'Failed to batch update attendance.');

@@ -85,8 +85,9 @@ export async function ensureLocalRecordingsDir(): Promise<string> {
   return dir;
 }
 
-function getCatalogUri(): string {
-  return `${LOCAL_RECORDINGS_DIR}${CATALOG_FILE_NAME}`;
+function getCatalogUri(teacherUid?: string): string {
+  const uid = (teacherUid || auth.currentUser?.uid || 'default').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  return `${LOCAL_RECORDINGS_DIR}catalog_${uid}.json`;
 }
 
 function getStorageKey(teacherUid?: string): string {
@@ -118,6 +119,9 @@ export async function startClassRecording(): Promise<Audio.Recording> {
   await Audio.setAudioModeAsync({
     allowsRecordingIOS: true,
     playsInSilentModeIOS: true,
+    staysActiveInBackground: true,
+    shouldDuckAndroid: true,
+    playThroughEarpieceAndroid: false,
   });
 
   const { recording } = await Audio.Recording.createAsync({
@@ -189,7 +193,13 @@ export async function stopAndSaveRecording(
   try {
     await recording.stopAndUnloadAsync();
   } finally {
-    await Audio.setAudioModeAsync({ allowsRecordingIOS: false }).catch(() => {});
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: true,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    }).catch(() => {});
   }
 
   const tempUri = recording.getURI();
@@ -207,58 +217,60 @@ export async function stopAndSaveRecording(
 
   onProgress?.(20);
 
-  // Authoritative Course & Tenant Verification
   if (!meta.courseId) {
     throw new Error('Course ID is required to save recording.');
   }
-  const courseSnap = await withTimeout(
-    getDoc(doc(db, 'courses', meta.courseId)),
-    10000,
-    'Course verification timed out'
-  );
-  if (!courseSnap.exists()) {
-    throw new Error(`Authoritative course "${meta.courseId}" not found. Cannot save recording.`);
-  }
-  const courseData = courseSnap.data();
-  const authoritativeOrgId = courseData?.organization_id || DEFAULT_ORGANIZATION_ID;
 
-  if (meta.organizationId && meta.organizationId !== authoritativeOrgId) {
-    throw new Error(
-      `Tenant mismatch: course belongs to organization "${authoritativeOrgId}", but context specified "${meta.organizationId}".`
-    );
-  }
-
-  onProgress?.(40);
-
-  // Ensure persistent document storage directory exists
+  // Copy audio file to persistent document storage FIRST so offline/network failures never lose the take
   const targetDir = await ensureLocalRecordingsDir();
-
-  // Generate unique, collision-resistant local filename
   const dateStr = new Date().toISOString().split('T')[0];
   const safeTitle = meta.classTitle.replace(/[^a-zA-Z0-9]/g, '-').slice(0, 40);
   const uniqueEntropy = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   const fileName = `${dateStr}_${safeTitle}_${uniqueEntropy}.m4a`;
   const persistentFileUri = `${targetDir}${fileName}`;
 
-  onProgress?.(60);
+  onProgress?.(45);
 
-  // Copy audio file from temp cache to persistent document storage
   await FileSystem.copyAsync({
     from: tempUri,
     to: persistentFileUri,
   });
 
-  // Verify persistent file
   const persistentInfo = await FileSystem.getInfoAsync(persistentFileUri);
   if (!persistentInfo.exists || (persistentInfo.size ?? 0) === 0) {
     throw new Error('Failed to verify persistent on-device audio file.');
   }
   const sizeBytes = persistentInfo.size || 0;
 
-  // Cleanup temporary cache file
   await FileSystem.deleteAsync(tempUri, { idempotent: true }).catch(() => {});
+  onProgress?.(65);
 
-  onProgress?.(80);
+  // Authoritative Course & Tenant Verification (non-fatal offline fallback preserves local take)
+  let authoritativeOrgId = meta.organizationId || DEFAULT_ORGANIZATION_ID;
+  try {
+    const courseSnap = await withTimeout(
+      getDoc(doc(db, 'courses', meta.courseId)),
+      8000,
+      'Course verification timed out'
+    );
+    if (courseSnap.exists()) {
+      const courseData = courseSnap.data();
+      authoritativeOrgId = courseData?.organization_id || DEFAULT_ORGANIZATION_ID;
+      if (meta.organizationId && meta.organizationId !== authoritativeOrgId) {
+        await FileSystem.deleteAsync(persistentFileUri, { idempotent: true }).catch(() => {});
+        throw new Error(
+          `Tenant mismatch: course belongs to organization "${authoritativeOrgId}", but context specified "${meta.organizationId}".`
+        );
+      }
+    }
+  } catch (netErr: any) {
+    if (String(netErr?.message || '').includes('Tenant mismatch')) {
+      throw netErr;
+    }
+    console.warn('[classRecording] Offline/timeout course verification — preserved local file safely:', netErr?.message);
+  }
+
+  onProgress?.(85);
 
   const localRecordingId = `rec_local_${uniqueEntropy}`;
   const title = `${meta.classTitle} — ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`;
@@ -303,20 +315,45 @@ async function saveLocalMetadata(record: SavedRecording): Promise<void> {
     const updatedList = [record, ...existingList.filter((r) => r.id !== record.id)];
     await AsyncStorage.setItem(storageKey, JSON.stringify(updatedList));
 
-    // 2. Update persistent file-based catalog
-    await syncCatalogToFile(updatedList);
+    // 2. Update persistent per-teacher file-based catalog
+    await syncCatalogToFile(updatedList, teacherUid);
   } catch (err) {
     console.warn('[classRecording] Error saving local metadata:', err);
   }
 }
 
-async function syncCatalogToFile(records: SavedRecording[]): Promise<void> {
+async function syncCatalogToFile(records: SavedRecording[], teacherUid?: string): Promise<void> {
   try {
-    const catalogUri = getCatalogUri();
+    const catalogUri = getCatalogUri(teacherUid);
     await FileSystem.writeAsStringAsync(catalogUri, JSON.stringify(records, null, 2));
   } catch (err) {
     console.warn('[classRecording] Error syncing catalog.json:', err);
   }
+}
+
+/**
+ * Updates metadata (title/description) of an on-device local recording.
+ */
+export async function updateLocalRecordingDetails(
+  recordingId: string,
+  updates: { title?: string; description?: string },
+  teacherUid?: string
+): Promise<void> {
+  const storageKey = getStorageKey(teacherUid);
+  const raw = await AsyncStorage.getItem(storageKey);
+  if (!raw) return;
+  const records: SavedRecording[] = JSON.parse(raw);
+  const updated = records.map((r) =>
+    r.id === recordingId
+      ? {
+          ...r,
+          ...(updates.title !== undefined ? { title: updates.title.trim().slice(0, 200) } : {}),
+          ...(updates.description !== undefined ? { description: updates.description.trim().slice(0, 4000) } : {}),
+        }
+      : r
+  );
+  await AsyncStorage.setItem(storageKey, JSON.stringify(updated));
+  await syncCatalogToFile(updated, teacherUid);
 }
 
 /**
@@ -332,12 +369,16 @@ export async function getLocalClassRecordings(teacherUid?: string): Promise<Save
     if (raw) {
       records = JSON.parse(raw);
     } else {
-      // Recovery attempt from catalog.json
-      const catalogUri = getCatalogUri();
+      // Recovery attempt from teacher-scoped catalog file only (prevents shared-device leaks)
+      const catalogUri = getCatalogUri(teacherUid);
       const catalogInfo = await FileSystem.getInfoAsync(catalogUri);
       if (catalogInfo.exists) {
         const fileContent = await FileSystem.readAsStringAsync(catalogUri);
-        records = JSON.parse(fileContent);
+        const parsed = JSON.parse(fileContent);
+        const uid = (teacherUid || auth.currentUser?.uid || '').trim();
+        records = Array.isArray(parsed)
+          ? parsed.filter((r: SavedRecording) => !uid || r.teacher_id === uid)
+          : [];
         await AsyncStorage.setItem(storageKey, JSON.stringify(records));
       }
     }
@@ -370,7 +411,10 @@ export async function getLocalClassRecordings(teacherUid?: string): Promise<Save
 /**
  * Recovers on-device recordings by scanning the persistent directory for orphaned files.
  */
-export async function recoverLocalRecordingsFromDisk(teacherUid?: string): Promise<SavedRecording[]> {
+export async function recoverLocalRecordingsFromDisk(
+  teacherUid?: string,
+  organizationId?: string
+): Promise<SavedRecording[]> {
   const dir = await ensureLocalRecordingsDir();
   const dirInfo = await FileSystem.getInfoAsync(dir);
   if (!dirInfo.exists) return [];
@@ -399,7 +443,7 @@ export async function recoverLocalRecordingsFromDisk(teacherUid?: string): Promi
         class_id: '',
         teacher_id: teacherUid || auth.currentUser?.uid || 'recovered',
         teacher_name: 'Teacher (Local)',
-        organization_id: DEFAULT_ORGANIZATION_ID,
+        organization_id: organizationId || DEFAULT_ORGANIZATION_ID,
         duration_sec: 0,
         size_bytes: info.size ?? 0,
         is_local_only: true,
@@ -412,7 +456,7 @@ export async function recoverLocalRecordingsFromDisk(teacherUid?: string): Promi
   if (recovered.length > existing.length) {
     const storageKey = getStorageKey(teacherUid);
     await AsyncStorage.setItem(storageKey, JSON.stringify(recovered)).catch(() => {});
-    await syncCatalogToFile(recovered).catch(() => {});
+    await syncCatalogToFile(recovered, teacherUid).catch(() => {});
   }
 
   return recovered;
@@ -428,7 +472,13 @@ export async function cancelClassRecording(recording: Audio.Recording): Promise<
       await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
     }
   } finally {
-    await Audio.setAudioModeAsync({ allowsRecordingIOS: false }).catch(() => {});
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: true,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    }).catch(() => {});
   }
 }
 
@@ -453,7 +503,7 @@ export async function deleteLocalClassRecording(
     }
     const filtered = records.filter((r) => r.id !== recordingId);
     await AsyncStorage.setItem(storageKey, JSON.stringify(filtered));
-    await syncCatalogToFile(filtered);
+    await syncCatalogToFile(filtered, teacherUid);
     return true;
   } catch (err) {
     console.warn('[classRecording] Error deleting local recording:', err);
@@ -462,12 +512,12 @@ export async function deleteLocalClassRecording(
 }
 
 /**
- * Universal delete helper: handles local on-device deletion or legacy cloud deletion.
- * Note: Never deletes cloud recordings unless explicitly passed a cloud recording ID.
+ * Universal delete helper: handles local on-device deletion or legacy Firestore metadata fallback.
+ * Cloud Storage + Firestore deletion is handled by deleteCloudClassRecording in classRecordingCloud.ts.
  */
 export async function deleteClassRecording(
   recordingId: string,
-  storagePath?: string,
+  _storagePath?: string,
 ): Promise<DeleteRecordingResult> {
   // If it is an on-device local recording
   if (recordingId.startsWith('rec_local_')) {
@@ -480,8 +530,6 @@ export async function deleteClassRecording(
     };
   }
 
-  // Legacy cloud recording deletion (for backwards compatibility with pre-P0.1 recordings)
-  // Deletes from Firestore metadata; does not perform any new uploads.
   try {
     await withTimeout(
       deleteDoc(doc(db, 'recordings', recordingId)),
@@ -500,7 +548,7 @@ export async function deleteClassRecording(
   return {
     success: true,
     firestoreDeleted: true,
-    storageDeleted: true,
+    storageDeleted: false,
   };
 }
 

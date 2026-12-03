@@ -104,6 +104,21 @@ export async function deleteCachedAudio(recordingId: string): Promise<void> {
 }
 
 /**
+ * Purges ALL cached offline recordings on sign-out, account switch, or org switch
+ * so Purdah-protected class audio never leaks across sessions or accounts.
+ */
+export async function purgeAllCachedRecordings(): Promise<void> {
+  try {
+    const dir = new Directory(Paths.document, 'mslb_recordings');
+    if (dir.exists) {
+      dir.delete();
+    }
+  } catch (err) {
+    console.warn('[OfflineAudioCache] Error purging cached recordings:', err);
+  }
+}
+
+/**
  * Gets the size in Megabytes of a downloaded file
  */
 export async function getCachedAudioSizeMb(recordingId: string): Promise<number> {

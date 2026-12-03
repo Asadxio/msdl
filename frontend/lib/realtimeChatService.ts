@@ -114,22 +114,10 @@ export function subscribeToUserPresence(
 export function subscribeToAllPresence(
   onPresenceUpdate: (statusMap: Record<string, boolean>) => void
 ): () => void {
-  if (!rtdb) return () => {};
-
-  const statusRef = ref(rtdb, 'status');
-  const listener = (snapshot: DataSnapshot) => {
-    const val = snapshot.val();
-    const map: Record<string, boolean> = {};
-    if (val && typeof val === 'object') {
-      Object.entries(val).forEach(([uid, s]: [string, any]) => {
-        map[uid] = s?.state === 'online';
-      });
-    }
-    onPresenceUpdate(map);
-  };
-
-  onValue(statusRef, listener);
-  return () => off(statusRef, 'value', listener);
+  // Root /status reads are disabled in database.rules.json to prevent cross-tenant user enumeration.
+  // Callers should use subscribeToUserPresence(partnerUid, cb) for authorized contacts.
+  onPresenceUpdate({});
+  return () => {};
 }
 
 /**

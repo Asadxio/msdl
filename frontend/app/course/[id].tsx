@@ -43,6 +43,7 @@ import { useGlobalAudio } from "@/context/GlobalAudioContext";
 
 import { normalizeMeetUrl, prepareExternalUrl } from "@/lib/links";
 import { filterTeacherAssignedCourses } from "@/lib/enrollments";
+import { resolveAuthenticatedRecordingPlaybackUrl } from "@/lib/classRecordingCloud";
 import { startLiveClass, subscribeActiveLiveClass, type LiveClass } from "@/lib/liveClasses";
 import { loadAssignmentDraft, saveAssignmentDraft } from "@/lib/lmsHardening";
 import {
@@ -113,7 +114,7 @@ export default function CourseDetailScreen() {
   const courseId = Array.isArray(id) ? id[0] : id;
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { isMiniPlayerVisible, currentTrack } = useGlobalAudio();
+  const { isMiniPlayerVisible, currentTrack, stopTrack: stopGlobalTrack } = useGlobalAudio();
   const hasActiveMiniPlayer = isMiniPlayerVisible && Boolean(currentTrack);
   const {
     courses,
@@ -266,11 +267,16 @@ export default function CourseDetailScreen() {
       setRecordings([]);
       return;
     }
+    const isStaff = profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
     try {
-      const q = query(
-        collection(db, "recordings"),
-        where("course_id", "==", courseId),
-      );
+      const q = isStaff
+        ? query(collection(db, "recordings"), where("course_id", "==", courseId))
+        : query(
+            collection(db, "recordings"),
+            where("course_id", "==", courseId),
+            where("is_published", "==", true),
+            where("is_deleted", "==", false)
+          );
       const unsub = onSnapshot(
         q,
         (snap) => {
@@ -281,7 +287,14 @@ export default function CourseDetailScreen() {
             file_url: string;
             lesson_id?: string;
           }[] = [];
-          snap.forEach((d) => arr.push({ id: d.id, ...(d.data() as any) }));
+          snap.forEach((d) => {
+            const raw = d.data() as any;
+            const isPub = raw.is_published === true || raw.status === 'published' || raw.recording_status === 'published';
+            const isDel = raw.is_deleted === true || raw.status === 'deleted';
+            if (isDel) return;
+            if (!isStaff && !isPub) return;
+            arr.push({ id: d.id, ...raw });
+          });
           setRecordings(arr);
         },
         () => {
@@ -293,7 +306,7 @@ export default function CourseDetailScreen() {
       setRecordings([]);
       return () => {};
     }
-  }, [courseId, isLockedForStudent]);
+  }, [courseId, isLockedForStudent, profile?.role]);
 
   const loadAudioLessons = async (reset = true) => {
     if (!courseId || isLockedForStudent) {
@@ -359,16 +372,41 @@ export default function CourseDetailScreen() {
     return clean;
   };
 
-  const openRecordingPlayer = (url: string) => {
+  const openRecordingPlayer = async (url: string, recordingId?: string, recordingTitle?: string) => {
     try {
-      const embedUrl = toEmbeddableUrl(url);
-      if (!embedUrl) return;
-      setPlayerError(false);
-      setPlayerSourceUrl(url);
-      setPlayerUrl(embedUrl);
-      setPlayerVisible(true);
-    } catch {
-      Alert.alert("Error", "Unable to open recording right now.");
+      const isEmbedVideo = /youtube\.com|youtu\.be|drive\.google\.com/i.test(url || '');
+      if (isEmbedVideo) {
+        const embedUrl = toEmbeddableUrl(url);
+        if (!embedUrl) return;
+        setPlayerError(false);
+        setPlayerSourceUrl(url);
+        setPlayerUrl(embedUrl);
+        setPlayerVisible(true);
+        return;
+      }
+
+      const resolvedUrl = recordingId
+        ? await resolveAuthenticatedRecordingPlaybackUrl(recordingId, url)
+        : url;
+      if (!resolvedUrl) {
+        Alert.alert("Unavailable", "Recording playback URL is not available.");
+        return;
+      }
+
+      await playAudioLesson({
+        id: recordingId ? `rec_${recordingId}` : `rec_${Date.now()}`,
+        course_id: courseId || '',
+        title: recordingTitle || 'Class Recording',
+        audio_url: resolvedUrl,
+        teacher_id: course?.teacher_id || '',
+        teacher_name: course?.teacher_name || 'Ustaadha',
+        duration: 0,
+        file_size: 0,
+        upload_date: '',
+        description: '',
+      } as AudioLesson);
+    } catch (e: any) {
+      Alert.alert("Playback Error", e?.message || "Unable to open recording right now.");
     }
   };
 
@@ -472,6 +510,9 @@ export default function CourseDetailScreen() {
 
   const playAudioLesson = async (lesson: AudioLesson) => {
     try {
+      if (currentTrack) {
+        await stopGlobalTrack().catch(() => {});
+      }
       if (activeAudioLesson?.id !== lesson.id) {
         await audioSoundRef.current?.unloadAsync().catch(() => {});
         const saved = await loadDarsPlaybackPosition(lesson.id);
@@ -1363,7 +1404,7 @@ export default function CourseDetailScreen() {
                       <TouchableOpacity
                         key={rec.id}
                         style={styles.recordingRow}
-                        onPress={() => openRecordingPlayer(rec.file_url)}
+                        onPress={() => void openRecordingPlayer(rec.file_url, rec.id, rec.title)}
                       >
                         <View style={{ flex: 1 }}>
                           <Text style={styles.recordingTitle}>
@@ -1706,7 +1747,7 @@ export default function CourseDetailScreen() {
                                         key={rec.id}
                                         style={styles.recordingRow}
                                         onPress={() =>
-                                          openRecordingPlayer(rec.file_url)
+                                          void openRecordingPlayer(rec.file_url, rec.id, rec.title)
                                         }
                                       >
                                         <View style={{ flex: 1 }}>

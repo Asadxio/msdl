@@ -28,6 +28,8 @@ import {
 } from 'firebase/storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { httpsCallable } from 'firebase/functions';
+import * as FirebaseConfig from '@/lib/firebase';
 import { auth, db, storage } from '@/lib/firebase';
 import { DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { type SavedRecording } from '@/lib/classRecording';
@@ -227,24 +229,19 @@ export async function uploadClassRecordingToCloud(
     );
   });
 
-  // 5. Retrieve Download URL
-  let downloadUrl: string;
-  try {
-    downloadUrl = await getDownloadURL(sRef);
-  } catch (urlErr: any) {
-    throw new Error(`Failed to obtain download URL for uploaded audio: ${urlErr.message}`);
+  const isPublished = Boolean(options?.publishImmediately);
+  let downloadUrl = '';
+  if (isPublished) {
+    try {
+      downloadUrl = await getDownloadURL(sRef);
+    } catch (urlErr: any) {
+      throw new Error(`Failed to obtain download URL for uploaded audio: ${urlErr.message}`);
+    }
   }
 
-  const isPublished = Boolean(options?.publishImmediately);
-
-  // 6. Check for existing metadata to prevent duplicate document entries
+  // 6. Check if THIS specific local take was already uploaded (allow multiple takes per classId without overwriting Part 1)
   const recordingsCol = collection(db, 'recordings');
-  const existingQuery = query(
-    recordingsCol,
-    where('class_id', '==', classId),
-    where('teacher_id', '==', currentUser.uid)
-  );
-  const existingSnap = await getDocs(existingQuery);
+  const existingDocId = (localRecording as any).cloud_id as string | undefined;
 
   let docId: string;
   const now = serverTimestamp();
@@ -272,24 +269,27 @@ export async function uploadClassRecordingToCloud(
     updated_at: now,
   };
 
-  if (!existingSnap.empty) {
-    // Update existing document
-    const targetDoc = existingSnap.docs[0];
-    docId = targetDoc.id;
-    await updateDoc(doc(db, 'recordings', docId), {
-      ...payload,
-      uploaded_at: now,
-      ...(isPublished ? { published_at: now } : {}),
-    });
-  } else {
-    // Create new document
-    const newDoc = await addDoc(recordingsCol, {
-      ...payload,
-      created_at: now,
-      uploaded_at: now,
-      ...(isPublished ? { published_at: now } : {}),
-    });
-    docId = newDoc.id;
+  try {
+    if (existingDocId) {
+      await updateDoc(doc(db, 'recordings', existingDocId), {
+        ...payload,
+        uploaded_at: now,
+        ...(isPublished ? { published_at: now } : {}),
+      });
+      docId = existingDocId;
+    } else {
+      const newDoc = await addDoc(recordingsCol, {
+        ...payload,
+        created_at: now,
+        uploaded_at: now,
+        ...(isPublished ? { published_at: now } : {}),
+      });
+      docId = newDoc.id;
+    }
+  } catch (fsErr: any) {
+    // Rollback uploaded Storage blob if Firestore metadata creation fails so blobs never orphan
+    await deleteObject(sRef).catch(() => {});
+    throw fsErr;
   }
 
   // 7. Update local recording catalog to note cloud synchronization
@@ -352,7 +352,38 @@ async function markLocalRecordingSynced(
 }
 
 /**
+ * Resolves a short-lived authenticated playback URL from Cloud Functions so
+ * revoked/unpublished recordings cannot be played with stale URLs.
+ */
+export async function resolveAuthenticatedRecordingPlaybackUrl(
+  recordingId: string,
+  fallbackUrl?: string
+): Promise<string> {
+  const functionsInstance = (FirebaseConfig as any).functions;
+  if (functionsInstance && recordingId && !recordingId.startsWith('rec_local_')) {
+    try {
+      const fn = httpsCallable(functionsInstance, 'getRecordingPlaybackUrl');
+      const res = await fn({ recordingId });
+      const url = (res?.data as any)?.url;
+      if (typeof url === 'string' && url.trim()) {
+        return url.trim();
+      }
+    } catch (err: any) {
+      if (err?.code === 'functions/permission-denied' || err?.code === 'functions/not-found') {
+        throw err;
+      }
+      console.warn('[classRecordingCloud] Signed playback URL lookup fell back:', err?.message);
+    }
+  }
+  if (fallbackUrl && fallbackUrl.trim()) {
+    return fallbackUrl.trim();
+  }
+  throw new Error('Playback URL is unavailable. Please ensure this recording is published.');
+}
+
+/**
  * Publishes or unpublishes a cloud recording for enrolled students.
+ * Rotates/revokes Storage download tokens on unpublish via Cloud Function when available.
  */
 export async function publishCloudRecording(
   recordingId: string,
@@ -363,6 +394,20 @@ export async function publishCloudRecording(
     throw new Error('Authentication required to modify recording publication.');
   }
 
+  const functionsInstance = (FirebaseConfig as any).functions;
+  if (functionsInstance) {
+    try {
+      const fn = httpsCallable(functionsInstance, 'setRecordingPublishState');
+      await fn({ recordingId, isPublished });
+      return;
+    } catch (fnErr: any) {
+      if (fnErr?.code === 'functions/permission-denied' || fnErr?.code === 'functions/not-found') {
+        throw fnErr;
+      }
+      console.warn('[classRecordingCloud] Cloud publish fallback:', fnErr?.message);
+    }
+  }
+
   const recRef = doc(db, 'recordings', recordingId);
   const snap = await getDoc(recRef);
   if (!snap.exists()) {
@@ -370,12 +415,21 @@ export async function publishCloudRecording(
   }
 
   const now = serverTimestamp();
+  const data = snap.data() as any;
+  let nextUrl = data?.file_url || '';
+  if (isPublished && !nextUrl && data?.storage_path) {
+    nextUrl = await getDownloadURL(storageRef(storage, data.storage_path)).catch(() => '');
+  } else if (!isPublished) {
+    nextUrl = '';
+  }
+
   await updateDoc(recRef, {
     is_published: isPublished,
     status: isPublished ? 'published' : 'uploaded',
     recording_status: isPublished ? 'published' : 'uploaded',
     visibility: isPublished ? 'enrolled_students' : 'private',
     published_at: isPublished ? now : null,
+    file_url: nextUrl,
     updated_at: now,
   });
 }
@@ -411,7 +465,8 @@ export async function updateCloudRecordingDetails(
 }
 
 /**
- * Deletes a recording document from Firestore and its file from Storage safely.
+ * Deletes a recording document and its Cloud Storage object atomically (Storage first,
+ * or via Cloud Function deleteRecordingSecurely so blobs are never orphaned).
  */
 export async function deleteCloudClassRecording(
   recordingId: string,
@@ -422,18 +477,46 @@ export async function deleteCloudClassRecording(
     throw new Error('Authentication required.');
   }
 
-  // 1. Delete Firestore metadata document
-  await deleteDoc(doc(db, 'recordings', recordingId));
-
-  // 2. Delete file from Storage if path is provided
-  if (storagePath) {
+  const functionsInstance = (FirebaseConfig as any).functions;
+  if (functionsInstance) {
     try {
-      const sRef = storageRef(storage, storagePath);
-      await deleteObject(sRef);
-    } catch (storageErr) {
-      console.warn('[classRecordingCloud] Storage deletion non-fatal warning:', storageErr);
+      const fn = httpsCallable(functionsInstance, 'deleteRecordingSecurely');
+      await fn({ recordingId });
+      return;
+    } catch (fnErr: any) {
+      if (fnErr?.code === 'functions/permission-denied') {
+        throw fnErr;
+      }
+      if (fnErr?.code === 'functions/not-found') {
+        return;
+      }
+      console.warn('[classRecordingCloud] Cloud delete fallback:', fnErr?.message);
     }
   }
+
+  // Look up storage_path from Firestore doc if caller omitted it
+  let resolvedPath = storagePath;
+  if (!resolvedPath) {
+    const snap = await getDoc(doc(db, 'recordings', recordingId)).catch(() => null);
+    if (snap?.exists()) {
+      resolvedPath = (snap.data() as any)?.storage_path;
+    }
+  }
+
+  // 1. Delete Cloud Storage object FIRST so it is never orphaned if deletion fails
+  if (resolvedPath && !resolvedPath.startsWith('file://')) {
+    try {
+      const sRef = storageRef(storage, resolvedPath);
+      await deleteObject(sRef);
+    } catch (storageErr: any) {
+      if (storageErr?.code !== 'storage/object-not-found') {
+        throw new Error(`Could not delete audio file from Storage: ${storageErr?.message || storageErr}`);
+      }
+    }
+  }
+
+  // 2. Delete Firestore metadata document after Storage succeeds
+  await deleteDoc(doc(db, 'recordings', recordingId));
 }
 
 /**

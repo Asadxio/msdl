@@ -72,3 +72,17 @@ export {
   verifyPublicDeletionRequest,
 } from "./privacy/publicVerification";
 
+// ─── Master Remediation Phase 1: Attendance Batch, Recording Access & RTDB Sync ─
+export { markCourseAttendanceBatch } from "./attendance/markCourseAttendanceBatch";
+export {
+  getRecordingPlaybackUrl,
+  setRecordingPublishState,
+  deleteRecordingSecurely,
+} from "./recordings/recordingAccess";
+export {
+  onChatWrittenSyncRtdb,
+  onUserWrittenSyncRtdb,
+  syncMyChatRtdbAccess,
+} from "./notifications/rtdbAccessSync";
+
+

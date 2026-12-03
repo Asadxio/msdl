@@ -21,7 +21,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Audio, type AVPlaybackStatus } from 'expo-av';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
-import { db } from '@/lib/firebase';
+import { db, functions } from '@/lib/firebase';
+import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { dispatchNotification } from '@/lib/dispatchNotification';
@@ -985,9 +986,12 @@ export default function ChatDetailScreen() {
     };
   }, [chatDocExists, id, isDirectId, isDirectParticipant, user?.uid]);
 
-  // Realtime Database messages listener (<50ms WebSocket delivery)
+  // Realtime Database messages listener (<50ms WebSocket delivery) with on-demand RTDB ACL sync
   useEffect(() => {
     if (!id) return;
+    if (chatDocExists && functions) {
+      void httpsCallable(functions, 'syncMyChatRtdbAccess')({ chatId: id }).catch(() => {});
+    }
     const unsub = subscribeToRealtimeMessages(id, (rtdbMsgs) => {
       if (rtdbMsgs && rtdbMsgs.length > 0) {
         const normalized = rtdbMsgs.map((m) => normalizeMessage(m.id || m.client_id, m));
@@ -995,7 +999,7 @@ export default function ChatDetailScreen() {
       }
     });
     return () => unsub();
-  }, [id]);
+  }, [id, chatDocExists]);
 
   const loadMore = async () => {
     if (!id || !lastCursor || !hasMore || loadingMore) return;

@@ -17,7 +17,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { collection, getDocs, query, where, addDoc, serverTimestamp, writeBatch, doc, updateDoc, increment } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { withTimeout } from '@/lib/errors';
 import {
@@ -160,31 +161,33 @@ export default function LiveClassroomScreen() {
     return () => unsub();
   }, [classId, router]);
 
-  // Unread live classroom chat counter subscription
+  // Unread live classroom chat counter subscription (tracks seen IDs so >50 messages still increments)
   useEffect(() => {
     if (!classId) return;
     let initialized = false;
-    let lastSeenCount = 0;
+    const seenIds = new Set<string>();
 
     const unsubChat = subscribeLiveClassMessages(
       classId as string,
       (messages) => {
         if (!initialized) {
-          lastSeenCount = messages.length;
+          messages.forEach((m) => seenIds.add(m.id));
           initialized = true;
           return;
         }
 
-        if (!chatDrawerVisible) {
-          const newMessagesCount = messages.length - lastSeenCount;
-          if (newMessagesCount > 0) {
-            const newUnread = messages
-              .slice(-newMessagesCount)
-              .filter((m) => m.sender_id !== user?.uid && !m.is_deleted).length;
-            setUnreadChatCount((prev) => prev + newUnread);
+        let addedUnread = 0;
+        for (const m of messages) {
+          if (!seenIds.has(m.id)) {
+            seenIds.add(m.id);
+            if (!chatDrawerVisible && m.sender_id !== user?.uid && !m.is_deleted) {
+              addedUnread += 1;
+            }
           }
         }
-        lastSeenCount = messages.length;
+        if (addedUnread > 0) {
+          setUnreadChatCount((prev) => prev + addedUnread);
+        }
       },
       50,
       (err) => {
@@ -436,26 +439,34 @@ export default function LiveClassroomScreen() {
     };
   }, [isRecording, isRecordingPaused]);
 
-  // Phase 79: Safety unmount cleanup to release microphone if screen is closed during active recording
+  // Phase 79: Safety unmount cleanup using ref so saving a finished take never deletes the temp URI
+  const activeRecordingRef = useRef<Audio.Recording | null>(null);
+  const isStartingRecordingRef = useRef(false);
+
   useEffect(() => {
     return () => {
-      if (recordingInstance) {
-        cancelClassRecording(recordingInstance).catch(() => {});
+      if (activeRecordingRef.current) {
+        cancelClassRecording(activeRecordingRef.current).catch(() => {});
+        activeRecordingRef.current = null;
       }
     };
-  }, [recordingInstance]);
+  }, []);
 
   // Inbuilt Class Audio Recording handlers
   const handleStartAudioRecording = async () => {
-    if (!isTeacher) return;
+    if (!isTeacher || isStartingRecordingRef.current || activeRecordingRef.current) return;
+    isStartingRecordingRef.current = true;
     try {
       const rec = await startClassRecording();
+      activeRecordingRef.current = rec;
       setRecordingInstance(rec);
       setIsRecording(true);
       setIsRecordingPaused(false);
       setSavedRecording(null);
     } catch (err: any) {
       Alert.alert('Recording Error', err?.message || 'Could not start recording. Please check microphone permission.');
+    } finally {
+      isStartingRecordingRef.current = false;
     }
   };
 
@@ -522,6 +533,7 @@ export default function LiveClassroomScreen() {
                 },
                 (progress) => setSaveProgress(progress)
               );
+              activeRecordingRef.current = null;
               setRecordingInstance(null);
               setSavedRecording(saved);
               Alert.alert(
@@ -558,9 +570,11 @@ export default function LiveClassroomScreen() {
                 },
                 (progress) => setSaveProgress(progress)
               );
+              activeRecordingRef.current = null;
               setRecordingInstance(null);
               setSavedRecording(savedLocal);
             } catch (err: any) {
+              activeRecordingRef.current = null;
               setRecordingInstance(null);
               setIsSavingRecording(false);
               setSaveProgress(0);
@@ -686,48 +700,43 @@ export default function LiveClassroomScreen() {
     const dateStr = getInstitutionalDateString(new Date());
     const courseId = (liveClass.course_id || '').trim() || 'general';
     try {
+      const batchCallable = httpsCallable(functions, 'markCourseAttendanceBatch');
       const presentCount = attendanceStudents.filter((s) => s.status === 'present').length;
-      
-      // Batch attendance writes in chunks of 50 to avoid Firestore limits & timeouts
-      const CHUNK_SIZE = 50;
-      for (let i = 0; i < attendanceStudents.length; i += CHUNK_SIZE) {
-        const chunk = attendanceStudents.slice(i, i + CHUNK_SIZE);
-        const batch = writeBatch(db);
-        chunk.forEach((st) => {
-          const docId = getAttendanceDocId(st.id, dateStr, courseId);
-          const docRef = doc(collection(db, 'attendance'), docId);
-          batch.set(
-            docRef,
-            {
-              user_id: st.id,
-              user_name: st.name,
-              user_email: st.email,
-              date: dateStr,
+      const BATCH_SLICE = 250;
+      let totalMarked = 0;
+      let totalSkipped = 0;
+
+      for (let i = 0; i < attendanceStudents.length; i += BATCH_SLICE) {
+        const chunk = attendanceStudents.slice(i, i + BATCH_SLICE);
+        const res = await withTimeout(
+          batchCallable({
+            courseId,
+            date: dateStr,
+            organizationId: liveClass.organization_id || DEFAULT_ORGANIZATION_ID,
+            liveClassId: (classId as string) || '',
+            markedBy: 'live_class',
+            students: chunk.map((st) => ({
+              userId: st.id,
+              userName: st.name,
+              userEmail: st.email,
               status: st.status,
-              marked_by: 'live_class',
-              marked_by_uid: user.uid,
-              marked_by_name: profile.name || liveClass.teacher_name || 'Ustaadha',
-              live_class_id: (classId as string) || '',
-              course_id: courseId,
-              organization_id: liveClass.organization_id || DEFAULT_ORGANIZATION_ID,
-              marked_at: serverTimestamp(),
-              updated_at: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        });
-        await withTimeout(
-          batch.commit(),
-          12000,
-          'Saving in-class attendance chunk timed out'
+            })),
+          }),
+          20000,
+          'Saving in-class attendance batch timed out'
         );
+        const payload = (res?.data || {}) as { markedCount?: number; skippedCount?: number };
+        totalMarked += Number(payload.markedCount || 0);
+        totalSkipped += Number(payload.skippedCount || 0);
       }
 
       setAttendanceSubmittedCount(presentCount);
       setAttendanceModalVisible(false);
       Alert.alert(
         'Attendance Recorded ✓',
-        `Recorded attendance for ${attendanceStudents.length} students (${presentCount} Present).`
+        totalSkipped > 0
+          ? `Recorded attendance for ${totalMarked} students (${presentCount} Present, ${totalSkipped} skipped).`
+          : `Recorded attendance for ${totalMarked} students (${presentCount} Present).`
       );
     } catch (err: any) {
       Alert.alert('Attendance Error', err?.message || 'Failed to submit attendance.');

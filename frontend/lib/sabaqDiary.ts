@@ -182,6 +182,7 @@ export async function recordSabaqEntry(params: {
         marked_by_uid: params.teacherId,
         marked_by_name: params.teacherName,
         organization_id: targetOrg,
+        marked_at: serverTimestamp(),
         updated_at: serverTimestamp(),
       }, { merge: true });
     } catch (attErr) {

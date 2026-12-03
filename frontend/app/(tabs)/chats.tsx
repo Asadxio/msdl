@@ -21,7 +21,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { canInitiateDirectChat, canCreateGroup, canCreateBroadcast } from '@/lib/chatPermissions';
 import { withTimeout } from '@/lib/errors';
-import { subscribeToAllPresence } from '@/lib/realtimeChatService';
+import { subscribeToUserPresence } from '@/lib/realtimeChatService';
 
 type AppUser = {
   id: string;
@@ -170,13 +170,41 @@ export default function ChatsScreen() {
   }, [reportChat, user?.uid]);
 
   const [presenceMap, setPresenceMap] = useState<Record<string, boolean>>({});
+  const safeChats = useMemo(() => (Array.isArray(chats) ? chats : []), [chats]);
+
+  const presencePartnerUids = useMemo(() => {
+    const uidSet = new Set<string>();
+    const myUid = user?.uid;
+    safeChats.forEach((c) => {
+      if (Array.isArray(c.participants)) {
+        c.participants.forEach((p) => {
+          if (p && p !== myUid) uidSet.add(p);
+        });
+      }
+    });
+    if (Array.isArray(users)) {
+      users.slice(0, 25).forEach((u) => {
+        if (u?.id && u.id !== myUid) uidSet.add(u.id);
+      });
+    }
+    return Array.from(uidSet).slice(0, 35);
+  }, [safeChats, users, user?.uid]);
 
   useEffect(() => {
-    const unsub = subscribeToAllPresence((statusMap) => {
-      setPresenceMap(statusMap);
-    });
-    return () => unsub();
-  }, []);
+    if (presencePartnerUids.length === 0) return;
+    const unsubs = presencePartnerUids.map((partnerUid) =>
+      subscribeToUserPresence(partnerUid, (status) => {
+        setPresenceMap((prev) => {
+          const nextOnline = status.state === 'online';
+          if (prev[partnerUid] === nextOnline) return prev;
+          return { ...prev, [partnerUid]: nextOnline };
+        });
+      })
+    );
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [presencePartnerUids]);
 
   const safeUsers = useMemo(() => {
     const arr = Array.isArray(users) ? users : [];
@@ -185,7 +213,6 @@ export default function ChatsScreen() {
       is_online: !!presenceMap[u.id],
     }));
   }, [users, presenceMap]);
-  const safeChats = useMemo(() => (Array.isArray(chats) ? chats : []), [chats]);
   const usersMap = useMemo(() => Object.fromEntries(safeUsers.map((u) => [u.id, u.name])), [safeUsers]);
   const safePush = useCallback((path: string) => {
     try {

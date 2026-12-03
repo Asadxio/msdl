@@ -114,36 +114,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   about_madrasa: '',
 };
 
-const CURATED_COMMUNITY_TESTIMONIALS = [
-  {
-    id: 'curated_1',
-    user_name: 'Fatima Zahra (Alimah Student)',
-    rating: 5,
-    message: 'ماشاءاللہ! The classes have completely transformed my understanding of Deen. The live audio classes and Ustaadha guidance are truly top-notch.',
-    tag: 'Live Classes & Tajweed',
-    verified: true,
-    timeAgo: '2 days ago',
-  },
-  {
-    id: 'curated_2',
-    user_name: 'Ayesha Siddiqua (Tajweed Batch)',
-    rating: 5,
-    message: 'Alhamdulillah, Makharij and Tajweed rules are explained with so much patience and clarity. The digital library and daily quizzes make revision effortless.',
-    tag: 'Tajweed & Makharij',
-    verified: true,
-    timeAgo: '5 days ago',
-  },
-  {
-    id: 'curated_3',
-    user_name: 'Zainab Bano (Parent & Student)',
-    rating: 5,
-    message: 'The Islamic environment is very dignified, safe, and motivating for sisters. May Allah reward the administration and all honorable teachers.',
-    tag: 'Islamic Environment',
-    verified: true,
-    timeAgo: '1 week ago',
-  },
-];
-
 const ISLAMIC_INSPIRATIONS = [
   { type: "Quran Verse", arabic: "رَّبِّ زِدْنِي عِلْمًا", translation: "My Lord, increase me in knowledge.", source: "Surah Taha 20:114" },
   { type: "Hadith", arabic: "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ", translation: "The best of you are those who learn the Quran and teach it.", source: "Sahih Bukhari" },
@@ -531,11 +501,7 @@ export default function AboutScreen() {
         : 'Recent',
     }));
 
-    // Multi-tenant isolation: Only the default organization uses curated placeholders when empty.
-    // Other madrasas only see their own authentic student feedback.
-    const combined = (liveItems.length > 0 || (activeOrgId && activeOrgId !== DEFAULT_ORGANIZATION_ID))
-      ? liveItems
-      : [...liveItems, ...CURATED_COMMUNITY_TESTIMONIALS];
+    const combined = liveItems;
 
     if (testimonialTab === 'highest') {
       return combined.filter((t) => (t.rating || 5) >= 5);
@@ -834,27 +800,12 @@ export default function AboutScreen() {
     }
     setSavingFeedbackEdit(true);
     try {
-      const targetOrgId = activeOrgId || DEFAULT_ORGANIZATION_ID;
-      if (editingFeedbackId.startsWith('curated_')) {
-        const item = CURATED_COMMUNITY_TESTIMONIALS.find((c) => c.id === editingFeedbackId);
-        await addDoc(collection(db, 'feedback'), {
-          user_id: user?.uid || 'curated_user',
-          user_name: item?.user_name || 'Alimah Student',
-          message: editingFeedbackMsg.trim(),
-          rating: editingFeedbackRating,
-          tag: editingFeedbackTag.trim() || item?.tag || 'Islamic Learning',
-          organization_id: targetOrgId,
-          created_at: serverTimestamp(),
-          updated_at: serverTimestamp(),
-        });
-      } else {
-        await updateDoc(doc(db, 'feedback', editingFeedbackId), {
-          message: editingFeedbackMsg.trim(),
-          rating: editingFeedbackRating,
-          tag: editingFeedbackTag.trim() || 'Islamic Learning',
-          updated_at: serverTimestamp(),
-        });
-      }
+      await updateDoc(doc(db, 'feedback', editingFeedbackId), {
+        message: editingFeedbackMsg.trim(),
+        rating: editingFeedbackRating,
+        tag: editingFeedbackTag.trim() || 'Islamic Learning',
+        updated_at: serverTimestamp(),
+      });
       setEditingFeedbackId(null);
       setEditingFeedbackMsg('');
       Alert.alert('Saved', 'Feedback updated successfully.');
@@ -877,12 +828,9 @@ export default function AboutScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              if (id.startsWith('curated_')) {
-                Alert.alert('Notice', 'Sample template item removed from view.');
-              } else {
-                await deleteDoc(doc(db, 'feedback', id));
-                Alert.alert('Deleted', 'Feedback has been deleted successfully.');
-              }
+              await deleteDoc(doc(db, 'feedback', id));
+              setFeedback((prev) => prev.filter((item) => item.id !== id));
+              Alert.alert('Deleted', 'Feedback has been deleted successfully.');
             } catch (error: any) {
               console.log('[About] deleteFeedback ERROR', error);
               Alert.alert('Error', error?.message || 'Could not delete feedback.');

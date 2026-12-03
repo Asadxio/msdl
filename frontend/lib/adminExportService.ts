@@ -8,7 +8,7 @@
  * Utilizes Expo FileSystem & Sharing with UTF-8 BOM for flawless opening in Microsoft Excel.
  */
 
-import { collection, getDocs, orderBy, query, limit, where } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, limit, where, startAfter, type QueryConstraint, type QueryDocumentSnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { withTimeout } from '@/lib/errors';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -19,6 +19,12 @@ import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tena
 
 export type ExportType = 'attendance' | 'quiz_marks';
 
+export interface AttendanceExportOptions {
+  callerUid?: string;
+  callerRole?: string;
+  allowedCourseIds?: string[];
+}
+
 /**
  * Helper to escape CSV values properly for Microsoft Excel & Google Sheets
  */
@@ -28,43 +34,127 @@ function escapeCsvCell(val: string | number | null | undefined): string {
   return `"${str}"`;
 }
 
+async function fetchPaginatedAttendanceDocs(
+  baseConstraints: QueryConstraint[],
+  withOrderBy: boolean,
+  maxRecords = 20000
+): Promise<Array<{ id: string } & Record<string, any>>> {
+  const PAGE_SIZE = 5000;
+  const collected: Array<{ id: string } & Record<string, any>> = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+
+  while (collected.length < maxRecords) {
+    const constraints: QueryConstraint[] = [...baseConstraints];
+    if (withOrderBy) {
+      constraints.push(orderBy('date', 'desc'));
+    }
+    if (cursor) {
+      constraints.push(startAfter(cursor));
+    }
+    constraints.push(limit(Math.min(PAGE_SIZE, maxRecords - collected.length)));
+
+    const snap = await withTimeout(
+      getDocs(query(collection(db, 'attendance'), ...constraints)),
+      15000,
+      'Fetching attendance records timed out'
+    );
+    snap.forEach((docSnap) => collected.push({ id: docSnap.id, ...(docSnap.data() as Record<string, any>) }));
+    if (snap.docs.length < PAGE_SIZE || !withOrderBy) {
+      break;
+    }
+    cursor = snap.docs[snap.docs.length - 1];
+  }
+  return collected;
+}
+
 /**
  * Fetch and generate 1-Click Attendance CSV Export
  */
-export async function generateAttendanceCsv(organizationId?: string): Promise<string> {
+export async function generateAttendanceCsv(
+  organizationId?: string,
+  courseId?: string,
+  options?: AttendanceExportOptions
+): Promise<string> {
   const targetOrgId = (organizationId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
-  // 1. Fetch attendance records
-  const attSnap = await withTimeout(
-    getDocs(query(collection(db, 'attendance'), where('organization_id', '==', targetOrgId), orderBy('date', 'desc'), limit(5000))),
-    15000,
-    'Fetching attendance records timed out'
-  );
+  const isTeacherCaller =
+    options?.callerRole === 'teacher' || options?.callerRole === 'assistant_teacher';
 
-  // 2. Fetch users map for accurate names & emails
-  const usersSnap = await withTimeout(
-    getDocs(query(collection(db, 'users'), where('organization_id', '==', targetOrgId), limit(3000))),
-    15000,
-    'Fetching users timed out'
-  );
+  const runScopedAttendanceFetch = async (extraConstraints: QueryConstraint[]) => {
+    const base = [where('organization_id', '==', targetOrgId), ...extraConstraints];
+    try {
+      return await fetchPaginatedAttendanceDocs(base, true);
+    } catch {
+      return await fetchPaginatedAttendanceDocs(base, false);
+    }
+  };
+
+  let rawAtt: Array<{ id: string } & Record<string, any>> = [];
+
+  if (courseId) {
+    rawAtt = await runScopedAttendanceFetch([where('course_id', '==', courseId)]);
+  } else if (isTeacherCaller && options?.callerUid) {
+    const courseIds = Array.from(new Set((options.allowedCourseIds || []).filter(Boolean)));
+    const seen = new Map<string, { id: string } & Record<string, any>>();
+
+    // Query courses assigned to the teacher (in chunks of 10 for Firestore `in`) + records marked by them
+    for (let i = 0; i < courseIds.length; i += 10) {
+      const batchCourses = courseIds.slice(i, i + 10);
+      try {
+        const docs = await runScopedAttendanceFetch([where('course_id', 'in', batchCourses)]);
+        docs.forEach((d) => seen.set(d.id, d));
+      } catch {
+        // Fallback per-course or marked_by_uid below
+      }
+    }
+
+    try {
+      const ownMarked = await runScopedAttendanceFetch([where('marked_by_uid', '==', options.callerUid)]);
+      ownMarked.forEach((d) => seen.set(d.id, d));
+    } catch {
+      if (seen.size === 0) throw new Error('Permission or index error while fetching teacher attendance records.');
+    }
+
+    rawAtt = Array.from(seen.values());
+  } else {
+    rawAtt = await runScopedAttendanceFetch([]);
+  }
+
+  rawAtt.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+  // 2. Fetch users map for accurate names & emails (including legacy mslb-main docs without explicit organization_id)
   const userMap = new Map<string, { name: string; email: string }>();
-  usersSnap.forEach((d) => {
-    const u = d.data();
-    userMap.set(d.id, {
-      name: u.name || u.displayName || 'طالبہ (Student)',
-      email: u.email || '',
+  try {
+    const usersQuery =
+      targetOrgId === DEFAULT_ORGANIZATION_ID
+        ? query(collection(db, 'users'), where('role', '==', 'student'), limit(3000))
+        : query(collection(db, 'users'), where('organization_id', '==', targetOrgId), limit(3000));
+    const usersSnap = await withTimeout(getDocs(usersQuery), 15000, 'Fetching users timed out');
+    usersSnap.forEach((d) => {
+      const u = d.data();
+      if ((u.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrgId) return;
+      userMap.set(d.id, {
+        name: u.name || u.displayName || 'طالبہ (Student)',
+        email: u.email || '',
+      });
     });
-  });
+  } catch {
+    // Non-fatal: individual attendance docs carry user_name & user_email
+  }
 
   // 3. Fetch courses map for friendly names
-  const coursesSnap = await withTimeout(
-    getDocs(query(collection(db, 'courses'), where('organization_id', '==', targetOrgId), limit(1000))),
-    10000,
-    'Fetching courses timed out'
-  );
   const courseMap = new Map<string, string>();
-  coursesSnap.forEach((d) => {
-    courseMap.set(d.id, d.data().name || d.id);
-  });
+  try {
+    const coursesSnap = await withTimeout(
+      getDocs(query(collection(db, 'courses'), where('organization_id', '==', targetOrgId), limit(1000))),
+      10000,
+      'Fetching courses timed out'
+    );
+    coursesSnap.forEach((d) => {
+      courseMap.set(d.id, d.data().name || d.id);
+    });
+  } catch {
+    // Non-fatal fallback to course_id
+  }
 
   const headers = [
     'Date (تاریخ)',
@@ -78,16 +168,14 @@ export async function generateAttendanceCsv(organizationId?: string): Promise<st
   ];
 
   const rows: string[] = [];
-  const rawAtt: any[] = [];
-  attSnap.forEach((docSnap) => rawAtt.push({ id: docSnap.id, ...docSnap.data() }));
-  const dedupedAtt = deduplicateAttendanceRecords(rawAtt);
+  const dedupedAtt = deduplicateAttendanceRecords(rawAtt as any[]);
 
-  dedupedAtt.forEach((d) => {
+  dedupedAtt.forEach((d: any) => {
     const uInfo = userMap.get(d.user_id) || {
       name: d.user_name || 'Student',
       email: d.user_email || '',
     };
-    const courseTitle = courseMap.get(d.course_id) || d.course_id || 'عام حاضری (General)';
+    const courseTitle = courseMap.get(d.course_id || '') || d.course_id || 'عام حاضری (General)';
     const statusStr = d.status === 'present' ? 'حاضر (Present)' : 'غیر حاضر (Absent)';
     const markedByStr = d.marked_by_name || d.marked_by || 'معلمہ / ایڈمن';
     let timeStr = '';
@@ -229,14 +317,24 @@ export async function exportAdminCsvAndShare(
   courseId?: string,
   courseName?: string,
   organizationId?: string,
+  attendanceOptions?: AttendanceExportOptions,
 ): Promise<void> {
   const isAttendance = type === 'attendance';
-  const csvData = isAttendance ? await generateAttendanceCsv(organizationId) : await generateQuizMarksCsv(courseId, organizationId);
+  const csvData = isAttendance
+    ? await generateAttendanceCsv(organizationId, courseId, attendanceOptions)
+    : await generateQuizMarksCsv(courseId, organizationId);
+
+  const lineCount = csvData.split('\n').length;
+  if (lineCount <= 1) {
+    throw new Error('کوئی ریکارڈ دستیاب نہیں ہے (No records found to export for the selected filter).');
+  }
 
   const timestamp = new Date().toISOString().slice(0, 10);
   const cleanCourse = courseName ? courseName.replace(/[^a-zA-Z0-9_-]/g, '_') : '';
   const fileName = isAttendance
-    ? `MSLB_Students_Attendance_${timestamp}.csv`
+    ? courseId
+      ? `MSLB_Attendance_${cleanCourse || courseId}_${timestamp}.csv`
+      : `MSLB_Students_Attendance_${timestamp}.csv`
     : courseId
     ? `MSLB_Quiz_${cleanCourse || courseId}_${timestamp}.csv`
     : `MSLB_Quiz_Marks_Results_${timestamp}.csv`;
@@ -249,11 +347,16 @@ export async function exportAdminCsvAndShare(
       a.href = url;
       a.download = fileName;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     return;
   }
 
-  const filePath = `${FileSystem.cacheDirectory}${fileName}`;
+  const targetDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+  if (!targetDir) {
+    throw new Error('Device storage directory unavailable for export.');
+  }
+  const filePath = `${targetDir}${fileName}`;
   await FileSystem.writeAsStringAsync(filePath, csvData, {
     encoding: FileSystem.EncodingType.UTF8,
   });
@@ -271,9 +374,10 @@ export async function exportAdminCsvAndShare(
       UTI: 'public.comma-separated-values-text',
     });
   } else {
+    const previewLines = csvData.replace(/^\uFEFF/, '').split('\n').slice(0, 30).join('\n');
     await Share.share({
       title: dialogTitle,
-      message: `Madrasa Academic Report:\n${fileName}`,
+      message: `${dialogTitle}\nFile: ${fileName}\n\n${previewLines}`,
     });
   }
 }

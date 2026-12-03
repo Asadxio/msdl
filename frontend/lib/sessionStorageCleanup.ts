@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '@/lib/logger';
+import { purgeAllCachedRecordings } from '@/lib/offlineAudioCache';
 
 /**
  * Deterministic allowlist of app-global and device-level preferences that MUST survive logout.
@@ -82,6 +83,8 @@ export async function cleanupSessionStorageOnSignOut(currentUid?: string | null)
         uid: currentUid || 'anonymous',
       });
     }
+
+    await purgeAllCachedRecordings().catch(() => {});
 
     return { removedCount: keysToRemove.length, preservedCount };
   } catch (err) {

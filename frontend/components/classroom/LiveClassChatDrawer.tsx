@@ -161,7 +161,7 @@ export function LiveClassChatDrawer({
     if (!activeMessage) return;
     setActionSheetVisible(false);
     try {
-      await deleteLiveClassMessage(classId, activeMessage.id, true);
+      await deleteLiveClassMessage(classId, activeMessage.id, true, isTeacher);
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to delete message.');
     }

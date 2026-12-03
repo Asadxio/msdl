@@ -23,12 +23,14 @@ import {
   formatFileSize,
   deleteClassRecording,
   getLocalClassRecordings,
+  updateLocalRecordingDetails,
 } from '@/lib/classRecording';
 import {
   uploadClassRecordingToCloud,
   publishCloudRecording,
   updateCloudRecordingDetails,
   deleteCloudClassRecording,
+  resolveAuthenticatedRecordingPlaybackUrl,
 } from '@/lib/classRecordingCloud';
 import {
   isAudioCached,
@@ -221,13 +223,7 @@ export default function RecordingsScreen() {
         ? query(coursesRef, where('organization_id', '==', currentOrg))
         : query(coursesRef);
 
-      // 2. Scoped Recordings Query
-      const recordingsRef = collection(db, 'recordings');
-      const recordingsQuery = (!isDefaultOrg && activeOrgId)
-        ? query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'))
-        : query(recordingsRef, orderBy('created_at', 'desc'));
-
-      // 3. For Students: Academic Enrollment Check (Enrollment Isolation)
+      // 2. For Students: Academic Enrollment Check BEFORE querying recordings so Firestore `list` rules succeed
       const isStudentRole = profile?.role === 'student';
       let enrolledCourseIds: Set<string> | null = null;
       if (isStudentRole && user?.uid) {
@@ -242,21 +238,63 @@ export default function RecordingsScreen() {
         });
       }
 
-      const [recordingSnap, courseSnap] = await Promise.all([
-        getDocs(recordingsQuery),
-        getDocs(coursesQuery),
-      ]);
+      const recordingsRef = collection(db, 'recordings');
+      let recordingDocs: any[] = [];
+      let courseSnapDocs: any[] = [];
+
+      if (isStudentRole) {
+        const courseList = Array.from(enrolledCourseIds || []);
+        const [courseSnap, ...recSnaps] = await Promise.all([
+          getDocs(coursesQuery),
+          ...Array.from({ length: Math.ceil(courseList.length / 10) }, (_, idx) => {
+            const chunk = courseList.slice(idx * 10, idx * 10 + 10);
+            return getDocs(
+              query(
+                recordingsRef,
+                where('course_id', 'in', chunk),
+                where('is_published', '==', true),
+                where('is_deleted', '==', false)
+              )
+            ).catch(() =>
+              getDocs(query(recordingsRef, where('course_id', 'in', chunk), where('is_published', '==', true)))
+            );
+          }),
+        ]);
+        courseSnapDocs = courseSnap.docs;
+        recSnaps.forEach((s) => recordingDocs.push(...s.docs));
+        recordingDocs.sort((a, b) => {
+          const tA = a.data()?.created_at?.toMillis?.() || 0;
+          const tB = b.data()?.created_at?.toMillis?.() || 0;
+          return tB - tA;
+        });
+      } else {
+        const recordingsQuery = (!isDefaultOrg && activeOrgId)
+          ? query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'))
+          : query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'));
+
+        const [recordingSnap, courseSnap] = await Promise.all([
+          getDocs(recordingsQuery).catch(() =>
+            getDocs(query(recordingsRef, where('organization_id', '==', currentOrg)))
+          ),
+          getDocs(coursesQuery),
+        ]);
+        recordingDocs = recordingSnap.docs;
+        courseSnapDocs = courseSnap.docs;
+      }
 
       const nextMap: CourseMap = {};
-      courseSnap.forEach((d) => {
+      courseSnapDocs.forEach((d) => {
         const data = d.data() as { name?: string };
         nextMap[d.id] = data.name || 'Course';
       });
 
       const next: RecordingItem[] = [];
-      recordingSnap.forEach((d) => {
+      recordingDocs.forEach((d) => {
         const data = d.data() as Partial<RecordingItem> & { status?: string };
         const courseId = data.course_id ? String(data.course_id) : '';
+        if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) {
+          return;
+        }
 
         // Academic Isolation: If student, they MUST be enrolled in the course to access recordings
         if (isStudentRole && enrolledCourseIds && (!courseId || !enrolledCourseIds.has(courseId))) {
@@ -296,12 +334,17 @@ export default function RecordingsScreen() {
           is_deleted: !!isDel,
         });
       });
-      // Phase P0.1: Merge On-Device Local Recordings for Teachers
+      // Phase P0.1: Merge On-Device Local Recordings for Teachers (deduped against cloud & scoped by org)
+      const cloudIds = new Set(next.map((r) => r.id));
       const localItems: RecordingItem[] = [];
       if (isTeacher && user?.uid) {
         try {
           const localSaved = await getLocalClassRecordings(user.uid);
           for (const loc of localSaved) {
+            if ((loc.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) continue;
+            if ((loc as any).cloud_synced && (loc as any).cloud_id && cloudIds.has((loc as any).cloud_id)) {
+              continue;
+            }
             localItems.push({
               id: loc.id,
               title: loc.title,
@@ -422,13 +465,18 @@ export default function RecordingsScreen() {
         playThroughEarpieceAndroid: false,
       });
 
-      // Get playable URI (local file:// if offline, otherwise remote https:// stream)
+      // Get playable URI (local file:// if offline, otherwise authenticated short-lived/cached URI)
       let playUri: string;
       if (item.is_local_only || item.file_url.startsWith('file://')) {
         playUri = item.file_url;
       } else {
-        const rawRemoteUrl = prepareExternalUrl(item.file_url) || item.file_url;
-        playUri = await getPlayableAudioUri(item.id, rawRemoteUrl);
+        const cachedAlready = await isAudioCached(item.id);
+        if (cachedAlready) {
+          playUri = await getPlayableAudioUri(item.id, item.file_url);
+        } else {
+          const authUrl = await resolveAuthenticatedRecordingPlaybackUrl(item.id, item.file_url);
+          playUri = prepareExternalUrl(authUrl) || authUrl;
+        }
       }
 
       const { sound } = await Audio.Sound.createAsync(
@@ -452,14 +500,10 @@ export default function RecordingsScreen() {
       setActivePlayingItem(item);
       setIsPlaying(true);
     } catch (err: any) {
-      console.warn('[Recordings] Playback failed, trying external open:', err);
+      console.warn('[Recordings] Playback failed:', err);
       Alert.alert(
         'In-App Playback Unavailable',
-        'Could not stream this recording directly. Would you like to open or download it?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open / Download', onPress: () => void safeOpenExternal(item.file_url) },
-        ]
+        err?.message || 'Could not stream this recording. Please ensure you have an active connection and enrollment.'
       );
     } finally {
       setPlaybackLoadingId(null);
@@ -505,14 +549,10 @@ export default function RecordingsScreen() {
 
   // Offline Download Handler
   const handleDownloadOffline = async (item: RecordingItem) => {
-    const rawUrl = prepareExternalUrl(item.file_url);
-    if (!rawUrl) {
-      Alert.alert('Invalid URL', 'Recording download URL is missing.');
-      return;
-    }
-
     try {
       setDownloadProgressMap((prev) => ({ ...prev, [item.id]: 1 }));
+      const resolvedUrl = await resolveAuthenticatedRecordingPlaybackUrl(item.id, item.file_url);
+      const rawUrl = prepareExternalUrl(resolvedUrl) || resolvedUrl;
       await downloadAudioForOffline(item.id, rawUrl, (percent) => {
         setDownloadProgressMap((prev) => ({ ...prev, [item.id]: percent }));
       });
@@ -666,11 +706,11 @@ export default function RecordingsScreen() {
           notes_text: notesInput.trim(),
         });
       } else {
-        await updateDoc(doc(db, 'recordings', editingItem.id), {
-          title: editTitleInput.trim(),
-          description: editDescInput.trim(),
-          notes_text: notesInput.trim(),
-        }).catch(() => {});
+        await updateLocalRecordingDetails(
+          editingItem.id,
+          { title: editTitleInput.trim(), description: editDescInput.trim() },
+          user?.uid
+        );
       }
       setItems((prev) =>
         prev.map((it) =>
@@ -734,7 +774,7 @@ export default function RecordingsScreen() {
               await deleteClassRecording(item.id);
             } else {
               await deleteCachedAudio(item.id);
-              await deleteCloudClassRecording(item.id);
+              await deleteCloudClassRecording(item.id, item.storage_path);
             }
             setItems((prev) => prev.filter((it) => it.id !== item.id));
             Alert.alert('Deleted ✓', 'Recording removed successfully.');
@@ -858,9 +898,9 @@ export default function RecordingsScreen() {
                 <Ionicons name="shield-checkmark" size={20} color="#059669" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.purdahTitle}>Strict On-Device Recording (Purdah Protection)</Text>
+                <Text style={styles.purdahTitle}>Privacy-First On-Device Recording (Purdah Protection)</Text>
                 <Text style={styles.purdahNotice}>
-                  Class audio recordings recorded on this device are saved exclusively on your phone's storage and are never uploaded to the cloud.
+                  Class audio recordings are saved privately on your device by default. Audio is only uploaded to Madrasa Cloud Storage if you explicitly tap Upload, and students cannot listen until you Publish.
                 </Text>
                 <Text style={styles.purdahWarning}>
                   ⚠️ Notice: Device loss, clearing app data, or uninstalling will permanently remove local recordings.
@@ -1125,13 +1165,6 @@ export default function RecordingsScreen() {
                           <Ionicons name="download-outline" size={16} color={COLORS.primary} />
                         </TouchableOpacity>
                       ))}
-
-                    {/* External Link Option (Hidden for local on-device files) */}
-                    {!item.is_local_only && (
-                      <TouchableOpacity style={styles.externalBtn} onPress={() => void safeOpenExternal(item.file_url)}>
-                        <Ionicons name="open-outline" size={15} color={COLORS.textSecondary} />
-                      </TouchableOpacity>
-                    )}
 
                     {/* Delete Option */}
                     {canManage && (
@@ -1454,7 +1487,7 @@ export default function RecordingsScreen() {
                         if (!activePlayingItem) return;
                         setSavingNotes(true);
                         try {
-                          await updateDoc(doc(db, 'recordings', activePlayingItem.id), {
+                          await updateCloudRecordingDetails(activePlayingItem.id, {
                             notes_text: notesInput.trim(),
                           });
                           setActivePlayingItem((prev) =>

@@ -232,20 +232,27 @@ export function subscribeLiveClassMessages(
 }
 
 /**
- * Soft deletes a message (shows placeholder instead of breaking timeline)
+ * Soft deletes a message (shows placeholder instead of breaking timeline).
+ * Students omit `text` so the update complies strictly with sender self-update
+ * Firestore rules (`affectedKeys().hasOnly(['is_deleted', 'updated_at'])`), while
+ * teachers/moderators may also redact `text`.
  */
 export async function deleteLiveClassMessage(
   classId: string,
   messageId: string,
-  isSoftDelete = true
+  isSoftDelete = true,
+  isModerator = false
 ): Promise<void> {
   const msgRef = doc(db, 'live_classes', classId, 'messages', messageId);
   if (isSoftDelete) {
-    await updateDoc(msgRef, {
+    const payload: Record<string, any> = {
       is_deleted: true,
-      text: 'This message was deleted by a moderator.',
       updated_at: serverTimestamp(),
-    });
+    };
+    if (isModerator) {
+      payload.text = 'This message was deleted by a moderator.';
+    }
+    await updateDoc(msgRef, payload);
   } else {
     await deleteDoc(msgRef);
   }

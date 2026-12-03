@@ -25,6 +25,7 @@ import { withTimeout } from '@/lib/errors';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 import { deleteClassRecording } from '@/lib/classRecording';
+import { deleteCloudClassRecording } from '@/lib/classRecordingCloud';
 import { AdminTeacherProfileModal } from '@/components/admin/AdminTeacherProfileModal';
 import { CurriculumTemplateModal } from '@/components/admin/CurriculumTemplateModal';
 import {
@@ -1115,6 +1116,10 @@ export default function ManageAcademicsScreen() {
             teacher_id: profile?.uid || user?.uid || '',
             teacher_name: profile?.name || 'Admin',
             status: 'published',
+            recording_status: 'published',
+            visibility: 'enrolled_students',
+            is_published: true,
+            is_deleted: false,
             created_at: serverTimestamp(),
           }),
           10000,
@@ -1170,14 +1175,10 @@ export default function ManageAcademicsScreen() {
         onPress: async () => {
           try {
             setActionLoading(true);
-            if (recording.storage_path) {
-              await deleteClassRecording(recording.id, recording.storage_path);
+            if (recording.storage_path || !recording.id.startsWith('rec_local_')) {
+              await deleteCloudClassRecording(recording.id, recording.storage_path);
             } else {
-              await withTimeout(
-                deleteDoc(doc(db, 'recordings', recording.id)),
-                10000,
-                'Deleting recording timed out'
-              );
+              await deleteClassRecording(recording.id);
             }
             if (editingRecordingId === recording.id) clearRecordingForm();
             await fetchData();
