@@ -16,8 +16,9 @@ import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
 import { AnnualResultSheetModal, type AnnualResultData } from '@/components/AnnualResultSheetModal';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 import type { QuizCertificateData } from '@/lib/quizCertificate';
-import { shareCertificateImageFile, shareCertificateToWhatsApp } from '@/lib/certificateImageGenerator';
+import { generateCertificateSvg, shareCertificateImageFile, shareCertificateToWhatsApp } from '@/lib/certificateImageGenerator';
 import { deduplicateAttendanceRecords } from '@/lib/attendanceDeduplication';
+import { OffscreenPngRasterizer, type PngRasterJob } from '@/components/OffscreenPngRasterizer';
 
 type Certificate = {
   id: string;
@@ -49,36 +50,69 @@ export default function CertificateScreen() {
   const [resultModalVisible, setResultModalVisible] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [quizAttempts, setQuizAttempts] = useState(0);
+  const [quizSubjectResults, setQuizSubjectResults] = useState<AnnualResultData['subjects']>([]);
   const [attendancePct, setAttendancePct] = useState(0);
+  const [pngJob, setPngJob] = useState<(PngRasterJob & { cert: QuizCertificateData }) | null>(null);
 
   const annualResultData: AnnualResultData = useMemo(() => {
     const studentName = profile?.name || user?.displayName || 'Talibah';
-    const rollNumber = (profile as any)?.roll_no || (user?.uid ? 'MS-' + user.uid.slice(0, 6).toUpperCase() : 'MS-1447');
+    const rollNumber = (profile as any)?.roll_no || (user?.uid ? 'MS-' + user.uid.slice(0, 6).toUpperCase() : 'MS-STUDENT');
     const selectedCourse = courses.find((c) => c.id === selectedCourseId);
-    const progName = selectedCourse ? selectedCourse.name : (courses[0]?.name || 'Dars-e-Nizami (Aalima Track)');
+    const progName = selectedCourse ? selectedCourse.name : (courses[0]?.name || 'Islamic Studies');
+    const nowYear = new Date().getFullYear();
+
+    const totalMarks = quizSubjectResults.reduce((sum, s) => sum + s.totalMarks, 0);
+    const obtainedMarks = quizSubjectResults.reduce((sum, s) => sum + s.obtainedMarks, 0);
+    const overallPct = totalMarks > 0 ? Math.round((obtainedMarks / totalMarks) * 100) : 0;
+
+    const overallGrade = quizSubjectResults.length === 0
+      ? 'Pending'
+      : overallPct >= 90
+      ? 'A+ (Mumtaz)'
+      : overallPct >= 80
+      ? 'A (Jayyid Jiddan)'
+      : overallPct >= 70
+      ? 'B (Jayyid)'
+      : overallPct >= 60
+      ? 'C (Maqbool)'
+      : 'Needs Improvement';
+
+    const overallGradeUrdu = quizSubjectResults.length === 0
+      ? 'زیر التوا'
+      : overallPct >= 90
+      ? 'ممتاز'
+      : overallPct >= 80
+      ? 'جید جدا'
+      : overallPct >= 70
+      ? 'جید'
+      : overallPct >= 60
+      ? 'مقبول'
+      : 'مزید محنت';
+
+    const resultStatus: AnnualResultData['resultStatus'] = quizSubjectResults.length === 0
+      ? 'Pending'
+      : overallPct >= 85
+      ? 'Distinction'
+      : overallPct >= 60
+      ? 'Passed'
+      : 'Needs Improvement';
 
     return {
       studentName,
       rollNumber,
-      academicYear: '2025 - 2026',
-      hijriYear: '1447 - 1448',
+      academicYear: `${nowYear - 1} - ${nowYear}`,
+      hijriYear: '1447 AH',
       programName: progName,
       institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
       institutionNameArabic: (activeOrg as any)?.name_arabic || 'مدرسۃ السالکات للبنات',
-      attendancePercent: attendancePct || 92,
+      attendancePercent: attendancePct,
       examDate: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
-      overallGrade: 'A+ (Mumtaz)',
-      overallGradeUrdu: 'ممتاز',
-      resultStatus: 'Distinction',
-      subjects: [
-        { code: 'TAJ-101', name: 'Tajweed & Makharij', nameUrdu: 'تجوید و مخارج الحروف', totalMarks: 100, obtainedMarks: 94, grade: 'A+' },
-        { code: 'FIQ-102', name: 'Fiqh & Taharat', nameUrdu: 'فقہ و احکامِ طہارت', totalMarks: 100, obtainedMarks: 88, grade: 'A' },
-        { code: 'TAF-103', name: 'Quran Translation & Tafseer', nameUrdu: 'ترجمہ و تفسیرِ قرآن', totalMarks: 100, obtainedMarks: 92, grade: 'A+' },
-        { code: 'HAD-104', name: 'Hadith & Seerat-un-Nabi', nameUrdu: 'سیرت النبی ﷺ و احادیث', totalMarks: 100, obtainedMarks: 90, grade: 'A+' },
-        { code: 'ARB-105', name: 'Arabic Grammar (Sarf & Nahw)', nameUrdu: 'عربی زبان و صرف و نحو', totalMarks: 100, obtainedMarks: 85, grade: 'A' },
-      ],
+      overallGrade,
+      overallGradeUrdu,
+      resultStatus,
+      subjects: quizSubjectResults,
     };
-  }, [profile, user, courses, selectedCourseId, activeOrg, attendancePct]);
+  }, [profile, user, courses, selectedCourseId, activeOrg, attendancePct, quizSubjectResults]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -94,6 +128,28 @@ export default function CertificateScreen() {
         return dOrg === currentOrg || profile?.role === 'super_admin';
       });
       setQuizAttempts(orgAttempts.length);
+      const bestByCategory = new Map<string, { score: number; total: number; pct: number }>();
+      orgAttempts.forEach((docSnap) => {
+        const d = docSnap.data();
+        const cat = String(d.category || 'Islamic Assessment').trim();
+        const sc = Number(d.score || 0);
+        const tot = Number(d.total_questions || d.total || 0);
+        const pct = tot > 0 ? Math.round((sc / tot) * 100) : Number(d.percentage || 0);
+        const prev = bestByCategory.get(cat);
+        if (!prev || pct > prev.pct) {
+          bestByCategory.set(cat, { score: sc, total: tot || 100, pct });
+        }
+      });
+      setQuizSubjectResults(
+        Array.from(bestByCategory.entries()).map(([cat, stats], i) => ({
+          code: `QZ-${i + 1}`,
+          name: cat,
+          nameUrdu: cat,
+          totalMarks: stats.total,
+          obtainedMarks: stats.score,
+          grade: stats.pct >= 90 ? 'A+' : stats.pct >= 80 ? 'A' : stats.pct >= 70 ? 'B' : stats.pct >= 60 ? 'C' : 'F',
+        }))
+      );
       ready.quiz = true;
       finishLoading();
     }, () => {
@@ -213,12 +269,15 @@ export default function CertificateScreen() {
     userId: user?.uid || '',
     studentName: cert.user_name || profile?.name || 'Student',
     quizCategory: cert.quiz_category || cert.course_name || 'Islamic Knowledge',
-    score: cert.score || 10,
-    totalQuestions: cert.total_questions || 10,
-    percentage: cert.percentage || 100,
+    score: cert.score ?? 0,
+    totalQuestions: cert.total_questions ?? 0,
+    percentage: cert.percentage ?? 0,
     issueDateGregorian: cert.completion_date || new Date().toLocaleDateString('en-GB'),
     issueDateHijri: cert.hijri_date || '1447 AH',
-    gradeLabel: cert.grade_label || 'Certified with Distinction',
+    gradeLabel: cert.grade_label || (cert.type === 'course_completion' ? 'Verified Course Completion' : 'Verified Assessment'),
+    institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
+    institutionArabic: (activeOrg as any)?.name_arabic || 'مدرسۃ السالکات للبنات',
+    institutionSeal: activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'MSLB',
     createdAtMs: Date.now(),
   });
 
@@ -237,13 +296,20 @@ export default function CertificateScreen() {
     }
   };
 
-  // 11.2 — Direct Image Export (.svg vector image) from certificate card
+  // 11.2 — Direct PNG Image Export from certificate card via Offscreen Canvas Rasterizer
   const handleDirectImageExport = async (cert: Certificate) => {
     try {
       const data = buildCertData(cert);
-      await shareCertificateImageFile(data, 'emerald');
+      const svg = generateCertificateSvg(data, 'emerald');
+      setPngJob({
+        id: `${data.certificateId}_card_${Date.now()}`,
+        svg,
+        width: 1200,
+        height: 1575,
+        cert: data,
+      });
     } catch {
-      Alert.alert('Error', 'Could not export certificate image right now.');
+      Alert.alert('Error', 'Could not export certificate PNG right now.');
     }
   };
 
@@ -263,12 +329,15 @@ export default function CertificateScreen() {
         userId: user?.uid || '',
         studentName: profile.name,
         quizCategory: course.name,
-        score: 10,
-        totalQuestions: 10,
-        percentage: 100,
+        score: 0,
+        totalQuestions: 0,
+        percentage: 0,
         issueDateGregorian: new Date().toLocaleDateString('en-GB'),
         issueDateHijri: '1447 AH',
-        gradeLabel: 'Certified with Distinction',
+        gradeLabel: 'Verified Course Completion',
+        institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
+        institutionArabic: (activeOrg as any)?.name_arabic || 'مدرسۃ السالکات للبنات',
+        institutionSeal: activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'MSLB',
         createdAtMs: Date.now(),
       };
 
@@ -580,6 +649,19 @@ export default function CertificateScreen() {
         visible={resultModalVisible}
         onClose={() => setResultModalVisible(false)}
         resultData={annualResultData}
+      />
+      <OffscreenPngRasterizer
+        job={pngJob}
+        onSuccess={async (dataUrl) => {
+          const target = pngJob?.cert;
+          setPngJob(null);
+          if (target) await shareCertificateImageFile(target, 'emerald', dataUrl);
+        }}
+        onError={async () => {
+          const target = pngJob?.cert;
+          setPngJob(null);
+          if (target) await shareCertificateImageFile(target, 'emerald');
+        }}
       />
     </View>
   );

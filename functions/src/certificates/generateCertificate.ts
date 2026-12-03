@@ -100,29 +100,49 @@ export const generateCertificate = onCall(
     const userData = userSnap.exists ? userSnap.data()! : {};
     const studentName = userData.name || userData.display_name || userData.full_name || 'Student';
 
-    // 8. PDF generation with pdfkit
+    // 8. PDF generation with pdfkit (institutional emerald/gold framing, zero signature lines)
     const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ size: 'A4', layout: 'landscape' });
+      const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 36 });
       const chunks: Buffer[] = [];
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
-      
-      doc.fontSize(28).text(institutionName, { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(20).text('Certificate of Completion', { align: 'center' });
-      doc.moveDown(2);
-      doc.fontSize(14).text('This certifies that', { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(22).text(studentName, { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(14).text('has successfully completed the course', { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(18).text(courseTitle, { align: 'center' });
-      doc.moveDown(2);
-      doc.fontSize(12).text(`Certificate ID: ${certificateId}`, { align: 'center' });
-      doc.text(`Issued: ${new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}`, { align: 'center' });
-      
+
+      const pageW = doc.page.width;
+      const pageH = doc.page.height;
+
+      // Subtle ivory parchment backdrop & double institutional emerald/gold border
+      doc.rect(0, 0, pageW, pageH).fill('#FCFBF8');
+      doc.rect(24, 24, pageW - 48, pageH - 48).lineWidth(3).stroke('#005F46');
+      doc.rect(34, 34, pageW - 68, pageH - 68).lineWidth(1.5).stroke('#C8A84E');
+
+      // Top Header Emblem Badge (no handwritten signatures)
+      doc.fillColor('#005F46').fontSize(12).text('BISMILLAHIR RAHMANIR RAHIM', 0, 62, { align: 'center' });
+      doc.moveDown(0.5);
+      doc.fillColor('#005F46').fontSize(26).font('Helvetica-Bold').text(institutionName.toUpperCase(), { align: 'center' });
+      doc.moveDown(0.6);
+      doc.fillColor('#C8A84E').fontSize(16).font('Helvetica-Bold').text('OFFICIAL SANAD OF COMPLETION', { align: 'center' });
+      doc.moveDown(1.4);
+
+      doc.fillColor('#475569').fontSize(13).font('Helvetica').text('This official institutional document certifies that', { align: 'center' });
+      doc.moveDown(0.7);
+      doc.fillColor('#0F172A').fontSize(24).font('Helvetica-Bold').text(studentName, { align: 'center' });
+      doc.moveDown(0.7);
+      doc.fillColor('#475569').fontSize(13).font('Helvetica').text('has successfully fulfilled all academic requirements for the course', { align: 'center' });
+      doc.moveDown(0.6);
+      doc.fillColor('#005F46').fontSize(19).font('Helvetica-Bold').text(courseTitle, { align: 'center' });
+
+      // Institutional Gold Seal Box (Centered, no signature lines/titles)
+      const sealY = pageH - 135;
+      doc.circle(pageW / 2, sealY + 18, 28).lineWidth(2).stroke('#C8A84E');
+      doc.fillColor('#C8A84E').fontSize(8).font('Helvetica-Bold').text('OFFICIAL', pageW / 2 - 26, sealY + 10, { width: 52, align: 'center' });
+      doc.text('SEAL', pageW / 2 - 26, sealY + 21, { width: 52, align: 'center' });
+
+      // Metadata footer left & right
+      const issuedStr = new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' });
+      doc.fillColor('#334155').fontSize(10).font('Helvetica').text(`Issued: ${issuedStr}`, 60, pageH - 96);
+      doc.fillColor('#005F46').fontSize(10).font('Helvetica-Bold').text(`Sanad ID: ${certificateId}`, pageW - 360, pageH - 96, { width: 300, align: 'right' });
+
       doc.end();
     });
 

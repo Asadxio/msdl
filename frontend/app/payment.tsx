@@ -21,6 +21,7 @@ import { IslamicReceiptModal } from "@/components/IslamicReceiptModal";
 import { StudentFeeDueCard } from "@/components/dashboard/StudentFeeDueCard";
 import type { FeeReceiptData } from "@/lib/receiptGenerator";
 import { formatMonthlyDueDateLabel, isDonationPayment, normalizePaymentAmountInr } from "@/lib/paymentAmount";
+import { generateQrSvgDataUri } from "@/lib/qrGenerator";
 
 type PaymentDomain = "academic_fee" | "donation";
 type AcademicFeeType = "course_fee" | "admission_fee";
@@ -1712,11 +1713,14 @@ export default function PaymentFlowScreen() {
               <View style={styles.qrCodeBox}>
                 <Image
                   source={{
-                    uri: `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(
+                    uri: generateQrSvgDataUri(
                       `upi://pay?pa=${directUpiVpa}&pn=${encodeURIComponent(activeOrg?.upi_name || activeOrg?.name || 'Suffah Madrasa')}&am=${directUpiAmountOverride ?? currentTotalAmount}&cu=INR&tn=${encodeURIComponent(
                         directUpiPurposeOverride || (activeDomain === "academic_fee" ? `Fee: ${selectedCourse?.name || "Course"}` : "Donation")
-                      )}`
-                    )}`,
+                      )}`,
+                      250,
+                      '#005F46',
+                      '#FFFFFF',
+                    ),
                   }}
                   style={styles.qrCodeImage}
                   resizeMode="contain"

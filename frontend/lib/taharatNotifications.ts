@@ -1,6 +1,21 @@
 import { Platform } from 'react-native';
 
 const GHUSL_NOTIFICATION_IDENTIFIER = 'msdl_ghusl_paaki_reminder';
+const TAHARAT_CHANNEL_ID = 'taharat_reminders';
+
+async function ensureTaharatChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const Notifications = require('expo-notifications');
+    await Notifications.setNotificationChannelAsync(TAHARAT_CHANNEL_ID, {
+      name: 'Taharat & Ghusl Reminders',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+    });
+  } catch {
+    // ignore channel setup error
+  }
+}
 
 async function ensureNotificationPermissions(): Promise<boolean> {
   try {
@@ -47,9 +62,13 @@ export async function scheduleExpectedGhuslReminder(
   try {
     const Notifications = require('expo-notifications');
 
+    await ensureTaharatChannel();
     await cancelGhuslReminder();
 
     const start = new Date(startDateIso);
+    if (!Number.isFinite(start.getTime())) {
+      return false;
+    }
     const targetDate = new Date(start.getTime() + habitDays * 24 * 60 * 60 * 1000);
     targetDate.setHours(6, 0, 0, 0);
 
@@ -68,10 +87,12 @@ export async function scheduleExpectedGhuslReminder(
           type: 'ghusl_reminder',
           screen: '/taharat-tracker',
         },
+        channelId: TAHARAT_CHANNEL_ID,
         sound: 'default',
         priority: 'high',
       },
       trigger: {
+        type: Notifications.SchedulableTriggerInputTypes?.DATE ?? 'date',
         date: targetDate,
       },
     });

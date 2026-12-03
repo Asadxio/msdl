@@ -37,7 +37,7 @@ export interface AnnualResultData {
   examDate: string;
   overallGrade: string;
   overallGradeUrdu: string;
-  resultStatus: 'Passed' | 'Distinction' | 'Promoted';
+  resultStatus: 'Passed' | 'Distinction' | 'Promoted' | 'Pending' | 'Needs Improvement';
 }
 
 interface AnnualResultSheetModalProps {
@@ -56,6 +56,10 @@ export function AnnualResultSheetModal({
   const totalMarksSum = resultData.subjects.reduce((sum, s) => sum + s.totalMarks, 0);
   const obtainedMarksSum = resultData.subjects.reduce((sum, s) => sum + s.obtainedMarks, 0);
   const percentage = totalMarksSum > 0 ? Math.round((obtainedMarksSum / totalMarksSum) * 100) : 0;
+  const normalizedStatus = String(resultData.resultStatus || '').toLowerCase();
+  const isPassedResult = normalizedStatus === 'passed' || normalizedStatus === 'distinction' || normalizedStatus === 'promoted';
+  const resultLabelEn = resultData.subjects.length === 0 ? 'PENDING' : resultData.resultStatus.toUpperCase();
+  const resultLabelUr = resultData.subjects.length === 0 ? 'زیر التوا' : isPassedResult ? 'کامیاب' : 'مزید محنت';
 
   const handleShareResult = async () => {
     const institution = resultData.institutionName || DEFAULT_ORGANIZATION_NAME;
@@ -149,7 +153,7 @@ export function AnnualResultSheetModal({
             <View style={styles.infoCard}>
               <View style={styles.infoRow}>
                 <View style={styles.infoCol}>
-                  <Text style={styles.infoLabel}>TALİBAH NAME (اسم طالبہ):</Text>
+                  <Text style={styles.infoLabel}>TALIBAH NAME (اسم طالبہ):</Text>
                   <Text style={styles.infoValue}>{resultData.studentName}</Text>
                 </View>
                 <View style={styles.infoCol}>
@@ -178,33 +182,41 @@ export function AnnualResultSheetModal({
                 <Text style={[styles.thText, { flex: 1, textAlign: 'right' }]}>Grade</Text>
               </View>
 
-              {resultData.subjects.map((sub, idx) => (
-                <View
-                  key={sub.code || idx}
-                  style={[styles.tableRow, idx % 2 === 1 && styles.tableRowAlt]}
-                >
-                  <View style={{ flex: 2 }}>
-                    <Text style={styles.tdSubjectName}>{sub.name}</Text>
-                    <Text style={styles.tdSubjectUrdu}>{sub.nameUrdu}</Text>
-                  </View>
-                  <Text style={[styles.tdValue, { flex: 1, textAlign: 'center' }]}>
-                    {sub.totalMarks}
+              {resultData.subjects.length === 0 ? (
+                <View style={{ paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: '#64748B', textAlign: 'center' }}>
+                    No official assessment results recorded yet. Complete assessments to populate your academic transcript.
                   </Text>
-                  <Text
-                    style={[
-                      styles.tdValue,
-                      { flex: 1, textAlign: 'center', fontWeight: '800', color: '#064E3B' },
-                    ]}
+                </View>
+              ) : (
+                resultData.subjects.map((sub, idx) => (
+                  <View
+                    key={sub.code || idx}
+                    style={[styles.tableRow, idx % 2 === 1 && styles.tableRowAlt]}
                   >
-                    {sub.obtainedMarks}
-                  </Text>
-                  <View style={[styles.gradePillWrap, { flex: 1, alignItems: 'flex-end' }]}>
-                    <View style={styles.gradePill}>
-                      <Text style={styles.gradePillText}>{sub.grade}</Text>
+                    <View style={{ flex: 2 }}>
+                      <Text style={styles.tdSubjectName}>{sub.name}</Text>
+                      <Text style={styles.tdSubjectUrdu}>{sub.nameUrdu}</Text>
+                    </View>
+                    <Text style={[styles.tdValue, { flex: 1, textAlign: 'center' }]}>
+                      {sub.totalMarks}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.tdValue,
+                        { flex: 1, textAlign: 'center', fontWeight: '800', color: '#064E3B' },
+                      ]}
+                    >
+                      {sub.obtainedMarks}
+                    </Text>
+                    <View style={[styles.gradePillWrap, { flex: 1, alignItems: 'flex-end' }]}>
+                      <View style={styles.gradePill}>
+                        <Text style={styles.gradePillText}>{sub.grade}</Text>
+                      </View>
                     </View>
                   </View>
-                </View>
-              ))}
+                ))
+              )}
 
               {/* Table Total Summary Row */}
               <View style={styles.tableTotalRow}>
@@ -240,14 +252,14 @@ export function AnnualResultSheetModal({
                 <Text style={styles.perfUrdu}>حاضری کا تناسب</Text>
               </View>
 
-              <View style={[styles.perfCard, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                <Text style={[styles.perfLabel, { color: '#065F46' }]}>FINAL RESULT</Text>
-                <Text style={[styles.perfValue, { color: '#047857' }]}>PASSED</Text>
-                <Text style={[styles.perfUrdu, { color: '#059669' }]}>کامیاب</Text>
+              <View style={[styles.perfCard, { backgroundColor: isPassedResult && resultData.subjects.length > 0 ? '#ECFDF5' : '#FEF3C7', borderColor: isPassedResult && resultData.subjects.length > 0 ? '#A7F3D0' : '#FDE68A' }]}>
+                <Text style={[styles.perfLabel, { color: isPassedResult && resultData.subjects.length > 0 ? '#065F46' : '#92400E' }]}>FINAL RESULT</Text>
+                <Text style={[styles.perfValue, { color: isPassedResult && resultData.subjects.length > 0 ? '#047857' : '#B45309' }]}>{resultLabelEn}</Text>
+                <Text style={[styles.perfUrdu, { color: isPassedResult && resultData.subjects.length > 0 ? '#059669' : '#B45309' }]}>{resultLabelUr}</Text>
               </View>
             </View>
 
-            {/* Official Academic Seal & Signature Lines */}
+            {/* Official Academic Seal (No signature lines) */}
             <View style={styles.sealSection}>
               <View style={styles.sealCol}>
                 <View style={styles.sealBox}>
@@ -255,12 +267,6 @@ export function AnnualResultSheetModal({
                   <Text style={styles.sealText}>OFFICIAL ACADEMIC SEAL</Text>
                   <Text style={styles.sealSubtext}>مہر مدرسہ</Text>
                 </View>
-              </View>
-
-              <View style={styles.sigCol}>
-                <View style={styles.sigLine} />
-                <Text style={styles.sigTitle}>ناظمِ تعلیمات / صدر مدرس</Text>
-                <Text style={styles.sigSubtitle}>Head of Academic Examinations</Text>
               </View>
             </View>
 

@@ -1,5 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CryptoJS from 'crypto-js';
 import { CycleEntry, UserHabit } from './taharatCalculator';
+
+const TAHARAT_PIN_SALT = 'suffah_taharat_pin_v2:';
+
+function hashTaharatPin(pin: string): string {
+  return `sha256:${CryptoJS.SHA256(TAHARAT_PIN_SALT + pin).toString()}`;
+}
 
 export const TAHARAT_DATA_STORAGE_KEY = '@msdl_taharat_secure_entries';
 export const TAHARAT_HABIT_STORAGE_KEY = '@msdl_taharat_habit_settings';
@@ -114,14 +121,22 @@ export async function updateQadhaFasts(total: number, completed: number): Promis
 export async function verifyTaharatPin(pin: string): Promise<boolean> {
   const stored = await AsyncStorage.getItem(TAHARAT_PIN_STORAGE_KEY);
   if (!stored) return true; // no PIN set
-  return stored === pin;
+  if (stored.startsWith('sha256:')) {
+    return stored === hashTaharatPin(pin);
+  }
+  // Upgrade legacy plaintext PIN cleanly upon verification
+  if (stored === pin) {
+    await AsyncStorage.setItem(TAHARAT_PIN_STORAGE_KEY, hashTaharatPin(pin)).catch(() => {});
+    return true;
+  }
+  return false;
 }
 
 export async function setTaharatPin(pin: string | null): Promise<void> {
   if (!pin) {
     await AsyncStorage.removeItem(TAHARAT_PIN_STORAGE_KEY);
   } else {
-    await AsyncStorage.setItem(TAHARAT_PIN_STORAGE_KEY, pin);
+    await AsyncStorage.setItem(TAHARAT_PIN_STORAGE_KEY, hashTaharatPin(pin));
   }
 }
 

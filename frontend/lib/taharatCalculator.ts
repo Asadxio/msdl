@@ -37,13 +37,14 @@ export const HANAFI_FIQH_RULES = {
 export function calculateHoursBetween(startIso: string, endIso: string): number {
   const s = new Date(startIso).getTime();
   const e = new Date(endIso).getTime();
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return 0;
   return Math.max(0, (e - s) / (1000 * 60 * 60));
 }
 
 export function classifyBleeding(
   startDateIso: string,
   endDateIso?: string,
-  type: 'haiz' | 'nifas' = 'haiz',
+  type: 'haiz' | 'nifas' | 'istihaza' = 'haiz',
   habit: UserHabit = { haizDays: 7, tuhrDays: 21 }
 ): {
   type: PurityState;
@@ -56,7 +57,31 @@ export function classifyBleeding(
   const nowIso = new Date().toISOString();
   const targetEnd = endDateIso || nowIso;
   const hours = calculateHoursBetween(startDateIso, targetEnd);
-  const days = Math.floor(hours / 24) + 1;
+  const startDate = new Date(startDateIso);
+  const endDate = new Date(targetEnd);
+  const calendarDays =
+    Number.isFinite(startDate.getTime()) && Number.isFinite(endDate.getTime())
+      ? Math.max(
+          1,
+          Math.floor(
+            (Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()) -
+              Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())) /
+              (24 * 60 * 60 * 1000)
+          ) + 1
+        )
+      : Math.floor(hours / 24) + 1;
+  const days = Math.max(1, calendarDays);
+
+  if (type === 'istihaza') {
+    return {
+      type: 'istihaza',
+      durationHours: hours,
+      durationDays: days,
+      isExceedingMax: false,
+      isBelowMin: false,
+      fiqhNote: 'Istihadha (irregular bleeding) does not exempt Salah or fasting. Perform fresh Wudhu for each prayer time.',
+    };
+  }
 
   if (type === 'nifas') {
     if (hours > HANAFI_FIQH_RULES.MAX_NIFAS_HOURS) {
@@ -137,13 +162,18 @@ export function getCurrentPurityStatus(
 
   // If ongoing cycle (no end date)
   if (!latest.endDate) {
-    const classification = classifyBleeding(latest.startDate, undefined, latest.type === 'nifas' ? 'nifas' : 'haiz', habit);
+    const entryType = latest.type === 'nifas' ? 'nifas' : latest.type === 'istihaza' ? 'istihaza' : 'haiz';
+    const classification = classifyBleeding(latest.startDate, undefined, entryType, habit);
     const startObj = new Date(latest.startDate);
-    const expectedGhusl = new Date(startObj.getTime() + habit.haizDays * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'long',
-      weekday: 'long',
-    });
+    const forecastDays = entryType === 'nifas' ? (habit.nifasDays || 40) : habit.haizDays;
+    const expectedGhusl =
+      entryType === 'istihaza' || !Number.isFinite(startObj.getTime())
+        ? undefined
+        : new Date(startObj.getTime() + forecastDays * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'long',
+            weekday: 'long',
+          });
 
     if (classification.type === 'haiz') {
       return {

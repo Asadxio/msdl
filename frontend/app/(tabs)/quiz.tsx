@@ -22,7 +22,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { QUIZ_CATEGORIES } from '@/constants/quizCategories';
 import { Ionicons } from '@expo/vector-icons';
 import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
-import { resolveQuizCertificateFromSubmit, type QuizCertificateData } from '@/lib/quizCertificate';
+import { QUIZ_PASS_THRESHOLD_PERCENT, resolveQuizCertificateFromSubmit, type QuizCertificateData } from '@/lib/quizCertificate';
 import { withTimeout } from '@/lib/errors';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
@@ -99,6 +99,7 @@ export default function QuizScreen() {
   const [isRetryingMistakes, setIsRetryingMistakes] = useState(false);
   const submissionLockRef = useRef(false);
   const currentAttemptIdRef = useRef<string | null>(null);
+  const practiceAnswerKeyRef = useRef<Record<string, { correctAnswer: string; explanation: string }>>({});
 
   // Admin State
   const [editingId, setEditingId] = useState('');
@@ -356,7 +357,7 @@ export default function QuizScreen() {
 
 
 
-  const submitQuiz = async () => {
+  const submitQuiz = async (opts?: { allowUnansweredOnTimeout?: boolean }) => {
     console.info('[QuizSubmission] 1. Button pressed - starting submitQuiz pipeline');
     if (!user?.uid || submitting || submissionLockRef.current || Boolean(result)) {
       console.info('[QuizSubmission] Early return: busy or already submitted');
@@ -368,12 +369,37 @@ export default function QuizScreen() {
       trackSecurity('quiz_session_expired_submit', { uid: user.uid });
       return;
     }
-    if (questions.some((q) => !answers[q.id])) {
+    if (!opts?.allowUnansweredOnTimeout && questions.some((q) => !answers[q.id])) {
       console.warn('[QuizSubmission] Validation failure: Unanswered questions');
       setError('Please answer all questions before submitting.');
       return;
     }
-    console.info('[QuizSubmission] 2. Validation passed - all questions answered');
+    console.info('[QuizSubmission] 2. Validation passed');
+
+    // Local-only grading for Retry Mistakes practice subset so partial subsets never overwrite official quiz_results
+    if (isRetryingMistakes) {
+      let practiceScore = 0;
+      const practiceBreakdown: ScoreBreakdownItem[] = questions.map((q) => {
+        const keyInfo = practiceAnswerKeyRef.current[q.id];
+        const selected = answers[q.id] || '';
+        const correct = keyInfo?.correctAnswer || '';
+        const ok = Boolean(correct && selected === correct);
+        if (ok) practiceScore++;
+        return {
+          id: q.id,
+          question: q.question,
+          selected,
+          correctAnswer: correct,
+          explanation: keyInfo?.explanation || '',
+          ok,
+        };
+      });
+      setResult({ score: practiceScore, total: questions.length });
+      setScoreBreakdown(practiceBreakdown);
+      setError('');
+      return;
+    }
+
     setError('');
     setSubmitting(true);
     submissionLockRef.current = true;
@@ -428,23 +454,29 @@ export default function QuizScreen() {
       setResult({ score: serverResult.score, total: serverResult.total });
       
       const serverBreakdown = serverResult.breakdown || [];
-      setScoreBreakdown(
-        questions.map((q) => {
-          const breakdownItem = serverBreakdown.find((b: any) => b.id === q.id);
-          return {
-            id: q.id,
-            question: q.question,
-            selected: answers[q.id] || '',
-            correctAnswer: breakdownItem?.correctAnswer || '',
-            explanation: breakdownItem?.explanation || '',
-            ok: breakdownItem ? Boolean(breakdownItem.wasCorrect) : false,
-          };
-        })
-      );
+      const keyMap: Record<string, { correctAnswer: string; explanation: string }> = {};
+      const nextBreakdown = questions.map((q) => {
+        const breakdownItem = serverBreakdown.find((b: any) => b.id === q.id);
+        const correctAnswer = breakdownItem?.correctAnswer || '';
+        const explanation = breakdownItem?.explanation || '';
+        if (correctAnswer) {
+          keyMap[q.id] = { correctAnswer, explanation };
+        }
+        return {
+          id: q.id,
+          question: q.question,
+          selected: answers[q.id] || '',
+          correctAnswer,
+          explanation,
+          ok: breakdownItem ? Boolean(breakdownItem.wasCorrect) : false,
+        };
+      });
+      practiceAnswerKeyRef.current = keyMap;
+      setScoreBreakdown(nextBreakdown);
 
       // Trigger Official Certificate modal from server-issued certificateId (with legacy fallback)
       const percentage = serverResult.total > 0 ? Math.round((serverResult.score / serverResult.total) * 100) : 0;
-      if (percentage >= 60 && user?.uid) {
+      if (percentage >= QUIZ_PASS_THRESHOLD_PERCENT && user?.uid) {
         resolveQuizCertificateFromSubmit({
           serverResult,
           userId: user.uid,
@@ -649,14 +681,13 @@ export default function QuizScreen() {
     const qTimer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          // Time expired for this question: auto-advance to next question if available
-          setIndex((currIdx) => {
-            if (currIdx < questions.length - 1) {
-              return currIdx + 1;
-            }
-            return currIdx;
-          });
-          return QUESTION_TIME_LIMIT;
+          if (index < questions.length - 1) {
+            setIndex((currIdx) => Math.min(currIdx + 1, questions.length - 1));
+            return QUESTION_TIME_LIMIT;
+          }
+          clearInterval(qTimer);
+          void submitQuiz({ allowUnansweredOnTimeout: true });
+          return 0;
         }
         return prev - 1;
       });
@@ -754,7 +785,7 @@ export default function QuizScreen() {
                 <View style={styles.trendChartContainer}>
                   <View style={styles.trendYAxis}>
                     <Text style={styles.trendAxisLabel}>100%</Text>
-                    <Text style={styles.trendAxisLabel}>50%</Text>
+                    <Text style={styles.trendAxisLabel}>{QUIZ_PASS_THRESHOLD_PERCENT}%</Text>
                     <Text style={styles.trendAxisLabel}>0%</Text>
                   </View>
 
@@ -1134,14 +1165,14 @@ export default function QuizScreen() {
                 <Text style={styles.btnText}>Next</Text>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity style={[styles.btn, (submitting || Boolean(result)) && { opacity: 0.7 }]} onPress={submitQuiz} disabled={submitting || Boolean(result)}>
+              <TouchableOpacity style={[styles.btn, (submitting || Boolean(result)) && { opacity: 0.7 }]} onPress={() => { void submitQuiz(); }} disabled={submitting || Boolean(result)}>
                 {submitting ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                     <ActivityIndicator size="small" color="#FFFFFF" />
                     <Text style={styles.btnText}>Saving Quiz Results...</Text>
                   </View>
                 ) : (
-                  <Text style={styles.btnText}>Submit Quiz</Text>
+                  <Text style={styles.btnText}>{isRetryingMistakes ? 'Finish Practice' : 'Submit Quiz'}</Text>
                 )}
               </TouchableOpacity>
             )}

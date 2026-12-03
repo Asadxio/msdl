@@ -8,6 +8,13 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import SHA256 from 'crypto-js/sha256';
+
+const APP_LOCK_HASH_PREFIX = 'sha256:';
+
+function hashAppPin(pin: string): string {
+  return `${APP_LOCK_HASH_PREFIX}${SHA256(`suffah_app_lock_v1:${pin}`).toString()}`;
+}
 
 // Safe dynamic access to expo-local-authentication with defensive fallback
 let LocalAuth: typeof import('expo-local-authentication') | null = null;
@@ -150,7 +157,7 @@ export async function saveAppLockConfig(
   try {
     await AsyncStorage.multiSet([
       [APP_LOCK_ENABLED_KEY, 'true'],
-      [APP_LOCK_PIN_KEY, pin],
+      [APP_LOCK_PIN_KEY, hashAppPin(pin)],
       [APP_LOCK_BIOMETRIC_KEY, useBiometric ? 'true' : 'false'],
       [APP_LOCK_TIMEOUT_KEY, timeoutMs.toString()],
     ]);
@@ -168,7 +175,14 @@ export async function verifyAppPin(enteredPin: string): Promise<boolean> {
     const storedPin = await AsyncStorage.getItem(APP_LOCK_PIN_KEY);
     if (!storedPin) return false;
 
-    if (enteredPin === storedPin) {
+    const hashedEntered = hashAppPin(enteredPin);
+    const matchesHashed = storedPin === hashedEntered;
+    const matchesLegacyPlaintext = !storedPin.startsWith(APP_LOCK_HASH_PREFIX) && enteredPin === storedPin;
+
+    if (matchesHashed || matchesLegacyPlaintext) {
+      if (matchesLegacyPlaintext) {
+        await AsyncStorage.setItem(APP_LOCK_PIN_KEY, hashedEntered).catch(() => {});
+      }
       unlockSession();
       resetFailedAttempts();
       return true;

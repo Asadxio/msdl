@@ -173,8 +173,9 @@ export const submitQuiz = onCall(
     }
 
     const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-    const passThreshold = 50; // Default — can be made configurable per quiz
-    const passed = percentage >= passThreshold;
+    // Unified institutional pass threshold (aligned with >= 60% certificate qualification)
+    const QUIZ_PASS_THRESHOLD_PERCENT = 60;
+    const passed = percentage >= QUIZ_PASS_THRESHOLD_PERCENT;
 
     // Write result via Admin SDK
     const resultDocData: Record<string, any> = {
@@ -222,9 +223,9 @@ export const submitQuiz = onCall(
 
     logger.info(`[submitQuiz] Result written resultId=${resultId} uid=${user.uid} org=${targetOrg} score=${score}/${total}`);
 
-    // If student passed with >= 60%, automatically persist verified certificate via Admin SDK
+    // If student passed with >= 60%, automatically persist verified certificate & public verification doc via Admin SDK
     let certificateId: string | undefined = undefined;
-    if (percentage >= 60) {
+    if (percentage >= QUIZ_PASS_THRESHOLD_PERCENT) {
       certificateId = `cert_quiz_${user.uid}_${category.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}`;
       const serialCat = category.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'GEN';
       const serialUser = user.uid.slice(-3).toUpperCase();
@@ -239,26 +240,43 @@ export const submitQuiz = onCall(
         : percentage >= 70
         ? 'Very Good (Jayyid - جيد)'
         : 'Pass (Maqbool - مقبول)';
+      const completionDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      const issuedAt = FieldValue.serverTimestamp();
 
-      await collections.certificates().doc(certificateId).set({
-        certificate_id: certificateId,
-        serial_id: serialId,
-        user_id: user.uid,
-        user_name: studentName,
-        course_name: `Quiz: ${category}`,
-        type: 'quiz_assessment',
-        quiz_category: category,
-        score,
-        total_questions: total,
-        percentage,
-        grade_label: gradeLabel,
-        organization_id: targetOrg,
-        institution_name: orgName,
-        institution_arabic: orgArabic,
-        completion_date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-        hijri_date: '1447 AH',
-        created_at: FieldValue.serverTimestamp(),
-      }).catch((certErr: any) => {
+      await Promise.all([
+        collections.certificates().doc(certificateId).set({
+          certificate_id: certificateId,
+          serial_id: serialId,
+          user_id: user.uid,
+          user_name: studentName,
+          course_name: `Quiz: ${category}`,
+          type: 'quiz_assessment',
+          quiz_category: category,
+          score,
+          total_questions: total,
+          percentage,
+          grade_label: gradeLabel,
+          organization_id: targetOrg,
+          institution_name: orgName,
+          institution_arabic: orgArabic,
+          completion_date: completionDate,
+          hijri_date: '1447 AH',
+          created_at: issuedAt,
+        }),
+        collections.certificateVerifications().doc(certificateId).set({
+          certificateId,
+          courseTitle: `Quiz: ${category}`,
+          studentNameMasked: (studentName.split(' ')[0] || 'طالبہ') + ' (محفوظ)',
+          issuedAt,
+          completionDate,
+          hijriDate: '1447 AH',
+          gradeLabel,
+          scorePercentage: percentage,
+          status: 'issued',
+          institution: orgName,
+          organization_id: targetOrg,
+        }),
+      ]).catch((certErr: any) => {
         logger.warn(`[submitQuiz] Certificate creation warning:`, certErr);
       });
     }

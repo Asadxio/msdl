@@ -1,6 +1,8 @@
 import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
+export const QUIZ_PASS_THRESHOLD_PERCENT = 60;
+
 export interface QuizCertificateData {
   id?: string;
   certificateId: string;

@@ -5,9 +5,19 @@
 import { MSLB_LOGO_BASE64 } from './mslbLogoBase64';
 import type { QuizCertificateData } from './quizCertificate';
 import { getSanadVerificationUrl, getSanadQrCodeUrl } from './sanadVerification';
+import { generateQrSvg } from './qrGenerator';
+import { sharePngBase64File } from './canvasPngExport';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform, Linking, Share } from 'react-native';
+
+function escapeXml(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export type CertificateThemeKey = 'emerald' | 'ivory' | 'parchment' | 'midnight';
 
@@ -242,21 +252,7 @@ export function generateCertificateHtml(cert: QuizCertificateData, themeKey: Cer
       line-height: 1.1;
       margin: 0 auto;
     }
-    .sign-col {
-      text-align: right;
-      font-size: 11px;
-      color: #475569;
-    }
-    .sign-line {
-      width: 120px;
-      border-bottom: 1px solid #94A3B8;
-      margin-bottom: 4px;
-      margin-left: auto;
-    }
-    .sign-title {
-      font-weight: 700;
-      color: ${theme.primaryColor};
-    }
+      {/* Institutional footer: no signature lines */}
 
     /* Print & PDF Specific Styling */
     .print-toolbar {
@@ -372,10 +368,9 @@ export function generateCertificateHtml(cert: QuizCertificateData, themeKey: Cer
           <div style="font-size: 8px; color: #64748B; margin-top: 2px; font-weight: 600;">Scan to Verify Sanad</div>
         </div>
 
-        <div class="sign-col">
-          <div class="sign-line"></div>
-          <div class="sign-title">Academic Directorate</div>
-          <div>${cert.institutionName || 'Madrasatu-s-Salikat'}</div>
+        <div class="meta-col" style="text-align: right;">
+          <div style="font-weight: 700; color: ${theme.primaryColor};">${cert.institutionName || 'Madrasatu-s-Salikat Lil Banat'}</div>
+          <div style="font-size: 10px; color: #059669; font-weight: 600;">✓ Digitally Authenticated Record</div>
         </div>
       </div>
     </div>
@@ -391,7 +386,18 @@ export function generateCertificateHtml(cert: QuizCertificateData, themeKey: Cer
  */
 export function generateCertificateSvg(cert: QuizCertificateData, themeKey: CertificateThemeKey = 'emerald'): string {
   const theme = CERTIFICATE_THEMES[themeKey] || CERTIFICATE_THEMES.emerald;
-  const qrUrl = getSanadQrCodeUrl(cert.certificateId);
+  const verifyUrl = getSanadVerificationUrl(cert.certificateId);
+  const inlineQrSvg = generateQrSvg(verifyUrl, 68, theme.primaryColor, '#FFFFFF')
+    .replace('<svg ', '<svg x="366" y="795" ');
+  const safeName = escapeXml(cert.studentName || 'Student');
+  const safeCourse = escapeXml(cert.quizCategory || 'Islamic Assessment');
+  const safeInst = escapeXml((cert.institutionName || 'MADRASATU-S-SALIKAT LIL BANAT').toUpperCase());
+  const safeInstAr = escapeXml(cert.institutionArabic || (cert.institutionName ? cert.institutionName : 'مدرسۃ السالکات للبنات'));
+  const nameFontSize = safeName.length > 26 ? 24 : safeName.length > 18 ? 28 : 34;
+  const courseFontSize = safeCourse.length > 36 ? 15 : 18;
+  const summaryText = cert.totalQuestions > 0
+    ? `Score: ${cert.score}/${cert.totalQuestions} (${cert.percentage}%) • ${cert.gradeLabel}`
+    : `${cert.gradeLabel || 'Verified Completion Sanad'}`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1050" width="800" height="1050">
@@ -430,10 +436,10 @@ export function generateCertificateSvg(cert: QuizCertificateData, themeKey: Cert
 
   <!-- Madrasa Title English & Arabic -->
   <text x="400" y="242" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="20" font-weight="900" letter-spacing="1.5" fill="${theme.primaryColor}">
-    ${(cert.institutionName || 'MADRASATU-S-SALIKAT LIL BANAT').toUpperCase()}
+    ${safeInst}
   </text>
   <text x="400" y="268" text-anchor="middle" font-family="Traditional Arabic, Scheherazade, Amiri, serif" font-size="18" font-weight="bold" fill="${theme.secondaryColor}">
-    ${cert.institutionArabic || (cert.institutionName ? cert.institutionName : 'مدرسۃ السالکات للبنات')}
+    ${safeInstAr}
   </text>
 
   <!-- Certificate Ribbon Header -->
@@ -448,8 +454,8 @@ export function generateCertificateSvg(cert: QuizCertificateData, themeKey: Cert
   </text>
 
   <!-- Student Name -->
-  <text x="400" y="420" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="34" font-weight="900" fill="${theme.primaryColor}">
-    ${cert.studentName}
+  <text x="400" y="420" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="${nameFontSize}" font-weight="900" fill="${theme.primaryColor}">
+    ${safeName}
   </text>
   <line x1="250" y1="435" x2="550" y2="435" stroke="${theme.secondaryColor}" stroke-width="2.5" />
 
@@ -457,17 +463,17 @@ export function generateCertificateSvg(cert: QuizCertificateData, themeKey: Cert
   <text x="400" y="480" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="15" fill="${theme.textColor}">
     for successfully completing and demonstrating mastery in
   </text>
-  <text x="400" y="510" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="18" font-weight="bold" fill="${theme.primaryColor}">
-    ${cert.quizCategory}
+  <text x="400" y="510" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="${courseFontSize}" font-weight="bold" fill="${theme.primaryColor}">
+    ${safeCourse}
   </text>
   <text x="400" y="540" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="14" fill="${theme.textColor}">
     with sincere dedication and excellence in authentic Islamic studies.
   </text>
 
   <!-- Score & Grade Pill -->
-  <rect x="230" y="575" width="340" height="42" rx="21" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8" />
-  <text x="400" y="602" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="15" font-weight="bold" fill="#065F46">
-    Score: ${cert.score}/${cert.totalQuestions} (${cert.percentage}%) • ${cert.gradeLabel}
+  <rect x="200" y="575" width="400" height="42" rx="21" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8" />
+  <text x="400" y="602" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="14" font-weight="bold" fill="#065F46">
+    ${escapeXml(summaryText)}
   </text>
 
   <!-- Divider Line -->
@@ -475,35 +481,48 @@ export function generateCertificateSvg(cert: QuizCertificateData, themeKey: Cert
 
   <!-- Footer Left: Issue Dates & Serial -->
   <text x="90" y="730" font-family="-apple-system, Roboto, sans-serif" font-size="12" fill="#64748B">Date of Issue:</text>
-  <text x="90" y="750" font-family="-apple-system, Roboto, sans-serif" font-size="13" font-weight="bold" fill="#1E293B">${cert.issueDateGregorian}</text>
-  <text x="90" y="770" font-family="Traditional Arabic, sans-serif" font-size="13" font-weight="bold" fill="${theme.secondaryColor}">${cert.issueDateHijri}</text>
-  <text x="90" y="805" font-family="monospace" font-size="11" font-weight="bold" fill="${theme.primaryColor}">Serial: ${cert.certificateId}</text>
+  <text x="90" y="750" font-family="-apple-system, Roboto, sans-serif" font-size="13" font-weight="bold" fill="#1E293B">${escapeXml(cert.issueDateGregorian)}</text>
+  <text x="90" y="770" font-family="Traditional Arabic, sans-serif" font-size="13" font-weight="bold" fill="${theme.secondaryColor}">${escapeXml(cert.issueDateHijri)}</text>
+  <text x="90" y="805" font-family="monospace" font-size="11" font-weight="bold" fill="${theme.primaryColor}">Serial: ${escapeXml(cert.certificateId)}</text>
 
-  <!-- Footer Center: Official Seal & QR Code -->
+  <!-- Footer Center: Official Seal & Offline QR Code -->
   <circle cx="400" cy="740" r="38" fill="none" stroke="${theme.secondaryColor}" stroke-width="2.5" stroke-dasharray="4,2"/>
   <circle cx="400" cy="740" r="33" fill="none" stroke="${theme.secondaryColor}" stroke-width="1.2"/>
-  <text x="400" y="730" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="9" font-weight="900" fill="${theme.secondaryColor}">★ ${cert.institutionSeal || 'OFFICIAL'} ★</text>
+  <text x="400" y="730" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="9" font-weight="900" fill="${theme.secondaryColor}">★ ${escapeXml(cert.institutionSeal || 'OFFICIAL')} ★</text>
   <text x="400" y="743" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="9" font-weight="900" fill="${theme.secondaryColor}">OFFICIAL</text>
   <text x="400" y="756" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="9" font-weight="900" fill="${theme.secondaryColor}">SEAL</text>
-  
-  <image href="${qrUrl}" x="368" y="795" width="64" height="64" />
-  <text x="400" y="875" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="9" font-weight="bold" fill="#64748B">Scan to Verify Sanad</text>
 
-  <!-- Footer Right: Signature Directorate -->
-  <line x1="570" y1="770" x2="710" y2="770" stroke="#94A3B8" stroke-width="1.5" />
-  <text x="640" y="790" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="13" font-weight="bold" fill="${theme.primaryColor}">Academic Directorate</text>
-  <text x="640" y="810" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="11" fill="#64748B">${cert.institutionName || 'Madrasatu-s-Salikat'}</text>
-  <text x="640" y="828" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="10" fill="#059669">✓ Officially Verified</text>
+  ${inlineQrSvg}
+  <text x="400" y="880" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="9" font-weight="bold" fill="#64748B">Scan to Verify Sanad</text>
+
+  <!-- Footer Right: Institutional Digital Authenticity (No signature line) -->
+  <text x="640" y="750" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="12" font-weight="bold" fill="${theme.primaryColor}">${escapeXml(cert.institutionName || 'Madrasatu-s-Salikat')}</text>
+  <text x="640" y="772" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="11" fill="#059669" font-weight="bold">✓ Officially Verified</text>
+  <text x="640" y="790" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="10" fill="#64748B">Digital Institutional Record</text>
 </svg>`;
 }
 
 /**
- * 11.2: Exports and shares certificate in native Vector Image (.svg) format
- * Directly attachable to social media, WhatsApp status, messaging apps, and image viewers.
+ * 11.2: Exports and shares certificate as genuine high-resolution PNG when rasterized, or SVG fallback
  */
-export async function shareCertificateImageFile(cert: QuizCertificateData, themeKey: CertificateThemeKey = 'emerald'): Promise<void> {
-  const svg = generateCertificateSvg(cert, themeKey);
+export async function shareCertificateImageFile(
+  cert: QuizCertificateData,
+  themeKey: CertificateThemeKey = 'emerald',
+  pngDataUrl?: string,
+): Promise<void> {
   const cleanId = cert.certificateId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (pngDataUrl) {
+    const pngName = `${(cert.institutionSeal || 'SANAD')}_Sanad_${cleanId}.png`;
+    await sharePngBase64File(
+      pngDataUrl,
+      pngName,
+      `Official Sanad Image - ${cert.studentName}`,
+      `${cert.institutionName || 'Madrasatu-s-Salikat Lil Banat'} Official Sanad Certificate for ${cert.studentName}\nVerify: ${getSanadVerificationUrl(cert.certificateId)}`,
+    );
+    return;
+  }
+
+  const svg = generateCertificateSvg(cert, themeKey);
   const fileName = `${(cert.institutionSeal || 'SANAD')}_Sanad_${cleanId}.svg`;
 
   if (Platform.OS === 'web') {

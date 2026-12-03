@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { MADRASA_WEBSITE_URL } from '@/lib/links';
+import { generateQrSvgDataUri } from '@/lib/qrGenerator';
 
 export interface VerifiedSanad {
   certificateId: string;
@@ -26,9 +27,8 @@ export function getSanadVerificationUrl(certificateId: string): string {
   return `${baseUrl}verify-sanad.html?id=${cleanId}`;
 }
 
-export function getSanadQrCodeUrl(certificateId: string): string {
-  const targetUrl = encodeURIComponent(getSanadVerificationUrl(certificateId));
-  return 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + targetUrl + '&margin=6&color=005F46';
+export function getSanadQrCodeUrl(certificateId: string, fgColor = '#005F46'): string {
+  return generateQrSvgDataUri(getSanadVerificationUrl(certificateId), 180, fgColor, '#FFFFFF');
 }
 
 export async function verifySanadById(rawCertificateId: string): Promise<VerifiedSanad | null> {

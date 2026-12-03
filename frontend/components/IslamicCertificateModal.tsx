@@ -20,11 +20,13 @@ import type { QuizCertificateData } from '@/lib/quizCertificate';
 import {
   CERTIFICATE_THEMES,
   type CertificateThemeKey,
+  generateCertificateSvg,
   shareCertificatePngFile,
   shareCertificateImageFile,
   shareCertificateToWhatsApp,
 } from '@/lib/certificateImageGenerator';
 import { getSanadQrCodeUrl } from '@/lib/sanadVerification';
+import { OffscreenPngRasterizer, type PngRasterJob } from '@/components/OffscreenPngRasterizer';
 
 interface IslamicCertificateModalProps {
   visible: boolean;
@@ -42,20 +44,33 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
   const [selectedTheme, setSelectedTheme] = useState<CertificateThemeKey>('emerald');
   const [sharing, setSharing] = useState(false);
   const [sharingImage, setSharingImage] = useState(false);
+  const [pngJob, setPngJob] = useState<(PngRasterJob & { cert: QuizCertificateData }) | null>(null);
 
   if (!certificate) return null;
 
   const currentTheme = CERTIFICATE_THEMES[selectedTheme] || CERTIFICATE_THEMES.emerald;
 
-  // 11.2 — Social Image Export (.svg vector image)
+  // 11.2 — Social Image Export (High-resolution PNG via HTML5 Canvas rasterizer)
   const handleShareImage = async () => {
     setSharingImage(true);
     try {
-      await shareCertificateImageFile(certificate, selectedTheme);
+      const enrichedCert: QuizCertificateData = {
+        ...certificate,
+        institutionName: certificate.institutionName || activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat',
+        institutionArabic: certificate.institutionArabic || activeOrg?.name_arabic || 'مدرسۃ السالکات للبنات',
+        institutionSeal: certificate.institutionSeal || (activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'MSLB'),
+      };
+      const svg = generateCertificateSvg(enrichedCert, selectedTheme);
+      setPngJob({
+        id: `${certificate.certificateId}_${selectedTheme}_${Date.now()}`,
+        svg,
+        width: 1200,
+        height: 1575,
+        cert: enrichedCert,
+      });
     } catch (err: any) {
-      Alert.alert('Image Export Error', err?.message || 'Failed to export certificate image.');
-    } finally {
       setSharingImage(false);
+      Alert.alert('Image Export Error', err?.message || 'Failed to prepare certificate image.');
     }
   };
 
@@ -182,18 +197,20 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
 
                 {/* Score & Grade Badge */}
                 <View style={styles.badgeContainer}>
-                  <View style={styles.scorePill}>
-                    <Ionicons name="trophy" size={15} color="#065F46" />
-                    <Text style={styles.scoreText}>
-                      Score: {certificate.score}/{certificate.totalQuestions} ({certificate.percentage}%)
-                    </Text>
-                  </View>
+                  {certificate.totalQuestions > 0 && (
+                    <View style={styles.scorePill}>
+                      <Ionicons name="trophy" size={15} color="#065F46" />
+                      <Text style={styles.scoreText}>
+                        Score: {certificate.score}/{certificate.totalQuestions} ({certificate.percentage}%)
+                      </Text>
+                    </View>
+                  )}
                   <View style={styles.gradePill}>
                     <Text style={styles.gradeText}>{certificate.gradeLabel}</Text>
                   </View>
                 </View>
 
-                {/* Footer Meta & Seal */}
+                {/* Footer Meta & Seal (No handwritten signature lines) */}
                 <View style={styles.certFooter}>
                   <View style={styles.footerLeft}>
                     <Text style={styles.metaLabel}>Date of Issue</Text>
@@ -204,7 +221,7 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                     <Text style={[styles.certSerial, { color: currentTheme.primaryColor }]}>ID: {certificate.certificateId}</Text>
                   </View>
 
-                  {/* Official Seal Badge & QR Code */}
+                  {/* Official Seal Badge & Offline QR Code */}
                   <View style={styles.sealBox}>
                     <View style={[styles.sealCircle, { borderColor: currentTheme.secondaryColor }]}>
                       <Text style={[styles.sealStar, { color: currentTheme.secondaryColor }]}>★ {activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'OFFICIAL'} ★</Text>
@@ -212,7 +229,7 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                       <Text style={[styles.sealSubText, { color: currentTheme.secondaryColor }]}>SEAL</Text>
                     </View>
                     <Image
-                      source={{ uri: getSanadQrCodeUrl(certificate.certificateId) }}
+                      source={{ uri: getSanadQrCodeUrl(certificate.certificateId, currentTheme.primaryColor) }}
                       style={styles.qrImage}
                       resizeMode="contain"
                     />
@@ -220,9 +237,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                   </View>
 
                   <View style={styles.footerRight}>
-                    <View style={styles.signLine} />
-                    <Text style={[styles.signTitle, { color: currentTheme.primaryColor }]}>Academic Directorate</Text>
-                    <Text style={styles.signSub}>{activeOrg?.name || 'Academic Board'}</Text>
+                    <Ionicons name="shield-checkmark" size={20} color="#059669" />
+                    <Text style={[styles.signTitle, { color: currentTheme.primaryColor, marginTop: 4 }]}>{activeOrg?.name || 'Suffah Madrasa'}</Text>
+                    <Text style={styles.signSub}>Verified Institutional Sanad</Text>
                   </View>
                 </View>
               </View>
@@ -287,6 +304,27 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
               </TouchableOpacity>
             </View>
           </ScrollView>
+          <OffscreenPngRasterizer
+            job={pngJob}
+            onSuccess={async (dataUrl) => {
+              const targetCert = pngJob?.cert || certificate;
+              setPngJob(null);
+              try {
+                await shareCertificateImageFile(targetCert, selectedTheme, dataUrl);
+              } finally {
+                setSharingImage(false);
+              }
+            }}
+            onError={async () => {
+              const targetCert = pngJob?.cert || certificate;
+              setPngJob(null);
+              try {
+                await shareCertificateImageFile(targetCert, selectedTheme);
+              } finally {
+                setSharingImage(false);
+              }
+            }}
+          />
         </View>
       </View>
     </Modal>

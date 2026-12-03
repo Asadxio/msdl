@@ -65,10 +65,11 @@ describe('Sanad Verification & QR Code Module', () => {
     expect(url).toBe('https://suffah.nooreharam.com/verify-sanad.html?id=MSLB-CERT-786');
   });
 
-  it('generates high-res QR code URL with official styling', () => {
+  it('generates offline deterministic QR code SVG data URI with official styling', () => {
     const qrUrl = getSanadQrCodeUrl('MSLB-CERT-786');
-    expect(qrUrl).toContain('https://api.qrserver.com/v1/create-qr-code/');
-    expect(qrUrl).toContain('005F46');
+    expect(qrUrl.startsWith('data:image/svg+xml;utf8,')).toBe(true);
+    expect(decodeURIComponent(qrUrl)).toContain('<svg');
+    expect(decodeURIComponent(qrUrl)).toContain('#005F46');
   });
 
   it('verifies an authentic Sanad document from certificate_verifications', async () => {

@@ -10,6 +10,7 @@ import {
   Alert,
   Platform,
   Switch,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -30,6 +31,9 @@ import {
   loadTodayNamazRecord,
   toggleNamazPrayer,
   setGhuslReminderEnabled,
+  saveTaharatHabit,
+  verifyTaharatPin,
+  setTaharatPin,
   DailyNamazRecord,
   NamazPrayerKey,
 } from '@/lib/taharatStorage';
@@ -60,9 +64,38 @@ export default function TaharatTrackerScreen() {
   });
 
   // New Log Form State
+  const formatLocalInput = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${y}-${m}-${day} ${hh}:${mm}`;
+  };
+  const parseLocalDateTimeInput = (input: string): Date | null => {
+    const trimmed = input.trim();
+    if (!trimmed) return null;
+    const normalized = trimmed.includes(' ') && !trimmed.includes('T') ? trimmed.replace(' ', 'T') : trimmed;
+    const d = new Date(normalized);
+    return Number.isFinite(d.getTime()) ? d : null;
+  };
+
   const [selectedType, setSelectedType] = useState<'haiz' | 'nifas' | 'istihaza'>('haiz');
   const [intensity, setIntensity] = useState<'light' | 'medium' | 'heavy'>('medium');
+  const [startDateInput, setStartDateInput] = useState(() => formatLocalInput(new Date()));
+  const [endDateInput, setEndDateInput] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Privacy PIN Gate & Habit Settings Modal State
+  const [hasPin, setHasPin] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(true);
+  const [pinEntry, setPinEntry] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [haizDaysInput, setHaizDaysInput] = useState('7');
+  const [tuhrDaysInput, setTuhrDaysInput] = useState('21');
+  const [nifasDaysInput, setNifasDaysInput] = useState('40');
+  const [newPinInput, setNewPinInput] = useState('');
 
   const refreshData = async () => {
     const [data, todayNamaz] = await Promise.all([
@@ -71,14 +104,24 @@ export default function TaharatTrackerScreen() {
     ]);
     setEntries(data.entries);
     setHabit(data.habit);
+    setHaizDaysInput(String(data.habit.haizDays || 7));
+    setTuhrDaysInput(String(data.habit.tuhrDays || 21));
+    setNifasDaysInput(String(data.habit.nifasDays || 40));
     setQadhaTotal(data.qadhaFastsTotal);
     setQadhaDone(data.qadhaFastsCompleted);
+    setHasPin(data.hasPin);
+    if (data.hasPin) {
+      setIsUnlocked((prev) => (data.entries.length === 0 && !prev ? false : prev));
+    }
     setGhuslReminderState(data.ghuslReminderEnabled);
     setNamazRecord(todayNamaz);
   };
 
   useEffect(() => {
-    refreshData();
+    void loadTaharatData().then((d) => {
+      if (d.hasPin) setIsUnlocked(false);
+    });
+    void refreshData();
   }, []);
 
   const purityStatus: PurityCalculationResult = getCurrentPurityStatus(entries, habit);
@@ -105,45 +148,77 @@ export default function TaharatTrackerScreen() {
   };
 
   const handleStartCycle = async () => {
+    const parsedStart = parseLocalDateTimeInput(startDateInput) || new Date();
+    const parsedEnd = endDateInput.trim() ? parseLocalDateTimeInput(endDateInput) : null;
+    if (endDateInput.trim() && !parsedEnd) {
+      Alert.alert('Invalid End Date', 'Please use YYYY-MM-DD HH:mm format or leave end date blank for ongoing cycle.');
+      return;
+    }
+    if (parsedEnd && parsedEnd.getTime() < parsedStart.getTime()) {
+      Alert.alert('Invalid Range', 'End date & time cannot be earlier than start date & time.');
+      return;
+    }
+
     const newEntry: CycleEntry = {
       id: 'cycle_' + Date.now(),
-      startDate: new Date().toISOString(),
+      startDate: parsedStart.toISOString(),
+      ...(parsedEnd ? { endDate: parsedEnd.toISOString() } : {}),
       type: selectedType,
       bleedingIntensity: intensity,
       notes: notes.trim() || undefined,
     };
     await saveCycleEntry(newEntry);
 
-    // Schedule Ghusl reminder if enabled and applicable
-    if (ghuslReminderEnabled && (selectedType === 'haiz' || selectedType === 'nifas')) {
+    // Schedule Ghusl reminder if enabled and ongoing
+    if (!parsedEnd && ghuslReminderEnabled && (selectedType === 'haiz' || selectedType === 'nifas')) {
       const habitDays = selectedType === 'nifas' ? (habit.nifasDays || 40) : habit.haizDays;
       await scheduleExpectedGhuslReminder(newEntry.startDate, habitDays, true);
     }
 
     setLogModalVisible(false);
+    setStartDateInput(formatLocalInput(new Date()));
+    setEndDateInput('');
     setNotes('');
     await refreshData();
     Alert.alert('Record Saved', 'Your Shariah cycle record has been logged successfully.');
   };
 
-  const handleEndCycle = () => {
-    if (!activeCycle) return;
+  const handleEndCycle = async () => {
     Alert.alert(
-      'Bleeding Ceased / Ghusl Time',
-      'Has the bleeding completely stopped? It is now time to perform Ghusl and resume Salah.',
+      'Record Bleeding Stopped & Ghusl',
+      'Confirm that bleeding has stopped now and end the active cycle?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Yes, Bleeding Stopped',
+          text: 'Confirm & End',
           onPress: async () => {
+            if (!activeCycle) return;
             await endActiveCycle(activeCycle.id, new Date().toISOString());
             await cancelGhuslReminder();
             await refreshData();
-            Alert.alert('Alhamdulillah', 'Purity period has commenced. Please perform Ghusl and resume prayers.');
+            Alert.alert('Ghusl Recorded', 'Your state of purity (Taharat) has been updated.');
           },
         },
       ]
     );
+  };
+
+  const handleSaveHabitAndPin = async () => {
+    const haizVal = Math.min(10, Math.max(3, parseInt(haizDaysInput, 10) || 7));
+    const tuhrVal = Math.max(15, parseInt(tuhrDaysInput, 10) || 21);
+    const nifasVal = Math.min(40, Math.max(1, parseInt(nifasDaysInput, 10) || 40));
+    await saveTaharatHabit({ haizDays: haizVal, tuhrDays: tuhrVal, nifasDays: nifasVal });
+    if (newPinInput.trim().length > 0) {
+      if (newPinInput.trim().length < 4) {
+        Alert.alert('PIN Too Short', 'Please enter at least 4 digits for Taharat privacy PIN.');
+        return;
+      }
+      await setTaharatPin(newPinInput.trim());
+      setNewPinInput('');
+    }
+    setSettingsModalVisible(false);
+    await refreshData();
+    Alert.alert('Saved', 'Your habit profile & privacy settings have been updated.');
   };
 
   const handleDeleteEntry = (id: string) => {
@@ -153,7 +228,11 @@ export default function TaharatTrackerScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
+          const target = entries.find((e) => e.id === id);
           await deleteCycleEntry(id);
+          if (target && !target.endDate) {
+            await cancelGhuslReminder();
+          }
           await refreshData();
         },
       },
@@ -161,6 +240,7 @@ export default function TaharatTrackerScreen() {
   };
 
   const handleIncrementQadhaDone = async () => {
+    if (qadhaTotal <= 0 || qadhaDone >= qadhaTotal) return;
     const nextDone = qadhaDone + 1;
     setQadhaDone(nextDone);
     await updateQadhaFasts(qadhaTotal, nextDone);
@@ -202,13 +282,26 @@ export default function TaharatTrackerScreen() {
           <Text style={styles.arabicHeader}>Taharat & Purity Tracker</Text>
           <Text style={styles.headerSubtitle}>Women's Islamic Health & Fiqh Guide</Text>
         </View>
-        <TouchableOpacity
-          style={styles.headerBtn}
-          onPress={() => setLogModalVisible(true)}
-          accessibilityLabel="Add entry"
-        >
-          <Ionicons name="add" size={24} color="#FFFFFF" />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={() => setSettingsModalVisible(true)}
+            accessibilityLabel="Taharat habit and privacy PIN settings"
+          >
+            <Ionicons name="lock-closed-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={() => {
+              setStartDateInput(formatLocalInput(new Date()));
+              setEndDateInput('');
+              setLogModalVisible(true);
+            }}
+            accessibilityLabel="Add entry"
+          >
+            <Ionicons name="add" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Privacy Notice Banner */}
@@ -468,9 +561,9 @@ export default function TaharatTrackerScreen() {
               </View>
 
               <TouchableOpacity
-                style={styles.markQadhaBtn}
+                style={[styles.markQadhaBtn, (qadhaTotal <= 0 || qadhaDone >= qadhaTotal) && { opacity: 0.5 }]}
                 onPress={handleIncrementQadhaDone}
-                disabled={qadhaDone >= qadhaTotal && qadhaTotal > 0}
+                disabled={qadhaTotal <= 0 || qadhaDone >= qadhaTotal}
                 activeOpacity={0.85}
               >
                 <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
@@ -547,75 +640,190 @@ export default function TaharatTrackerScreen() {
       </ScrollView>
 
       {/* NEW CYCLE MODAL */}
-      <Modal visible={logModalVisible} transparent animationType="slide">
+      <Modal visible={logModalVisible} transparent animationType="slide" onRequestClose={() => setLogModalVisible(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Log Cycle Entry</Text>
+                <TouchableOpacity onPress={() => setLogModalVisible(false)} style={styles.closeBtn}>
+                  <Ionicons name="close" size={22} color="#64748B" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Type Selector */}
+              <Text style={styles.fieldLabel}>Select Cycle Type:</Text>
+              <View style={styles.typeSelectorRow}>
+                {[
+                  { id: 'haiz', label: 'Hayd (Menstruation)' },
+                  { id: 'nifas', label: 'Nifas (Postnatal)' },
+                  { id: 'istihaza', label: 'Istihadha (Irregular)' },
+                ].map((t) => {
+                  const isSelected = selectedType === t.id;
+                  return (
+                    <TouchableOpacity
+                      key={t.id}
+                      style={[styles.typeChip, isSelected && styles.typeChipSelected]}
+                      onPress={() => setSelectedType(t.id as any)}
+                    >
+                      <Text style={[styles.typeChipText, isSelected && styles.typeChipTextSelected]}>
+                        {t.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Start & Optional End Date/Time */}
+              <Text style={styles.fieldLabel}>Start Date & Time (YYYY-MM-DD HH:mm):</Text>
+              <TextInput
+                style={styles.notesInput}
+                placeholder="YYYY-MM-DD HH:mm"
+                placeholderTextColor="#94A3B8"
+                value={startDateInput}
+                onChangeText={setStartDateInput}
+              />
+
+              <Text style={styles.fieldLabel}>End Date & Time (Optional — leave blank if ongoing):</Text>
+              <TextInput
+                style={styles.notesInput}
+                placeholder="Optional: YYYY-MM-DD HH:mm"
+                placeholderTextColor="#94A3B8"
+                value={endDateInput}
+                onChangeText={setEndDateInput}
+              />
+
+              {/* Intensity */}
+              <Text style={styles.fieldLabel}>Flow Intensity:</Text>
+              <View style={styles.typeSelectorRow}>
+                {[
+                  { id: 'light', label: 'Light' },
+                  { id: 'medium', label: 'Medium' },
+                  { id: 'heavy', label: 'Heavy' },
+                ].map((i) => {
+                  const isSelected = intensity === i.id;
+                  return (
+                    <TouchableOpacity
+                      key={i.id}
+                      style={[styles.typeChip, isSelected && styles.typeChipSelected]}
+                      onPress={() => setIntensity(i.id as any)}
+                    >
+                      <Text style={[styles.typeChipText, isSelected && styles.typeChipTextSelected]}>
+                        {i.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Notes */}
+              <Text style={styles.fieldLabel}>Additional Notes (Optional):</Text>
+              <TextInput
+                style={styles.notesInput}
+                placeholder="Notes regarding timing, color, or details..."
+                placeholderTextColor="#94A3B8"
+                value={notes}
+                onChangeText={setNotes}
+              />
+
+              <TouchableOpacity style={styles.submitBtn} onPress={handleStartCycle} activeOpacity={0.88}>
+                <Text style={styles.submitBtnText}>Save Entry</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* HABIT & PRIVACY PIN SETTINGS MODAL */}
+      <Modal visible={settingsModalVisible} transparent animationType="slide" onRequestClose={() => setSettingsModalVisible(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Habit & Privacy Settings</Text>
+                <TouchableOpacity onPress={() => setSettingsModalVisible(false)} style={styles.closeBtn}>
+                  <Ionicons name="close" size={22} color="#64748B" />
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.fieldLabel}>Usual Hayd Habit Days (3–10):</Text>
+              <TextInput style={styles.notesInput} keyboardType="number-pad" value={haizDaysInput} onChangeText={setHaizDaysInput} />
+              <Text style={styles.fieldLabel}>Usual Tuhr Clean Days (min 15):</Text>
+              <TextInput style={styles.notesInput} keyboardType="number-pad" value={tuhrDaysInput} onChangeText={setTuhrDaysInput} />
+              <Text style={styles.fieldLabel}>Usual Nifas Limit Days (max 40):</Text>
+              <TextInput style={styles.notesInput} keyboardType="number-pad" value={nifasDaysInput} onChangeText={setNifasDaysInput} />
+              <Text style={styles.fieldLabel}>{hasPin ? 'Change Privacy PIN (4+ digits):' : 'Set Privacy PIN (4+ digits):'}</Text>
+              <TextInput
+                style={styles.notesInput}
+                keyboardType="number-pad"
+                secureTextEntry
+                placeholder="Leave blank to keep unchanged"
+                placeholderTextColor="#94A3B8"
+                value={newPinInput}
+                onChangeText={setNewPinInput}
+              />
+              {hasPin && (
+                <TouchableOpacity
+                  style={{ paddingVertical: 8 }}
+                  onPress={async () => {
+                    await setTaharatPin(null);
+                    setHasPin(false);
+                    setIsUnlocked(true);
+                    Alert.alert('PIN Removed', 'Taharat tracker PIN lock disabled.');
+                  }}
+                >
+                  <Text style={{ color: '#DC2626', fontWeight: '700', fontSize: 13 }}>Disable Privacy PIN</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={styles.submitBtn} onPress={handleSaveHabitAndPin} activeOpacity={0.88}>
+                <Text style={styles.submitBtnText}>Save Habit & Privacy</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* PIN LOCK GATE MODAL */}
+      <Modal visible={hasPin && !isUnlocked} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Log New Cycle Entry</Text>
-              <TouchableOpacity onPress={() => setLogModalVisible(false)} style={styles.closeBtn}>
-                <Ionicons name="close" size={22} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Type Selector */}
-            <Text style={styles.fieldLabel}>Select Cycle Type:</Text>
-            <View style={styles.typeSelectorRow}>
-              {[
-                { id: 'haiz', label: 'Hayd (Menstruation)' },
-                { id: 'nifas', label: 'Nifas (Postnatal)' },
-                { id: 'istihaza', label: 'Istihadha (Irregular)' },
-              ].map((t) => {
-                const isSelected = selectedType === t.id;
-                return (
-                  <TouchableOpacity
-                    key={t.id}
-                    style={[styles.typeChip, isSelected && styles.typeChipSelected]}
-                    onPress={() => setSelectedType(t.id as any)}
-                  >
-                    <Text style={[styles.typeChipText, isSelected && styles.typeChipTextSelected]}>
-                      {t.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Intensity */}
-            <Text style={styles.fieldLabel}>Flow Intensity:</Text>
-            <View style={styles.typeSelectorRow}>
-              {[
-                { id: 'light', label: 'Light' },
-                { id: 'medium', label: 'Medium' },
-                { id: 'heavy', label: 'Heavy' },
-              ].map((i) => {
-                const isSelected = intensity === i.id;
-                return (
-                  <TouchableOpacity
-                    key={i.id}
-                    style={[styles.typeChip, isSelected && styles.typeChipSelected]}
-                    onPress={() => setIntensity(i.id as any)}
-                  >
-                    <Text style={[styles.typeChipText, isSelected && styles.typeChipTextSelected]}>
-                      {i.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Notes */}
-            <Text style={styles.fieldLabel}>Additional Notes (Optional):</Text>
+            <Text style={styles.modalTitle}>Taharat Tracker Locked</Text>
+            <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Enter your private PIN to view health records:</Text>
             <TextInput
               style={styles.notesInput}
-              placeholder="Notes regarding timing, color, or details..."
+              keyboardType="number-pad"
+              secureTextEntry
+              value={pinEntry}
+              onChangeText={(v) => {
+                setPinEntry(v);
+                setPinError('');
+              }}
+              placeholder="Enter PIN"
               placeholderTextColor="#94A3B8"
-              value={notes}
-              onChangeText={setNotes}
             />
-
-            <TouchableOpacity style={styles.submitBtn} onPress={handleStartCycle} activeOpacity={0.88}>
-              <Text style={styles.submitBtnText}>Save Entry</Text>
-            </TouchableOpacity>
+            {pinError ? <Text style={{ color: '#DC2626', fontSize: 12, marginTop: 6 }}>{pinError}</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity
+                style={[styles.typeChip, { flex: 1, alignItems: 'center' }]}
+                onPress={() => goBackOrReplace(router, '/(tabs)')}
+              >
+                <Text style={styles.typeChipText}>Back</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitBtn, { flex: 2, marginTop: 0 }]}
+                onPress={async () => {
+                  const ok = await verifyTaharatPin(pinEntry.trim());
+                  if (ok) {
+                    setPinEntry('');
+                    setPinError('');
+                    setIsUnlocked(true);
+                  } else {
+                    setPinError('Incorrect PIN. Please try again.');
+                  }
+                }}
+              >
+                <Text style={styles.submitBtnText}>Unlock</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1115,20 +1323,22 @@ const styles = StyleSheet.create({
   },
   namazRowGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: 4,
   },
   namazItemBtn: {
     flex: 1,
+    minWidth: 56,
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
     borderRadius: RADIUS.lg,
     paddingVertical: 10,
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
   },
   namazItemBtnDone: {
     backgroundColor: '#005F46',
@@ -1143,7 +1353,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   namazItemNameEn: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
     color: '#64748B',
   },
