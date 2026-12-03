@@ -261,6 +261,8 @@ export interface QuranAudioPlaybackState {
   positionMillis: number;
   durationMillis?: number;
   playbackRate: number;
+  qariId?: string;
+  isFullSurah?: boolean;
   timestamp: number;
 }
 

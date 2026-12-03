@@ -53,13 +53,24 @@ export function usePrayerSchedule(options?: { liveTick?: boolean }): PrayerSched
     };
   }, []);
 
+  const isLocationUnavailable =
+    !prayerSettings ||
+    !prayerSettings.city ||
+    prayerSettings.city === 'Location unavailable' ||
+    prayerSettings.state === 'Permission needed';
+
   const prayerCalculationData = useMemo(() => {
-    if (!prayerSettings) {
+    if (!prayerSettings || isLocationUnavailable) {
       return { prayers: [] as PrayerTime[], current: null, next: null, progress: 0 };
     }
-    const calcSettings = getPrayerCalculationSettings(
+    const baseSettings = getPrayerCalculationSettings(
       prayerSettings.method === 'auto' ? prayerSettings.country : prayerSettings.method
     );
+    const calcSettings = {
+      ...baseSettings,
+      ...(prayerSettings.asrFactor ? { asrFactor: prayerSettings.asrFactor } : {}),
+      ...(prayerSettings.shafaqType ? { shafaqType: prayerSettings.shafaqType } : {}),
+    };
     const prayers = calculatePrayerTimes(
       now,
       prayerSettings.latitude,
@@ -81,7 +92,7 @@ export function usePrayerSchedule(options?: { liveTick?: boolean }): PrayerSched
       next: window.next,
       progress: window.progress,
     };
-  }, [prayerSettings, now]);
+  }, [isLocationUnavailable, prayerSettings, now]);
 
   const nextPrayerTimestamp = prayerCalculationData.next?.time?.getTime() ?? null;
 
@@ -109,12 +120,6 @@ export function usePrayerSchedule(options?: { liveTick?: boolean }): PrayerSched
       ),
     [prayerCalculationData.next, now]
   );
-
-  const isLocationUnavailable =
-    !prayerSettings ||
-    !prayerSettings.city ||
-    prayerSettings.city === 'Location unavailable' ||
-    prayerSettings.state === 'Permission needed';
 
   return {
     prayerSettings,

@@ -39,6 +39,7 @@ import {
   deleteCachedAudio,
   getCachedAudioSizeMb,
 } from '@/lib/offlineAudioCache';
+import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 
 const PLAYBACK_SPEEDS = [0.75, 1.0, 1.25, 1.5, 2.0];
 
@@ -197,6 +198,7 @@ export default function RecordingsScreen() {
   }, [soundObj]);
 
   const stopActiveSound = useCallback(async () => {
+    releaseAudioFocus('dars_recording');
     if (soundObj) {
       await soundObj.stopAsync().catch(() => {});
       await soundObj.unloadAsync().catch(() => {});
@@ -447,6 +449,7 @@ export default function RecordingsScreen() {
     setPlaybackLoadingId(item.id);
     try {
       // Stop conflicting Quran or devotional global audio if currently active
+      await claimAudioFocus('dars_recording', stopActiveSound);
       if (currentTrack) {
         await stopGlobalTrack().catch(() => {});
       }

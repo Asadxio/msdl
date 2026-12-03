@@ -131,9 +131,14 @@ export async function scheduleOfflinePrayerAlarms(
     await cancelAllPrayerAlarms();
 
     const settings = customSettings || (await loadPrayerSettings());
-    const calcSettings = getPrayerCalculationSettings(
+    const baseSettings = getPrayerCalculationSettings(
       settings.method === 'auto' ? settings.country : settings.method
     );
+    const calcSettings = {
+      ...baseSettings,
+      ...(settings.asrFactor ? { asrFactor: settings.asrFactor } : {}),
+      ...(settings.shafaqType ? { shafaqType: settings.shafaqType } : {}),
+    };
 
     const now = new Date();
     let scheduledCount = 0;

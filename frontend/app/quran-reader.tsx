@@ -9,6 +9,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Audio } from 'expo-av';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useTheme } from '@/context/ThemeContext';
+import { useGlobalAudio } from '@/context/GlobalAudioContext';
+import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 import {
   fetchSurah, QuranAyat, SurahData,
   getAyatAudioUrl, getFullSurahUrduAudioUrl,
@@ -52,6 +55,14 @@ import { getSurahByNumber } from '@/constants/quranSurahs';
 export default function QuranReaderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { readingPreferences, updateReadingPreferences } = useTheme();
+  const {
+    playTrack: playGlobalTrack,
+    stopTrack: stopGlobalTrack,
+    currentTrack: globalTrack,
+    isPlaying: isGlobalPlaying,
+    positionMs: globalPositionMs,
+  } = useGlobalAudio();
   const params = useLocalSearchParams<{ surah: string; ayat?: string }>();
   const surahNum = parseInt(params.surah || '1', 10);
   const initialAyat = parseInt(params.ayat || '1', 10);
@@ -115,6 +126,24 @@ export default function QuranReaderScreen() {
   const activePlayRequestId = useRef(0);
   const isStoppingOrPausingRef = useRef(false);
   const hasShownNotificationForSurahRef = useRef(false);
+  const currentAudioUrlRef = useRef<string | null>(null);
+  const currentPositionMsRef = useRef<number>(0);
+  const isPlayingAudioRef = useRef(false);
+  const isFullSurahRef = useRef(false);
+  const playingAyatNumRef = useRef<number | null>(null);
+  const handoffTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    isPlayingAudioRef.current = isPlayingAudio;
+  }, [isPlayingAudio]);
+
+  useEffect(() => {
+    isFullSurahRef.current = isFullSurahPlaying;
+  }, [isFullSurahPlaying]);
+
+  useEffect(() => {
+    playingAyatNumRef.current = playingAyatNum;
+  }, [playingAyatNum]);
 
   useEffect(() => {
     surahDataRef.current = surahData;
@@ -191,13 +220,16 @@ export default function QuranReaderScreen() {
       loadQuranAudioPlayback(surahNum),
       loadBookmarks(),
     ]).then(([roman, size, speed, savedPos, bms]) => {
-      setShowRoman(roman);
-      setFontSize(size);
+      setShowRoman(roman ?? readingPreferences.showTransliteration);
+      setFontSize(readingPreferences.arabicFontSize || size);
       if (speed) {
         setPlaybackSpeed(speed);
         playbackSpeedRef.current = speed;
       }
-      if (savedPos && (savedPos.ayatNumber > 1 || savedPos.positionMillis > 2000)) {
+      if (savedPos && (savedPos.ayatNumber > 1 || savedPos.positionMillis > 2000 || savedPos.isFullSurah)) {
+        if (savedPos.qariId) {
+          setSelectedQari(getReciterById(savedPos.qariId));
+        }
         setResumeCandidate(savedPos);
       }
       const thisSurahBookmarks = new Set(
@@ -215,6 +247,12 @@ export default function QuranReaderScreen() {
 
     return () => {
       activePlayRequestId.current++;
+      const shouldHandoff = isPlayingAudioRef.current && !!currentAudioUrlRef.current && !handoffTriggeredRef.current;
+      const handoffUrl = currentAudioUrlRef.current;
+      const handoffPos = currentPositionMsRef.current;
+      const handoffIsFull = isFullSurahRef.current;
+      const handoffAyat = playingAyatNumRef.current;
+      const handoffQari = selectedQariRef.current;
       if (soundRef.current) {
         const s = soundRef.current;
         soundRef.current = null;
@@ -225,6 +263,23 @@ export default function QuranReaderScreen() {
         } catch (e) {}
       }
       void dismissMediaPlaybackNotification();
+      if (shouldHandoff && handoffUrl) {
+        handoffTriggeredRef.current = true;
+        void playGlobalTrack(
+          {
+            id: `quran_${surahNum}_${handoffIsFull ? 'full' : (handoffAyat ?? 1)}`,
+            titleEn: `${surahMeta?.englishName || 'Surah ' + surahNum}${handoffIsFull ? ' (Full Recitation)' : ` • Verse ${handoffAyat ?? 1}`}`,
+            titleAr: surahMeta?.arabicName,
+            artistOrSource: handoffQari.nameEn,
+            category: 'quran',
+            audioUrl: handoffUrl,
+          },
+          undefined,
+          handoffPos,
+        );
+      } else {
+        releaseAudioFocus('quran_reader');
+      }
     };
   }, [surahNum, initialAyat]);
 
@@ -332,6 +387,9 @@ export default function QuranReaderScreen() {
   // Full Stop Audio & dismiss media notification
   const stopCurrentAudio = async () => {
     activePlayRequestId.current++;
+    releaseAudioFocus('quran_reader');
+    currentAudioUrlRef.current = null;
+    currentPositionMsRef.current = 0;
     await unloadActiveSound();
     setIsPlayingAudio(false);
     setPlayingAyatNum(null);
@@ -382,14 +440,15 @@ export default function QuranReaderScreen() {
     }
   };
 
-  const playAyatAudio = async (ayatNum: number) => {
+  const playAyatAudio = async (ayatNum: number, initialPositionMs = 0) => {
     const thisRequestId = ++activePlayRequestId.current;
 
     try {
       setAudioLoading(true);
+      handoffTriggeredRef.current = false;
 
       // If user tapped the currently active verse, toggle between pause and play
-      if (soundRef.current && playingAyatNum === ayatNum) {
+      if (soundRef.current && playingAyatNum === ayatNum && initialPositionMs === 0) {
         if (isPlayingAudio) {
           await pauseCurrentAudio();
           setAudioLoading(false);
@@ -400,6 +459,10 @@ export default function QuranReaderScreen() {
           return;
         }
       }
+
+      // Stop any conflicting global/azaan/dars audio and claim focus
+      await claimAudioFocus('quran_reader', stopCurrentAudio);
+      await stopGlobalTrack().catch(() => {});
 
       // Concurrency protection: safely unload previous audio with listener detached
       await unloadActiveSound();
@@ -423,9 +486,11 @@ export default function QuranReaderScreen() {
 
       const qari = selectedQariRef.current;
       const audioUrl = getQariAyatAudioUrl(qari, surahNum, ayatNum);
+      currentAudioUrlRef.current = audioUrl;
+      currentPositionMsRef.current = initialPositionMs;
       const { sound: newSound } = await Audio.Sound.createAsync(
         { uri: audioUrl },
-        { shouldPlay: true }
+        { shouldPlay: true, positionMillis: initialPositionMs > 0 ? initialPositionMs : 0 }
       );
 
       // If a newer request arrived while loading, cancel this instance immediately
@@ -462,6 +527,7 @@ export default function QuranReaderScreen() {
 
         if (!playbackStatus.isLoaded) return;
 
+        currentPositionMsRef.current = playbackStatus.positionMillis || 0;
         if (playbackStatus.positionMillis && playbackStatus.positionMillis > 1000) {
           void saveQuranAudioPlayback({
             surahNumber: surahNum,
@@ -469,6 +535,8 @@ export default function QuranReaderScreen() {
             positionMillis: playbackStatus.positionMillis,
             durationMillis: playbackStatus.durationMillis || 0,
             playbackRate: playbackSpeedRef.current,
+            qariId: qari.id,
+            isFullSurah: false,
             timestamp: Date.now(),
           });
         }
@@ -507,11 +575,12 @@ export default function QuranReaderScreen() {
     }
   };
 
-  const playFullSurahAudio = async () => {
+  const playFullSurahAudio = async (initialPositionMs = 0) => {
     const thisRequestId = ++activePlayRequestId.current;
     try {
       setAudioLoading(true);
-      if (soundRef.current && isFullSurahPlaying) {
+      handoffTriggeredRef.current = false;
+      if (soundRef.current && isFullSurahPlaying && initialPositionMs === 0) {
         if (isPlayingAudio) {
           await pauseCurrentAudio();
           setAudioLoading(false);
@@ -522,12 +591,16 @@ export default function QuranReaderScreen() {
           return;
         }
       }
+      await claimAudioFocus('quran_reader', stopCurrentAudio);
+      await stopGlobalTrack().catch(() => {});
       await unloadActiveSound();
       if (activePlayRequestId.current !== thisRequestId) return;
 
       await Audio.setAudioModeAsync({
         playsInSilentModeIOS: true,
         staysActiveInBackground: true,
+        shouldDuckAndroid: true,
+        playThroughEarpieceAndroid: false,
       });
 
       const qari = selectedQariRef.current;
@@ -551,9 +624,11 @@ export default function QuranReaderScreen() {
         }
       }
 
+      currentAudioUrlRef.current = streamUri;
+      currentPositionMsRef.current = initialPositionMs;
       const { sound: newSound } = await Audio.Sound.createAsync(
         { uri: streamUri },
-        { shouldPlay: true }
+        { shouldPlay: true, positionMillis: initialPositionMs > 0 ? initialPositionMs : 0 }
       );
       if (activePlayRequestId.current !== thisRequestId) {
         newSound.setOnPlaybackStatusUpdate(null);
@@ -585,6 +660,7 @@ export default function QuranReaderScreen() {
         }
         if (!playbackStatus.isLoaded) return;
         const posMs = playbackStatus.positionMillis || 0;
+        currentPositionMsRef.current = posMs;
         if (ayahTimingsRef.current.length > 0) {
           const syncedAyat = findActiveAyatFromPosition(ayahTimingsRef.current, posMs);
           if (syncedAyat && syncedAyat !== lastSyncedAyatRef.current) {
@@ -600,6 +676,8 @@ export default function QuranReaderScreen() {
             positionMillis: posMs,
             durationMillis: playbackStatus.durationMillis || 0,
             playbackRate: playbackSpeedRef.current,
+            qariId: qari.id,
+            isFullSurah: true,
             timestamp: Date.now(),
           });
         }
@@ -668,7 +746,6 @@ export default function QuranReaderScreen() {
         <TouchableOpacity
           style={styles.headerBtn}
           onPress={() => {
-            stopCurrentAudio().catch(() => {});
             if (router.canGoBack()) {
               router.back();
             } else {
@@ -714,7 +791,11 @@ export default function QuranReaderScreen() {
               style={styles.resumeBtn}
               onPress={() => {
                 setDismissResumeBanner(true);
-                void playAyatAudio(resumeCandidate.ayatNumber);
+                if (resumeCandidate.isFullSurah) {
+                  void playFullSurahAudio(resumeCandidate.positionMillis || 0);
+                } else {
+                  void playAyatAudio(resumeCandidate.ayatNumber, resumeCandidate.positionMillis || 0);
+                }
               }}
             >
               <Ionicons name="play" size={13} color="#FFFFFF" />
@@ -760,7 +841,7 @@ export default function QuranReaderScreen() {
         {/* Full Surah Audio Button (From user website collection) */}
         <TouchableOpacity
           style={[styles.audioPillBtn, isFullSurahPlaying && styles.audioPillBtnActive]}
-          onPress={playFullSurahAudio}
+          onPress={() => { void playFullSurahAudio(); }}
           activeOpacity={0.8}
         >
           {audioLoading && isFullSurahPlaying ? (
@@ -872,7 +953,7 @@ export default function QuranReaderScreen() {
       ) : (
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + (playingAyatNum !== null ? 100 : 30) }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + (playingAyatNum !== null || isFullSurahPlaying || audioLoading ? 128 : 30) }]}
           showsVerticalScrollIndicator={false}
         >
           {/* Bismillah */}
@@ -987,100 +1068,141 @@ export default function QuranReaderScreen() {
         </ScrollView>
       )}
 
-      {/* Floating Bottom Audio Player Bar with Auto-Shift, Hifz Loop & Verse Navigation */}
-      {playingAyatNum !== null && (
-        <View style={[styles.floatingPlayer, { bottom: insets.bottom + 12 }]}>
-          <View style={styles.floatingInfo}>
+      {/* Compact 2-Tier Floating Audio Player Bar (Zero-clipping across phones & tablets) */}
+      {(playingAyatNum !== null || isFullSurahPlaying || audioLoading) && (
+        <View style={[styles.floatingPlayer, { bottom: Math.max(insets.bottom, 10) + 6 }]}>
+          <View style={styles.floatingTopRow}>
             <View style={styles.playingIndicatorDot}>
               {audioLoading ? (
                 <ActivityIndicator size="small" color="#C8A84E" />
               ) : (
                 <Ionicons
-                  name={isPlayingAudio ? "volume-medium" : "pause-circle"}
-                  size={18}
+                  name={isPlayingAudio ? 'volume-medium' : 'pause-circle'}
+                  size={15}
                   color="#C8A84E"
                 />
               )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.floatingTitle} numberOfLines={1}>
-                {surahMeta?.englishName || 'Surah'} • Verse {playingAyatNum} of {surahData?.totalAyat || surahMeta?.totalAyat || 7}
+                {playingAyatNum !== null
+                  ? `${surahMeta?.englishName || 'Surah'} • Ayat ${playingAyatNum}/${surahData?.totalAyat || surahMeta?.totalAyat || 7}`
+                  : `${surahMeta?.englishName || 'Surah'} • Full Recitation`}
               </Text>
-              <Text style={styles.floatingSubtitle}>
-                {!isPlayingAudio
-                  ? 'Paused • Tap to resume'
-                  : hifzLoopCount !== 1
-                  ? `Hifz Loop (${hifzLoopCount === 0 ? '∞' : hifzLoopCount + 'x'})`
-                  : autoAdvance
-                  ? 'Auto-Shifting to Next Verses'
-                  : 'Single Verse Mode'}
+              <Text style={styles.floatingSubtitle} numberOfLines={1}>
+                {selectedQari.nameEn} · {
+                  !isPlayingAudio
+                    ? 'Paused'
+                    : hifzLoopCount !== 1
+                    ? `Loop ${hifzLoopCount === 0 ? '∞' : `${hifzLoopCount}x`}`
+                    : isFullSurahPlaying
+                    ? 'Full Surah Mode'
+                    : autoAdvance
+                    ? 'Auto-Next'
+                    : 'Single Ayat'
+                }
               </Text>
             </View>
+            <TouchableOpacity
+              style={styles.floatingDismissBtn}
+              onPress={stopCurrentAudio}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Dismiss Player"
+            >
+              <Ionicons name="close" size={16} color="#CBD5E1" />
+            </TouchableOpacity>
           </View>
 
           <View style={styles.floatingControls}>
-            {/* Prev Verse */}
+            {/* Prev Verse or -10s */}
             <TouchableOpacity
-              style={[styles.floatingBtn, (playingAyatNum || 1) <= 1 && styles.floatingBtnDisabled]}
+              style={[styles.floatingBtn, playingAyatNum !== null && playingAyatNum <= 1 && styles.floatingBtnDisabled]}
               onPress={() => {
-                const cur = playingAyatNum || 1;
-                if (cur > 1) {
-                  const targetTiming = isFullSurahPlaying
-                    ? ayahTimingsRef.current.find((t) => t.ayah === cur - 1)
-                    : undefined;
-                  if (targetTiming && soundRef.current) {
-                    void soundRef.current.setPositionAsync(targetTiming.startTimeMs);
-                    setPlayingAyatNum(cur - 1);
-                    scrollToAyat(cur - 1);
-                  } else {
-                    void playAyatAudio(cur - 1);
+                if (playingAyatNum !== null) {
+                  const cur = playingAyatNum;
+                  if (cur > 1) {
+                    const targetTiming = isFullSurahPlaying
+                      ? ayahTimingsRef.current.find((t) => t.ayah === cur - 1)
+                      : undefined;
+                    if (targetTiming && soundRef.current) {
+                      void soundRef.current.setPositionAsync(targetTiming.startTimeMs);
+                      setPlayingAyatNum(cur - 1);
+                      scrollToAyat(cur - 1);
+                    } else {
+                      void playAyatAudio(cur - 1);
+                    }
                   }
+                } else if (soundRef.current) {
+                  const target = Math.max(0, currentPositionMsRef.current - 10000);
+                  void soundRef.current.setPositionAsync(target);
                 }
               }}
-              disabled={(playingAyatNum || 1) <= 1}
-              accessibilityLabel="Previous Verse"
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              disabled={playingAyatNum !== null && playingAyatNum <= 1}
+              accessibilityLabel={playingAyatNum !== null ? 'Previous Verse' : 'Rewind 10 seconds'}
             >
-              <Ionicons name="play-skip-back" size={16} color={(playingAyatNum || 1) <= 1 ? '#64748B' : '#FFFFFF'} />
+              <Ionicons
+                name="play-skip-back"
+                size={15}
+                color={playingAyatNum !== null && playingAyatNum <= 1 ? '#64748B' : '#FFFFFF'}
+              />
             </TouchableOpacity>
 
             {/* Play/Pause Button */}
             <TouchableOpacity
               style={styles.floatingPlayBtn}
               onPress={togglePlayPause}
-              accessibilityLabel={isPlayingAudio ? "Pause Audio" : "Play Audio"}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityLabel={isPlayingAudio ? 'Pause Audio' : 'Play Audio'}
             >
-              <Ionicons name={isPlayingAudio ? "pause" : "play"} size={18} color="#002E23" />
+              <Ionicons name={isPlayingAudio ? 'pause' : 'play'} size={18} color="#002E23" />
             </TouchableOpacity>
 
-            {/* Next Verse */}
+            {/* Next Verse or +10s */}
             <TouchableOpacity
               style={[
                 styles.floatingBtn,
-                (playingAyatNum || 1) >= (surahData?.totalAyat || surahMeta?.totalAyat || 999) && styles.floatingBtnDisabled,
+                playingAyatNum !== null &&
+                  playingAyatNum >= (surahData?.totalAyat || surahMeta?.totalAyat || 999) &&
+                  styles.floatingBtnDisabled,
               ]}
               onPress={() => {
-                const cur = playingAyatNum || 1;
-                const total = surahData?.totalAyat || surahMeta?.totalAyat || 999;
-                if (cur < total) {
-                  const targetTiming = isFullSurahPlaying
-                    ? ayahTimingsRef.current.find((t) => t.ayah === cur + 1)
-                    : undefined;
-                  if (targetTiming && soundRef.current) {
-                    void soundRef.current.setPositionAsync(targetTiming.startTimeMs);
-                    setPlayingAyatNum(cur + 1);
-                    scrollToAyat(cur + 1);
-                  } else {
-                    void playAyatAudio(cur + 1);
+                if (playingAyatNum !== null) {
+                  const cur = playingAyatNum;
+                  const total = surahData?.totalAyat || surahMeta?.totalAyat || 999;
+                  if (cur < total) {
+                    const targetTiming = isFullSurahPlaying
+                      ? ayahTimingsRef.current.find((t) => t.ayah === cur + 1)
+                      : undefined;
+                    if (targetTiming && soundRef.current) {
+                      void soundRef.current.setPositionAsync(targetTiming.startTimeMs);
+                      setPlayingAyatNum(cur + 1);
+                      scrollToAyat(cur + 1);
+                    } else {
+                      void playAyatAudio(cur + 1);
+                    }
                   }
+                } else if (soundRef.current) {
+                  const target = currentPositionMsRef.current + 10000;
+                  void soundRef.current.setPositionAsync(target);
                 }
               }}
-              disabled={(playingAyatNum || 1) >= (surahData?.totalAyat || surahMeta?.totalAyat || 999)}
-              accessibilityLabel="Next Verse"
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              disabled={
+                playingAyatNum !== null &&
+                playingAyatNum >= (surahData?.totalAyat || surahMeta?.totalAyat || 999)
+              }
+              accessibilityLabel={playingAyatNum !== null ? 'Next Verse' : 'Forward 10 seconds'}
             >
               <Ionicons
                 name="play-skip-forward"
-                size={16}
-                color={(playingAyatNum || 1) >= (surahData?.totalAyat || surahMeta?.totalAyat || 999) ? '#64748B' : '#FFFFFF'}
+                size={15}
+                color={
+                  playingAyatNum !== null &&
+                  playingAyatNum >= (surahData?.totalAyat || surahMeta?.totalAyat || 999)
+                    ? '#64748B'
+                    : '#FFFFFF'
+                }
               />
             </TouchableOpacity>
 
@@ -1091,6 +1213,7 @@ export default function QuranReaderScreen() {
                 hifzLoopCount !== 1 && { backgroundColor: '#C8A84E' },
               ]}
               onPress={handleCycleHifzLoop}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityLabel={`Hifz verse repeat ${hifzLoopCount === 0 ? 'infinite' : hifzLoopCount + 'x'}`}
             >
               <Text
@@ -1107,6 +1230,7 @@ export default function QuranReaderScreen() {
             <TouchableOpacity
               style={styles.floatingSpeedBtn}
               onPress={handleCycleSpeed}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityLabel={`Playback speed ${playbackSpeed}x. Tap to change.`}
             >
               <Text style={styles.floatingSpeedText}>{playbackSpeed}x</Text>
@@ -1125,10 +1249,11 @@ export default function QuranReaderScreen() {
                     await handleBookmarkToggle(targetAyat);
                   }
                 }}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 accessibilityLabel="Bookmark currently playing verse"
               >
                 <Ionicons
-                  name={bookmarkedAyats.has(playingAyatNum) ? "bookmark" : "bookmark-outline"}
+                  name={bookmarkedAyats.has(playingAyatNum) ? 'bookmark' : 'bookmark-outline'}
                   size={14}
                   color={bookmarkedAyats.has(playingAyatNum) ? '#002E23' : '#FFFFFF'}
                 />
@@ -1139,18 +1264,10 @@ export default function QuranReaderScreen() {
             <TouchableOpacity
               style={[styles.floatingAutoBtn, autoAdvance && styles.floatingAutoBtnActive]}
               onPress={() => setAutoAdvance((prev) => !prev)}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityLabel="Toggle Continuous Auto-Play"
             >
               <Ionicons name="repeat" size={14} color={autoAdvance ? '#002E23' : '#94A3B8'} />
-            </TouchableOpacity>
-
-            {/* Dismiss Player Button */}
-            <TouchableOpacity
-              style={styles.floatingAutoBtn}
-              onPress={stopCurrentAudio}
-              accessibilityLabel="Dismiss Player"
-            >
-              <Ionicons name="close" size={15} color="#94A3B8" />
             </TouchableOpacity>
           </View>
         </View>
@@ -1167,7 +1284,12 @@ export default function QuranReaderScreen() {
               <Text style={styles.settingsLabel}>Roman Urdu دکھائیں</Text>
               <TouchableOpacity
                 style={[styles.toggle, showRoman && styles.toggleOn]}
-                onPress={async () => { const v = !showRoman; setShowRoman(v); await saveShowRoman(v); }}
+                onPress={async () => {
+                  const v = !showRoman;
+                  setShowRoman(v);
+                  await saveShowRoman(v);
+                  await updateReadingPreferences({ showTransliteration: v });
+                }}
               >
                 <View style={[styles.toggleThumb, showRoman && styles.toggleThumbOn]} />
               </TouchableOpacity>
@@ -1243,7 +1365,11 @@ export default function QuranReaderScreen() {
                 <TouchableOpacity
                   key={size}
                   style={[styles.fontBtn, fontSize === size && styles.fontBtnActive]}
-                  onPress={async () => { setFontSize(size); await saveFontSize(size); }}
+                  onPress={async () => {
+                    setFontSize(size);
+                    await saveFontSize(size);
+                    await updateReadingPreferences({ arabicFontSize: size });
+                  }}
                 >
                   <Text style={[styles.fontBtnText, fontSize === size && { color: '#FFFFFF' }]}>A{size}</Text>
                 </TouchableOpacity>
@@ -1340,51 +1466,58 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: SPACING.md,
     right: SPACING.md,
+    maxWidth: 520,
+    alignSelf: 'center',
     backgroundColor: '#002E23',
-    borderRadius: RADIUS.xl,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1.5,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 6,
+    borderWidth: 1,
     borderColor: '#C8A84E',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
     elevation: 8,
     zIndex: 90,
   },
-  floatingInfo: {
-    flex: 1,
+  floatingTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginRight: 8,
+    gap: 8,
+  },
+  floatingDismissBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   playingIndicatorDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: 'rgba(200, 168, 78, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   floatingTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#C8A84E',
   },
   floatingSubtitle: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#CBD5E1',
   },
   floatingControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 6,
   },
   floatingBtn: {
     width: 32,
@@ -1398,17 +1531,17 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   floatingPlayBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#C8A84E',
     alignItems: 'center',
     justifyContent: 'center',
   },
   floatingAutoBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1417,10 +1550,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#C8A84E',
   },
   floatingSpeedBtn: {
+    minWidth: 34,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    height: 30,
     borderRadius: 12,
-    backgroundColor: 'rgba(200, 168, 78, 0.25)',
+    backgroundColor: 'rgba(200, 168, 78, 0.22)',
     borderWidth: 1,
     borderColor: '#C8A84E',
     alignItems: 'center',

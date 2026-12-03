@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, StatusBar, TextInput, AppState,
   KeyboardAvoidingView, Platform, FlatList, ActivityIndicator, Alert, Image, Modal,
-  PanResponder, Animated,
+  PanResponder, Animated, Linking,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +44,10 @@ import {
   subscribeToUserPresence,
   sendRealtimeMessage,
   subscribeToRealtimeMessages,
+  markRealtimeMessagesSeen,
+  deleteRealtimeMessageForMe,
+  unsendRealtimeMessageForEveryone,
+  toggleRealtimeMessageReaction,
 } from '@/lib/realtimeChatService';
 
 type ChatMeta = {
@@ -107,24 +112,37 @@ function normalizeChatMeta(id: string, raw: any): ChatMeta {
   };
 }
 
+function toUidArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((v: unknown): v is string => typeof v === 'string');
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .filter(([, flag]) => !!flag)
+      .map(([uid]) => uid);
+  }
+  return [];
+}
+
 function normalizeMessage(id: string, raw: any): MessageItem {
   const safe = raw && typeof raw === 'object' ? raw : {};
+  const isDeleted = !!safe.deleted_for_everyone || !!safe.is_deleted;
   return {
     id,
-    text: typeof safe.text === 'string' ? safe.text : '',
+    text: isDeleted ? '🚫 This message was deleted' : (typeof safe.text === 'string' ? safe.text : ''),
     sender_id: typeof safe.sender_id === 'string' ? safe.sender_id : '',
     sender_name: typeof safe.sender_name === 'string' ? safe.sender_name : 'User',
     created_at: safe.created_at || null,
-    read_by: Array.isArray(safe.read_by) ? safe.read_by.filter((v: unknown) => typeof v === 'string') : [],
+    read_by: toUidArray(safe.read_by),
     client_id: typeof safe.client_id === 'string' ? safe.client_id : undefined,
     localOnly: !!safe.localOnly,
     failed: !!safe.failed,
-    deleted_for_everyone: !!safe.deleted_for_everyone || !!safe.is_deleted,
-    is_deleted: !!safe.is_deleted || !!safe.deleted_for_everyone,
-    deleted_for: Array.isArray(safe.deleted_for) ? safe.deleted_for.filter((v: unknown) => typeof v === 'string') : [],
+    deleted_for_everyone: isDeleted,
+    is_deleted: isDeleted,
+    deleted_for: toUidArray(safe.deleted_for),
     message_type: safe.message_type === 'image' || safe.message_type === 'video' || safe.message_type === 'audio' || safe.message_type === 'document' ? safe.message_type : 'text',
-    media_url: typeof safe.media_url === 'string' ? safe.media_url : undefined,
-    media_name: typeof safe.media_name === 'string' ? safe.media_name : undefined,
+    media_url: isDeleted ? undefined : (typeof safe.media_url === 'string' ? safe.media_url : undefined),
+    media_name: isDeleted ? undefined : (typeof safe.media_name === 'string' ? safe.media_name : undefined),
     media_size: typeof safe.media_size === 'number' ? safe.media_size : undefined,
     reply_to: typeof safe.reply_to === 'string' ? safe.reply_to : undefined,
     reply_snippet: typeof safe.reply_snippet === 'string' ? safe.reply_snippet : undefined,
@@ -443,6 +461,7 @@ const MessageBubble = React.memo(function MessageBubble({
   onReactionPress,
   onReplySnippetPress,
   onImagePress,
+  onDocumentPress,
   onRetry,
   onReport,
   onDelete,
@@ -457,6 +476,7 @@ const MessageBubble = React.memo(function MessageBubble({
   onReactionPress?: (emoji: string) => void;
   onReplySnippetPress?: (replyToId?: string) => void;
   onImagePress?: (imageUrl: string) => void;
+  onDocumentPress?: (item: MessageItem) => void;
   onRetry?: () => void;
   onReport: () => void;
   onDelete?: () => void;
@@ -550,7 +570,13 @@ const MessageBubble = React.memo(function MessageBubble({
 
         {/* Document Attachment Card */}
         {item.message_type === 'document' && item.media_url ? (
-          <View style={[styles.documentCard, mine && styles.documentCardMine]}>
+          <TouchableOpacity
+            style={[styles.documentCard, mine && styles.documentCardMine]}
+            activeOpacity={0.75}
+            disabled={isUploading}
+            onPress={() => onDocumentPress?.(item)}
+            accessibilityLabel={`Open document ${item.media_name || 'Document'}`}
+          >
             <View style={[styles.documentIconWrap, mine && styles.documentIconWrapMine]}>
               <Ionicons name="document-text" size={24} color={mine ? '#fff' : COLORS.primary} />
             </View>
@@ -559,7 +585,7 @@ const MessageBubble = React.memo(function MessageBubble({
                 {item.media_name || 'Document'}
               </Text>
               <Text style={[styles.documentSize, mine && { color: 'rgba(255,255,255,0.8)' }]}>
-                {isUploading ? 'Uploading...' : (formatFileSize(item.media_size) || 'Attachment')}
+                {isUploading ? 'Uploading...' : (formatFileSize(item.media_size) || 'Tap to open attachment')}
               </Text>
             </View>
             {isUploading ? (
@@ -567,7 +593,7 @@ const MessageBubble = React.memo(function MessageBubble({
             ) : (
               <Ionicons name="download-outline" size={18} color={mine ? '#fff' : COLORS.textMuted} />
             )}
-          </View>
+          </TouchableOpacity>
         ) : null}
 
         {/* Failed state with Retry CTA */}
@@ -746,6 +772,7 @@ export default function ChatDetailScreen() {
   const lastFlushAtRef = useRef(0);
   const lastSnapshotWasCacheRef = useRef(false);
   const lastAckedRef = useRef<string>('');
+  const lastTopMsgIdRef = useRef<string>('');
 
   useEffect(() => {
     return () => {
@@ -951,10 +978,12 @@ export default function ChatDetailScreen() {
               const newest = unread[0].id;
               if (lastAckedRef.current !== newest) {
                 lastAckedRef.current = newest;
-                await Promise.all(unread.slice(0, 10).map(async (m) => {
-                  await updateDoc(doc(db, 'messages', m.id), { read_by: arrayUnion(user.uid), status: 'seen', seen_at: serverTimestamp() }).catch(() => {});
+                const batchIds = unread.slice(0, 20).map((m) => m.id);
+                await Promise.all(batchIds.map(async (mid) => {
+                  await updateDoc(doc(db, 'messages', mid), { read_by: arrayUnion(user.uid), status: 'seen', seen_at: serverTimestamp() }).catch(() => {});
                 }));
-                logChatMetric({ name: 'delivery_seen_written', chat_id: id, value: unread.slice(0, 10).length, ts: Date.now() });
+                void markRealtimeMessagesSeen(id, batchIds, user.uid);
+                logChatMetric({ name: 'delivery_seen_written', chat_id: id, value: batchIds.length, ts: Date.now() });
               }
             }
           }
@@ -1202,9 +1231,11 @@ export default function ChatDetailScreen() {
     // 4. Background write pipeline (non-blocking)
     void (async () => {
       try {
+        const resolvedOrgId = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
         const outboxItem: QueueItem = {
           id: msgId,
           chat_id: id,
+          organization_id: resolvedOrgId,
           created_at_ms: Date.now(),
           status: 'pending',
           retry_count: 0,
@@ -1214,6 +1245,7 @@ export default function ChatDetailScreen() {
           sender_id: user.uid,
           sender_name: profile?.name || user.email || 'User',
           read_by: [user.uid],
+          ...(curReply ? { reply_to: curReply.id, reply_snippet: curReply.text || curReply.media_name || '' } : {}),
           push_dedupe_id: `chat:${id}:${clientId}`,
         };
         await enqueue(id, outboxItem).catch(() => {});
@@ -1233,8 +1265,6 @@ export default function ChatDetailScreen() {
           created_at: Date.now(),
         });
 
-        // RTDB delivery succeeded! Complete outbox item and mark sent locally immediately
-        await completeItem(id, outboxItem.id).catch(() => {});
         setMessages((prev) =>
           prev.map((m) =>
             m.client_id === clientId || m.id === msgId
@@ -1243,14 +1273,14 @@ export default function ChatDetailScreen() {
           )
         );
 
-        // Best-effort background archival to Firestore (never blocks send or fails UI)
+        // Background archival to Firestore; only complete outbox item once archived
         void (async () => {
           try {
             await ensureParentChatDoc();
             await withTimeout(
               setDoc(doc(db, 'messages', msgId), {
                 chat_id: id,
-                organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
+                organization_id: resolvedOrgId,
                 text: msg,
                 sender_id: user.uid,
                 sender_name: profile?.name || user.email || 'User',
@@ -1259,6 +1289,7 @@ export default function ChatDetailScreen() {
                 client_id: clientId,
                 deleted_for: [],
                 deleted_for_everyone: false,
+                is_deleted: false,
                 message_type: 'text',
                 media_url: '',
                 media_name: '',
@@ -1271,7 +1302,7 @@ export default function ChatDetailScreen() {
               'Archiving message timed out'
             );
 
-            // Update parent chat metadata in background
+            // Update parent chat metadata and unread counts
             const chatDocRef = doc(db, 'chats', id);
             const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
             const unreadUpdates: Record<string, any> = { [`unread_counts.${user.uid}`]: 0 };
@@ -1283,11 +1314,14 @@ export default function ChatDetailScreen() {
               last_message: msg,
               last_sender_id: user.uid,
               updated_at: serverTimestamp(),
+              ...(chat?.type !== 'broadcast' ? { hidden_by: arrayRemove(user.uid) } : {}),
               [`typing.${user.uid}`]: { is_typing: false, updated_at: serverTimestamp() },
               ...unreadUpdates,
-            }).catch(() => {});
+            });
+            await completeItem(id, outboxItem.id).catch(() => {});
           } catch (archiveErr) {
-            console.warn('[Chat] Firestore archival non-fatal:', archiveErr);
+            console.warn('[Chat] Firestore archival deferred to outbox retry:', archiveErr);
+            await patchItem(id, outboxItem.id, { status: 'retrying', next_retry_at_ms: Date.now() + 2500 }).catch(() => {});
           }
         })();
 
@@ -1382,9 +1416,11 @@ export default function ChatDetailScreen() {
         );
 
         // 4. Outbox enqueue & Firestore message write
+        const resolvedOrgId = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
         const outboxItem: QueueItem = {
           id: `${id}_${clientId}`,
           chat_id: id,
+          organization_id: resolvedOrgId,
           created_at_ms: Date.now(),
           status: 'pending',
           retry_count: 0,
@@ -1393,10 +1429,12 @@ export default function ChatDetailScreen() {
           media_url: downloadUrl,
           media_name: fileName,
           media_size: fileSize,
+          mime_type: resolvedContentType,
           text: '',
           sender_id: user.uid,
           sender_name: profile?.name || user.email || 'User',
           read_by: [user.uid],
+          ...(curReply ? { reply_to: curReply.id, reply_snippet: curReply.text || curReply.media_name || '' } : {}),
           push_dedupe_id: `chat:${id}:${clientId}`,
         };
         await enqueue(id, outboxItem);
@@ -1419,8 +1457,6 @@ export default function ChatDetailScreen() {
           created_at: Date.now(),
         });
 
-        await completeItem(id, outboxItem.id).catch(() => {});
-
         // 5. Update local message to sent immediately
         setMessages((prev) =>
           prev.map((m) =>
@@ -1430,12 +1466,12 @@ export default function ChatDetailScreen() {
           )
         );
 
-        // 6. Best-effort Firestore archival in background (non-blocking)
+        // 6. Firestore archival in background; mark outbox completed only on success
         void (async () => {
           try {
             await setDoc(doc(db, 'messages', `${id}_${clientId}`), {
               chat_id: id,
-              organization_id: chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID,
+              organization_id: resolvedOrgId,
               text: '',
               sender_id: user.uid,
               sender_name: profile?.name || user.email || 'User',
@@ -1466,10 +1502,13 @@ export default function ChatDetailScreen() {
               last_message: type === 'image' ? '📷 Photo' : type === 'audio' ? '🎤 Voice Note' : `📄 ${fileName}`,
               last_sender_id: user.uid,
               updated_at: serverTimestamp(),
+              ...(chat?.type !== 'broadcast' ? { hidden_by: arrayRemove(user.uid) } : {}),
               ...unreadUpdates,
-            }).catch(() => {});
+            });
+            await completeItem(id, outboxItem.id).catch(() => {});
           } catch (archiveErr) {
-            console.warn('[Chat] Firestore media archival non-fatal:', archiveErr);
+            console.warn('[Chat] Firestore media archival deferred to outbox retry:', archiveErr);
+            await patchItem(id, outboxItem.id, { status: 'retrying', next_retry_at_ms: Date.now() + 2500 }).catch(() => {});
           }
         })();
       } catch (err: unknown) {
@@ -1671,12 +1710,54 @@ export default function ChatDetailScreen() {
       logChatMetric({ name: 'flush_started', chat_id: id, value: ready.length, ts: Date.now() });
       for (const item of ready) {
         try {
+          await ensureParentChatDoc();
+          const resolvedOrgId = item.organization_id || chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
           await setDoc(doc(db, 'messages', item.id), {
-            chat_id: id, text: item.text, sender_id: item.sender_id, sender_name: item.sender_name, created_at: serverTimestamp(),
-            read_by: item.read_by, client_id: item.id.replace(`${id}_`, ''), deleted_for: [], deleted_for_everyone: false,
-            message_type: item.message_type, media_url: item.media_url || '', media_name: item.media_name || '', media_size: item.media_size || 0,
-            status: 'sent', sent_at: serverTimestamp(), retry_count: item.retry_count, failed_reason: '', push_dedupe_id: item.push_dedupe_id,
+            chat_id: id,
+            organization_id: resolvedOrgId,
+            text: item.text,
+            sender_id: item.sender_id,
+            sender_name: item.sender_name,
+            created_at: serverTimestamp(),
+            read_by: item.read_by,
+            client_id: item.id.replace(`${id}_`, ''),
+            deleted_for: [],
+            deleted_for_everyone: false,
+            is_deleted: false,
+            message_type: item.message_type,
+            media_url: item.media_url || '',
+            media_name: item.media_name || '',
+            media_size: item.media_size || 0,
+            ...(item.mime_type ? { mime_type: item.mime_type } : {}),
+            ...(item.reply_to ? { reply_to: item.reply_to, reply_snippet: item.reply_snippet || '' } : {}),
+            reactions: {},
+            status: 'sent',
+            sent_at: serverTimestamp(),
+            retry_count: item.retry_count,
+            failed_reason: '',
+            push_dedupe_id: item.push_dedupe_id,
           }, { merge: true });
+
+          const participants = chatParticipants.length > 0 ? chatParticipants : (directParticipants.length > 0 ? directParticipants : [user.uid]);
+          const unreadUpdates: Record<string, any> = { [`unread_counts.${user.uid}`]: 0 };
+          participants.forEach((uid) => {
+            if (uid !== user.uid) unreadUpdates[`unread_counts.${uid}`] = increment(1);
+          });
+          const lastSummary = item.message_type === 'image'
+            ? '📷 Photo'
+            : item.message_type === 'audio'
+            ? '🎤 Voice Note'
+            : item.message_type === 'document'
+            ? `📄 ${item.media_name || 'Document'}`
+            : item.text;
+          await updateDoc(doc(db, 'chats', id), {
+            last_message: lastSummary,
+            last_sender_id: user.uid,
+            updated_at: serverTimestamp(),
+            ...(chat?.type !== 'broadcast' ? { hidden_by: arrayRemove(user.uid) } : {}),
+            ...unreadUpdates,
+          }).catch(() => {});
+
           await completeItem(id, item.id);
         } catch (e: any) {
           const retryCount = (item.retry_count || 0) + 1;
@@ -1702,7 +1783,7 @@ export default function ChatDetailScreen() {
     } finally {
       flushingRef.current = false;
     }
-  }, [id, user?.uid]);
+  }, [chat?.organization_id, chat?.type, chatParticipants, directParticipants, ensureParentChatDoc, id, profile?.organization_id, user?.uid]);
 
   useEffect(() => {
     if (!id) return;
@@ -1770,23 +1851,27 @@ export default function ChatDetailScreen() {
 
   const deleteForMe = useCallback(async (message: MessageItem) => {
     if (!user?.uid) return;
+    setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, deleted_for: Array.from(new Set([...(m.deleted_for || []), user.uid])) } : m)));
     if (message.localOnly) {
       setMessages((prev) => prev.filter((m) => m.id !== message.id));
       return;
     }
     try {
-      await withTimeout(
-        updateDoc(doc(db, 'messages', message.id), {
-          deleted_for: arrayUnion(user.uid),
-        }),
-        8000,
-        'Deleting message timed out'
-      );
+      await Promise.all([
+        withTimeout(
+          updateDoc(doc(db, 'messages', message.id), {
+            deleted_for: arrayUnion(user.uid),
+          }),
+          8000,
+          'Deleting message timed out'
+        ),
+        id ? deleteRealtimeMessageForMe(id, message.id, user.uid) : Promise.resolve(),
+      ]);
     } catch (error: unknown) {
       logFirestoreFailure({ collection: 'messages', operation: 'update', query: `doc messages/${message.id} delete_for me` }, error);
       setSendError('Could not delete message. Please try again.');
     }
-  }, [user?.uid]);
+  }, [id, user?.uid]);
 
   const unsendForEveryone = useCallback(async (message: MessageItem) => {
     if (!user?.uid) return;
@@ -1821,17 +1906,29 @@ export default function ChatDetailScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await withTimeout(
-                updateDoc(doc(db, 'messages', message.id), {
-                  text: '🚫 This message was deleted',
-                  deleted_for_everyone: true,
-                  is_deleted: true,
-                  unsent_by: user.uid,
-                  unsent_at: serverTimestamp(),
-                }),
-                8000,
-                'Unsending message timed out'
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === message.id
+                    ? { ...m, text: '🚫 This message was deleted', deleted_for_everyone: true, is_deleted: true, media_url: undefined, media_name: undefined }
+                    : m
+                )
               );
+              await Promise.all([
+                withTimeout(
+                  updateDoc(doc(db, 'messages', message.id), {
+                    text: '🚫 This message was deleted',
+                    deleted_for_everyone: true,
+                    is_deleted: true,
+                    unsent_by: user.uid,
+                    unsent_at: serverTimestamp(),
+                    media_url: '',
+                    media_name: '',
+                  }),
+                  8000,
+                  'Unsending message timed out'
+                ),
+                id ? unsendRealtimeMessageForEveryone(id, message.id) : Promise.resolve(),
+              ]);
               setFeedback({ type: 'success', text: 'Message deleted for everyone' });
             } catch (error: unknown) {
               logFirestoreFailure({ collection: 'messages', operation: 'update', query: `doc messages/${message.id} unsend for everyone` }, error);
@@ -1846,16 +1943,23 @@ export default function ChatDetailScreen() {
   const toggleReaction = useCallback(async (message: MessageItem, emoji: string) => {
     if (!user?.uid || !id) return;
     const currentReaction = message.reactions?.[user.uid];
+    const removing = currentReaction === emoji;
     try {
-      if (currentReaction === emoji) {
-        await updateDoc(doc(db, 'messages', message.id), {
-          [`reactions.${user.uid}`]: deleteField(),
-        });
-      } else {
-        await updateDoc(doc(db, 'messages', message.id), {
-          [`reactions.${user.uid}`]: emoji,
-        });
-      }
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== message.id) return m;
+          const nextReactions = { ...(m.reactions || {}) };
+          if (removing) delete nextReactions[user.uid];
+          else nextReactions[user.uid] = emoji;
+          return { ...m, reactions: nextReactions };
+        })
+      );
+      await Promise.all([
+        removing
+          ? updateDoc(doc(db, 'messages', message.id), { [`reactions.${user.uid}`]: deleteField() })
+          : updateDoc(doc(db, 'messages', message.id), { [`reactions.${user.uid}`]: emoji }),
+        toggleRealtimeMessageReaction(id, message.id, user.uid, removing ? null : emoji),
+      ]);
     } catch (err: unknown) {
       logFirestoreFailure({ collection: 'messages', operation: 'update', query: `doc messages/${message.id} reaction ${emoji}` }, err);
     }
@@ -1902,12 +2006,20 @@ export default function ChatDetailScreen() {
   }, [chat, chatParticipants, id, user?.uid]);
 
   useEffect(() => {
-    if (!id || !user?.uid || !chat || (chat.type === 'broadcast' && !isAdmin)) return;
+    if (!id || !user?.uid || !chat) return;
+    if (chat.type === 'broadcast' && !isAdmin) {
+      void AsyncStorage.setItem(`broadcast_read_${user.uid}_${id}`, String(Date.now())).catch(() => {});
+      return;
+    }
     const currentUnread = chat.unread_counts?.[user.uid] || 0;
     if (currentUnread > 0) {
       updateDoc(doc(db, 'chats', id), { [`unread_counts.${user.uid}`]: 0 }).catch(() => {});
     }
-  }, [chat?.unread_counts, id, isAdmin, user?.uid]);
+  }, [chat, chat?.unread_counts, id, isAdmin, user?.uid]);
+
+  useEffect(() => {
+    lastTopMsgIdRef.current = '';
+  }, [id]);
 
   useEffect(() => () => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
@@ -1917,10 +2029,15 @@ export default function ChatDetailScreen() {
   }, [id, user?.uid]);
 
   useEffect(() => {
-    if (messages.length > 0) {
-      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    const topMsgId = messages[0]?.id || '';
+    if (topMsgId && topMsgId !== lastTopMsgIdRef.current) {
+      const prevTop = lastTopMsgIdRef.current;
+      lastTopMsgIdRef.current = topMsgId;
+      if (prevTop || messages.length <= PAGE_SIZE) {
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
+      }
     }
-  }, [messages.length]);
+  }, [messages]);
 
   const visibleMessages = useMemo(() => {
     let list = messages.filter((m) => !m.deleted_for?.includes(user?.uid || ''));
@@ -1968,10 +2085,19 @@ export default function ChatDetailScreen() {
     }
   }, [visibleMessages]);
 
+  const openDocumentAttachment = useCallback(async (item: MessageItem) => {
+    if (!item.media_url) return;
+    try {
+      await Linking.openURL(item.media_url);
+    } catch {
+      Alert.alert('Unable to Open Document', 'Could not open this attachment on your device.');
+    }
+  }, []);
+
   const renderMessage = useCallback(({ item, index }: { item: MessageItem; index: number }) => {
     const mine = item.sender_id === user?.uid;
-    const otherParticipantCount = Math.max(chatParticipants.length - 1, 1);
-    const seenByOthers = (item.read_by?.length || 1) > 1 || (item.read_by?.length || 0) >= otherParticipantCount + 1;
+    const otherReaders = (item.read_by || []).filter((uid) => uid !== item.sender_id);
+    const seenByOthers = otherReaders.length > 0 || item.status === 'seen';
 
     // Date separator logic for inverted list (index + 1 is the older item)
     const rawMsgDate = item.created_at;
@@ -2021,6 +2147,7 @@ export default function ChatDetailScreen() {
             onReactionPress={(emoji) => toggleReaction(item, emoji)}
             onReplySnippetPress={(replyToId) => scrollToQuotedMessage(replyToId)}
             onImagePress={(imgUrl) => setPreviewImageUrl(imgUrl)}
+            onDocumentPress={(docItem) => { void openDocumentAttachment(docItem); }}
             onRetry={() => void retryMessage(item)}
             onReport={() => setReportTarget(item)}
             onDelete={() => openMessageActions(item)}
@@ -2028,7 +2155,7 @@ export default function ChatDetailScreen() {
         </SwipeableMessageRow>
       </View>
     );
-  }, [chat?.type, chatParticipants.length, isAdmin, isTeacher, openMessageActions, retryMessage, scrollToQuotedMessage, toggleReaction, user?.uid, visibleMessages]);
+  }, [chat?.type, isAdmin, isTeacher, openDocumentAttachment, openMessageActions, retryMessage, scrollToQuotedMessage, toggleReaction, user?.uid, visibleMessages]);
 
   if (loading) {
     return (
@@ -2496,40 +2623,79 @@ export default function ChatDetailScreen() {
         )}
 
         {sendError ? <Text style={styles.sendError}>{sendError}</Text> : null}
-        
-        <View style={[styles.inputRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-          {canSendMessages && (
-            <TouchableOpacity
-              style={styles.attachBtn}
-              activeOpacity={0.7}
-              onPress={() => setShowAttachments(true)}
-              disabled={uploadingMedia}
-              accessibilityLabel="Attach media or document"
-            >
-              <Ionicons name="add" size={24} color={COLORS.primary} />
-            </TouchableOpacity>
-          )}
 
-          <TextInput
-            style={[styles.input, isComposerBlocked && styles.inputDisabled]}
-            value={text}
-            onChangeText={onType}
-            placeholder={isComposerBlocked ? 'Only admins can send broadcast messages' : 'Type a message...'}
-            placeholderTextColor={COLORS.textMuted}
-            editable={!isComposerBlocked}
-            multiline
-          />
+        {isRecording ? (
+          <View style={[styles.recordingRow, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            <View style={styles.recordingIndicatorWrap}>
+              <View style={styles.recordingPulseDot} />
+              <Text style={styles.recordingTimerText}>
+                {`0:${recordingDuration < 10 ? '0' : ''}${recordingDuration} / 0:30`}
+              </Text>
+            </View>
+            <View style={styles.recordingActions}>
+              <TouchableOpacity
+                style={styles.recordingCancelBtn}
+                onPress={() => { void cancelVoiceRecording(); }}
+                accessibilityLabel="Cancel voice recording"
+              >
+                <Ionicons name="trash-outline" size={20} color="#B91C1C" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.recordingSendBtn}
+                onPress={() => { void stopAndSendVoiceRecording(); }}
+                accessibilityLabel="Send voice recording"
+              >
+                <Ionicons name="send" size={18} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.inputRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+            {canSendMessages && (
+              <TouchableOpacity
+                style={styles.attachBtn}
+                activeOpacity={0.7}
+                onPress={() => setShowAttachments(true)}
+                disabled={uploadingMedia}
+                accessibilityLabel="Attach media or document"
+              >
+                <Ionicons name="add" size={24} color={COLORS.primary} />
+              </TouchableOpacity>
+            )}
 
-          <TouchableOpacity
-            style={[styles.sendBtn, (!canSend || text.trim().length === 0) && { opacity: 0.4 }]}
-            activeOpacity={0.7}
-            onPress={() => { void send(); }}
-            disabled={!canSend || text.trim().length === 0}
-            accessibilityLabel="Send message"
-          >
-            <Ionicons name="send" size={18} color="#fff" />
-          </TouchableOpacity>
-        </View>
+            <TextInput
+              style={[styles.input, isComposerBlocked && styles.inputDisabled]}
+              value={text}
+              onChangeText={onType}
+              placeholder={isComposerBlocked ? 'Only admins can send broadcast messages' : 'Type a message...'}
+              placeholderTextColor={COLORS.textMuted}
+              editable={!isComposerBlocked}
+              multiline
+            />
+
+            {canSendMessages && text.trim().length === 0 ? (
+              <TouchableOpacity
+                style={[styles.sendBtn, uploadingMedia && { opacity: 0.5 }]}
+                activeOpacity={0.7}
+                onPress={() => { void startVoiceRecording(); }}
+                disabled={uploadingMedia}
+                accessibilityLabel="Record voice note"
+              >
+                <Ionicons name="mic" size={20} color="#fff" />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.sendBtn, (!canSend || text.trim().length === 0) && { opacity: 0.4 }]}
+                activeOpacity={0.7}
+                onPress={() => { void send(); }}
+                disabled={!canSend || text.trim().length === 0}
+                accessibilityLabel="Send message"
+              >
+                <Ionicons name="send" size={18} color="#fff" />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </View>
   );

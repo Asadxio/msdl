@@ -40,8 +40,30 @@
         ".read": "auth != null && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true",
         ".indexOn": ["created_at"],
         "$messageId": {
-          ".write": "auth != null && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true && ((!data.exists() && newData.exists() && newData.child('sender_id').val() === auth.uid) || (data.exists() && newData.exists() && data.child('sender_id').val() === auth.uid && newData.child('sender_id').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['chat_id', 'sender_id', 'created_at']) && newData.child('chat_id').val() === $chatId && newData.child('sender_id').val() === auth.uid && newData.child('created_at').isNumber() && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 4000))"
+          ".write": "auth != null && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true && ((!data.exists() && newData.exists() && newData.child('sender_id').val() === auth.uid) || (data.exists() && newData.exists() && data.child('sender_id').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['chat_id', 'sender_id', 'created_at']) && newData.child('chat_id').val() === $chatId && (data.exists() ? newData.child('sender_id').val() === data.child('sender_id').val() : newData.child('sender_id').val() === auth.uid) && newData.child('created_at').isNumber() && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 4000))",
+          "read_by": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true",
+              ".validate": "newData.val() === true"
+            }
+          },
+          "status": {
+            ".write": "auth != null && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true && (newData.val() === 'delivered' || newData.val() === 'seen')",
+            ".validate": "newData.val() === 'sent' || newData.val() === 'delivered' || newData.val() === 'seen'"
+          },
+          "deleted_for": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true",
+              ".validate": "!newData.exists() || newData.val() === true"
+            }
+          },
+          "reactions": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('chat_access').child($chatId).child('participants').child(auth.uid).val() === true",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 40)"
+            }
+          }
         }
       }
     },

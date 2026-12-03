@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { Audio } from 'expo-av';
 import { Platform } from 'react-native';
+import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 
 export interface AudioTrack {
   id: string;
@@ -26,7 +27,7 @@ interface GlobalAudioContextType {
   isLooping: boolean;
   isMiniPlayerVisible: boolean;
   isExpandedModalVisible: boolean;
-  playTrack: (track: AudioTrack, playlist?: AudioTrack[]) => Promise<void>;
+  playTrack: (track: AudioTrack, playlist?: AudioTrack[], initialPositionMs?: number) => Promise<void>;
   pauseTrack: () => Promise<void>;
   resumeTrack: () => Promise<void>;
   stopTrack: () => Promise<void>;
@@ -123,8 +124,19 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setIsPlaying(false);
   };
 
-  const playTrack = async (track: AudioTrack, newPlaylist?: AudioTrack[]) => {
+  const playTrack = async (track: AudioTrack, newPlaylist?: AudioTrack[], initialPositionMs = 0) => {
     try {
+      await claimAudioFocus('global', async () => {
+        if (soundRef.current) {
+          await soundRef.current.stopAsync().catch(() => {});
+          await soundRef.current.unloadAsync().catch(() => {});
+          soundRef.current = null;
+        }
+        setIsPlaying(false);
+        setMiniPlayerVisible(false);
+        setExpandedModalVisible(false);
+      });
+
       if (newPlaylist) {
         setPlaylist(newPlaylist);
       } else if (!playlist.some((t) => t.id === track.id)) {
@@ -141,12 +153,20 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setCurrentTrack(track);
       setMiniPlayerVisible(true);
       setIsBuffering(true);
-      setPositionMs(0);
+      setPositionMs(initialPositionMs > 0 ? initialPositionMs : 0);
+
+      await Audio.setAudioModeAsync({
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: true,
+        shouldDuckAndroid: true,
+        playThroughEarpieceAndroid: false,
+      }).catch(() => {});
 
       const { sound } = await Audio.Sound.createAsync(
         { uri: track.audioUrl },
         {
           shouldPlay: true,
+          positionMillis: initialPositionMs > 0 ? initialPositionMs : 0,
           rate: playbackSpeed,
           shouldCorrectPitch: true,
           isLooping,
@@ -184,6 +204,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const stopTrack = async () => {
+    releaseAudioFocus('global');
     if (soundRef.current) {
       try {
         await soundRef.current.stopAsync();

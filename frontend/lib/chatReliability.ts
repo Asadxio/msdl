@@ -6,6 +6,7 @@ export type QueueMessageType = 'text' | 'image' | 'video' | 'audio' | 'document'
 export type QueueItem = {
   id: string;
   chat_id: string;
+  organization_id?: string;
   created_at_ms: number;
   status: QueueStatus;
   retry_count: number;
@@ -20,6 +21,9 @@ export type QueueItem = {
   media_url?: string;
   media_name?: string;
   media_size?: number;
+  mime_type?: string;
+  reply_to?: string;
+  reply_snippet?: string;
   content_type?: string;
   ext?: string;
   push_dedupe_id: string;

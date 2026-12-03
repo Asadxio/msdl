@@ -7,6 +7,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { formatMonthlyDueDateLabel, isDonationPayment } from '@/lib/paymentAmount';
 
 interface StudentFeeDueCardProps {
   organizationId?: string;
@@ -62,8 +63,10 @@ export function StudentFeeDueCard({
 
         snap.forEach((docSnap) => {
           const data = docSnap.data();
+          if (isDonationPayment(data)) return;
+          if (organizationId && data.organization_id && data.organization_id !== organizationId) return;
           const status = String(data.state || data.status || '').toLowerCase();
-          const isSuccess = ['succeeded', 'approved', 'completed'].includes(status);
+          const isSuccess = ['succeeded', 'approved', 'verified', 'completed'].includes(status);
 
           let paymentDate: Date | null = null;
           if (data.created_at?.toDate) {
@@ -150,7 +153,7 @@ export function StudentFeeDueCard({
 
       <View style={styles.bodyRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.amountText}>₹{monthlyFee} <Text style={styles.amountSub}>/ Month</Text></Text>
+          <Text style={styles.amountText}>₹{monthlyFee} <Text style={styles.amountSub}>/ Month · Due {formatMonthlyDueDateLabel(now)}</Text></Text>
           <Text style={styles.dueTitle}>Academic Fee • {madrasaName}</Text>
           <Text style={styles.dueDescription}>
             Support your madrasa education. Pay securely in 1-tap using Google Pay, PhonePe, Paytm, or BHIM UPI.

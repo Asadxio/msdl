@@ -16,7 +16,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSwitcherSheet } from '@/components/LanguageSwitcherSheet';
 import { StudentLearningCard } from '@/components/dashboard/StudentLearningCard';
 import { PremiumWelcomeCard } from '@/components/dashboard/PremiumWelcomeCard';
-import { StudentFeeDueCard } from '@/components/dashboard/StudentFeeDueCard';
 import { StudentTodayHeroCard } from '@/components/dashboard/StudentTodayHeroCard';
 import { LivePrayerSection } from '@/components/dashboard/LivePrayerSection';
 import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
@@ -326,16 +325,7 @@ export default function HomeScreen() {
           <StudentTodayHeroCard />
         )}
 
-        {/* Section 4: Student Monthly Fee Due Card (full when due, compact row when paid) */}
-        {(!profile?.role || profile?.role === 'student') && (
-          <StudentFeeDueCard
-            organizationId={activeOrg?.id}
-            organizationName={activeOrg?.name}
-            monthlyFee={(activeOrg as any)?.monthly_fee || 500}
-          />
-        )}
-
-        {/* Section 5: Compact Prayer Times Card */}
+        {/* Section 4: Compact Prayer Times Card */}
         <LivePrayerSection onScheduleReadyChange={setIsPrayerScheduleReady} />
 
         {/* Section 6: Continue Learning (merged StudentLearningCard + Continue Learning) */}

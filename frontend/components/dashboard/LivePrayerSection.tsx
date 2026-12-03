@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { PrayerTimesHeroCard } from '@/components/dashboard/PrayerTimesHeroCard';
 import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 import { formatTime } from '@/lib/hijriFormat';
+import { savePrayerHeroTheme, type PrayerHeroThemeId } from '@/lib/prayerStorage';
 
 interface LivePrayerSectionProps {
   /** Called only when schedule readiness flips between false <-> true */
@@ -33,6 +34,10 @@ export const LivePrayerSection = React.memo(function LivePrayerSection({
     onScheduleReadyChange?.(isReady);
   }, [isReady, onScheduleReadyChange]);
 
+  const handleSelectTheme = useCallback((themeId: PrayerHeroThemeId) => {
+    void savePrayerHeroTheme(themeId);
+  }, []);
+
   return (
     <PrayerTimesHeroCard
       city={prayerSettings?.city}
@@ -45,6 +50,8 @@ export const LivePrayerSection = React.memo(function LivePrayerSection({
       prayers={prayersList}
       now={now}
       formatTime={formatTime}
+      themeId={prayerSettings?.heroTheme}
+      onSelectTheme={handleSelectTheme}
     />
   );
 });

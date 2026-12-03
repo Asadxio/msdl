@@ -18,7 +18,9 @@ import { normalizeFirebaseError } from "@/lib/errors";
 import { logFirestoreFailure } from "@/lib/firestoreDebug";
 import { createRazorpayOrder, verifyRazorpayPayment, enrollInFreeCourse } from "@/lib/razorpayFunctions";
 import { IslamicReceiptModal } from "@/components/IslamicReceiptModal";
+import { StudentFeeDueCard } from "@/components/dashboard/StudentFeeDueCard";
 import type { FeeReceiptData } from "@/lib/receiptGenerator";
+import { formatMonthlyDueDateLabel, isDonationPayment, normalizePaymentAmountInr } from "@/lib/paymentAmount";
 
 type PaymentDomain = "academic_fee" | "donation";
 type AcademicFeeType = "course_fee" | "admission_fee";
@@ -108,6 +110,8 @@ export default function PaymentFlowScreen() {
   const [copiedBankAcc, setCopiedBankAcc] = useState(false);
   const [copiedIfsc, setCopiedIfsc] = useState(false);
   const [activeUpiRef, setActiveUpiRef] = useState("");
+  const [directUpiAmountOverride, setDirectUpiAmountOverride] = useState<number | null>(null);
+  const [directUpiPurposeOverride, setDirectUpiPurposeOverride] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeOrg?.upi_id) {
@@ -160,13 +164,16 @@ export default function PaymentFlowScreen() {
     }
   };
 
-  const handleOpenDirectUpiModal = async () => {
+  const handleOpenDirectUpiModal = async (overrideAmount?: number, overridePurpose?: string) => {
     if (!user?.uid) {
       setError("Please sign in to make a payment.");
       return;
     }
     const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
     const ref = orgSlug + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1000);
+    const amountToPay = typeof overrideAmount === 'number' && overrideAmount > 0 ? overrideAmount : currentTotalAmount;
+    setDirectUpiAmountOverride(typeof overrideAmount === 'number' ? amountToPay : null);
+    setDirectUpiPurposeOverride(overridePurpose ?? null);
     setActiveUpiRef(ref);
     setDirectUpiUtr("");
     setUpiCopied(false);
@@ -174,10 +181,11 @@ export default function PaymentFlowScreen() {
 
     // Try auto-triggering the native Android UPI intent chooser immediately
     const orgName = activeOrg?.upi_name || activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
-    const note = activeDomain === "academic_fee"
-      ? `Fee: ${selectedCourse?.name || "Course Fee"}`
-      : `Donation: ${donationType.toUpperCase()}`;
-    const upiUrl = `upi://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
+    const note = overridePurpose
+      || (activeDomain === "academic_fee"
+        ? `Fee: ${selectedCourse?.name || "Course Fee"}`
+        : `Donation: ${donationType.toUpperCase()}`);
+    const upiUrl = `upi://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
 
     try {
       const canOpen = await Linking.canOpenURL(upiUrl);
@@ -189,22 +197,31 @@ export default function PaymentFlowScreen() {
     }
   };
 
-  const launchSpecificUpiApp = async (appType: "universal" | "phonepe" | "gpay" | "paytm") => {
+  const launchSpecificUpiApp = async (
+    appType: "universal" | "phonepe" | "gpay" | "paytm",
+    overrideAmount?: number,
+    overridePurpose?: string,
+  ) => {
     const orgName = activeOrg?.upi_name || activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
-    const note = activeDomain === "academic_fee"
-      ? `Fee: ${selectedCourse?.name || "Course Fee"}`
-      : `Donation: ${donationType.toUpperCase()}`;
+    const amountToPay = typeof overrideAmount === 'number' && overrideAmount > 0
+      ? overrideAmount
+      : (directUpiAmountOverride ?? currentTotalAmount);
+    const note = overridePurpose
+      || directUpiPurposeOverride
+      || (activeDomain === "academic_fee"
+        ? `Fee: ${selectedCourse?.name || "Course Fee"}`
+        : `Donation: ${donationType.toUpperCase()}`);
     const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
     const ref = activeUpiRef || (orgSlug + Date.now().toString(36).toUpperCase());
 
-    let targetUrl = `upi://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
+    let targetUrl = `upi://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
 
     if (appType === "phonepe") {
-      targetUrl = `phonepe://upi/pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
+      targetUrl = `phonepe://upi/pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
     } else if (appType === "gpay") {
-      targetUrl = `tez://upi/pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
+      targetUrl = `tez://upi/pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
     } else if (appType === "paytm") {
-      targetUrl = `paytmmp://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
+      targetUrl = `paytmmp://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
     }
 
     try {
@@ -213,7 +230,7 @@ export default function PaymentFlowScreen() {
         await Linking.openURL(targetUrl);
       } else {
         // Fallback to universal upi://
-        const universalUrl = `upi://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
+        const universalUrl = `upi://pay?pa=${encodeURIComponent(directUpiVpa)}&pn=${encodeURIComponent(orgName)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(note)}&tr=${encodeURIComponent(ref)}`;
         await Linking.openURL(universalUrl);
       }
     } catch {
@@ -254,12 +271,15 @@ export default function PaymentFlowScreen() {
       const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
       const ref = activeUpiRef || (orgSlug + Date.now().toString(36).toUpperCase());
 
+      const amountToSave = directUpiAmountOverride ?? currentTotalAmount;
       // Attempt 1: Direct atomic submission with state: "submitted"
       try {
         await addDoc(collection(db, "payments"), {
           user_id: user.uid,
           user_name: profile?.name || user.displayName || "Student",
-          amount: currentTotalAmount * 100, // paise
+          amount: Math.round(amountToSave * 100), // paise
+          amount_rupees: amountToSave,
+          amount_unit: "paise",
           currency: "INR",
           state: "submitted",
           status: "submitted",
@@ -267,9 +287,9 @@ export default function PaymentFlowScreen() {
           provider_order_id: ref,
           transaction_ref: trimmedUtr,
           payment_domain: activeDomain,
-          payment_type: activeDomain === "academic_fee" ? academicType : donationType,
+          payment_type: directUpiPurposeOverride ? "monthly_fee" : (activeDomain === "academic_fee" ? academicType : donationType),
           course_id: activeDomain === "academic_fee" ? selectedCourseId : null,
-          course_name: courseName,
+          course_name: directUpiPurposeOverride || courseName,
           organization_id: orgId,
           review_mode: "manual",
           source: "direct_upi_intent",
@@ -282,16 +302,19 @@ export default function PaymentFlowScreen() {
         const pendingDoc = await addDoc(collection(db, "payments"), {
           user_id: user.uid,
           user_name: profile?.name || user.displayName || "Student",
-          amount: currentTotalAmount * 100, // paise
+          amount: Math.round(amountToSave * 100), // paise
+          amount_rupees: amountToSave,
+          amount_unit: "paise",
           currency: "INR",
           state: "pending",
           status: "pending",
           provider: "razorpay",
           provider_order_id: ref,
           payment_domain: activeDomain,
-          payment_type: activeDomain === "academic_fee" ? academicType : donationType,
+          payment_type: directUpiPurposeOverride ? "monthly_fee" : (activeDomain === "academic_fee" ? academicType : donationType),
           course_id: activeDomain === "academic_fee" ? selectedCourseId : null,
-          course_name: courseName,
+          course_name: directUpiPurposeOverride || courseName,
+          organization_id: orgId,
           review_mode: "manual",
           source: "direct_upi_intent",
           created_at: serverTimestamp(),
@@ -671,7 +694,7 @@ export default function PaymentFlowScreen() {
 
   // Open receipt modal from history item
   const openReceiptModal = (item: PaymentHistoryItem) => {
-    const isDonation = item.payment_domain === "donation" || ["sadqa", "sadqah", "zakat", "fitra", "fitrah", "langar", "donation_other"].includes(String(item.type || item.payment_type).toLowerCase());
+    const isDonation = isDonationPayment(item);
     const cDoc = courses.find((c) => c.id === item.course_id);
     const dateStr = item.created_at?.toDate ? item.created_at.toDate().toLocaleDateString("en-IN") : "Today";
 
@@ -680,7 +703,7 @@ export default function PaymentFlowScreen() {
       studentName: profile?.name || user?.displayName || "Student / Donor",
       studentEmail: profile?.email || user?.email || undefined,
       courseName: item.course_name || cDoc?.name,
-      amount: Number(item.amount ? (item.amount > 10000 ? item.amount / 100 : item.amount) : 0),
+      amount: normalizePaymentAmountInr(item),
       category: item.payment_type || item.type || (isDonation ? "sadqah" : "fees"),
       paymentDomain: isDonation ? "donation" : "academic_fee",
       paymentMethod: "Razorpay Online",
@@ -696,7 +719,7 @@ export default function PaymentFlowScreen() {
   const filteredHistory = useMemo(() => {
     if (historyTab === "all") return paymentHistory;
     return paymentHistory.filter((item) => {
-      const isDonation = item.payment_domain === "donation" || ["sadqa", "sadqah", "zakat", "fitra", "fitrah", "langar", "donation_other"].includes(String(item.type || item.payment_type).toLowerCase());
+      const isDonation = isDonationPayment(item);
       return historyTab === "donation" ? isDonation : !isDonation;
     });
   }, [paymentHistory, historyTab]);
@@ -765,6 +788,12 @@ export default function PaymentFlowScreen() {
             <View style={styles.card}>
               {activeDomain === "academic_fee" ? (
                 <>
+                  <StudentFeeDueCard
+                    organizationId={activeOrg?.id}
+                    organizationName={activeOrg?.name}
+                    monthlyFee={monthlyFeeVal}
+                  />
+
                   <View style={styles.sectionHeaderRow}>
                     <Ionicons name="school" size={20} color={COLORS.primary} />
                     <Text style={styles.cardTitle}>Academic Course & Fee Selection</Text>
@@ -781,7 +810,7 @@ export default function PaymentFlowScreen() {
                           {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
                         </Text>
                         <Text style={styles.quickFeeSub}>
-                          Monthly Madrasa Fee • ماہانہ فیس ({new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })})
+                          Monthly Madrasa Fee • ماہانہ فیس ({new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}) · Due {formatMonthlyDueDateLabel()}
                         </Text>
                       </View>
                       <View style={styles.quickFeeAmountBadge}>
@@ -797,7 +826,7 @@ export default function PaymentFlowScreen() {
                     <View style={styles.quickUpiAppRow}>
                       <TouchableOpacity
                         style={[styles.quickUpiAppBtn, { borderColor: '#5F259F' }]}
-                        onPress={() => launchSpecificUpiApp('phonepe')}
+                        onPress={() => launchSpecificUpiApp('phonepe', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="flash" size={13} color="#5F259F" />
@@ -806,7 +835,7 @@ export default function PaymentFlowScreen() {
 
                       <TouchableOpacity
                         style={[styles.quickUpiAppBtn, { borderColor: '#1A73E8' }]}
-                        onPress={() => launchSpecificUpiApp('gpay')}
+                        onPress={() => launchSpecificUpiApp('gpay', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="logo-google" size={13} color="#1A73E8" />
@@ -815,7 +844,7 @@ export default function PaymentFlowScreen() {
 
                       <TouchableOpacity
                         style={[styles.quickUpiAppBtn, { borderColor: '#00B9F5' }]}
-                        onPress={() => launchSpecificUpiApp('paytm')}
+                        onPress={() => launchSpecificUpiApp('paytm', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="wallet-outline" size={13} color="#00B9F5" />
@@ -824,7 +853,7 @@ export default function PaymentFlowScreen() {
 
                       <TouchableOpacity
                         style={[styles.quickUpiAppBtn, { borderColor: '#059669' }]}
-                        onPress={() => handleOpenDirectUpiModal()}
+                        onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="qr-code-outline" size={13} color="#059669" />
@@ -834,7 +863,7 @@ export default function PaymentFlowScreen() {
 
                     <TouchableOpacity
                       style={styles.instantPayNowBtn}
-                      onPress={handleOpenDirectUpiModal}
+                      onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
                       activeOpacity={0.85}
                     >
                       <Ionicons name="flash" size={18} color="#FFFFFF" />
@@ -1090,7 +1119,7 @@ export default function PaymentFlowScreen() {
                 {/* OPTION 1: DIRECT UPI APPS (1-TAP) */}
                 <TouchableOpacity
                   style={styles.directUpiCard}
-                  onPress={handleOpenDirectUpiModal}
+                  onPress={() => { void handleOpenDirectUpiModal(); }}
                   activeOpacity={0.88}
                 >
                   <View style={styles.directUpiHeaderRow}>
@@ -1593,12 +1622,12 @@ export default function PaymentFlowScreen() {
               {/* AMOUNT & PAYEE SUMMARY */}
               <View style={styles.directUpiSummaryBox}>
                 <Text style={styles.directUpiSummaryLabel}>Total Amount Payable</Text>
-                <Text style={styles.directUpiSummaryAmount}>₹{currentTotalAmount.toLocaleString()}</Text>
+                <Text style={styles.directUpiSummaryAmount}>₹{(directUpiAmountOverride ?? currentTotalAmount).toLocaleString()}</Text>
                 <Text style={styles.directUpiSummaryPayee}>
                   Payee: {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
                 </Text>
                 <Text style={styles.directUpiSummaryPurpose}>
-                  Purpose: {activeDomain === "academic_fee" ? `Course Fee (${selectedCourse?.name || "Academic"})` : `Donation (${donationType.toUpperCase()})`}
+                  Purpose: {directUpiPurposeOverride || (activeDomain === "academic_fee" ? `Course Fee (${selectedCourse?.name || "Academic"})` : `Donation (${donationType.toUpperCase()})`)}
                 </Text>
               </View>
 
@@ -1684,8 +1713,8 @@ export default function PaymentFlowScreen() {
                 <Image
                   source={{
                     uri: `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(
-                      `upi://pay?pa=${directUpiVpa}&pn=${encodeURIComponent(activeOrg?.upi_name || activeOrg?.name || 'Suffah Madrasa')}&am=${currentTotalAmount}&cu=INR&tn=${encodeURIComponent(
-                        activeDomain === "academic_fee" ? `Fee: ${selectedCourse?.name || "Course"}` : "Donation"
+                      `upi://pay?pa=${directUpiVpa}&pn=${encodeURIComponent(activeOrg?.upi_name || activeOrg?.name || 'Suffah Madrasa')}&am=${directUpiAmountOverride ?? currentTotalAmount}&cu=INR&tn=${encodeURIComponent(
+                        directUpiPurposeOverride || (activeDomain === "academic_fee" ? `Fee: ${selectedCourse?.name || "Course"}` : "Donation")
                       )}`
                     )}`,
                   }}

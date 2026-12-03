@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,36 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { usePathname, useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { useTheme } from '@/context/ThemeContext';
+import { agoraVoice } from '@/lib/agoraVoice';
 import { RADIUS, SPACING, SHADOWS } from '@/constants/theme';
 
 export function GlobalAudioMiniPlayer() {
   const insets = useSafeAreaInsets();
+  const segments = useSegments();
+  const pathname = usePathname();
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
+  const [isLiveBannerActive, setIsLiveBannerActive] = useState(
+    () => agoraVoice.isRoomActive() && !!agoraVoice.getActiveSession()
+  );
+
+  useEffect(() => {
+    const syncLive = () => {
+      setIsLiveBannerActive(agoraVoice.isRoomActive() && !!agoraVoice.getActiveSession());
+    };
+    syncLive();
+    const unsub = agoraVoice.subscribe({
+      onJoinSuccess: syncLive,
+      onConnectionChange: syncLive,
+    });
+    return () => unsub();
+  }, []);
 
   const {
     currentTrack,
@@ -44,6 +63,19 @@ export function GlobalAudioMiniPlayer() {
   if (!isMiniPlayerVisible || !currentTrack) {
     return null;
   }
+
+  // Hide GlobalAudioMiniPlayer inside live classrooms or while quran-reader hosts its own active reader player
+  if (pathname?.startsWith('/live-class') || pathname?.startsWith('/quran-reader')) {
+    return null;
+  }
+
+  const isInsideTabs = segments[0] === '(tabs)';
+  const tabBarClearance = isInsideTabs
+    ? Platform.OS === 'ios'
+      ? 88
+      : 72 + (insets.bottom > 0 ? insets.bottom : 8)
+    : Math.max(insets.bottom, 12);
+  const miniBottomOffset = isLiveBannerActive ? tabBarClearance + 64 : tabBarClearance;
 
   const formatTime = (millis: number) => {
     const totalSeconds = Math.max(0, Math.floor(millis / 1000));
@@ -77,12 +109,12 @@ export function GlobalAudioMiniPlayer() {
 
   return (
     <>
-      {/* ── Mini Player Floating Pill ── */}
+      {/* ── Compact Mini Player Floating Pill ── */}
       <View
         style={[
           styles.miniContainer,
           {
-            bottom: insets.bottom + 56, // Above bottom tab bar
+            bottom: miniBottomOffset,
             backgroundColor: isDark ? '#0D2721' : colors.surface,
             borderColor: isDark ? '#1C4A3E' : colors.border,
           },
@@ -136,12 +168,13 @@ export function GlobalAudioMiniPlayer() {
           <TouchableOpacity
             style={[styles.miniControlBtn, { backgroundColor: colors.primary }]}
             onPress={handleTogglePlay}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pause audio' : 'Play audio'}
           >
             <Ionicons
               name={isBuffering ? 'hourglass-outline' : isPlaying ? 'pause' : 'play'}
-              size={18}
+              size={17}
               color={colors.white}
             />
           </TouchableOpacity>
@@ -150,6 +183,7 @@ export function GlobalAudioMiniPlayer() {
           <TouchableOpacity
             style={styles.miniCloseBtn}
             onPress={stopTrack}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="button"
             accessibilityLabel="Close audio player"
           >
@@ -340,13 +374,13 @@ const styles = StyleSheet.create({
   miniContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
+    paddingHorizontal: SPACING.sm + 4,
+    paddingVertical: 7,
     gap: SPACING.sm,
   },
   miniIconBox: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -355,23 +389,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   miniTitleEn: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   miniSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 1,
   },
   miniControlBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniCloseBtn: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },

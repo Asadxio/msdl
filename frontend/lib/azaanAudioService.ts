@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Audio } from 'expo-av';
 import { AZAAN_RECITATIONS, DEFAULT_AZAAN_PREFERENCE } from '@/constants/azaanData';
 import { AzaanPreference, AzaanRecitation } from '@/types/islamic';
+import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 
 const AZAAN_PREF_KEY = '@suffah_azaan_preferences_v1';
 
@@ -81,6 +82,7 @@ export async function playAzaan(azaanId: string): Promise<void> {
   const item = getAzaanById(azaanId);
   if (!item) return;
 
+  await claimAudioFocus('azaan', stopAzaan);
   await stopAzaan();
   await initializeAudioMode();
 
@@ -154,6 +156,7 @@ export async function resumeAzaan(): Promise<void> {
  * Stop and unload active Azaan
  */
 export async function stopAzaan(): Promise<void> {
+  releaseAudioFocus('azaan');
   if (activeSound) {
     try {
       await activeSound.stopAsync();

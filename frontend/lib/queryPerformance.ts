@@ -6,6 +6,8 @@ type ListenerEntry = {
   count: number;
   unsub: Unsub;
   listeners: Set<(snap: QuerySnapshot<DocumentData>) => void>;
+  errorCallbacks: Set<(err: unknown) => void>;
+  latestSnap?: QuerySnapshot<DocumentData>;
 };
 
 const registry = new Map<string, ListenerEntry>();
@@ -24,26 +26,46 @@ export function subscribeDeduped(
   if (existing) {
     existing.count += 1;
     existing.listeners.add(cb);
-    return () => releaseListener(key, cb);
+    if (onError) existing.errorCallbacks.add(onError);
+    if (existing.latestSnap) {
+      try {
+        cb(existing.latestSnap);
+      } catch {
+        // ignore subscriber callback exception
+      }
+    }
+    return () => releaseListener(key, cb, onError);
   }
 
   const listeners = new Set<(snap: QuerySnapshot<DocumentData>) => void>([cb]);
+  const errorCallbacks = new Set<(err: unknown) => void>(onError ? [onError] : []);
   const unsub = onSnapshot(queryRef, (snap) => {
     const current = registry.get(key);
     if (!current) return;
+    current.latestSnap = snap;
     current.listeners.forEach((fn) => fn(snap));
   }, (err) => {
-    onError?.(err);
+    const current = registry.get(key);
+    if (current) {
+      current.errorCallbacks.forEach((errFn) => errFn(err));
+    } else {
+      onError?.(err);
+    }
   });
 
-  registry.set(key, { count: 1, unsub, listeners });
-  return () => releaseListener(key, cb);
+  registry.set(key, { count: 1, unsub, listeners, errorCallbacks });
+  return () => releaseListener(key, cb, onError);
 }
 
-function releaseListener(key: string, cb: (snap: QuerySnapshot<DocumentData>) => void) {
+function releaseListener(
+  key: string,
+  cb: (snap: QuerySnapshot<DocumentData>) => void,
+  onError?: (err: unknown) => void,
+) {
   const existing = registry.get(key);
   if (!existing) return;
   existing.listeners.delete(cb);
+  if (onError) existing.errorCallbacks.delete(onError);
   existing.count = Math.max(0, existing.count - 1);
   if (existing.count === 0) {
     existing.unsub();

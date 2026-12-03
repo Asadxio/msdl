@@ -38,7 +38,10 @@ import {
 import {
   loadPrayerSettings,
   savePrayerSettings,
+  savePrayerHeroTheme,
   subscribeToPrayerSettings,
+  PRAYER_HERO_THEMES,
+  type PrayerHeroThemeId,
   PrayerSettings,
   LocationMode,
   DEFAULT_PRAYER_SETTINGS,
@@ -977,6 +980,30 @@ export default function PrayerTimesScreen() {
                 )}
               </View>
 
+              <Text style={s.settLabel}>Card Surface Theme</Text>
+              <View style={s.locTabRow}>
+                {(Object.keys(PRAYER_HERO_THEMES) as PrayerHeroThemeId[]).map((tid) => {
+                  const tcfg = PRAYER_HERO_THEMES[tid];
+                  const active = (settings.heroTheme || 'emerald') === tid;
+                  return (
+                    <TouchableOpacity
+                      key={tid}
+                      style={[
+                        s.locTab,
+                        active && s.locTabSel,
+                        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+                      ]}
+                      onPress={() => {
+                        setSettings((prev) => ({ ...prev, heroTheme: tid }));
+                        void savePrayerHeroTheme(tid);
+                      }}
+                    >
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tcfg.cardBg, borderWidth: 1, borderColor: tcfg.accent }} />
+                      <Text style={[s.locTabTxt, active && s.locTabTxtSel]}>{tcfg.label.split(' ')[1] || tcfg.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
               <Text style={s.settLabel}>Calculation Method</Text>
               {(['auto','muslimWorldLeague','egyptian','karachi','ummAlQura','northAmerica'] as const).map(key => {
                 const label = key === 'auto' ? 'Auto (Location Based)' : (PRAYER_METHODS[key]?.method || key);

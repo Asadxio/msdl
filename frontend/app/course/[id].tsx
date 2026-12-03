@@ -40,6 +40,7 @@ import { db } from "@/lib/firebase";
 import { ScalePressable, ScreenRefreshControl, EmptyState } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useGlobalAudio } from "@/context/GlobalAudioContext";
+import { claimAudioFocus, releaseAudioFocus } from "@/lib/audioCoordinator";
 
 import { normalizeMeetUrl, prepareExternalUrl } from "@/lib/links";
 import { filterTeacherAssignedCourses } from "@/lib/enrollments";
@@ -510,6 +511,12 @@ export default function CourseDetailScreen() {
 
   const playAudioLesson = async (lesson: AudioLesson) => {
     try {
+      await claimAudioFocus('dars_recording', async () => {
+        await audioSoundRef.current?.stopAsync().catch(() => {});
+        await audioSoundRef.current?.unloadAsync().catch(() => {});
+        audioSoundRef.current = null;
+        setAudioPlaying(false);
+      });
       if (currentTrack) {
         await stopGlobalTrack().catch(() => {});
       }

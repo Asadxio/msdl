@@ -546,11 +546,29 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
   });
 
   describe('4b. Conditional Home & Progress UI states render correctly', () => {
-    it('renders compact "Fee paid · Receipts" row when fee is paid', async () => {
+    it('does NOT render StudentFeeDueCard on the Home dashboard (WS03)', async () => {
+      const fs = require('fs');
+      const path = require('path');
+      const homeSrc = fs.readFileSync(path.resolve(__dirname, '../app/(tabs)/index.tsx'), 'utf8');
+      expect(homeSrc).not.toContain('StudentFeeDueCard');
+      const paymentSrc = fs.readFileSync(path.resolve(__dirname, '../app/payment.tsx'), 'utf8');
+      expect(paymentSrc).toContain('<StudentFeeDueCard');
+    });
+
+    it('renders compact "Fee paid · Receipts" row when academic fee is paid and ignores donations', async () => {
       mockGetDocs.mockResolvedValueOnce([
         {
           data: () => ({
             state: 'succeeded',
+            payment_domain: 'donation',
+            payment_type: 'sadqah',
+            created_at: { toDate: () => new Date() },
+          }),
+        },
+        {
+          data: () => ({
+            state: 'succeeded',
+            payment_domain: 'academic_fee',
             created_at: { toDate: () => new Date() },
           }),
         },
@@ -569,6 +587,33 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
       const text = harness.getText();
       expect(text).toContain('Fee paid · Receipts');
       expect(text).not.toContain('MONTHLY FEE DUE');
+    });
+
+    it('keeps MONTHLY FEE DUE active if only a donation was made this month', async () => {
+      mockGetDocs.mockResolvedValueOnce([
+        {
+          data: () => ({
+            state: 'succeeded',
+            payment_domain: 'donation',
+            payment_type: 'zakat',
+            created_at: { toDate: () => new Date() },
+          }),
+        },
+      ]);
+
+      const { StudentFeeDueCard } = require('../components/dashboard/StudentFeeDueCard');
+      const harness = createTestHarness(() =>
+        React.createElement(StudentFeeDueCard, {
+          organizationId: 'org_default_1',
+          organizationName: 'Suffah',
+          monthlyFee: 500,
+        })
+      );
+      await harness.settle();
+
+      const text = harness.getText();
+      expect(text).toContain('MONTHLY FEE DUE');
+      expect(text).not.toContain('Fee paid · Receipts');
     });
 
     it('renders live-class hero banner when an active live class is emitted', async () => {

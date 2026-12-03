@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
@@ -170,7 +171,51 @@ export default function ChatsScreen() {
   }, [reportChat, user?.uid]);
 
   const [presenceMap, setPresenceMap] = useState<Record<string, boolean>>({});
+  const [broadcastReadMap, setBroadcastReadMap] = useState<Record<string, number>>({});
   const safeChats = useMemo(() => (Array.isArray(chats) ? chats : []), [chats]);
+
+  const refreshBroadcastReads = useCallback(async () => {
+    if (!user?.uid) return;
+    const broadcasts = safeChats.filter((c) => c.type === 'broadcast');
+    if (broadcasts.length === 0) return;
+    try {
+      const pairs = await AsyncStorage.multiGet(broadcasts.map((b) => `broadcast_read_${user.uid}_${b.id}`));
+      const next: Record<string, number> = {};
+      pairs.forEach(([k, val]) => {
+        const cid = k.replace(`broadcast_read_${user.uid}_`, '');
+        const parsed = val ? Number(val) : 0;
+        if (cid && Number.isFinite(parsed) && parsed > 0) next[cid] = parsed;
+      });
+      setBroadcastReadMap(next);
+    } catch {
+      // ignore storage read error
+    }
+  }, [safeChats, user?.uid]);
+
+  useEffect(() => {
+    void refreshBroadcastReads();
+  }, [refreshBroadcastReads]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshBroadcastReads();
+    }, [refreshBroadcastReads])
+  );
+
+  const getEffectiveUnread = useCallback(
+    (c: ChatItem) => {
+      const uid = user?.uid || '';
+      const raw = c.unread_counts?.[uid] || 0;
+      if (raw <= 0) return 0;
+      if (c.type === 'broadcast' && !isAdmin) {
+        const readAt = broadcastReadMap[c.id] || 0;
+        const updatedMs = (c.updated_at?.seconds || 0) * 1000;
+        if (readAt > 0 && readAt >= updatedMs) return 0;
+      }
+      return raw;
+    },
+    [broadcastReadMap, isAdmin, user?.uid]
+  );
 
   const presencePartnerUids = useMemo(() => {
     const uidSet = new Set<string>();
@@ -582,7 +627,7 @@ export default function ChatsScreen() {
   const userById = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u])), [users]);
 
   const filteredChats = safeChats
-    .filter((c) => !(Array.isArray(c.hidden_by) ? c.hidden_by : []).includes(user?.uid || ''))
+    .filter((c) => !(Array.isArray(c.hidden_by) ? c.hidden_by : []).includes(user?.uid || '') || getEffectiveUnread(c) > 0)
     .filter((c) => {
       const isArchived = (Array.isArray(c.archived_by) ? c.archived_by : []).includes(user?.uid || '');
       if (activeTab === 'archived') return isArchived;
@@ -597,7 +642,7 @@ export default function ChatsScreen() {
       const isArchived = (Array.isArray(c.archived_by) ? c.archived_by : []).includes(user?.uid || '');
       if (activeTab === 'all') return !isArchived;
       if (activeTab === 'archived') return isArchived;
-      if (activeTab === 'unread') return (c.unread_counts?.[user?.uid || ''] || 0) > 0;
+      if (activeTab === 'unread') return getEffectiveUnread(c) > 0;
       if (activeTab === 'pinned') return (Array.isArray(c.pinned_by) ? c.pinned_by : []).includes(user?.uid || '');
       if (activeTab === 'direct') return c.type === 'direct';
       if (activeTab === 'groups') return c.type === 'group';
@@ -943,8 +988,12 @@ export default function ChatsScreen() {
             const pinned = (Array.isArray(item.pinned_by) ? item.pinned_by : []).includes(user?.uid || '');
             const isArchived = (Array.isArray(item.archived_by) ? item.archived_by : []).includes(user?.uid || '');
             const selectedNow = selectedChatIds.includes(item.id);
-            const unreadCount = item.unread_counts?.[user?.uid || ''] || 0;
+            const unreadCount = getEffectiveUnread(item);
             const isOutgoing = item.last_sender_id === user?.uid;
+            const otherParticipants = (Array.isArray(item.participants) ? item.participants : []).filter((p) => p !== user?.uid);
+            const isSeenByRecipients = item.type === 'direct'
+              ? (!!otherId && (item.unread_counts?.[otherId] ?? 0) === 0)
+              : otherParticipants.length > 0 && otherParticipants.every((p) => (item.unread_counts?.[p] ?? 0) === 0);
 
             return (
               <ScalePressable
@@ -982,9 +1031,9 @@ export default function ChatsScreen() {
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
                       {isOutgoing && (
                         <Ionicons
-                          name="checkmark-done"
+                          name={isSeenByRecipients ? 'checkmark-done' : 'checkmark'}
                           size={14}
-                          color={COLORS.primary}
+                          color={isSeenByRecipients ? '#38BDF8' : COLORS.textMuted}
                           style={{ marginRight: 4 }}
                         />
                       )}

@@ -1,6 +1,76 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type LocationMode = "auto" | "search" | "manual";
+export type PrayerHeroThemeId = "emerald" | "ivory" | "sapphire" | "olive";
+
+export interface PrayerHeroThemeConfig {
+  id: PrayerHeroThemeId;
+  label: string;
+  cardBg: string;
+  surfaceBg: string;
+  accent: string;
+  textPrimary: string;
+  textMuted: string;
+  borderColor: string;
+  pillBg: string;
+  activeBg: string;
+  btnText: string;
+}
+
+export const PRAYER_HERO_THEMES: Record<PrayerHeroThemeId, PrayerHeroThemeConfig> = {
+  emerald: {
+    id: "emerald",
+    label: "Royal Emerald",
+    cardBg: "#043C32",
+    surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#C6A15B",
+    textPrimary: "#FFFFFF",
+    textMuted: "rgba(255,255,255,0.78)",
+    borderColor: "rgba(198, 161, 91, 0.35)",
+    pillBg: "rgba(198, 161, 91, 0.16)",
+    activeBg: "rgba(198, 161, 91, 0.25)",
+    btnText: "#043C32",
+  },
+  ivory: {
+    id: "ivory",
+    label: "Warm Ivory",
+    cardBg: "#FBF7EE",
+    surfaceBg: "#F3ECDC",
+    accent: "#0D5C46",
+    textPrimary: "#132A22",
+    textMuted: "#55685F",
+    borderColor: "rgba(180, 140, 62, 0.45)",
+    pillBg: "rgba(13, 92, 70, 0.08)",
+    activeBg: "rgba(13, 92, 70, 0.14)",
+    btnText: "#FFFFFF",
+  },
+  sapphire: {
+    id: "sapphire",
+    label: "Night Sapphire",
+    cardBg: "#0F1B33",
+    surfaceBg: "rgba(255,255,255,0.07)",
+    accent: "#E0B96B",
+    textPrimary: "#F8FAFC",
+    textMuted: "rgba(226,232,240,0.78)",
+    borderColor: "rgba(224, 185, 107, 0.35)",
+    pillBg: "rgba(224, 185, 107, 0.16)",
+    activeBg: "rgba(224, 185, 107, 0.24)",
+    btnText: "#0F1B33",
+  },
+  olive: {
+    id: "olive",
+    label: "Classic Olive",
+    cardBg: "#1F2E23",
+    surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#D4AF37",
+    textPrimary: "#FFFFFF",
+    textMuted: "rgba(255,255,255,0.78)",
+    borderColor: "rgba(212, 175, 55, 0.35)",
+    pillBg: "rgba(212, 175, 55, 0.16)",
+    activeBg: "rgba(212, 175, 55, 0.24)",
+    btnText: "#1F2E23",
+  },
+};
 
 export interface PrayerSettings {
   locationMode: LocationMode;
@@ -13,6 +83,7 @@ export interface PrayerSettings {
   method: "auto" | "muslimWorldLeague" | "egyptian" | "karachi" | "ummAlQura" | "northAmerica";
   shafaqType?: "ahmar" | "abyad";
   asrFactor?: 1 | 2;
+  heroTheme?: PrayerHeroThemeId;
 }
 
 export interface QazaRecord {
@@ -37,6 +108,7 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   method: "auto",
   shafaqType: "abyad",
   asrFactor: 2,
+  heroTheme: "emerald",
 };
 
 type SettingsListener = (settings: PrayerSettings) => void;
@@ -79,6 +151,13 @@ export async function savePrayerSettings(settings: PrayerSettings): Promise<void
   } catch (error) {
     console.error("Failed to save prayer settings:", error);
   }
+}
+
+export async function savePrayerHeroTheme(heroTheme: PrayerHeroThemeId): Promise<PrayerSettings> {
+  const current = await loadPrayerSettings();
+  const next: PrayerSettings = { ...current, heroTheme };
+  await savePrayerSettings(next);
+  return next;
 }
 
 export const DEFAULT_QAZA_RECORD: QazaRecord = { fajr: 0, zuhr: 0, asr: 0, maghrib: 0, isha: 0 };

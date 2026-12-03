@@ -3,6 +3,10 @@ import {
   push,
   set,
   get,
+  update,
+  query as rtdbQuery,
+  orderByChild,
+  limitToLast,
   onValue,
   off,
   onDisconnect,
@@ -232,16 +236,21 @@ export async function sendRealtimeMessage(
 }
 
 /**
- * Listen to messages for a specific chat in Realtime Database.
- * Ordered by timestamp ascending.
+ * Listen to messages for a specific chat in Realtime Database (capped via limitToLast).
+ * Ordered by timestamp descending (latest first).
  */
 export function subscribeToRealtimeMessages(
   chatId: string,
-  onMessagesReceived: (messages: any[]) => void
+  onMessagesReceived: (messages: any[]) => void,
+  maxMessages = 50,
 ): () => void {
   if (!rtdb || !chatId) return () => {};
 
-  const chatMessagesRef = ref(rtdb, `messages/${chatId}`);
+  const chatMessagesQuery = rtdbQuery(
+    ref(rtdb, `messages/${chatId}`),
+    orderByChild('created_at'),
+    limitToLast(maxMessages),
+  );
   const listener = (snapshot: DataSnapshot) => {
     const val = snapshot.val();
     if (!val || typeof val !== 'object') {
@@ -255,6 +264,58 @@ export function subscribeToRealtimeMessages(
     onMessagesReceived(list);
   };
 
-  onValue(chatMessagesRef, listener);
-  return () => off(chatMessagesRef, 'value', listener);
+  onValue(chatMessagesQuery, listener);
+  return () => off(chatMessagesQuery, 'value', listener);
+}
+
+/**
+ * Mark RTDB messages as seen by uid using atomic multi-path update.
+ */
+export async function markRealtimeMessagesSeen(
+  chatId: string,
+  messageIds: string[],
+  uid: string,
+): Promise<void> {
+  if (!rtdb || !chatId || !uid || messageIds.length === 0) return;
+  const updates: Record<string, any> = {};
+  messageIds.slice(0, 20).forEach((mid) => {
+    if (!mid) return;
+    updates[`messages/${chatId}/${mid}/read_by/${uid}`] = true;
+    updates[`messages/${chatId}/${mid}/status`] = 'seen';
+  });
+  if (Object.keys(updates).length === 0) return;
+  await update(ref(rtdb), updates).catch(() => {});
+}
+
+export async function deleteRealtimeMessageForMe(
+  chatId: string,
+  messageId: string,
+  uid: string,
+): Promise<void> {
+  if (!rtdb || !chatId || !messageId || !uid) return;
+  await set(ref(rtdb, `messages/${chatId}/${messageId}/deleted_for/${uid}`), true).catch(() => {});
+}
+
+export async function unsendRealtimeMessageForEveryone(
+  chatId: string,
+  messageId: string,
+): Promise<void> {
+  if (!rtdb || !chatId || !messageId) return;
+  await update(ref(rtdb, `messages/${chatId}/${messageId}`), {
+    text: '🚫 This message was deleted',
+    deleted_for_everyone: true,
+    is_deleted: true,
+    media_url: null,
+    media_name: null,
+  }).catch(() => {});
+}
+
+export async function toggleRealtimeMessageReaction(
+  chatId: string,
+  messageId: string,
+  uid: string,
+  emoji: string | null,
+): Promise<void> {
+  if (!rtdb || !chatId || !messageId || !uid) return;
+  await set(ref(rtdb, `messages/${chatId}/${messageId}/reactions/${uid}`), emoji).catch(() => {});
 }

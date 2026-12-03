@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { SHADOWS, SPACING } from '@/constants/theme';
 import { PrayerTime } from '@/lib/prayerTimes';
+import { PRAYER_HERO_THEMES, type PrayerHeroThemeId } from '@/lib/prayerStorage';
 
 interface PrayerTimesHeroCardProps {
   city?: string;
@@ -17,6 +17,8 @@ interface PrayerTimesHeroCardProps {
   prayers?: PrayerTime[];
   now: Date;
   formatTime: (d: Date) => string;
+  themeId?: PrayerHeroThemeId;
+  onSelectTheme?: (themeId: PrayerHeroThemeId) => void;
 }
 
 export function PrayerTimesHeroCard({
@@ -30,8 +32,13 @@ export function PrayerTimesHeroCard({
   prayers = [],
   now,
   formatTime,
+  themeId = 'emerald',
+  onSelectTheme,
 }: PrayerTimesHeroCardProps) {
   const router = useRouter();
+  const [showThemePicker, setShowThemePicker] = useState(false);
+  const theme = PRAYER_HERO_THEMES[themeId] || PRAYER_HERO_THEMES.emerald;
+  const isLightTheme = theme.id === 'ivory';
 
   // 5 Daily Fard Prayers
   const fardPrayerNames = ['Fajr', 'Zuhr', 'Asr', 'Maghrib', 'Isha'];
@@ -48,16 +55,9 @@ export function PrayerTimesHeroCard({
   const locationDisplay = city ? `${city}${state && state !== 'Permission needed' ? `, ${state}` : ''}` : 'Location Setting';
 
   return (
-    <View style={styles.cardContainer}>
-      {/* Mosque Background Artwork */}
-      <View style={styles.artworkWrap}>
-        <Image
-          source={require('@/assets/images/prayer_mosque_art.jpg')}
-          style={styles.mosqueImage}
-          contentFit="cover"
-        />
-        <View style={styles.artworkOverlay} />
-      </View>
+    <View style={[styles.cardContainer, { backgroundColor: theme.cardBg, borderColor: theme.borderColor }]}>
+      {/* Clean Architectural Top Accent Border (Replaces Mosque Artwork Bitmap) */}
+      <View style={[styles.topAccentBar, { backgroundColor: theme.accent }]} />
 
       {/* Content */}
       <View style={styles.contentWrap}>
@@ -65,24 +65,24 @@ export function PrayerTimesHeroCard({
         <View style={styles.headerRow}>
           <View style={styles.locationCol}>
             <View style={styles.titleRow}>
-              <Ionicons name="time" size={16} color="#C6A15B" />
-              <Text style={styles.cardTitle}>PRAYER TIMES</Text>
+              <Ionicons name="time" size={16} color={theme.accent} />
+              <Text style={[styles.cardTitle, { color: theme.accent }]}>PRAYER TIMES</Text>
             </View>
 
             {isLocationUnavailable ? (
               <TouchableOpacity
-                style={styles.locationPromptBadge}
+                style={[styles.locationPromptBadge, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
                 onPress={() => router.push('/prayer-times')}
                 hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
                 accessibilityRole="button"
                 accessibilityLabel="Enable Location or Select City"
                 activeOpacity={0.8}
               >
-                <Ionicons name="location" size={12} color="#D8C28A" />
-                <Text style={styles.locationPromptText}>📍 Select City • Enable</Text>
+                <Ionicons name="location" size={12} color={theme.accent} />
+                <Text style={[styles.locationPromptText, { color: theme.accent }]}>Select City • Enable</Text>
               </TouchableOpacity>
             ) : (
-              <Text style={styles.locationText} numberOfLines={1}>
+              <Text style={[styles.locationText, { color: theme.textMuted }]} numberOfLines={1}>
                 {locationDisplay}
               </Text>
             )}
@@ -90,58 +90,100 @@ export function PrayerTimesHeroCard({
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <TouchableOpacity
-              style={styles.viewAllBtn}
+              style={[styles.viewAllBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
+              onPress={() => setShowThemePicker((prev) => !prev)}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel="Customize Prayer Card Theme"
+              activeOpacity={0.8}
+            >
+              <Ionicons name="color-palette-outline" size={14} color={theme.accent} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.viewAllBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
               onPress={() => router.push('/azaan-audio' as any)}
               hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Azaan Audio & Notifications"
               activeOpacity={0.8}
             >
-              <Ionicons name="notifications-outline" size={13} color="#D8C28A" />
-              <Text style={styles.viewAllText}>Azaan</Text>
+              <Ionicons name="notifications-outline" size={13} color={theme.accent} />
+              <Text style={[styles.viewAllText, { color: theme.accent }]}>Azaan</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.viewAllBtn}
+              style={[styles.viewAllBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
               onPress={() => router.push('/prayer-times')}
               hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="View All Prayer Times and Compass"
               activeOpacity={0.8}
             >
-              <Text style={styles.viewAllText}>Times</Text>
-              <Ionicons name="chevron-forward" size={14} color="#D8C28A" />
+              <Text style={[styles.viewAllText, { color: theme.accent }]}>Times</Text>
+              <Ionicons name="chevron-forward" size={14} color={theme.accent} />
             </TouchableOpacity>
           </View>
         </View>
 
+        {showThemePicker && (
+          <View style={[styles.themePickerRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
+            {(Object.keys(PRAYER_HERO_THEMES) as PrayerHeroThemeId[]).map((tid) => {
+              const cfg = PRAYER_HERO_THEMES[tid];
+              const selected = theme.id === tid;
+              return (
+                <TouchableOpacity
+                  key={tid}
+                  style={[
+                    styles.themeChip,
+                    selected && { backgroundColor: theme.activeBg, borderColor: theme.accent },
+                  ]}
+                  onPress={() => {
+                    onSelectTheme?.(tid);
+                    setShowThemePicker(false);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.themeSwatch, { backgroundColor: cfg.cardBg, borderColor: cfg.accent }]} />
+                  <Text style={[styles.themeChipLabel, { color: theme.textPrimary }]} numberOfLines={1}>
+                    {cfg.label.split(' ')[1] || cfg.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
         {/* Current & Next Prayer Focus */}
-        {currentPrayer && nextPrayer ? (
+        {!isLocationUnavailable && currentPrayer && nextPrayer ? (
           <>
-            <View style={styles.prayerFocusRow}>
+            <View style={[styles.prayerFocusRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
               {/* Current */}
               <View style={styles.focusCol}>
-                <Text style={styles.focusLabel}>CURRENT PRAYER</Text>
-                <Text style={styles.focusName}>{currentPrayer.name === 'Zuhr' ? 'Dhuhr' : currentPrayer.name}</Text>
-                <Text style={styles.focusTime}>{formatTime(currentPrayer.time)}</Text>
+                <Text style={[styles.focusLabel, { color: theme.accent }]}>CURRENT PRAYER</Text>
+                <Text style={[styles.focusName, { color: theme.textPrimary }]}>{currentPrayer.name === 'Zuhr' ? 'Dhuhr' : currentPrayer.name}</Text>
+                <Text style={[styles.focusTime, { color: theme.textMuted }]}>{formatTime(currentPrayer.time)}</Text>
               </View>
 
-              <View style={styles.focusDivider} />
+              <View style={[styles.focusDivider, { backgroundColor: theme.borderColor }]} />
 
               {/* Next */}
               <View style={styles.focusCol}>
-                <Text style={styles.focusLabel}>NEXT PRAYER</Text>
-                <Text style={styles.focusName}>{nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name}</Text>
-                <Text style={styles.focusTime}>{formatTime(nextPrayer.time)}</Text>
+                <Text style={[styles.focusLabel, { color: theme.accent }]}>NEXT PRAYER</Text>
+                <Text style={[styles.focusName, { color: theme.textPrimary }]}>{nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name}</Text>
+                <Text style={[styles.focusTime, { color: theme.textMuted }]}>{formatTime(nextPrayer.time)}</Text>
               </View>
             </View>
 
             {/* Prayer Window Progress */}
-            <View style={styles.progressTrack}>
+            <View style={[styles.progressTrack, { backgroundColor: theme.surfaceBg }]}>
               <View
                 style={[
                   styles.progressFill,
-                  { width: `${Math.min(100, Math.max(0, progressRatio * 100))}%` },
+                  {
+                    width: `${Math.min(100, Math.max(0, progressRatio * 100))}%`,
+                    backgroundColor: theme.accent,
+                  },
                 ]}
               />
             </View>
@@ -149,15 +191,15 @@ export function PrayerTimesHeroCard({
             {/* Urdu Countdown Banner */}
             {!!urduCountdown && (
               <TouchableOpacity
-                style={styles.countdownBanner}
+                style={[styles.countdownBanner, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
                 onPress={() => router.push('/prayer-times')}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="View prayer countdown schedule"
               >
-                <Ionicons name="hourglass-outline" size={14} color="#C6A15B" />
-                <Text style={styles.countdownText}>{urduCountdown}</Text>
-                <Ionicons name="chevron-forward" size={12} color="#C6A15B" />
+                <Ionicons name="hourglass-outline" size={14} color={theme.accent} />
+                <Text style={[styles.countdownText, { color: isLightTheme ? theme.accent : '#FDE68A' }]}>{urduCountdown}</Text>
+                <Ionicons name="chevron-forward" size={12} color={theme.accent} />
               </TouchableOpacity>
             )}
 
@@ -168,14 +210,15 @@ export function PrayerTimesHeroCard({
                   key={dp.name}
                   style={[
                     styles.timelineItem,
-                    dp.isCurrent && styles.timelineItemCurrent,
+                    { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+                    dp.isCurrent && { backgroundColor: theme.activeBg, borderColor: theme.accent },
                     dp.isPast && styles.timelineItemPast,
                   ]}
                 >
                   <Text
                     style={[
                       styles.timelineName,
-                      dp.isCurrent && styles.timelineNameCurrent,
+                      { color: dp.isCurrent ? theme.textPrimary : theme.textMuted },
                     ]}
                     numberOfLines={1}
                   >
@@ -184,31 +227,31 @@ export function PrayerTimesHeroCard({
                   <Text
                     style={[
                       styles.timelineTime,
-                      dp.isCurrent && styles.timelineTimeCurrent,
+                      { color: dp.isCurrent ? (isLightTheme ? theme.accent : '#FDE68A') : theme.textPrimary },
                     ]}
                     numberOfLines={1}
                     adjustsFontSizeToFit={true}
                   >
                     {dp.time ? formatTime(dp.time) : '--:--'}
                   </Text>
-                  {dp.isCurrent && <View style={styles.currentDot} />}
+                  {dp.isCurrent && <View style={[styles.currentDot, { backgroundColor: theme.accent }]} />}
                 </View>
               ))}
             </View>
           </>
         ) : (
-          <View style={styles.fallbackBox}>
-            <Text style={styles.fallbackText}>
+          <View style={[styles.fallbackBox, { backgroundColor: theme.surfaceBg }]}>
+            <Text style={[styles.fallbackText, { color: theme.textMuted }]}>
               Enable location or select your city in settings to see accurate prayer times and adhan reminders.
             </Text>
             <TouchableOpacity
-              style={styles.fallbackBtn}
+              style={[styles.fallbackBtn, { backgroundColor: theme.accent }]}
               onPress={() => router.push('/prayer-times')}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Select City for Prayer Times"
             >
-              <Text style={styles.fallbackBtnText}>Select City</Text>
+              <Text style={[styles.fallbackBtnText, { color: theme.btnText }]}>Select City</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -228,22 +271,39 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(198, 161, 91, 0.3)',
     ...SHADOWS.premiumCard,
   },
-  artworkWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    opacity: 0.18,
-  },
-  mosqueImage: {
+  topAccentBar: {
+    height: 3,
     width: '100%',
-    height: '100%',
+    opacity: 0.9,
   },
-  artworkOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#043C32',
-    opacity: 0.35,
+  themePickerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    padding: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  themeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  themeSwatch: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1.5,
+  },
+  themeChipLabel: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   contentWrap: {
     paddingHorizontal: SPACING.md,

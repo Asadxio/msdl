@@ -34,9 +34,7 @@ export function formatNextPrayerCountdownUrdu(
   if (!nextPrayerName || !nextPrayerTime) return '';
   const msDiff = nextPrayerTime.getTime() - now.getTime();
   if (msDiff <= 0) return '';
-  const totalMinutes = Math.max(1, Math.round(msDiff / 60000));
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
+  const totalSeconds = Math.max(1, Math.floor(msDiff / 1000));
 
   const urduPrayerNames: Record<string, string> = {
     Fajr: 'فجر',
@@ -47,6 +45,19 @@ export function formatNextPrayerCountdownUrdu(
     Isha: 'عشاء',
   };
   const nameUrdu = urduPrayerNames[nextPrayerName] || nextPrayerName;
+
+  if (totalSeconds < 300) {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    if (mins > 0) {
+      return `${nameUrdu} کا وقت ${mins} منٹ ${secs} سیکنڈ میں شروع ہوگا`;
+    }
+    return `${nameUrdu} کا وقت ${secs} سیکنڈ میں شروع ہوگا`;
+  }
+
+  const totalMinutes = Math.max(1, Math.floor(totalSeconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
 
   if (hours > 0 && minutes > 0) {
     return `${nameUrdu} کا وقت ${hours} گھنٹے ${minutes} منٹ میں شروع ہوگا`;

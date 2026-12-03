@@ -16,9 +16,10 @@ import { IslamicReceiptModal } from '@/components/IslamicReceiptModal';
 import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import type { FeeReceiptData } from '@/lib/receiptGenerator';
+import { isDonationPayment, normalizePaymentAmountInr } from '@/lib/paymentAmount';
 
 type PaymentStatus =
-  | 'pending' | 'processing' | 'submitted' | 'succeeded'
+  | 'pending' | 'processing' | 'submitted' | 'succeeded' | 'completed'
   | 'failed' | 'rejected' | 'cancelled' | 'refunded' | 'disputed' | 'expired'
   | 'approved' | 'verified';
 
@@ -29,6 +30,8 @@ type PaymentRecord = {
   user_id: string;
   user_name?: string;
   amount: number;
+  amount_rupees?: number;
+  amount_unit?: string;
   payment_domain?: PaymentDomain;
   payment_type?: string;
   type?: string;
@@ -37,6 +40,7 @@ type PaymentRecord = {
   provider_order_id?: string;
   provider_payment_id?: string;
   transaction_ref?: string;
+  source?: string;
   course_id?: string;
   course_name?: string;
   created_at?: { toDate?: () => Date; toMillis?: () => number };
@@ -49,12 +53,7 @@ function resolveState(p: PaymentRecord): PaymentStatus {
 }
 
 function resolveDomain(p: PaymentRecord): PaymentDomain {
-  if (p.payment_domain === 'donation' || p.payment_domain === 'academic_fee') {
-    return p.payment_domain;
-  }
-  const typeStr = String(p.payment_type || p.type || '').toLowerCase();
-  const donationTypes = ['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'];
-  return donationTypes.includes(typeStr) ? 'donation' : 'academic_fee';
+  return isDonationPayment(p) ? 'donation' : 'academic_fee';
 }
 
 function formatDate(item: PaymentRecord): string {
@@ -80,6 +79,7 @@ function formatTime(item: PaymentRecord): string {
 const TYPE_LABELS: Record<string, string> = {
   fees: 'Course Tuition Fee',
   course_fee: 'Course Tuition Fee',
+  monthly_fee: 'Monthly Madrasa Fee',
   admission: 'Madrasa Admission Fee',
   admission_fee: 'Madrasa Admission Fee',
   academic_other: 'Other Academic Fee',
@@ -94,6 +94,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; label: string }> = {
   succeeded: { bg: '#DCFCE7', text: '#166534', label: 'Succeeded' },
+  completed: { bg: '#DCFCE7', text: '#166534', label: 'Completed' },
   approved:  { bg: '#DCFCE7', text: '#166534', label: 'Approved' },
   verified:  { bg: '#DCFCE7', text: '#166534', label: 'Verified' },
   pending:   { bg: '#FEF3C7', text: '#92400E', label: 'Pending' },
@@ -121,7 +122,7 @@ function PaymentCard({ item, onOpenReceipt }: { item: PaymentRecord; onOpenRecei
   const typeLabel = TYPE_LABELS[typeKey] || (isDonation ? 'Donation' : 'Course Fee');
   const dateStr = formatDate(item);
   const timeStr = formatTime(item);
-  const displayAmt = item.amount ? (item.amount > 10000 ? item.amount / 100 : item.amount) : 0;
+  const displayAmt = normalizePaymentAmountInr(item);
 
   return (
     <View style={styles.card} testID={`payment-history-${item.id}`}>
@@ -167,7 +168,7 @@ function PaymentCard({ item, onOpenReceipt }: { item: PaymentRecord; onOpenRecei
           )}
         </View>
 
-        {st === 'succeeded' || st === 'approved' || st === 'verified' ? (
+        {['succeeded', 'approved', 'verified', 'completed'].includes(st) ? (
           <TouchableOpacity
             style={styles.viewReceiptBtn}
             onPress={() => onOpenReceipt(item)}
@@ -190,10 +191,9 @@ function FinancialSummaryBar({ payments }: { payments: PaymentRecord[] }) {
     let totalFees = 0;
     payments.forEach((p) => {
       const st = resolveState(p);
-      const rawAmt = Number(p.amount || 0);
-      const amt = rawAmt > 10000 ? rawAmt / 100 : rawAmt;
+      const amt = normalizePaymentAmountInr(p);
       const domain = resolveDomain(p);
-      if (['succeeded', 'approved', 'verified'].includes(st)) {
+      if (['succeeded', 'approved', 'verified', 'completed'].includes(st)) {
         totalRev += amt;
         if (domain === 'donation') totalDonations += amt;
         else totalFees += amt;
@@ -296,8 +296,7 @@ export default function PaymentHistoryScreen() {
   const handleOpenReceipt = (item: PaymentRecord) => {
     const isDonation = resolveDomain(item) === 'donation';
     const dateStr = item.created_at?.toDate ? item.created_at.toDate().toLocaleDateString('en-IN') : 'Today';
-    const rawAmt = Number(item.amount || 0);
-    const displayAmt = rawAmt > 10000 ? rawAmt / 100 : rawAmt;
+    const displayAmt = normalizePaymentAmountInr(item);
 
     const rData: FeeReceiptData = {
       receiptId: item.id,
