@@ -256,10 +256,11 @@ describe('Phase 4 Verification: WS02 Universal Share Studio & WS07 Nearby Masjid
       }
 
       const nearbySrc = readFrontend('app/nearby-masjids.tsx');
-      expect(nearbySrc).toContain('react-native-maps');
+      expect(nearbySrc).toContain('react-native-webview');
+      expect(nearbySrc).not.toContain('react-native-maps');
       expect(nearbySrc).toContain('locationUnavailable');
       expect(nearbySrc).toContain('Linking.openSettings()');
-      expect(nearbySrc).toContain('Number.isFinite(pos.coords.latitude)');
+      expect(nearbySrc).toContain('Number.isFinite(pos?.coords?.latitude)');
     });
   });
 });

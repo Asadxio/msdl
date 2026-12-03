@@ -165,13 +165,41 @@ async function fetchWithTimeout(
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://z.overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
+function deduplicateNearbyPlaces(items: NearbyMasjid[]): NearbyMasjid[] {
+  const unique: NearbyMasjid[] = [];
+  for (const candidate of items) {
+    const candName = candidate.name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
+    const duplicateIdx = unique.findIndex((existing) => {
+      const sameSpot =
+        Math.abs(existing.latitude - candidate.latitude) < 0.00035 &&
+        Math.abs(existing.longitude - candidate.longitude) < 0.00035;
+      if (!sameSpot) return false;
+      const exName = existing.name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
+      return exName === candName || exName.includes(candName) || candName.includes(exName) || candName === 'nearbymasjid';
+    });
+
+    if (duplicateIdx === -1) {
+      unique.push(candidate);
+    } else if (
+      candidate.source === 'Overpass' &&
+      unique[duplicateIdx].source !== 'Overpass' &&
+      candidate.name !== 'Nearby Masjid'
+    ) {
+      unique[duplicateIdx] = candidate;
+    }
+  }
+  return unique.sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
 /**
  * Fetches nearby Masjids or Halal dining locations via OpenStreetMap Overpass API mirrors,
- * with Nominatim bounded fallback and AsyncStorage caching.
+ * merged with Nominatim and Photon geocoders for complete local coverage, plus AsyncStorage caching.
  */
 export async function fetchNearbyPlaces(
   latitude: number,
@@ -183,7 +211,7 @@ export async function fetchNearbyPlaces(
     return [];
   }
   const safeRadius = Math.min(15000, Math.max(1000, radiusMeters));
-  const cacheKey = `${CACHE_KEY_PREFIX}${category}_${latitude.toFixed(2)}_${longitude.toFixed(2)}_${safeRadius}`;
+  const cacheKey = `${CACHE_KEY_PREFIX}v2_${category}_${latitude.toFixed(2)}_${longitude.toFixed(2)}_${safeRadius}`;
 
   try {
     const cachedRaw = await AsyncStorage.getItem(cacheKey);
@@ -203,8 +231,11 @@ export async function fetchNearbyPlaces(
 
   const query =
     category === 'halal'
-      ? `[out:json][timeout:18];(nwr["diet:halal"="yes"](around:${safeRadius},${latitude},${longitude});nwr["halal"="yes"](around:${safeRadius},${latitude},${longitude});nwr["cuisine"~"halal",i](around:${safeRadius},${latitude},${longitude}););out center 50;`
-      : `[out:json][timeout:18];(nwr["amenity"="place_of_worship"]["religion"="muslim"](around:${safeRadius},${latitude},${longitude});nwr["building"="mosque"](around:${safeRadius},${latitude},${longitude});nwr["amenity"="place_of_worship"]["name"~"masjid|mosque|jamia|jama|eidgah",i](around:${safeRadius},${latitude},${longitude}););out center 50;`;
+      ? `[out:json][timeout:25];(nwr["diet:halal"="yes"](around:${safeRadius},${latitude},${longitude});nwr["halal"="yes"](around:${safeRadius},${latitude},${longitude});nwr["cuisine"~"halal",i](around:${safeRadius},${latitude},${longitude});nwr["amenity"~"restaurant|fast_food|cafe"]["name"~"halal|bismillah|muslim",i](around:${safeRadius},${latitude},${longitude}););out center 250;`
+      : `[out:json][timeout:25];(nwr["amenity"="place_of_worship"]["religion"="muslim"](around:${safeRadius},${latitude},${longitude});nwr["building"="mosque"](around:${safeRadius},${latitude},${longitude});nwr["amenity"="musalla"](around:${safeRadius},${latitude},${longitude});nwr["building"="musalla"](around:${safeRadius},${latitude},${longitude});nwr["amenity"="place_of_worship"]["name"~"masjid|mosque|jamia|jama|jami|eidgah|idgah|markaz|dargah|madrasa|madrassa|musalla|imambargah|مسجد|جامع",i](around:${safeRadius},${latitude},${longitude});nwr["building"]["name"~"masjid|mosque|jama masjid|jamia masjid|eidgah|idgah|مسجد",i](around:${safeRadius},${latitude},${longitude}););out center 250;`;
+
+  let overpassItems: NearbyMasjid[] = [];
+  let anyOverpassOk = false;
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
@@ -215,47 +246,44 @@ export async function fetchNearbyPlaces(
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `data=${encodeURIComponent(query)}`,
         },
-        12000
+        15000
       );
       if (res.ok) {
+        anyOverpassOk = true;
         const json = await res.json();
         const items = parseOverpassElements(json?.elements || [], latitude, longitude, category);
         if (items.length > 0) {
-          AsyncStorage.setItem(
-            cacheKey,
-            JSON.stringify({ fetchedAt: Date.now(), items })
-          ).catch(() => {});
-          return items;
+          overpassItems = items;
+          break;
         }
-        // Empty 200 response from this mirror: continue trying other mirrors & fallbacks
+        // Empty 200 response from this mirror: continue trying remaining mirrors
       }
     } catch {
       // try next mirror
     }
   }
 
-  // Secondary fallback: Nominatim bounded search around location (with multi-script terms)
-  const deltaDeg = safeRadius / 111000;
-  const viewbox = `${(longitude - deltaDeg).toFixed(5)},${(latitude + deltaDeg).toFixed(5)},${(
-    longitude + deltaDeg
-  ).toFixed(5)},${(latitude - deltaDeg).toFixed(5)}`;
-  const searchTerms = category === 'halal' ? ['halal'] : ['mosque', 'masjid', 'مسجد'];
+  // Enrich with Nominatim + Photon when Overpass returns < 30 items or failed, for maximum coverage
+  let nomCombined: NearbyMasjid[] = [];
+  let anyFallbackOk = false;
 
-  const nomCombined: NearbyMasjid[] = [];
-  const nomSeen = new Set<string>();
-  let anyNomOk = false;
+  if (overpassItems.length < 30) {
+    const deltaDeg = safeRadius / 111000;
+    const viewbox = `${(longitude - deltaDeg).toFixed(5)},${(latitude + deltaDeg).toFixed(5)},${(
+      longitude + deltaDeg
+    ).toFixed(5)},${(latitude - deltaDeg).toFixed(5)}`;
+    const searchTerms = category === 'halal' ? ['halal'] : ['mosque', 'masjid', 'jama masjid', 'مسجد'];
 
-  for (const searchTerm of searchTerms) {
-    try {
-      const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchTerm)}&bounded=1&limit=25&viewbox=${viewbox}`;
+    const nomPromises = searchTerms.map(async (searchTerm) => {
+      const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchTerm)}&bounded=1&limit=50&viewbox=${viewbox}`;
       const nomRes = await fetchWithTimeout(
         nominatimUrl,
         { headers: { 'User-Agent': 'SUFFAH-Islamic-App/1.0' } },
         10000
       );
-      if (!nomRes.ok) continue;
-      anyNomOk = true;
+      if (!nomRes.ok) return { ok: false, items: [] as NearbyMasjid[] };
       const nomData = await nomRes.json();
+      const parsed: NearbyMasjid[] = [];
       for (const [index, item] of (Array.isArray(nomData) ? nomData : []).entries()) {
         const lat = Number(item?.lat);
         const lon = Number(item?.lon);
@@ -266,11 +294,8 @@ export async function fetchNearbyPlaces(
           item?.name ||
             String(item?.display_name || (category === 'halal' ? 'Halal Spot' : 'Masjid')).split(',')[0]
         ).trim();
-        const dedupeKey = `${name.toLowerCase()}_${lat.toFixed(4)}_${lon.toFixed(4)}`;
-        if (nomSeen.has(dedupeKey)) continue;
-        nomSeen.add(dedupeKey);
         const bearingDeg = calculateBearingDeg(latitude, longitude, lat, lon);
-        nomCombined.push({
+        parsed.push({
           id: `nom_${category}_${item?.place_id || `${searchTerm}_${index}`}`,
           name,
           category,
@@ -283,65 +308,64 @@ export async function fetchNearbyPlaces(
           source: 'Nominatim',
         });
       }
-      if (nomCombined.length >= 10) break;
-    } catch {
-      // try next search term or Photon fallback
-    }
-  }
+      return { ok: true, items: parsed };
+    });
 
-  // Tertiary fallback: Komoot Photon (OpenStreetMap zero-cost geocoder) if Nominatim returned nothing
-  if (nomCombined.length === 0) {
-    try {
-      const q = category === 'halal' ? 'halal' : 'mosque';
-      const photonUrl = `https://photon.komoot.io/api/?q=${q}&lat=${latitude}&lon=${longitude}&limit=20`;
+    const photonTerms = category === 'halal' ? ['halal'] : ['mosque', 'masjid'];
+    const photonPromises = photonTerms.map(async (q) => {
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${latitude}&lon=${longitude}&limit=35`;
       const photonRes = await fetchWithTimeout(photonUrl, {}, 10000);
-      if (photonRes.ok) {
-        anyNomOk = true;
-        const pJson = await photonRes.json();
-        for (const [idx, feat] of (Array.isArray(pJson?.features) ? pJson.features : []).entries()) {
-          const coords = feat?.geometry?.coordinates;
-          const lon = Number(coords?.[0]);
-          const lat = Number(coords?.[1]);
-          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-          const dist = calculateDistanceKm(latitude, longitude, lat, lon);
-          if (dist * 1000 > safeRadius * 1.5) continue;
-          const props = feat?.properties || {};
-          const name = String(props.name || (category === 'halal' ? 'Halal Spot' : 'Masjid')).trim();
-          const dedupeKey = `${name.toLowerCase()}_${lat.toFixed(4)}_${lon.toFixed(4)}`;
-          if (nomSeen.has(dedupeKey)) continue;
-          nomSeen.add(dedupeKey);
-          const bearingDeg = calculateBearingDeg(latitude, longitude, lat, lon);
-          nomCombined.push({
-            id: `photon_${category}_${props.osm_id || idx}`,
-            name,
-            category,
-            latitude: lat,
-            longitude: lon,
-            distanceKm: dist,
-            bearingDeg,
-            directionLabel: formatCompassDirection(bearingDeg),
-            address: [props.street, props.city || props.county, props.country].filter(Boolean).join(', ') || undefined,
-            source: 'Nominatim',
-          });
-        }
+      if (!photonRes.ok) return { ok: false, items: [] as NearbyMasjid[] };
+      const pJson = await photonRes.json();
+      const parsed: NearbyMasjid[] = [];
+      for (const [idx, feat] of (Array.isArray(pJson?.features) ? pJson.features : []).entries()) {
+        const coords = feat?.geometry?.coordinates;
+        const lon = Number(coords?.[0]);
+        const lat = Number(coords?.[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        const dist = calculateDistanceKm(latitude, longitude, lat, lon);
+        if (dist * 1000 > safeRadius * 1.45) continue;
+        const props = feat?.properties || {};
+        const name = String(props.name || (category === 'halal' ? 'Halal Spot' : 'Masjid')).trim();
+        const bearingDeg = calculateBearingDeg(latitude, longitude, lat, lon);
+        parsed.push({
+          id: `photon_${category}_${props.osm_id || `${q}_${idx}`}`,
+          name,
+          category,
+          latitude: lat,
+          longitude: lon,
+          distanceKm: dist,
+          bearingDeg,
+          directionLabel: formatCompassDirection(bearingDeg),
+          address: [props.street, props.city || props.county, props.country].filter(Boolean).join(', ') || undefined,
+          source: 'Nominatim',
+        });
       }
-    } catch {
-      // ignore photon failure
+      return { ok: true, items: parsed };
+    });
+
+    const settled = await Promise.allSettled([...nomPromises, ...photonPromises]);
+    for (const r of settled) {
+      if (r.status === 'fulfilled' && r.value.ok) {
+        anyFallbackOk = true;
+        nomCombined.push(...r.value.items);
+      }
     }
   }
 
-  if (!anyNomOk && nomCombined.length === 0) {
+  const merged = deduplicateNearbyPlaces([...overpassItems, ...nomCombined]);
+
+  if (!anyOverpassOk && !anyFallbackOk && merged.length === 0) {
     throw new Error('Overpass and Nominatim map services are temporarily busy. Please retry.');
   }
 
-  const sorted = nomCombined.sort((a, b) => a.distanceKm - b.distanceKm);
-  if (sorted.length > 0) {
+  if (merged.length > 0) {
     AsyncStorage.setItem(
       cacheKey,
-      JSON.stringify({ fetchedAt: Date.now(), items: sorted })
+      JSON.stringify({ fetchedAt: Date.now(), items: merged })
     ).catch(() => {});
   }
-  return sorted;
+  return merged;
 }
 
 export async function fetchNearbyMasjids(

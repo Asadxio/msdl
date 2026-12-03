@@ -15,9 +15,11 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
+import { WebView } from 'react-native-webview';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
 import { goBackOrReplace } from '@/lib/navigation';
+import { withTimeout } from '@/lib/errors';
 import { loadPrayerSettings } from '@/lib/prayerStorage';
 import {
   NearbyMasjid,
@@ -28,18 +30,90 @@ import {
   geocodeCityOsm,
 } from '@/lib/masjidFinderService';
 
-let NativeMapView: any = null;
-let NativeMarker: any = null;
-let NativeUrlTile: any = null;
-if (Platform.OS !== 'web') {
-  try {
-    const maps = require('react-native-maps');
-    NativeMapView = maps.default || maps.MapView;
-    NativeMarker = maps.Marker;
-    NativeUrlTile = maps.UrlTile;
-  } catch {
-    NativeMapView = null;
-  }
+function buildNearbyLeafletMapHtml(
+  userLat: number,
+  userLon: number,
+  userLabel: string,
+  places: NearbyMasjid[],
+  selectedId: string | null,
+  isDark: boolean
+): string {
+  const safePlacesJson = JSON.stringify(
+    places.slice(0, 180).map((p) => ({
+      id: p.id,
+      name: p.name,
+      lat: p.latitude,
+      lon: p.longitude,
+      dist: p.distanceKm.toFixed(2),
+      dir: p.directionLabel,
+      address: p.address || '',
+    }))
+  ).replace(/</g, '\\u003c');
+  const safeUserLabel = JSON.stringify(userLabel || 'Your Location').replace(/</g, '\\u003c');
+  const safeSelectedId = JSON.stringify(selectedId || '').replace(/</g, '\\u003c');
+  const tileUrl = isDark
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${isDark ? '#0b1915' : '#f1f5f9'}; }
+    .user-dot { width: 16px; height: 16px; border-radius: 50%; background: #0284C7; border: 3px solid #FFFFFF; box-shadow: 0 0 10px rgba(2,132,199,0.8); }
+    .pin-dot { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #005F46; border: 2px solid #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; }
+    .pin-dot.active { background: #C6A15B; transform: rotate(-45deg) scale(1.18); }
+    .pin-inner { transform: rotate(45deg); font-size: 13px; color: #FFFFFF; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    try {
+      var userLat = ${userLat};
+      var userLon = ${userLon};
+      var userLabel = ${safeUserLabel};
+      var places = ${safePlacesJson};
+      var selectedId = ${safeSelectedId};
+
+      var map = L.map('map', { zoomControl: true, attributionControl: false }).setView([userLat, userLon], 14);
+      L.tileLayer('${tileUrl}', { maxZoom: 19 }).addTo(map);
+
+      var bounds = [[userLat, userLon]];
+      L.marker([userLat, userLon], {
+        icon: L.divIcon({ className: '', html: '<div class="user-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] })
+      }).addTo(map).bindPopup('<b>' + userLabel + '</b>');
+
+      places.forEach(function(p) {
+        bounds.push([p.lat, p.lon]);
+        var cls = (p.id === selectedId) ? 'pin-dot active' : 'pin-dot';
+        var icon = L.divIcon({
+          className: '',
+          html: '<div class="' + cls + '"><span class="pin-inner">🕌</span></div>',
+          iconSize: [28, 28],
+          iconAnchor: [14, 28]
+        });
+        var m = L.marker([p.lat, p.lon], { icon: icon }).addTo(map);
+        m.bindPopup('<b>' + p.name + '</b><br/>' + p.dist + ' km • ' + p.dir);
+        m.on('click', function() {
+          if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select', id: p.id }));
+          }
+        });
+      });
+
+      if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      }
+    } catch (e) {
+      document.getElementById('map').innerHTML = '<div style="padding:24px;font-family:sans-serif;color:#334155;">Map loading requires internet connection. Switch to List View above to inspect all masjids offline/cached.</div>';
+    }
+  </script>
+</body>
+</html>`;
 }
 
 const RADIUS_OPTIONS = [
@@ -100,12 +174,25 @@ export default function NearbyMasjidsScreen() {
         let isFallback = false;
 
         try {
-          const perm = await Location.requestForegroundPermissionsAsync();
+          const existing = await Location.getForegroundPermissionsAsync();
+          const perm = existing.status === 'granted' ? existing : await Location.requestForegroundPermissionsAsync();
           if (perm.status === 'granted') {
-            const pos = await Location.getCurrentPositionAsync({
-              accuracy: Location.Accuracy.Balanced,
-            });
-            if (Number.isFinite(pos.coords.latitude) && Number.isFinite(pos.coords.longitude)) {
+            let pos: any = null;
+            try {
+              pos = await withTimeout(
+                Location.getCurrentPositionAsync({
+                  accuracy: Location.Accuracy.Balanced,
+                }),
+                6000,
+                'GPS timed out'
+              );
+            } catch {
+              const lastKnownFn = (Location as any).getLastKnownPositionAsync;
+              if (typeof lastKnownFn === 'function') {
+                pos = await lastKnownFn({ maxAge: 3600000 }).catch(() => null);
+              }
+            }
+            if (pos && Number.isFinite(pos?.coords?.latitude) && Number.isFinite(pos?.coords?.longitude)) {
               lat = pos.coords.latitude;
               lon = pos.coords.longitude;
             }
@@ -269,7 +356,7 @@ export default function NearbyMasjidsScreen() {
               </Text>
             )}
           </View>
-          {coords && NativeMapView && (
+          {coords && (
             <View style={styles.viewToggleGroup}>
               <TouchableOpacity
                 style={[styles.viewToggleBtn, viewMode === 'list' && { backgroundColor: colors.primary }]}
@@ -405,42 +492,34 @@ export default function NearbyMasjidsScreen() {
             <Text style={styles.retryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
-      ) : viewMode === 'map' && NativeMapView && coords ? (
+      ) : viewMode === 'map' && coords ? (
         <View style={{ flex: 1 }}>
-          <NativeMapView
-            style={{ flex: 1 }}
-            initialRegion={{
-              latitude: coords.latitude,
-              longitude: coords.longitude,
-              latitudeDelta: Math.max(0.02, (radiusMeters / 111000) * 2.2),
-              longitudeDelta: Math.max(0.02, (radiusMeters / 111000) * 2.2),
+          <WebView
+            originWhitelist={['*']}
+            source={{
+              html: buildNearbyLeafletMapHtml(
+                coords.latitude,
+                coords.longitude,
+                coords.label,
+                filteredMasjids,
+                selectedMapPlace?.id || null,
+                isDark
+              ),
             }}
-          >
-            {NativeUrlTile ? (
-              <NativeUrlTile
-                urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                maximumZ={19}
-              />
-            ) : null}
-            {NativeMarker ? (
-              <NativeMarker
-                coordinate={{ latitude: coords.latitude, longitude: coords.longitude }}
-                title={coords.label}
-                pinColor="#0284C7"
-              />
-            ) : null}
-            {NativeMarker &&
-              filteredMasjids.map((m) => (
-                <NativeMarker
-                  key={m.id}
-                  coordinate={{ latitude: m.latitude, longitude: m.longitude }}
-                  title={m.name}
-                  description={`${m.distanceKm.toFixed(2)} km • ${m.directionLabel}`}
-                  pinColor={selectedMapPlace?.id === m.id ? '#C6A15B' : '#005F46'}
-                  onPress={() => setSelectedMapPlace(m)}
-                />
-              ))}
-          </NativeMapView>
+            style={{ flex: 1 }}
+            javaScriptEnabled
+            domStorageEnabled
+            mixedContentMode="always"
+            onMessage={(ev) => {
+              try {
+                const msg = JSON.parse(ev.nativeEvent.data);
+                if (msg?.type === 'select' && msg?.id) {
+                  const hit = filteredMasjids.find((item) => item.id === msg.id);
+                  if (hit) setSelectedMapPlace(hit);
+                }
+              } catch {}
+            }}
+          />
           {selectedMapPlace && (
             <View
               style={[
