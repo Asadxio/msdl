@@ -20,6 +20,8 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { goBackOrReplace } from "@/lib/navigation";
+import { UniversalShareStudioModal } from "@/components/share/UniversalShareStudioModal";
+import type { ShareStudioPayload } from "@/lib/shareStudioRenderer";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as FileSystem from "expo-file-system/legacy";
@@ -239,6 +241,7 @@ export default function CourseDetailScreen() {
   const isStudent = profile?.role === "student";
   const isLockedForStudent = isStudent && !isEnrolled;
   const [enrollingFree, setEnrollingFree] = useState(false);
+  const [courseSharePayload, setCourseSharePayload] = useState<ShareStudioPayload | null>(null);
 
   const handleFreeEnroll = async () => {
     if (!courseId || enrollingFree) return;
@@ -947,6 +950,24 @@ export default function CourseDetailScreen() {
             activeOpacity={0.8}
           >
             <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.backBtn, { top: insets.top + 10, left: undefined, right: 16 }]}
+            onPress={() =>
+              setCourseSharePayload({
+                contentType: "course",
+                badgeText: "Islamic Course • درس و تدریس",
+                title: course.name,
+                subtitle: `${teacher?.name || course.teacher_name || "Qualified Ustaadha"} • ${formatScheduleDay(rawClassTime || "Weekly Live Session")}`,
+                englishText: course.description || `Join ${course.name} live interactive sessions at SUFFAH.`,
+                attribution: `${(course as any)?.organization_name || "Suffah Digital Madrasa"}${classTimeLabel ? ` • ${classTimeLabel}` : ""}`,
+                shareTitle: course.name,
+              })
+            }
+            accessibilityLabel="Share Course"
+            activeOpacity={0.8}
+          >
+            <Ionicons name="share-social-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.heroContent}>
             <Text style={styles.heroTitle}>{course.name}</Text>
@@ -2258,6 +2279,12 @@ export default function CourseDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <UniversalShareStudioModal
+        visible={!!courseSharePayload}
+        payload={courseSharePayload}
+        onClose={() => setCourseSharePayload(null)}
+      />
     </View>
   );
 }

@@ -18,6 +18,8 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme, useReadingPreferences } from '@/context/ThemeContext';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { ReadingControlsSheet } from '@/components/ui/ReadingControlsSheet';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import {
   HADITH_BOOKS,
   addRecentHadith,
@@ -101,9 +103,21 @@ export default function HadithReaderScreen() {
     setBookmarkedMap((prev) => ({ ...prev, [hadith.id]: isNowBookmarked }));
   };
 
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+
   const handleShareHadith = (hadith: HadithEntry) => {
     const shareMessage = `📖 ${bookInfo.titleEnglish} — Hadith #${hadith.hadithNumber}\n\n${hadith.arabicText}\n\nاردو ترجمہ:\n${hadith.urduText}\n\nEnglish Translation:\n${hadith.englishText}\n\nحوالہ: ${bookInfo.titleUrdu} | باب ${hadith.chapterNumber}\n\nShared via SUFFAH Islamic Education`;
-    Share.share({ message: shareMessage });
+    setSharePayload({
+      contentType: 'hadith',
+      badgeText: `${bookInfo.titleEnglish} • Hadith #${hadith.hadithNumber}`,
+      title: bookInfo.titleUrdu || bookInfo.titleEnglish,
+      arabicText: hadith.arabicText,
+      urduText: hadith.urduText,
+      englishText: hadith.englishText,
+      attribution: `${bookInfo.titleEnglish} • باب ${hadith.chapterNumber}`,
+      shareTitle: `${bookInfo.titleEnglish} #${hadith.hadithNumber}`,
+      plainTextFallback: shareMessage,
+    });
   };
 
   const handleJumpToHadith = () => {
@@ -503,6 +517,12 @@ export default function HadithReaderScreen() {
       <ReadingControlsSheet
         visible={showReadingControls}
         onClose={() => setShowReadingControls(false)}
+      />
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
       />
     </View>
   );

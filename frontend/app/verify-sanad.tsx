@@ -17,6 +17,8 @@ import { COLORS, RADIUS, SPACING, SHADOWS, TYPOGRAPHY } from '@/constants/theme'
 import { VerifiedSanad, verifySanadById, getSanadVerificationUrl } from '@/lib/sanadVerification';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
 export default function VerifySanadScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -28,6 +30,7 @@ export default function VerifySanadScreen() {
   const [sanad, setSanad] = useState<VerifiedSanad | null>(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -52,7 +55,7 @@ export default function VerifySanadScreen() {
     }
   };
 
-  const handleShareVerification = async () => {
+  const handleShareVerification = () => {
     if (!sanad) return;
     const shareMsg =
       '📜 *' + (sanad.organizationName || activeOrg?.name || DEFAULT_ORGANIZATION_NAME) + ' — Official Sanad Verification*\n\n' +
@@ -64,12 +67,16 @@ export default function VerifySanadScreen() {
       'Certificate Serial: ' + sanad.certificateId + '\n\n' +
       '🔗 Live Verification Link: ' + getSanadVerificationUrl(sanad.certificateId);
 
-    try {
-      await Share.share({
-        message: shareMsg,
-        title: 'Sanad Verification - ' + (sanad.organizationName || activeOrg?.name || 'Suffah'),
-      });
-    } catch {}
+    setSharePayload({
+      contentType: 'certificate',
+      badgeText: 'Official Sanad Verification',
+      title: sanad.courseName || 'Verified Islamic Sanad',
+      subtitle: `Student: ${sanad.studentName || 'Protected'} • Serial: ${sanad.certificateId}`,
+      englishText: `Grade / Distinction: ${sanad.gradeLabel || 'Verified'}${sanad.completionDate ? `\nCompleted: ${sanad.completionDate}` : ''}\n${getSanadVerificationUrl(sanad.certificateId)}`,
+      attribution: sanad.organizationName || activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
+      shareTitle: 'Sanad Verification - ' + (sanad.organizationName || activeOrg?.name || 'Suffah'),
+      plainTextFallback: shareMsg,
+    });
   };
 
   return (
@@ -216,6 +223,12 @@ export default function VerifySanadScreen() {
           </View>
         )}
       </ScrollView>
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
     </View>
   );
 }

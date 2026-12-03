@@ -18,6 +18,8 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme, useReadingPreferences } from '@/context/ThemeContext';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { ReadingControlsSheet } from '@/components/ui/ReadingControlsSheet';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   getDuaCategoryById,
@@ -127,13 +129,23 @@ export default function DuaCategoryScreen() {
     }
   };
 
-  const handleShare = async (dua: DuaEntry) => {
-    try {
-      const text = `🤲 *${dua.titleEn} | ${dua.titleUr}*\n\n${dua.arabicText}\n\n*English:* ${dua.englishTranslation}\n\n*Urdu:* ${dua.urduTranslation}\n\n${
-        dua.virtueEn ? `*Virtue:* ${dua.virtueEn}\n\n` : ''
-      }*Reference:* ${dua.reference}\n\nShared via SUFFAH Islamic Knowledge`;
-      await Share.share({ message: text, title: dua.titleEn });
-    } catch {}
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+
+  const handleShare = (dua: DuaEntry) => {
+    const text = `🤲 *${dua.titleEn} | ${dua.titleUr}*\n\n${dua.arabicText}\n\n*English:* ${dua.englishTranslation}\n\n*Urdu:* ${dua.urduTranslation}\n\n${
+      dua.virtueEn ? `*Virtue:* ${dua.virtueEn}\n\n` : ''
+    }*Reference:* ${dua.reference}\n\nShared via SUFFAH Islamic Knowledge`;
+    setSharePayload({
+      contentType: 'dua',
+      badgeText: 'Masnoon Dua • مسنون دعا',
+      title: `${dua.titleEn} • ${dua.titleUr}`,
+      arabicText: dua.arabicText,
+      urduText: dua.urduTranslation,
+      englishText: dua.englishTranslation,
+      attribution: dua.reference,
+      shareTitle: dua.titleEn,
+      plainTextFallback: text,
+    });
   };
 
   return (
@@ -478,6 +490,12 @@ export default function DuaCategoryScreen() {
       <ReadingControlsSheet
         visible={showReadingControls}
         onClose={() => setShowReadingControls(false)}
+      />
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
       />
     </View>
   );

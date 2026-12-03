@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
 export interface SubjectResult {
   code: string;
@@ -61,7 +63,9 @@ export function AnnualResultSheetModal({
   const resultLabelEn = resultData.subjects.length === 0 ? 'PENDING' : resultData.resultStatus.toUpperCase();
   const resultLabelUr = resultData.subjects.length === 0 ? 'زیر التوا' : isPassedResult ? 'کامیاب' : 'مزید محنت';
 
-  const handleShareResult = async () => {
+  const [sharePayload, setSharePayload] = React.useState<ShareStudioPayload | null>(null);
+
+  const handleShareResult = () => {
     const institution = resultData.institutionName || DEFAULT_ORGANIZATION_NAME;
     const arabicTitle = resultData.institutionNameArabic || 'مدرسۃ السالکات للبنات';
 
@@ -88,18 +92,20 @@ export function AnnualResultSheetModal({
     ];
 
     const message = textLines.join('\n');
-
-    try {
-      await Share.share({
-        title: `Annual Result — ${resultData.studentName}`,
-        message,
-      });
-    } catch {
-      const encoded = encodeURIComponent(message);
-      Linking.openURL(`whatsapp://send?text=${encoded}`).catch(() =>
-        Linking.openURL(`https://wa.me/?text=${encoded}`)
-      );
-    }
+    setSharePayload({
+      contentType: 'achievement',
+      badgeText: `Annual Academic Result • ${resultData.academicYear}`,
+      title: resultData.studentName,
+      subtitle: `${resultData.programName} • ${obtainedMarksSum}/${totalMarksSum} (${percentage}%)`,
+      urduText: `نتیجہ: ${resultLabelUr} • امتیازی درجہ: ${resultData.overallGradeUrdu || resultData.overallGrade}`,
+      englishText: resultData.subjects
+        .slice(0, 4)
+        .map((s) => `${s.name}: ${s.obtainedMarks}/${s.totalMarks} (${s.grade})`)
+        .join(' | '),
+      attribution: `${institution} • Roll ${resultData.rollNumber}`,
+      shareTitle: `Annual Result — ${resultData.studentName}`,
+      plainTextFallback: message,
+    });
   };
 
   return (
@@ -278,6 +284,12 @@ export function AnnualResultSheetModal({
             </View>
           </View>
         </ScrollView>
+
+        <UniversalShareStudioModal
+          visible={!!sharePayload}
+          payload={sharePayload}
+          onClose={() => setSharePayload(null)}
+        />
       </View>
     </Modal>
   );

@@ -17,6 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import {
   getDuaCategories,
   searchDuas,
@@ -119,11 +121,21 @@ export default function DuasIndexScreen() {
     } catch {}
   };
 
-  const handleShare = async (dua: DuaEntry) => {
-    try {
-      const text = `🤲 *${dua.titleEn} | ${dua.titleUr}*\n\n${dua.arabicText}\n\n*English:* ${dua.englishTranslation}\n\n*Urdu:* ${dua.urduTranslation}\n\n*Reference:* ${dua.reference}\n\nShared via SUFFAH Islamic Knowledge`;
-      await Share.share({ message: text, title: dua.titleEn });
-    } catch {}
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+
+  const handleShare = (dua: DuaEntry) => {
+    const text = `🤲 *${dua.titleEn} | ${dua.titleUr}*\n\n${dua.arabicText}\n\n*English:* ${dua.englishTranslation}\n\n*Urdu:* ${dua.urduTranslation}\n\n*Reference:* ${dua.reference}\n\nShared via SUFFAH Islamic Knowledge`;
+    setSharePayload({
+      contentType: 'dua',
+      badgeText: 'Masnoon Dua • مسنون دعا',
+      title: `${dua.titleEn} • ${dua.titleUr}`,
+      arabicText: dua.arabicText,
+      urduText: dua.urduTranslation,
+      englishText: dua.englishTranslation,
+      attribution: dua.reference,
+      shareTitle: dua.titleEn,
+      plainTextFallback: text,
+    });
   };
 
   return (
@@ -391,6 +403,12 @@ export default function DuasIndexScreen() {
           )}
         </ScrollView>
       )}
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
     </View>
   );
 }

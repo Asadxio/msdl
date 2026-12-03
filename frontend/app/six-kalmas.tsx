@@ -18,6 +18,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScalePressable } from '@/components/ui';
 import { ReadingControlsSheet } from '@/components/ui/ReadingControlsSheet';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import { RADIUS, SPACING } from '@/constants/theme';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { useReadingPreferences, useTheme } from '@/context/ThemeContext';
@@ -121,14 +123,21 @@ export default function SixKalmasScreen() {
     }
   };
 
-  const handleShareKalma = async (kalma: KalmaEntry) => {
-    try {
-      await Share.share({
-        message: `${kalma.title}\n${kalma.arabicTitle}\n\n${kalma.arabicText}\n\n${kalma.transliteration}\n\n"${kalma.englishTranslation}"\n\n${kalma.urduTranslation}\n\n— Shared via SUFFAH`,
-      });
-    } catch {
-      // User cancelled share
-    }
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+
+  const handleShareKalma = (kalma: KalmaEntry) => {
+    const plainFallback = `${kalma.title}\n${kalma.arabicTitle}\n\n${kalma.arabicText}\n\n${kalma.transliteration}\n\n"${kalma.englishTranslation}"\n\n${kalma.urduTranslation}\n\n— Shared via SUFFAH`;
+    setSharePayload({
+      contentType: 'educational',
+      badgeText: 'Six Kalmas • کلماتِ طیبہ',
+      title: `${kalma.title} • ${kalma.arabicTitle}`,
+      arabicText: kalma.arabicText,
+      urduText: kalma.urduTranslation,
+      englishText: `"${kalma.englishTranslation}"`,
+      attribution: kalma.urduTitle || kalma.title,
+      shareTitle: kalma.title,
+      plainTextFallback: plainFallback,
+    });
   };
 
   const handleStepKalma = (delta: number) => {
@@ -599,6 +608,12 @@ export default function SixKalmasScreen() {
       <ReadingControlsSheet
         visible={showReadingSheet}
         onClose={() => setShowReadingSheet(false)}
+      />
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
       />
     </View>
   );

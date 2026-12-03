@@ -31,6 +31,8 @@ import {
 } from '@/lib/quranExtrasService';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
 import { QariPickerModal } from '@/components/quran/QariPickerModal';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import {
   isSurahAudioDownloaded,
   getPlayableSurahAudioUri,
@@ -723,9 +725,22 @@ export default function QuranReaderScreen() {
     setTimeout(() => setToastMessage(null), 1500);
   };
 
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+
   const handleShare = (ayat: QuranAyat) => {
     const text = ayat.arabic + (showRoman && ayat.roman ? '\n\n' + ayat.roman : '') + '\n\n' + ayat.urduMeaning + '\n\n— ' + (surahMeta?.englishName || '') + ', Ayat ' + ayat.number + '\n\nMSDL App';
-    Share.share({ message: text });
+    setSharePayload({
+      contentType: 'quran',
+      badgeText: `Al-Quran • Surah ${surahNum}`,
+      title: `${surahMeta?.arabicName || ''} (${surahMeta?.englishName || `Surah ${surahNum}`})`,
+      subtitle: `Ayat ${ayat.number}`,
+      arabicText: ayat.arabic,
+      urduText: ayat.urduMeaning,
+      englishText: showRoman && ayat.roman ? ayat.roman : undefined,
+      attribution: `${surahMeta?.englishName || `Surah ${surahNum}`}, Ayat ${ayat.number}`,
+      shareTitle: `${surahMeta?.englishName || `Surah ${surahNum}`} : ${ayat.number}`,
+      plainTextFallback: text,
+    });
   };
 
   const navigateSurah = async (direction: -1 | 1) => {
@@ -1402,6 +1417,12 @@ export default function QuranReaderScreen() {
           setToastMessage(`Reciter: ${qari.nameEn}`);
           setTimeout(() => setToastMessage(null), 2000);
         }}
+      />
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
       />
     </View>
   );

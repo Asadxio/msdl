@@ -68,6 +68,36 @@ export function buildDirectionsUrl(lat: number, lon: number, label: string): str
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&query=${q}`;
 }
 
+export function buildOsmMapUrl(lat: number, lon: number): string {
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+}
+
+export async function geocodeCityOsm(
+  cityQuery: string
+): Promise<{ latitude: number; longitude: number; label: string } | null> {
+  const clean = cityQuery.trim();
+  if (!clean) return null;
+  const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(clean)}&limit=1`;
+  const res = await fetchWithTimeout(
+    url,
+    { headers: { 'User-Agent': 'SUFFAH-Islamic-App/1.0' } },
+    10000
+  );
+  if (!res.ok) return null;
+  const arr = await res.json();
+  const first = Array.isArray(arr) ? arr[0] : null;
+  const lat = Number(first?.lat);
+  const lon = Number(first?.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const label = String(first?.display_name || clean)
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(', ');
+  return { latitude: lat, longitude: lon, label };
+}
+
 export function parseOverpassElements(
   elements: any[],
   userLat: number,
@@ -149,6 +179,9 @@ export async function fetchNearbyPlaces(
   radiusMeters: number = 5000,
   category: PlaceCategory = 'masjid'
 ): Promise<NearbyMasjid[]> {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return [];
+  }
   const safeRadius = Math.min(15000, Math.max(1000, radiusMeters));
   const cacheKey = `${CACHE_KEY_PREFIX}${category}_${latitude.toFixed(2)}_${longitude.toFixed(2)}_${safeRadius}`;
 
@@ -170,8 +203,8 @@ export async function fetchNearbyPlaces(
 
   const query =
     category === 'halal'
-      ? `[out:json][timeout:18];(node["diet:halal"="yes"](around:${safeRadius},${latitude},${longitude});way["diet:halal"="yes"](around:${safeRadius},${latitude},${longitude});node["halal"="yes"](around:${safeRadius},${latitude},${longitude});node["cuisine"~"halal",i](around:${safeRadius},${latitude},${longitude}););out center 40;`
-      : `[out:json][timeout:18];(node["amenity"="place_of_worship"]["religion"="muslim"](around:${safeRadius},${latitude},${longitude});way["amenity"="place_of_worship"]["religion"="muslim"](around:${safeRadius},${latitude},${longitude}););out center 40;`;
+      ? `[out:json][timeout:18];(nwr["diet:halal"="yes"](around:${safeRadius},${latitude},${longitude});nwr["halal"="yes"](around:${safeRadius},${latitude},${longitude});nwr["cuisine"~"halal",i](around:${safeRadius},${latitude},${longitude}););out center 50;`
+      : `[out:json][timeout:18];(nwr["amenity"="place_of_worship"]["religion"="muslim"](around:${safeRadius},${latitude},${longitude});nwr["building"="mosque"](around:${safeRadius},${latitude},${longitude});nwr["amenity"="place_of_worship"]["name"~"masjid|mosque|jamia|jama|eidgah",i](around:${safeRadius},${latitude},${longitude}););out center 50;`;
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
@@ -192,64 +225,123 @@ export async function fetchNearbyPlaces(
             cacheKey,
             JSON.stringify({ fetchedAt: Date.now(), items })
           ).catch(() => {});
+          return items;
         }
-        return items;
+        // Empty 200 response from this mirror: continue trying other mirrors & fallbacks
       }
     } catch {
       // try next mirror
     }
   }
 
-  // Secondary fallback: Nominatim bounded search around location
+  // Secondary fallback: Nominatim bounded search around location (with multi-script terms)
   const deltaDeg = safeRadius / 111000;
   const viewbox = `${(longitude - deltaDeg).toFixed(5)},${(latitude + deltaDeg).toFixed(5)},${(
     longitude + deltaDeg
   ).toFixed(5)},${(latitude - deltaDeg).toFixed(5)}`;
-  const searchTerm = category === 'halal' ? 'halal' : 'mosque';
-  const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${searchTerm}&bounded=1&limit=25&viewbox=${viewbox}`;
+  const searchTerms = category === 'halal' ? ['halal'] : ['mosque', 'masjid', 'مسجد'];
 
-  const nomRes = await fetchWithTimeout(
-    nominatimUrl,
-    { headers: { 'User-Agent': 'SUFFAH-Islamic-App/1.0' } },
-    10000
-  );
-  if (!nomRes.ok) {
+  const nomCombined: NearbyMasjid[] = [];
+  const nomSeen = new Set<string>();
+  let anyNomOk = false;
+
+  for (const searchTerm of searchTerms) {
+    try {
+      const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchTerm)}&bounded=1&limit=25&viewbox=${viewbox}`;
+      const nomRes = await fetchWithTimeout(
+        nominatimUrl,
+        { headers: { 'User-Agent': 'SUFFAH-Islamic-App/1.0' } },
+        10000
+      );
+      if (!nomRes.ok) continue;
+      anyNomOk = true;
+      const nomData = await nomRes.json();
+      for (const [index, item] of (Array.isArray(nomData) ? nomData : []).entries()) {
+        const lat = Number(item?.lat);
+        const lon = Number(item?.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        const dist = calculateDistanceKm(latitude, longitude, lat, lon);
+        if (dist * 1000 > safeRadius * 1.35) continue;
+        const name = String(
+          item?.name ||
+            String(item?.display_name || (category === 'halal' ? 'Halal Spot' : 'Masjid')).split(',')[0]
+        ).trim();
+        const dedupeKey = `${name.toLowerCase()}_${lat.toFixed(4)}_${lon.toFixed(4)}`;
+        if (nomSeen.has(dedupeKey)) continue;
+        nomSeen.add(dedupeKey);
+        const bearingDeg = calculateBearingDeg(latitude, longitude, lat, lon);
+        nomCombined.push({
+          id: `nom_${category}_${item?.place_id || `${searchTerm}_${index}`}`,
+          name,
+          category,
+          latitude: lat,
+          longitude: lon,
+          distanceKm: dist,
+          bearingDeg,
+          directionLabel: formatCompassDirection(bearingDeg),
+          address: String(item?.display_name || '').split(',').slice(1, 4).join(',').trim() || undefined,
+          source: 'Nominatim',
+        });
+      }
+      if (nomCombined.length >= 10) break;
+    } catch {
+      // try next search term or Photon fallback
+    }
+  }
+
+  // Tertiary fallback: Komoot Photon (OpenStreetMap zero-cost geocoder) if Nominatim returned nothing
+  if (nomCombined.length === 0) {
+    try {
+      const q = category === 'halal' ? 'halal' : 'mosque';
+      const photonUrl = `https://photon.komoot.io/api/?q=${q}&lat=${latitude}&lon=${longitude}&limit=20`;
+      const photonRes = await fetchWithTimeout(photonUrl, {}, 10000);
+      if (photonRes.ok) {
+        anyNomOk = true;
+        const pJson = await photonRes.json();
+        for (const [idx, feat] of (Array.isArray(pJson?.features) ? pJson.features : []).entries()) {
+          const coords = feat?.geometry?.coordinates;
+          const lon = Number(coords?.[0]);
+          const lat = Number(coords?.[1]);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+          const dist = calculateDistanceKm(latitude, longitude, lat, lon);
+          if (dist * 1000 > safeRadius * 1.5) continue;
+          const props = feat?.properties || {};
+          const name = String(props.name || (category === 'halal' ? 'Halal Spot' : 'Masjid')).trim();
+          const dedupeKey = `${name.toLowerCase()}_${lat.toFixed(4)}_${lon.toFixed(4)}`;
+          if (nomSeen.has(dedupeKey)) continue;
+          nomSeen.add(dedupeKey);
+          const bearingDeg = calculateBearingDeg(latitude, longitude, lat, lon);
+          nomCombined.push({
+            id: `photon_${category}_${props.osm_id || idx}`,
+            name,
+            category,
+            latitude: lat,
+            longitude: lon,
+            distanceKm: dist,
+            bearingDeg,
+            directionLabel: formatCompassDirection(bearingDeg),
+            address: [props.street, props.city || props.county, props.country].filter(Boolean).join(', ') || undefined,
+            source: 'Nominatim',
+          });
+        }
+      }
+    } catch {
+      // ignore photon failure
+    }
+  }
+
+  if (!anyNomOk && nomCombined.length === 0) {
     throw new Error('Overpass and Nominatim map services are temporarily busy. Please retry.');
   }
 
-  const nomData = await nomRes.json();
-  const mapped: NearbyMasjid[] = (Array.isArray(nomData) ? nomData : [])
-    .map((item: any, index: number): NearbyMasjid | null => {
-      const lat = Number(item?.lat);
-      const lon = Number(item?.lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-      const bearingDeg = calculateBearingDeg(latitude, longitude, lat, lon);
-      return {
-        id: `nom_${category}_${item?.place_id || index}`,
-        name: String(
-          item?.name ||
-            String(item?.display_name || (category === 'halal' ? 'Halal Spot' : 'Masjid')).split(',')[0]
-        ),
-        category,
-        latitude: lat,
-        longitude: lon,
-        distanceKm: calculateDistanceKm(latitude, longitude, lat, lon),
-        bearingDeg,
-        directionLabel: formatCompassDirection(bearingDeg),
-        address: String(item?.display_name || '').split(',').slice(1, 4).join(',').trim() || undefined,
-        source: 'Nominatim',
-      };
-    })
-    .filter((item): item is NearbyMasjid => item !== null)
-    .sort((a, b) => a.distanceKm - b.distanceKm);
-
-  if (mapped.length > 0) {
+  const sorted = nomCombined.sort((a, b) => a.distanceKm - b.distanceKm);
+  if (sorted.length > 0) {
     AsyncStorage.setItem(
       cacheKey,
-      JSON.stringify({ fetchedAt: Date.now(), items: mapped })
+      JSON.stringify({ fetchedAt: Date.now(), items: sorted })
     ).catch(() => {});
   }
-  return mapped;
+  return sorted;
 }
 
 export async function fetchNearbyMasjids(

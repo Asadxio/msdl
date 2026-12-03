@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/context/ThemeContext';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
 interface SpiritualMomentsRowProps {
   dua: {
@@ -34,17 +36,22 @@ export function SpiritualMomentsRow({ dua, hadith, noHorizontalMargin }: Spiritu
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const [selectedMoment, setSelectedMoment] = useState<ModalContent | null>(null);
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
 
-  const handleShare = async (item: ModalContent) => {
+  const handleShare = (item: ModalContent) => {
     const msg = `✨ ${item.title} — Suffah ✨\n\n${item.arabic}\n\n"${item.translation}"\n— ${item.reference}\n\n🕌 Suffah • Digital Madrasa Portal`;
-    try {
-      await Share.share({ message: msg, title: item.title });
-    } catch {
-      const encoded = encodeURIComponent(msg);
-      Linking.openURL(`whatsapp://send?text=${encoded}`).catch(() =>
-        Linking.openURL(`https://wa.me/?text=${encoded}`)
-      );
-    }
+    const isDua = item.title.toLowerCase().includes('dua') || item.moduleRoute.includes('duas');
+    setSelectedMoment(null);
+    setSharePayload({
+      contentType: isDua ? 'dua' : 'hadith',
+      badgeText: item.title,
+      title: item.title,
+      arabicText: item.arabic,
+      urduText: item.translation,
+      attribution: item.reference,
+      shareTitle: `${item.title} — Suffah`,
+      plainTextFallback: msg,
+    });
   };
 
   return (
@@ -252,6 +259,12 @@ export function SpiritualMomentsRow({ dua, hadith, noHorizontalMargin }: Spiritu
           </View>
         </Modal>
       )}
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
     </View>
   );
 }

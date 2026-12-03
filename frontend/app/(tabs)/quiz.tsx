@@ -22,6 +22,8 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { QUIZ_CATEGORIES } from '@/constants/quizCategories';
 import { Ionicons } from '@expo/vector-icons';
 import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import { QUIZ_PASS_THRESHOLD_PERCENT, resolveQuizCertificateFromSubmit, type QuizCertificateData } from '@/lib/quizCertificate';
 import { withTimeout } from '@/lib/errors';
 import { useActiveOrganization } from '@/lib/tenantContext';
@@ -314,7 +316,9 @@ export default function QuizScreen() {
     setIsRetryingMistakes(true);
   };
 
-  // 3.4 WhatsApp Share Result Handler
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+
+  // 3.4 Universal Share Studio Result Handler
   const shareQuizResultViaWhatsApp = () => {
     if (!result) return;
     const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0;
@@ -336,18 +340,17 @@ export default function QuizScreen() {
       `✨ *علم نافع اور عمل صالح کی دعا کے ساتھ* ✨\n` +
       `📱 ${institutionEnglish} آن لائن پورٹل`;
 
-    const encodedText = encodeURIComponent(text);
-    const whatsappUrl = `whatsapp://send?text=${encodedText}`;
-
-    Linking.canOpenURL(whatsappUrl).then((supported) => {
-      if (supported) {
-        Linking.openURL(whatsappUrl);
-      } else {
-        const webUrl = `https://wa.me/?text=${encodedText}`;
-        Linking.openURL(webUrl);
-      }
-    }).catch((err) => {
-      Alert.alert('خطا', 'WhatsApp کھولنے میں مسئلہ پیش آیا۔');
+    setSharePayload({
+      contentType: passed ? 'achievement' : 'quiz_result',
+      badgeText: passed ? 'Quiz Achievement • کامیاب' : 'Quiz Result Report',
+      title: `${categoryName} — ${pct}%`,
+      subtitle: `Student: ${studentName} • Score: ${result.score} / ${result.total}`,
+      urduText: passed
+        ? 'ماشاءاللہ! کوئز کامیابی کے ساتھ مکمل کیا۔ علم نافع اور عمل صالح کی دعا کے ساتھ۔'
+        : 'مشق جاری رکھیں، ان شاء اللہ جلد کامیابی نصیب ہوگی۔',
+      attribution: institutionEnglish,
+      shareTitle: `${categoryName} Quiz Result — ${pct}%`,
+      plainTextFallback: text,
     });
   };
 
@@ -1184,6 +1187,12 @@ export default function QuizScreen() {
         visible={certModalVisible}
         certificate={generatedCert}
         onClose={() => setCertModalVisible(false)}
+      />
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
       />
     </View>
   );

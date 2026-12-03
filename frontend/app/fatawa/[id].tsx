@@ -20,6 +20,8 @@ import { FATAWA_CATEGORIES, FatawaQuestion } from '@/lib/fatawa';
 import { isFatwaBookmarked, toggleFatwaBookmark } from '@/lib/fatawaBookmarks';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
 export default function FatawaDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +33,7 @@ export default function FatawaDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [bookmarked, setBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -74,7 +77,7 @@ export default function FatawaDetailScreen() {
     Alert.alert('Copied', 'The fatwa text has been copied to your clipboard.');
   };
 
-  const handleShareFatwa = async () => {
+  const handleShareFatwa = () => {
     if (!question) return;
     const shareMessage =
       'Dar-ul-Iftaa — ' + (activeOrg?.name || 'Suffah') + '\n\n' +
@@ -83,12 +86,16 @@ export default function FatawaDetailScreen() {
       'Answer: ' + (question.answer || 'Under Review') + '\n\n' +
       'Reference: ' + (question.reference_kitab || 'Fiqh Reference') + '\n\n' +
       'Wallahu Ta\'ala A\'lam bi-s-Sawab\n' + (activeOrg?.name || 'Suffah Portal');
-    try {
-      await Share.share({
-        message: shareMessage,
-        title: question.title,
-      });
-    } catch {}
+    setSharePayload({
+      contentType: 'educational',
+      badgeText: 'Dar-ul-Iftaa • Verified Fatwa',
+      title: question.title,
+      subtitle: question.question,
+      urduText: question.answer || 'Under Review',
+      attribution: `${question.reference_kitab || 'Fiqh Reference'} • ${question.answered_by_name || 'Faculty'}`,
+      shareTitle: question.title,
+      plainTextFallback: shareMessage,
+    });
   };
 
   if (loading) {
@@ -264,6 +271,12 @@ export default function FatawaDetailScreen() {
           </View>
         )}
       </ScrollView>
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
     </View>
   );
 }

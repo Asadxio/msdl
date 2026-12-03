@@ -1,10 +1,12 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Linking, Platform, Share } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/context/ThemeContext';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
+import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
 interface DailyWisdomCardProps {
   arabic: string;
@@ -16,20 +18,20 @@ interface DailyWisdomCardProps {
 export function DailyWisdomCard({ arabic, translation, reference, noHorizontalMargin }: DailyWisdomCardProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
 
-  const handleShareWhatsApp = async () => {
-    const msg = `✨ Daily Wisdom — Suffah ✨\n\n${arabic}\n\n"${translation}"\n— ${reference}\n\n🕌 Suffah • Digital Madrasa Portal`;
-    try {
-      await Share.share({
-        message: msg,
-        title: 'Daily Wisdom — Suffah',
-      });
-    } catch {
-      const encoded = encodeURIComponent(msg);
-      Linking.openURL(`whatsapp://send?text=${encoded}`).catch(() =>
-        Linking.openURL(`https://wa.me/?text=${encoded}`)
-      );
-    }
+  const handleShareWhatsApp = () => {
+    const plainFallback = `✨ Daily Wisdom — Suffah ✨\n\n${arabic}\n\n"${translation}"\n— ${reference}\n\n🕌 Suffah • Digital Madrasa Portal`;
+    setSharePayload({
+      contentType: 'educational',
+      badgeText: 'Daily Wisdom • حکمتِ روزانہ',
+      title: 'حکمتِ روزانہ • Daily Wisdom',
+      arabicText: arabic,
+      urduText: translation,
+      attribution: reference,
+      shareTitle: 'Daily Wisdom — Suffah',
+      plainTextFallback: plainFallback,
+    });
   };
 
   return (
@@ -103,6 +105,12 @@ export function DailyWisdomCard({ arabic, translation, reference, noHorizontalMa
           </TouchableOpacity>
         </View>
       </View>
+
+      <UniversalShareStudioModal
+        visible={!!sharePayload}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
     </View>
   );
 }
