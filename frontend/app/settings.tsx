@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { useTutorial } from '@/context/TutorialContext';
 import { useTheme } from '@/context/ThemeContext';
+import { LightSwitchCord } from '@/components/ui/LightSwitchCord';
 import { getNotificationPreferences, updateNotificationPreferences, type NotificationChannel } from '@/lib/notificationCenter';
 import Constants from 'expo-constants';
 import { WHATSAPP_HELP_URL, MADRASA_WEBSITE_URL, MADRASA_WEBSITE_DISPLAY, normalizeWhatsAppUrl } from '@/lib/links';
@@ -127,7 +128,16 @@ export default function SettingsScreen() {
   const { activeOrg } = useActiveOrganization();
   const { setShowTutorial, setCurrentStep } = useTutorial();
   const { language, setLanguage, languageName } = useLanguage();
-  const { themeMode, fontSizeScale, colors, isDark, setThemeMode, setFontSizeScale } = useTheme();
+  const {
+    themeMode,
+    fontSizeScale,
+    colors,
+    isDark,
+    reduceMotion: themeReduceMotion,
+    setThemeMode,
+    setFontSizeScale,
+    setReduceMotion: setThemeReduceMotion,
+  } = useTheme();
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [bugModalVisible, setBugModalVisible] = useState(false);
   const [featureModalVisible, setFeatureModalVisible] = useState(false);
@@ -313,7 +323,7 @@ export default function SettingsScreen() {
   const [largeText, setLargeText] = useState(false);
   const [theme, setTheme] = useState<'System Default' | 'Light Mode' | 'Dark Mode'>('System Default');
   const [fontSize, setFontSize] = useState<'Small' | 'Medium' | 'Large' | 'Extra Large'>('Medium');
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = themeReduceMotion;
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [fontSizeModalVisible, setFontSizeModalVisible] = useState(false);
 
@@ -425,7 +435,7 @@ export default function SettingsScreen() {
         if (vals[8] && (vals[8] === 'Small' || vals[8] === 'Medium' || vals[8] === 'Large' || vals[8] === 'Extra Large')) {
           setFontSize(vals[8] as any);
         }
-        setReduceMotion(vals[9] === 'true');
+        void setThemeReduceMotion(vals[9] === 'true');
         setAppLockEnabled(appLockVal);
         setBiometricEnabled(bioVal);
         setLockTimeout(timeoutVal);
@@ -578,7 +588,7 @@ export default function SettingsScreen() {
               void setThemeMode('System Default');
               void setFontSizeScale('Medium');
               setLargeText(false);
-              setReduceMotion(false);
+              void setThemeReduceMotion(false);
               setNotificationsEnabled(true);
               setNotifSound(true);
               setNotifVibration(true);
@@ -780,6 +790,8 @@ export default function SettingsScreen() {
 
         {/* Section 2: Appearance & Display */}
         <SettingsSection title="Appearance & Display" icon="color-palette-outline" defaultOpen={false}>
+          <LightSwitchCord />
+
           <TouchableOpacity style={styles.linkRow} onPress={() => setThemeModalVisible(true)}>
             <View style={styles.linkRowLeft}>
               <Ionicons name="moon-outline" size={20} color={COLORS.primary} />
@@ -809,7 +821,13 @@ export default function SettingsScreen() {
           
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Reduce Motion</Text>
-            <Switch value={reduceMotion} onValueChange={(v) => toggleBooleanPref(REDUCE_MOTION_PREF_KEY, v, setReduceMotion)} trackColor={{ true: COLORS.primary }} />
+            <Switch
+              value={reduceMotion}
+              onValueChange={(v) => {
+                void setThemeReduceMotion(v);
+              }}
+              trackColor={{ true: COLORS.primary }}
+            />
           </View>
 
           <TouchableOpacity style={styles.linkRow} onPress={() => {

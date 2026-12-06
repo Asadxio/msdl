@@ -1,10 +1,22 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SHADOWS, SPACING } from '@/constants/theme';
 import { PrayerTime } from '@/lib/prayerTimes';
 import { PRAYER_HERO_THEMES, type PrayerHeroThemeId } from '@/lib/prayerStorage';
+import {
+  computeRemainingMs,
+  formatCountdownHms,
+  INITIAL_LIVE_TIMER_STATE,
+  loadLivePrayerTimerState,
+  pauseLivePrayerTimer,
+  resumeLivePrayerTimer,
+  startLivePrayerTimer,
+  stopLivePrayerTimer,
+  type LivePrayerTimerState,
+} from '@/lib/livePrayerTimerService';
+import { triggerLightHaptic } from '@/lib/motion';
 
 interface PrayerTimesHeroCardProps {
   city?: string;
@@ -37,8 +49,67 @@ export function PrayerTimesHeroCard({
 }: PrayerTimesHeroCardProps) {
   const router = useRouter();
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [liveTimer, setLiveTimer] = useState<LivePrayerTimerState>(INITIAL_LIVE_TIMER_STATE);
   const theme = PRAYER_HERO_THEMES[themeId] || PRAYER_HERO_THEMES.emerald;
   const isLightTheme = theme.id === 'ivory';
+
+  const refreshTimerState = useCallback(async () => {
+    const loaded = await loadLivePrayerTimerState(Date.now());
+    setLiveTimer(loaded);
+  }, []);
+
+  useEffect(() => {
+    void refreshTimerState();
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void refreshTimerState();
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [refreshTimerState]);
+
+  const activeRemainingMs = computeRemainingMs(liveTimer, now.getTime());
+
+  useEffect(() => {
+    if (liveTimer.status === 'running' && activeRemainingMs <= 0) {
+      void stopLivePrayerTimer().then(setLiveTimer);
+    }
+  }, [activeRemainingMs, liveTimer.status]);
+
+  const nextPrayerLabel = nextPrayer ? (nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name) : '';
+
+  const handleStartLiveTimer = async () => {
+    if (!nextPrayer) return;
+    triggerLightHaptic();
+    const res = await startLivePrayerTimer(nextPrayerLabel, nextPrayer.time.getTime());
+    if (!res.ok) {
+      if (res.reason === 'permission_denied') {
+        Alert.alert(
+          'Notification Permission Needed',
+          'Allow notifications in device settings to keep the prayer countdown visible outside the app.'
+        );
+      }
+      return;
+    }
+    setLiveTimer(res.state);
+  };
+
+  const handlePauseOrResume = async () => {
+    triggerLightHaptic();
+    const updated =
+      liveTimer.status === 'running'
+        ? await pauseLivePrayerTimer()
+        : await resumeLivePrayerTimer();
+    setLiveTimer(updated);
+  };
+
+  const handleStopLiveTimer = async () => {
+    triggerLightHaptic();
+    const cleared = await stopLivePrayerTimer();
+    setLiveTimer(cleared);
+  };
 
   // 5 Daily Fard Prayers
   const fardPrayerNames = ['Fajr', 'Zuhr', 'Asr', 'Maghrib', 'Isha'];
@@ -202,6 +273,71 @@ export function PrayerTimesHeroCard({
                 <Ionicons name="chevron-forward" size={12} color={theme.accent} />
               </TouchableOpacity>
             )}
+
+            {/* Background Ongoing Notification Countdown Controls (#9) */}
+            <View style={[styles.liveTimerRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
+              <View style={styles.liveTimerLeft}>
+                <Ionicons
+                  name={liveTimer.status === 'running' ? 'timer' : liveTimer.status === 'paused' ? 'pause-circle-outline' : 'notifications-outline'}
+                  size={15}
+                  color={theme.accent}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.liveTimerTitle, { color: theme.textPrimary }]} numberOfLines={1}>
+                    {liveTimer.status === 'idle'
+                      ? `Live ${nextPrayerLabel} Countdown`
+                      : `${liveTimer.label}: ${formatCountdownHms(activeRemainingMs)}`}
+                  </Text>
+                  <Text style={[styles.liveTimerSub, { color: theme.textMuted }]} numberOfLines={1}>
+                    {liveTimer.status === 'running'
+                      ? 'Active on Lock Screen & Notification bar'
+                      : liveTimer.status === 'paused'
+                        ? 'Timer paused'
+                        : 'Pin countdown outside app'}
+                  </Text>
+                </View>
+              </View>
+
+              {liveTimer.status === 'idle' ? (
+                <TouchableOpacity
+                  style={[styles.liveTimerBtn, { backgroundColor: theme.accent }]}
+                  onPress={() => {
+                    void handleStartLiveTimer();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start ongoing countdown notification for ${nextPrayerLabel}`}
+                >
+                  <Text style={[styles.liveTimerBtnTxt, { color: theme.btnText }]}>Start</Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={styles.liveTimerActionGroup}>
+                  <TouchableOpacity
+                    style={[styles.liveTimerMiniBtn, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+                    onPress={() => {
+                      void handlePauseOrResume();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={liveTimer.status === 'running' ? 'Pause countdown timer' : 'Resume countdown timer'}
+                  >
+                    <Ionicons
+                      name={liveTimer.status === 'running' ? 'pause' : 'play'}
+                      size={13}
+                      color={theme.accent}
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.liveTimerMiniBtn, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+                    onPress={() => {
+                      void handleStopLiveTimer();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Stop countdown timer"
+                  >
+                    <Ionicons name="stop" size={13} color={theme.accent} />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
 
             {/* 5 Daily Prayers Timeline */}
             <View style={styles.timelineRow}>
@@ -440,6 +576,54 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     marginHorizontal: 6,
+  },
+  liveTimerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 8,
+    gap: 8,
+  },
+  liveTimerLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  liveTimerTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  liveTimerSub: {
+    fontSize: 10,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  liveTimerBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  liveTimerBtnTxt: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  liveTimerActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  liveTimerMiniBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   timelineRow: {
     flexDirection: 'row',

@@ -1498,6 +1498,18 @@ export default function PaymentFlowScreen() {
                           if (res?.success) {
                             setStep(4);
                             loadHistory().catch(() => {});
+                            openReceiptModal({
+                              id: currentPaymentId,
+                              user_id: user?.uid || "",
+                              payment_domain: activeDomain,
+                              payment_type: activeDomain === "donation" ? donationType : academicType,
+                              amount: currentTotalAmount,
+                              course_id: selectedCourseId,
+                              course_name: selectedCourse?.name,
+                              provider_order_id: orderId,
+                              provider_payment_id: paymentId,
+                              state: "succeeded",
+                            } as any);
                           }
                         })
                         .catch((err) => {

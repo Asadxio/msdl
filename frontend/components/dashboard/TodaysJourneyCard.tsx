@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { StickerPeelBadge } from '@/components/ui/StickerPeelBadge';
 
 interface ChecklistItem {
   id: string;
@@ -41,9 +42,15 @@ export function TodaysJourneyCard({ items, loading, noHorizontalMargin }: Todays
           <Text style={styles.progressPillText}>
             {loading ? '...' : `${completedCount} / ${totalCount} Done`}
           </Text>
-          <View style={styles.miniRing}>
-            <Text style={styles.miniRingText}>{loading ? '•' : `${percentage}%`}</Text>
-          </View>
+          <StickerPeelBadge
+            completed={!loading && items.length > 0 && completedCount === totalCount}
+            size={30}
+            accessibilityLabel={`Daily Goals ${percentage}%`}
+          >
+            <View style={styles.miniRing}>
+              <Text style={styles.miniRingText}>{loading ? '•' : `${percentage}%`}</Text>
+            </View>
+          </StickerPeelBadge>
         </View>
       </View>
 
@@ -78,18 +85,24 @@ export function TodaysJourneyCard({ items, loading, noHorizontalMargin }: Todays
               accessibilityLabel={`${item.title}: ${item.completed ? 'Completed' : 'Pending'}`}
               activeOpacity={0.7}
             >
-              <View
-                style={[
-                  styles.checkCircle,
-                  item.completed && styles.checkCircleDone,
-                ]}
+              <StickerPeelBadge
+                completed={item.completed}
+                size={28}
+                accessibilityLabel={item.title}
               >
-                <Ionicons
-                  name={item.completed ? 'checkmark' : 'ellipse-outline'}
-                  size={item.completed ? 14 : 18}
-                  color={item.completed ? '#FFFFFF' : '#71817B'}
-                />
-              </View>
+                <View
+                  style={[
+                    styles.checkCircle,
+                    item.completed && styles.checkCircleDone,
+                  ]}
+                >
+                  <Ionicons
+                    name={item.completed ? 'checkmark' : 'ellipse-outline'}
+                    size={item.completed ? 14 : 18}
+                    color={item.completed ? '#FFFFFF' : '#71817B'}
+                  />
+                </View>
+              </StickerPeelBadge>
 
               <View style={styles.taskTextCol}>
                 <Text

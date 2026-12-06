@@ -20,6 +20,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { SafeDialPad } from '@/components/ui/SafeDialPad';
+import { useTheme } from '@/context/ThemeContext';
+import { triggerErrorHaptic, triggerSuccessHaptic } from '@/lib/motion';
 import {
   verifyAppPin,
   authenticateWithBiometrics,
@@ -38,11 +41,16 @@ interface AppLockModalProps {
 
 export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
   const { signOut } = useAuth();
+  const { colors, reduceMotion } = useTheme();
   const [pin, setPin] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [lockoutSecs, setLockoutSecs] = useState(0);
   const [hasBiometrics, setHasBiometrics] = useState(false);
+  const [inputMode, setInputMode] = useState<'keypad' | 'dial'>('keypad');
+  const [unlockingVault, setUnlockingVault] = useState(false);
   const shakeAnim = useRef(new Animated.Value(0)).current;
+  const vaultScaleAnim = useRef(new Animated.Value(1)).current;
+  const vaultOpacityAnim = useRef(new Animated.Value(1)).current;
 
   // Check biometric capability
   useEffect(() => {
@@ -102,21 +110,47 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
     ]).start();
   };
 
+  const completeAuthorizedUnlock = useCallback(() => {
+    setPin('');
+    setErrorMessage('');
+    triggerSuccessHaptic();
+    if (reduceMotion) {
+      onUnlock();
+      return;
+    }
+    setUnlockingVault(true);
+    Animated.parallel([
+      Animated.timing(vaultScaleAnim, {
+        toValue: 1.08,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+      Animated.timing(vaultOpacityAnim, {
+        toValue: 0,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setUnlockingVault(false);
+      vaultScaleAnim.setValue(1);
+      vaultOpacityAnim.setValue(1);
+      onUnlock();
+    });
+  }, [onUnlock, reduceMotion, vaultOpacityAnim, vaultScaleAnim]);
+
   const triggerBiometricAuth = useCallback(async () => {
-    if (isLockedOut()) return;
+    if (isLockedOut() || unlockingVault) return;
 
     const res = await authenticateWithBiometrics(
       'Scan your fingerprint to unlock Suffah'
     );
     if (res.success) {
-      setPin('');
-      setErrorMessage('');
-      onUnlock();
+      completeAuthorizedUnlock();
     }
-  }, [onUnlock]);
+  }, [completeAuthorizedUnlock, unlockingVault]);
 
   const handleKeyPress = async (key: string) => {
-    if (isLockedOut()) return;
+    if (isLockedOut() || unlockingVault) return;
     if (pin.length >= 4) return;
 
     const nextPin = pin + key;
@@ -126,10 +160,9 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
     if (nextPin.length === 4) {
       const isValid = await verifyAppPin(nextPin);
       if (isValid) {
-        setPin('');
-        setErrorMessage('');
-        onUnlock();
+        completeAuthorizedUnlock();
       } else {
+        triggerErrorHaptic();
         triggerShake();
         setPin('');
         if (isLockedOut()) {
@@ -171,16 +204,57 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent={false} animationType="fade" statusBarTranslucent>
-      <StatusBar barStyle="dark-content" backgroundColor="#F7F2E9" />
-      <View style={styles.container}>
+    <Modal visible={visible} transparent={false} animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <Animated.View
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.background,
+            opacity: vaultOpacityAnim,
+            transform: [{ scale: vaultScaleAnim }],
+          },
+        ]}
+      >
         {/* Header Branding */}
         <View style={styles.header}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="shield-checkmark" size={36} color={COLORS.primary} />
+          <View style={[styles.logoBadge, { backgroundColor: colors.surface }]}>
+            <Ionicons
+              name={unlockingVault ? 'lock-open' : 'shield-checkmark'}
+              size={36}
+              color={colors.primary}
+            />
           </View>
-          <Text style={styles.title}>Suffah</Text>
-          <Text style={styles.subtitle}>Protected for Your Privacy & Purdah</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Suffah</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Protected for Your Privacy &amp; Purdah
+          </Text>
+        </View>
+
+        {/* Accessible Mode Switcher: Standard Keypad <-> Safe Dial */}
+        <View style={[styles.modeToggleRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+          <TouchableOpacity
+            style={[styles.modeBtn, inputMode === 'keypad' && { backgroundColor: colors.primary }]}
+            onPress={() => setInputMode('keypad')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: inputMode === 'keypad' }}
+          >
+            <Ionicons name="keypad-outline" size={14} color={inputMode === 'keypad' ? colors.white : colors.textSecondary} />
+            <Text style={[styles.modeBtnText, { color: inputMode === 'keypad' ? colors.white : colors.textSecondary }]}>
+              Keypad
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.modeBtn, inputMode === 'dial' && { backgroundColor: colors.primary }]}
+            onPress={() => setInputMode('dial')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: inputMode === 'dial' }}
+          >
+            <Ionicons name="disc-outline" size={14} color={inputMode === 'dial' ? colors.white : colors.textSecondary} />
+            <Text style={[styles.modeBtnText, { color: inputMode === 'dial' ? colors.white : colors.textSecondary }]}>
+              Safe Dial
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* PIN Dots Display */}
@@ -213,68 +287,81 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
           )}
         </View>
 
-        {/* Keypad Grid */}
-        <View style={styles.keypad}>
-          {[
-            ['1', '2', '3'],
-            ['4', '5', '6'],
-            ['7', '8', '9'],
-          ].map((row, rIdx) => (
-            <View key={rIdx} style={styles.keypadRow}>
-              {row.map((num) => (
+        {/* Keypad Grid OR Tactile Safe Dial */}
+        {inputMode === 'dial' ? (
+          <SafeDialPad
+            disabled={lockoutSecs > 0 || unlockingVault}
+            onSelectDigit={(d) => {
+              void handleKeyPress(d);
+            }}
+            onDelete={handleDelete}
+            onBiometricPress={triggerBiometricAuth}
+            hasBiometrics={hasBiometrics}
+            canDelete={pin.length > 0}
+          />
+        ) : (
+          <View style={styles.keypad}>
+            {[
+              ['1', '2', '3'],
+              ['4', '5', '6'],
+              ['7', '8', '9'],
+            ].map((row, rIdx) => (
+              <View key={rIdx} style={styles.keypadRow}>
+                {row.map((num) => (
+                  <TouchableOpacity
+                    key={num}
+                    style={styles.keyButton}
+                    onPress={() => handleKeyPress(num)}
+                    disabled={lockoutSecs > 0 || unlockingVault}
+                    activeOpacity={0.65}
+                  >
+                    <Text style={styles.keyText}>{num}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ))}
+
+            {/* Bottom row: Biometric, 0, Backspace */}
+            <View style={styles.keypadRow}>
+              {hasBiometrics ? (
                 <TouchableOpacity
-                  key={num}
-                  style={styles.keyButton}
-                  onPress={() => handleKeyPress(num)}
-                  disabled={lockoutSecs > 0}
+                  style={[styles.keyButton, styles.bioButton]}
+                  onPress={triggerBiometricAuth}
+                  disabled={lockoutSecs > 0 || unlockingVault}
                   activeOpacity={0.65}
                 >
-                  <Text style={styles.keyText}>{num}</Text>
+                  <Ionicons name="finger-print" size={28} color={COLORS.primary} />
                 </TouchableOpacity>
-              ))}
-            </View>
-          ))}
+              ) : (
+                <View style={styles.keyButtonPlaceholder} />
+              )}
 
-          {/* Bottom row: Biometric, 0, Backspace */}
-          <View style={styles.keypadRow}>
-            {hasBiometrics ? (
               <TouchableOpacity
-                style={[styles.keyButton, styles.bioButton]}
-                onPress={triggerBiometricAuth}
-                disabled={lockoutSecs > 0}
+                style={styles.keyButton}
+                onPress={() => handleKeyPress('0')}
+                disabled={lockoutSecs > 0 || unlockingVault}
                 activeOpacity={0.65}
               >
-                <Ionicons name="finger-print" size={28} color={COLORS.primary} />
+                <Text style={styles.keyText}>0</Text>
               </TouchableOpacity>
-            ) : (
-              <View style={styles.keyButtonPlaceholder} />
-            )}
 
-            <TouchableOpacity
-              style={styles.keyButton}
-              onPress={() => handleKeyPress('0')}
-              disabled={lockoutSecs > 0}
-              activeOpacity={0.65}
-            >
-              <Text style={styles.keyText}>0</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.keyButton, styles.deleteButton]}
-              onPress={handleDelete}
-              disabled={lockoutSecs > 0 || pin.length === 0}
-              activeOpacity={0.65}
-            >
-              <Ionicons name="backspace-outline" size={24} color={pin.length > 0 ? COLORS.textMain : '#CBD5E1'} />
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.keyButton, styles.deleteButton]}
+                onPress={handleDelete}
+                disabled={lockoutSecs > 0 || unlockingVault || pin.length === 0}
+                activeOpacity={0.65}
+              >
+                <Ionicons name="backspace-outline" size={24} color={pin.length > 0 ? COLORS.textMain : '#CBD5E1'} />
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Forgot PIN Action */}
         <TouchableOpacity style={styles.forgotBtn} onPress={handleForgotPin} activeOpacity={0.7}>
           <Text style={styles.forgotText}>Forgot PIN?</Text>
         </TouchableOpacity>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -289,7 +376,27 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: SPACING.xl,
+    marginBottom: SPACING.md,
+  },
+  modeToggleRow: {
+    flexDirection: 'row',
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 3,
+    gap: 4,
+    marginBottom: SPACING.md,
+  },
+  modeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  modeBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   logoBadge: {
     width: 72,

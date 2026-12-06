@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Platform, StatusBar, StyleSheet, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, DARK_COLORS } from '@/constants/theme';
+import { REDUCE_MOTION_PREF_KEY } from '@/lib/motion';
 
 export type ThemeMode = 'System Default' | 'Light Mode' | 'Dark Mode';
 export type FontSizeScale = 'Small' | 'Medium' | 'Large' | 'Extra Large';
@@ -20,9 +21,12 @@ interface ThemeContextType {
   isDark: boolean;
   colors: typeof COLORS;
   fontScale: number;
+  reduceMotion: boolean;
+  appReduceMotion: boolean;
   readingPreferences: ReadingPreferences;
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   setFontSizeScale: (scale: FontSizeScale) => Promise<void>;
+  setReduceMotion: (enabled: boolean) => Promise<void>;
   updateReadingPreferences: (prefs: Partial<ReadingPreferences>) => Promise<void>;
 }
 
@@ -40,9 +44,12 @@ const ThemeContext = createContext<ThemeContextType>({
   isDark: false,
   colors: COLORS,
   fontScale: 1.0,
+  reduceMotion: false,
+  appReduceMotion: false,
   readingPreferences: DEFAULT_READING_PREFS,
   setThemeMode: async () => {},
   setFontSizeScale: async () => {},
+  setReduceMotion: async () => {},
   updateReadingPreferences: async () => {},
 });
 
@@ -54,15 +61,27 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const systemColorScheme = useColorScheme();
   const [themeMode, setThemeModeState] = useState<ThemeMode>('System Default');
   const [fontSizeScale, setFontSizeScaleState] = useState<FontSizeScale>('Medium');
+  const [appReduceMotion, setAppReduceMotionState] = useState(false);
+  const [systemReduceMotion, setSystemReduceMotion] = useState(false);
   const [readingPreferences, setReadingPreferencesState] = useState<ReadingPreferences>(DEFAULT_READING_PREFS);
+  const [washColor, setWashColor] = useState<string>('#FFFFFF');
+  const washOpacity = useRef(new Animated.Value(0)).current;
+
+  const isDark =
+    themeMode === 'Dark Mode' ? true :
+    themeMode === 'Light Mode' ? false :
+    systemColorScheme === 'dark';
+
+  const reduceMotion = appReduceMotion || systemReduceMotion;
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const [savedTheme, savedFont, savedReading] = await Promise.all([
+        const [savedTheme, savedFont, savedReading, savedReduceMotion] = await Promise.all([
           AsyncStorage.getItem(THEME_PREF_KEY),
           AsyncStorage.getItem(FONT_SIZE_PREF_KEY),
           AsyncStorage.getItem(READING_PREFS_KEY),
+          AsyncStorage.getItem(REDUCE_MOTION_PREF_KEY),
         ]);
         if (savedTheme === 'Light Mode' || savedTheme === 'Dark Mode' || savedTheme === 'System Default') {
           setThemeModeState(savedTheme);
@@ -76,6 +95,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ...JSON.parse(savedReading),
           }));
         }
+        if (savedReduceMotion !== null) {
+          setAppReduceMotionState(savedReduceMotion === 'true');
+        }
       } catch (err) {
         console.warn('Failed to load theme settings', err);
       }
@@ -83,7 +105,57 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     void loadSettings();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setSystemReduceMotion(Boolean(enabled));
+      })
+      .catch(() => {});
+
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      setSystemReduceMotion(Boolean(enabled));
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const nextBg = isDark ? DARK_COLORS.background : COLORS.background;
+    if (Platform.OS !== 'web') {
+      StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', !reduceMotion);
+      if (Platform.OS === 'android') {
+        StatusBar.setBackgroundColor(nextBg, !reduceMotion);
+      }
+      try {
+        const SystemUI = require('expo-system-ui');
+        SystemUI?.setBackgroundColorAsync?.(nextBg)?.catch?.(() => {});
+      } catch {}
+    }
+  }, [isDark, reduceMotion]);
+
+  const playRoomLightTransition = useCallback((nextIsDark: boolean) => {
+    if (reduceMotion) return;
+    setWashColor(nextIsDark ? '#03120E' : '#FFFDF5');
+    washOpacity.stopAnimation();
+    washOpacity.setValue(0.32);
+    Animated.timing(washOpacity, {
+      toValue: 0,
+      duration: 380,
+      useNativeDriver: true,
+    }).start();
+  }, [reduceMotion, washOpacity]);
+
   const setThemeMode = async (mode: ThemeMode) => {
+    const nextIsDark =
+      mode === 'Dark Mode' ? true :
+      mode === 'Light Mode' ? false :
+      systemColorScheme === 'dark';
+    if (nextIsDark !== isDark) {
+      playRoomLightTransition(nextIsDark);
+    }
     setThemeModeState(mode);
     try {
       await AsyncStorage.setItem(THEME_PREF_KEY, mode);
@@ -97,6 +169,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {}
   };
 
+  const setReduceMotion = async (enabled: boolean) => {
+    setAppReduceMotionState(enabled);
+    try {
+      await AsyncStorage.setItem(REDUCE_MOTION_PREF_KEY, String(enabled));
+    } catch {}
+  };
+
   const updateReadingPreferences = async (prefs: Partial<ReadingPreferences>) => {
     setReadingPreferencesState((prev) => {
       const updated = { ...prev, ...prefs };
@@ -104,11 +183,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return updated;
     });
   };
-
-  const isDark =
-    themeMode === 'Dark Mode' ? true :
-    themeMode === 'Light Mode' ? false :
-    systemColorScheme === 'dark';
 
   const colors = isDark ? DARK_COLORS : COLORS;
 
@@ -126,13 +200,23 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isDark,
         colors,
         fontScale,
+        reduceMotion,
+        appReduceMotion,
         readingPreferences,
         setThemeMode,
         setFontSizeScale,
+        setReduceMotion,
         updateReadingPreferences,
       }}
     >
       {children}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFillObject,
+          { backgroundColor: washColor, opacity: washOpacity },
+        ]}
+      />
     </ThemeContext.Provider>
   );
 };

@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   View,
   Text,
@@ -11,6 +13,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useTheme } from '@/context/ThemeContext';
+import { triggerLightHaptic, triggerSuccessHaptic } from '@/lib/motion';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import {
   exportAndShareReceipt,
@@ -32,6 +36,43 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
 }) => {
   const [exporting, setExporting] = useState(false);
   const { activeOrg } = useActiveOrganization();
+  const { reduceMotion } = useTheme();
+  const unrollY = useRef(new Animated.Value(0)).current;
+  const unrollOpacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!visible || !receipt) return;
+    if (reduceMotion) {
+      unrollY.setValue(0);
+      unrollOpacity.setValue(1);
+      triggerSuccessHaptic();
+      return;
+    }
+
+    unrollY.stopAnimation();
+    unrollOpacity.stopAnimation();
+    unrollY.setValue(-130);
+    unrollOpacity.setValue(0.25);
+    triggerLightHaptic();
+
+    Animated.parallel([
+      Animated.timing(unrollY, {
+        toValue: 0,
+        duration: 580,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        useNativeDriver: true,
+      }),
+      Animated.timing(unrollOpacity, {
+        toValue: 1,
+        duration: 420,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        triggerSuccessHaptic();
+      }
+    });
+  }, [receipt, reduceMotion, unrollOpacity, unrollY, visible]);
 
   if (!receipt) return null;
 
@@ -57,7 +98,7 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
   const categoryLabel = formatCategoryLabel(receipt.category);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'fade'} transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <View style={styles.modalCard}>
           {/* Header */}
@@ -77,8 +118,22 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            {/* Parchment Receipt Body */}
-            <View style={styles.receiptPaper}>
+            {/* Printer Output Slot */}
+            <View style={styles.printerSlotWrap} accessible={false}>
+              <View style={styles.printerSlotBar} />
+            </View>
+
+            {/* Unrolling Parchment Receipt Body */}
+            <View style={styles.printerMask}>
+              <Animated.View
+                style={[
+                  styles.receiptPaper,
+                  {
+                    opacity: unrollOpacity,
+                    transform: [{ translateY: unrollY }],
+                  },
+                ]}
+              >
               {/* Islamic Calligraphy Top */}
               <View style={styles.paperHeader}>
                 <Text style={styles.bismillahText}>بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</Text>
@@ -157,6 +212,7 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
                   <Text style={styles.sealText}>{activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'SUFFAH'}{'\n'}SEAL</Text>
                 </View>
               </View>
+              </Animated.View>
             </View>
           </ScrollView>
 
@@ -240,6 +296,23 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: SPACING.lg,
+  },
+  printerSlotWrap: {
+    alignItems: 'center',
+    marginBottom: -2,
+    zIndex: 2,
+  },
+  printerSlotBar: {
+    width: '86%',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#C8A84E',
+  },
+  printerMask: {
+    overflow: 'hidden',
+    borderRadius: RADIUS.lg,
   },
   receiptPaper: {
     backgroundColor: '#FDFBF7',

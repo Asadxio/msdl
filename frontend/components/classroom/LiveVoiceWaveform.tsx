@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useTheme } from '@/context/ThemeContext';
 
 interface LiveVoiceWaveformProps {
   isSpeaking: boolean;
@@ -18,6 +19,7 @@ export function LiveVoiceWaveform({
   voiceConnected,
   remoteCount = 0,
 }: LiveVoiceWaveformProps) {
+  const { reduceMotion } = useTheme();
   // 5 animated bars for the multi-frequency audio waveform
   const bar1 = useRef(new Animated.Value(4)).current;
   const bar2 = useRef(new Animated.Value(4)).current;
@@ -33,7 +35,7 @@ export function LiveVoiceWaveform({
     let animLoop: Animated.CompositeAnimation | null = null;
     let pulseLoop: Animated.CompositeAnimation | null = null;
 
-    if (isSpeaking) {
+    if (isSpeaking && !reduceMotion) {
       const createBarAnim = (anim: Animated.Value, maxH: number, duration: number) => {
         return Animated.sequence([
           Animated.timing(anim, {
@@ -90,7 +92,7 @@ export function LiveVoiceWaveform({
       if (animLoop) animLoop.stop();
       if (pulseLoop) pulseLoop.stop();
     };
-  }, [isSpeaking, bar1, bar2, bar3, bar4, bar5, pulseRing1, pulseRing2]);
+  }, [isSpeaking, reduceMotion, bar1, bar2, bar3, bar4, bar5, pulseRing1, pulseRing2]);
 
   let statusLabel = '🎧 Listening to classroom audio';
   let statusUrdu = 'سماعت جاری ہے';

@@ -19,6 +19,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
 import { useData } from '@/context/DataContext';
+import { VoiceOrb } from '@/components/ui/VoiceOrb';
+import { normalizeMicMetering, triggerLightHaptic, triggerSuccessHaptic } from '@/lib/motion';
 import {
   ChatMessage,
   TutorLanguage,
@@ -66,6 +68,7 @@ export default function AiAssistantScreen() {
   // 8.2 Voice Recording State
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDurationMs, setRecordingDurationMs] = useState(0);
+  const [micLevel, setMicLevel] = useState(0);
   const recordingInstanceRef = useRef<Audio.Recording | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -142,12 +145,23 @@ export default function AiAssistantScreen() {
         playsInSilentModeIOS: true,
       });
 
-      const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY
-      );
+      const { recording } = await Audio.Recording.createAsync({
+        ...Audio.RecordingOptionsPresets.HIGH_QUALITY,
+        isMeteringEnabled: true,
+      });
+      await recording.setProgressUpdateInterval(120);
+      recording.setOnRecordingStatusUpdate((status) => {
+        if (!status.isRecording) {
+          setMicLevel(0);
+          return;
+        }
+        setMicLevel(normalizeMicMetering(status.metering));
+      });
       recordingInstanceRef.current = recording;
       setIsRecording(true);
       setRecordingDurationMs(0);
+      setMicLevel(0.12);
+      triggerLightHaptic();
 
       const startTime = Date.now();
       recordTimerRef.current = setInterval(() => {
@@ -169,6 +183,7 @@ export default function AiAssistantScreen() {
     const rec = recordingInstanceRef.current;
     recordingInstanceRef.current = null;
     setIsRecording(false);
+    setMicLevel(0);
 
     if (!rec) return;
 
@@ -176,6 +191,7 @@ export default function AiAssistantScreen() {
       await rec.stopAndUnloadAsync();
 
       if (cancel) return;
+      triggerSuccessHaptic();
 
       const durationSec = Math.floor(recordingDurationMs / 1000);
       if (durationSec < 1) {
@@ -712,7 +728,7 @@ export default function AiAssistantScreen() {
 
           {loading && (
             <View style={styles.loadingBubble}>
-              <ActivityIndicator size="small" color="#005F46" />
+              <VoiceOrb state="speaking" size={38} />
               <Text style={styles.loadingText}>
                 {language === 'en'
                   ? 'Analyzing sacred texts & preparing guidance...'
@@ -726,13 +742,16 @@ export default function AiAssistantScreen() {
         <View style={[styles.inputContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           {isRecording ? (
             <View style={styles.recordingRow}>
+              <VoiceOrb state="listening" level={micLevel} size={42} />
               <View style={styles.recordingPill}>
                 <View style={styles.recordingDot} />
                 <Text style={styles.recordingTime}>
                   {Math.floor(recordingDurationMs / 1000)}s
                 </Text>
                 <Text style={styles.recordingStatusText}>
-                  {language === 'en' ? 'Listening to your question...' : 'آواز ریکارڈ ہو رہی ہے...'}
+                  {micLevel > 0.08
+                    ? (language === 'en' ? 'Listening to your voice...' : 'آواز سنی جا رہی ہے...')
+                    : (language === 'en' ? 'Mic active • Speak clearly' : 'مائیک چالو ہے • بولیں')}
                 </Text>
               </View>
 

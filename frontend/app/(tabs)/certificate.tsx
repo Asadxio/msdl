@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable, ScreenRefreshControl } from '@/components/ui';
+import { StickerPeelBadge } from '@/components/ui/StickerPeelBadge';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { auth, db } from '@/lib/firebase';
@@ -471,9 +472,15 @@ export default function CertificateScreen() {
 
               {/* Overall Eligibility Banner */}
               <View style={[styles.statBoxFull, { borderColor: eligible ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.2)' }]}>
-                <View style={[styles.statIconBadge, { backgroundColor: eligible ? '#ECFDF5' : '#FEE2E2' }]}>
-                  <Ionicons name={eligible ? "checkmark-circle" : "alert-circle"} size={24} color={eligible ? "#10B981" : "#EF4444"} />
-                </View>
+                <StickerPeelBadge
+                  completed={eligible}
+                  size={44}
+                  accessibilityLabel="Certificate eligibility achievement seal"
+                >
+                  <View style={[styles.statIconBadge, { backgroundColor: eligible ? '#ECFDF5' : '#FEE2E2' }]}>
+                    <Ionicons name={eligible ? "checkmark-circle" : "alert-circle"} size={24} color={eligible ? "#10B981" : "#EF4444"} />
+                  </View>
+                </StickerPeelBadge>
                 <View style={styles.statFullContent}>
                   <Text style={styles.statValueText}>{eligible ? 'Qualified for Certificates' : 'Eligibility Incomplete'}</Text>
                   <Text style={styles.statSubText}>

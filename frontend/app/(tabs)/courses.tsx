@@ -12,10 +12,21 @@ import { useData, Course } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { EmptyState, FadeInView, ScalePressable } from '@/components/ui';
+import { PerforatedPassModal } from '@/components/ui/PerforatedPassModal';
 import { getPerformanceState, registerPerformanceSurface, trackPerformanceMetric } from '@/lib/performanceEngine';
 
 
-const CourseCard = memo(function CourseCard({ course, index, cardWidth }: { course: Course; index: number; cardWidth?: number }) {
+const CourseCard = memo(function CourseCard({
+  course,
+  index,
+  cardWidth,
+  onOpenPass,
+}: {
+  course: Course;
+  index: number;
+  cardWidth?: number;
+  onOpenPass?: (course: Course) => void;
+}) {
   const router = useRouter();
   const { getCourseProgress, isEnrolledInCourse } = useData();
   const { profile } = useAuth();
@@ -102,6 +113,21 @@ const CourseCard = memo(function CourseCard({ course, index, cardWidth }: { cour
               color={(enrolled || isInProgress) ? COLORS.surface : COLORS.primary} 
             />
           </View>
+          {enrolled && onOpenPass ? (
+            <TouchableOpacity
+              style={styles.passMiniBtn}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                onOpenPass(course);
+              }}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={`Open class entry pass for ${course.name}`}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="ticket-outline" size={16} color={COLORS.primary} />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
     </ScalePressable>
@@ -148,6 +174,7 @@ export default function CoursesScreen() {
   const [search, setSearch] = useState('');
   const [teacherFilter, setTeacherFilter] = useState('all');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [selectedPassCourse, setSelectedPassCourse] = useState<Course | null>(null);
 
   const perfRef = useRef(registerPerformanceSurface({ surface: 'courses_feed', maxRendersPerMinute: 90, lowEndSafe: true }));
   
@@ -367,7 +394,14 @@ export default function CoursesScreen() {
           columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
           refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item, index }) => <CourseCard course={item} index={index} cardWidth={cardWidth} />}
+          renderItem={({ item, index }) => (
+            <CourseCard
+              course={item}
+              index={index}
+              cardWidth={cardWidth}
+              onOpenPass={(c) => setSelectedPassCourse(c)}
+            />
+          )}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           initialNumToRender={isTablet ? 8 : 5}
@@ -378,6 +412,29 @@ export default function CoursesScreen() {
           testID="courses-list"
         />
       )}
+
+      <PerforatedPassModal
+        visible={Boolean(selectedPassCourse)}
+        pass={
+          selectedPassCourse
+            ? {
+                title: selectedPassCourse.name,
+                teacherName: selectedPassCourse.teacher_name || 'Ustaadha',
+                studentName: profile?.name || 'Talibah',
+                badgeText: 'VERIFIED SABAQ ENTRY PASS',
+                statusLabel: 'Active Enrolled Access',
+              }
+            : null
+        }
+        onClose={() => setSelectedPassCourse(null)}
+        onProceed={() => {
+          const targetId = selectedPassCourse?.id;
+          setSelectedPassCourse(null);
+          if (targetId) {
+            router.push(`/course/${targetId}`);
+          }
+        }}
+      />
     </View>
   );
 }
@@ -524,8 +581,19 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 3, backgroundColor: COLORS.primary },
   lessonsMetaRow: { flexDirection: 'row', justifyContent: 'flex-end' },
   progressMeta: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '600' },
-  actionBtnRow: { marginTop: 4 },
+  actionBtnRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  passMiniBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.goldBg,
+    borderWidth: 1,
+    borderColor: COLORS.goldBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   attendBtn: {
+    flex: 1,
     backgroundColor: COLORS.surfaceAlt,
     borderRadius: RADIUS.full,
     paddingVertical: 12,
