@@ -15,6 +15,7 @@ import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { hasPermission } from '@/lib/rbac';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { normalizeFirebaseError } from '@/lib/errors';
 
 export default function SecurityDashboard() {
   const { profile } = useAuth();
@@ -23,6 +24,7 @@ export default function SecurityDashboard() {
   const allowed = hasPermission(profile, 'admin.analytics.read');
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [severity, setSeverity] = useState<SecuritySeverity | 'all'>('all');
   const insets = useSafeAreaInsets();
@@ -31,9 +33,15 @@ export default function SecurityDashboard() {
   const load = async () => {
     if (!allowed) return;
     setLoading(true);
-    const items = await fetchSecurityEvents({ q, severity, pageSize: 100, organizationId: effectiveOrgId }).catch(() => []);
-    setEvents(items);
-    setLoading(false);
+    setError(null);
+    try {
+      const items = await fetchSecurityEvents({ q, severity, pageSize: 100, organizationId: effectiveOrgId });
+      setEvents(items);
+    } catch (err) {
+      setError(normalizeFirebaseError(err, 'Failed to load security logs. Please check connection and retry.'));
+    } finally {
+      setLoading(false);
+    }
   };
   useEffect(() => { void load(); }, [allowed, severity, effectiveOrgId]);
 
@@ -154,7 +162,20 @@ export default function SecurityDashboard() {
         data={events}
         keyExtractor={(i, idx) => i.id || String(idx)}
         ListEmptyComponent={
-          loading ? null : (
+          loading ? null : error ? (
+            <View style={styles.emptyBox}>
+              <Ionicons name="alert-circle-outline" size={48} color={COLORS.error} />
+              <Text style={styles.emptyTitle}>Could Not Load Security Logs</Text>
+              <Text style={styles.emptyDesc}>{error}</Text>
+              <TouchableOpacity
+                style={[styles.exportBtn, { marginTop: SPACING.md, paddingHorizontal: 18, paddingVertical: 10 }]}
+                onPress={() => { void load(); }}
+              >
+                <Ionicons name="refresh" size={16} color="#FFFFFF" />
+                <Text style={styles.exportBtnText}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
             <View style={styles.emptyBox}>
               <Ionicons name="shield-checkmark-outline" size={48} color={COLORS.textMuted} />
               <Text style={styles.emptyTitle}>No Security Incidents</Text>

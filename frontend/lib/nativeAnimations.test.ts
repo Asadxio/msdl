@@ -27,6 +27,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 import { angleToDigitIndex, normalizeMicMetering } from './motion';
+import { extractUtrFromClipboardText } from './paymentAmount';
 import {
   computeRemainingMs,
   formatCountdownHms,
@@ -89,5 +90,11 @@ describe('Native Animation Pure Logic & Live Timer Service', () => {
     const expiredLoad = await loadLivePrayerTimerState(t0 + 200_000);
     expect(expiredLoad.status).toBe('idle');
     expect(computeRemainingMs(expiredLoad)).toBe(0);
+  });
+
+  test('extractUtrFromClipboardText extracts 12-digit UTR or clean ref from copied SMS/UPI receipt', () => {
+    expect(extractUtrFromClipboardText('')).toBe('');
+    expect(extractUtrFromClipboardText('Paid Rs 500 via GPay UPI Ref No 412345678901 successfully')).toBe('412345678901');
+    expect(extractUtrFromClipboardText('  TXN8899001122  ')).toBe('TXN8899001122');
   });
 });

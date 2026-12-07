@@ -21,6 +21,7 @@ import { useAuth } from '@/context/AuthContext';
 import { createPrivacyRequest } from '@/lib/legal';
 import { auth } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
+import { normalizeFirebaseError } from '@/lib/errors';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -49,6 +50,10 @@ export default function DataPrivacyScreen() {
       await createPrivacyRequest(user.uid, type, trimmed);
       Alert.alert('Request submitted', `Your ${type} request was recorded and queued for review.`);
       setReason('');
+    } catch (err) {
+      const msg = normalizeFirebaseError(err, 'Could not submit your privacy request. Please try again.');
+      setError(msg);
+      Alert.alert('Request Failed', msg);
     } finally {
       setLoading(null);
     }

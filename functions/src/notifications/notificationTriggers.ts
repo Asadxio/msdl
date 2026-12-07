@@ -12,7 +12,8 @@
  */
 import { logger } from "firebase-functions/v2";
 import { onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { db } from "../config/admin";
 import { collections } from "../shared/firestore";
 import { deliverPushNotificationInternal } from "./sendNotification";
 
@@ -572,6 +573,117 @@ export const onCertificateIssuedTrigger = onDocumentWritten(
       });
     } catch (err) {
       logger.error(`[onCertificateIssuedTrigger] Error notifying student on certificate:`, err);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trigger 7: Student Submitted Direct UPI UTR -> Instant Alert to Org Admins
+// ─────────────────────────────────────────────────────────────────────────────
+export const onPaymentSubmittedNotifyAdminsTrigger = onDocumentWritten(
+  {
+    document: "payments/{paymentId}",
+    region: "us-central1",
+  },
+  async (event) => {
+    const beforeData = event.data?.before.exists ? event.data.before.data() : null;
+    const afterData = event.data?.after.exists ? event.data.after.data() : null;
+    const paymentId = event.params.paymentId;
+
+    if (!afterData) return;
+
+    const afterState = String(afterData.state || afterData.status || "");
+    const beforeState = beforeData ? String(beforeData.state || beforeData.status || "") : "";
+    if (afterState !== "submitted" || beforeState === "submitted") return;
+
+    const orgId = String(afterData.organization_id || "mslb-main").trim() || "mslb-main";
+    const utr = String(afterData.transaction_ref || afterData.payment_ref || "").trim();
+    const studentName = String(afterData.user_name || "Student").trim();
+    const courseOrPurpose = String(afterData.course_name || afterData.payment_type || afterData.type || "Fee").trim();
+    const rawAmount = Number(afterData.amount_rupees ?? (Number(afterData.amount || 0) / 100));
+    const amountDisplay = Number.isFinite(rawAmount) && rawAmount > 0 ? `₹${Math.round(rawAmount)}` : "Fee";
+    const hasProof = typeof afterData.proof_url === "string" && afterData.proof_url.length > 0;
+
+    try {
+      const adminUidSet = new Set<string>();
+
+      const [usersSnap, memSnap, superSnap] = await Promise.all([
+        collections.users().where("organization_id", "==", orgId).where("role", "in", ["admin", "super_admin"]).get(),
+        db.collection("organization_memberships").where("organization_id", "==", orgId).where("status", "==", "active").get(),
+        collections.users().where("role", "==", "super_admin").get(),
+      ]);
+
+      usersSnap.forEach((docSnap: QueryDocumentSnapshot) => {
+        const st = String(docSnap.data().status || "approved");
+        if (st === "approved" || st === "active") adminUidSet.add(docSnap.id);
+      });
+
+      memSnap.forEach((docSnap: QueryDocumentSnapshot) => {
+        const md = docSnap.data();
+        const mRole = String(md.role || "");
+        const mUid = String(md.user_id || "");
+        if (mUid && ["admin", "org_admin", "super_admin"].includes(mRole)) {
+          adminUidSet.add(mUid);
+        }
+      });
+
+      superSnap.forEach((docSnap: QueryDocumentSnapshot) => {
+        const st = String(docSnap.data().status || "approved");
+        if (st === "approved" || st === "active") adminUidSet.add(docSnap.id);
+      });
+
+      const recipientUids = Array.from(adminUidSet);
+      if (recipientUids.length === 0) {
+        logger.warn(`[onPaymentSubmittedNotifyAdminsTrigger] No active admins resolved for org=${orgId}`);
+        return;
+      }
+
+      const title = `💳 New Fee UTR (${amountDisplay})`;
+      const body = `${studentName} submitted UTR ${utr || "Ref"} for ${courseOrPurpose}.${hasProof ? " 📸 Screenshot attached." : ""} Tap to verify.`;
+      const route = "/admin/payments";
+      const dedupeId = `utr_submitted_${paymentId}`;
+
+      await deliverPushNotificationInternal({
+        recipientUids,
+        title,
+        body,
+        channelId: "default",
+        organizationId: orgId,
+        sentByUid: String(afterData.user_id || "system"),
+        dedupeId,
+        data: {
+          type: "payment_utr_submitted",
+          payment_id: paymentId,
+          organization_id: orgId,
+          route,
+        },
+      }).catch((err) => logger.warn(`[onPaymentSubmittedNotifyAdminsTrigger] Push delivery warning:`, err));
+
+      await Promise.allSettled(
+        recipientUids.map((adminUid) =>
+          collections.notifications().add({
+            recipient_id: adminUid,
+            user_id: adminUid,
+            actor_id: String(afterData.user_id || "system"),
+            channel: "admin",
+            event: "payment_utr_submitted",
+            title,
+            body,
+            message: body,
+            route,
+            read: { [adminUid]: false },
+            data: { type: "payment_utr_submitted", payment_id: paymentId, route },
+            dedupe_id: `${dedupeId}_${adminUid}`,
+            organization_id: orgId,
+            created_at: FieldValue.serverTimestamp(),
+            created_at_ms: Date.now(),
+          })
+        )
+      );
+
+      logger.info(`[onPaymentSubmittedNotifyAdminsTrigger] Notified ${recipientUids.length} admin(s) for payment ${paymentId}`);
+    } catch (err) {
+      logger.error(`[onPaymentSubmittedNotifyAdminsTrigger] Error notifying admins:`, err);
     }
   }
 );

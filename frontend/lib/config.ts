@@ -37,23 +37,14 @@ function getExpoPublicEnvValue(name: ConfigVarName): string {
 }
 
 export function getMissingConfigVars(): string[] {
-  const missing: ConfigVarName[] = REQUIRED_CONFIG_VARS.filter((name) => getExpoPublicEnvValue(name).length === 0);
-
-  const hasAnyApiBase = API_FALLBACK_VARS.some((name) => getExpoPublicEnvValue(name).length > 0);
-  if (!hasAnyApiBase) {
-    missing.push(...API_FALLBACK_VARS);
-  }
-
-  return missing;
+  return REQUIRED_CONFIG_VARS.filter((name) => getExpoPublicEnvValue(name).length === 0);
 }
 
 export function validateConfig(): void {
   const missingVars = getMissingConfigVars();
   if (missingVars.length === 0) return;
 
-  const needsApiFallbackHint = missingVars.some((name) => API_FALLBACK_VARS.includes(name as typeof API_FALLBACK_VARS[number]));
   throw new Error(
-    `Missing required environment variable${missingVars.length > 1 ? 's' : ''}: ${missingVars.join(', ')}.` +
-    (needsApiFallbackHint ? ' At least one of EXPO_PUBLIC_API_BASE_URL, EXPO_PUBLIC_LIVE_API_URL, or EXPO_PUBLIC_PUSH_API_URL is required.' : ' Please add the missing value(s) to your .env file and restart the app.'),
+    `Missing required environment variable${missingVars.length > 1 ? 's' : ''}: ${missingVars.join(', ')}. Please add the missing value(s) to your .env file and restart the app.`,
   );
 }

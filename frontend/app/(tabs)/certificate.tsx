@@ -8,7 +8,6 @@ import { StickerPeelBadge } from '@/components/ui/StickerPeelBadge';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { auth, db } from '@/lib/firebase';
-import { apiUrl } from '@/lib/api';
 import { getCertificate } from '@/lib/certificateFunctions';
 import { useAuth } from '@/context/AuthContext';
 import { useData, type Course } from '@/context/DataContext';

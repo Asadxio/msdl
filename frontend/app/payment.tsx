@@ -3,25 +3,29 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Linking, ActivityIndicator, KeyboardAvoidingView, Platform, Modal, Image,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
+import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import { WebView } from "react-native-webview";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { goBackOrReplace } from "@/lib/navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, addDoc, updateDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from "@/lib/tenantContext";
 import { useData } from "@/context/DataContext";
-import { db, auth } from "@/lib/firebase";
+import { db, auth, storage } from "@/lib/firebase";
 import { normalizeFirebaseError } from "@/lib/errors";
 import { logFirestoreFailure } from "@/lib/firestoreDebug";
 import { createRazorpayOrder, verifyRazorpayPayment, enrollInFreeCourse } from "@/lib/razorpayFunctions";
 import { IslamicReceiptModal } from "@/components/IslamicReceiptModal";
 import { StudentFeeDueCard } from "@/components/dashboard/StudentFeeDueCard";
 import type { FeeReceiptData } from "@/lib/receiptGenerator";
-import { formatMonthlyDueDateLabel, isDonationPayment, normalizePaymentAmountInr } from "@/lib/paymentAmount";
+import { extractUtrFromClipboardText, formatMonthlyDueDateLabel, isDonationPayment, normalizePaymentAmountInr } from "@/lib/paymentAmount";
 import { generateQrSvgDataUri } from "@/lib/qrGenerator";
+import { triggerLightHaptic, triggerSuccessHaptic } from "@/lib/motion";
 
 type PaymentDomain = "academic_fee" | "donation";
 type AcademicFeeType = "course_fee" | "admission_fee";
@@ -106,6 +110,8 @@ export default function PaymentFlowScreen() {
   const [directUpiModalVisible, setDirectUpiModalVisible] = useState(false);
   const [directUpiVpa, setDirectUpiVpa] = useState(activeOrg?.upi_id || "madrasatussalikat@icici");
   const [directUpiUtr, setDirectUpiUtr] = useState("");
+  const [directUpiProofUri, setDirectUpiProofUri] = useState<string | null>(null);
+  const [directUpiPasted, setDirectUpiPasted] = useState(false);
   const [directUpiSubmitting, setDirectUpiSubmitting] = useState(false);
   const [upiCopied, setUpiCopied] = useState(false);
   const [copiedBankAcc, setCopiedBankAcc] = useState(false);
@@ -177,6 +183,8 @@ export default function PaymentFlowScreen() {
     setDirectUpiPurposeOverride(overridePurpose ?? null);
     setActiveUpiRef(ref);
     setDirectUpiUtr("");
+    setDirectUpiProofUri(null);
+    setDirectUpiPasted(false);
     setUpiCopied(false);
     setDirectUpiModalVisible(true);
 
@@ -254,6 +262,50 @@ export default function PaymentFlowScreen() {
     }
   };
 
+  const handlePasteUtr = async () => {
+    try {
+      const clipText = await Clipboard.getStringAsync();
+      const extracted = extractUtrFromClipboardText(clipText);
+      if (!extracted) {
+        Alert.alert("Nothing to Paste", "Clipboard mein koi UTR ya Reference number nahi mila.");
+        return;
+      }
+      setDirectUpiUtr(extracted);
+      setDirectUpiPasted(true);
+      triggerLightHaptic();
+      setTimeout(() => setDirectUpiPasted(false), 2500);
+    } catch {
+      Alert.alert("Clipboard Error", "Could not read clipboard. Please enter the UTR manually.");
+    }
+  };
+
+  const handlePickPaymentProof = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.85,
+        allowsEditing: false,
+      });
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+      let chosenUri = result.assets[0].uri;
+      try {
+        const compressed = await ImageManipulator.manipulateAsync(
+          chosenUri,
+          [{ resize: { width: 1200 } }],
+          { compress: 0.78, format: ImageManipulator.SaveFormat.JPEG }
+        );
+        chosenUri = compressed.uri;
+      } catch {
+        // Use original URI if resize fails
+      }
+      setDirectUpiProofUri(chosenUri);
+      triggerLightHaptic();
+    } catch {
+      Alert.alert("Photo Picker Error", "Could not open photo picker to select payment screenshot.");
+    }
+  };
+
   const handleSubmitDirectUpiPayment = async () => {
     if (!user?.uid) {
       Alert.alert("Sign In Required", "Please sign in to submit your payment reference.");
@@ -272,6 +324,20 @@ export default function PaymentFlowScreen() {
       const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
       const ref = activeUpiRef || (orgSlug + Date.now().toString(36).toUpperCase());
 
+      let proofUrl: string | undefined;
+      if (directUpiProofUri) {
+        try {
+          const response = await fetch(directUpiProofUri);
+          const blob = await response.blob();
+          const safeFileName = `upi_proof_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+          const fileRef = storageRef(storage, `organizations/${orgId}/payment_proofs/${user.uid}/${safeFileName}`);
+          await uploadBytes(fileRef, blob, { contentType: "image/jpeg" });
+          proofUrl = await getDownloadURL(fileRef);
+        } catch (uploadErr) {
+          console.warn("[Payment] Optional screenshot proof upload skipped:", uploadErr);
+        }
+      }
+
       const amountToSave = directUpiAmountOverride ?? currentTotalAmount;
       // Attempt 1: Direct atomic submission with state: "submitted"
       try {
@@ -287,6 +353,7 @@ export default function PaymentFlowScreen() {
           provider: "razorpay", // Required invariant in firestore.rules
           provider_order_id: ref,
           transaction_ref: trimmedUtr,
+          ...(proofUrl ? { proof_url: proofUrl } : {}),
           payment_domain: activeDomain,
           payment_type: directUpiPurposeOverride ? "monthly_fee" : (activeDomain === "academic_fee" ? academicType : donationType),
           course_id: activeDomain === "academic_fee" ? selectedCourseId : null,
@@ -325,6 +392,7 @@ export default function PaymentFlowScreen() {
         await updateDoc(doc(db, "payments", pendingDoc.id), {
           transaction_ref: trimmedUtr,
           payment_ref: trimmedUtr,
+          ...(proofUrl ? { proof_url: proofUrl } : {}),
           state: "submitted",
           status: "submitted",
           submitted_at: serverTimestamp(),
@@ -333,6 +401,8 @@ export default function PaymentFlowScreen() {
 
       setDirectUpiModalVisible(false);
       setDirectUpiUtr("");
+      setDirectUpiProofUri(null);
+      triggerSuccessHaptic();
       await loadHistory();
 
       Alert.alert(
@@ -1824,22 +1894,72 @@ export default function PaymentFlowScreen() {
                 </View>
               )}
 
-              {/* STEP 3: SUBMIT UTR / REFERENCE */}
+              {/* STEP 3: SUBMIT UTR / REFERENCE + OPTIONAL SCREENSHOT PROOF */}
               <View style={styles.utrSubmissionBox}>
                 <Text style={styles.utrHeading}>3. Enter 12-Digit Reference / UTR Number</Text>
                 <Text style={styles.utrSubtext}>
-                  After completing the payment in your UPI app or NetBanking, enter the 12-digit UTR / Transaction ID from your payment receipt to confirm:
+                  After completing the payment in your UPI app or NetBanking, paste or enter the 12-digit UTR / Transaction ID and optionally attach your screenshot:
                 </Text>
-                <TextInput
-                  style={styles.utrInput}
-                  placeholder="e.g. 412345678901"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={directUpiUtr}
-                  onChangeText={setDirectUpiUtr}
-                  keyboardType="numeric"
-                  maxLength={30}
-                  autoCapitalize="characters"
-                />
+                <View style={styles.utrInputRow}>
+                  <TextInput
+                    style={[styles.utrInput, { flex: 1 }]}
+                    placeholder="e.g. 412345678901"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={directUpiUtr}
+                    onChangeText={setDirectUpiUtr}
+                    keyboardType="numeric"
+                    maxLength={30}
+                    autoCapitalize="characters"
+                  />
+                  <TouchableOpacity
+                    style={[styles.pasteUtrBtn, directUpiPasted && styles.pasteUtrBtnActive]}
+                    onPress={handlePasteUtr}
+                    accessibilityRole="button"
+                    accessibilityLabel="Paste UTR from clipboard"
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={directUpiPasted ? "checkmark" : "clipboard-outline"}
+                      size={15}
+                      color={directUpiPasted ? "#059669" : "#92400E"}
+                    />
+                    <Text style={[styles.pasteUtrBtnText, directUpiPasted && { color: "#059669" }]}>
+                      {directUpiPasted ? "Pasted" : "Paste UTR"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Optional Payment Screenshot Proof */}
+                <View style={styles.proofPickerRow}>
+                  {directUpiProofUri ? (
+                    <View style={styles.proofPreviewWrap}>
+                      <Image source={{ uri: directUpiProofUri }} style={styles.proofThumb} resizeMode="cover" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.proofReadyTitle}>Screenshot Attached</Text>
+                        <Text style={styles.proofReadySub}>Helps Admin verify your payment faster</Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => setDirectUpiProofUri(null)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Remove attached screenshot"
+                        style={styles.removeProofBtn}
+                      >
+                        <Ionicons name="close-circle" size={20} color="#DC2626" />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.attachProofBtn}
+                      onPress={handlePickPaymentProof}
+                      accessibilityRole="button"
+                      accessibilityLabel="Attach payment screenshot optional"
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="image-outline" size={16} color="#92400E" />
+                      <Text style={styles.attachProofText}>Attach Payment Screenshot (Optional)</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
                 <TouchableOpacity
                   style={[
                     styles.primaryBtn,
@@ -2448,6 +2568,78 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#78350F",
     lineHeight: 16,
+  },
+  utrInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  pasteUtrBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderColor: "#F59E0B",
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  pasteUtrBtnActive: {
+    backgroundColor: "#ECFDF5",
+    borderColor: "#10B981",
+  },
+  pasteUtrBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#92400E",
+  },
+  proofPickerRow: {
+    marginTop: 2,
+  },
+  attachProofBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "#D97706",
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+  },
+  attachProofText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#92400E",
+  },
+  proofPreviewWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#FFFFFF",
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: "#FCD34D",
+    padding: 8,
+  },
+  proofThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+  },
+  proofReadyTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#065F46",
+  },
+  proofReadySub: {
+    fontSize: 10,
+    color: "#64748B",
+  },
+  removeProofBtn: {
+    padding: 4,
   },
   utrInput: {
     backgroundColor: "#FFFFFF",

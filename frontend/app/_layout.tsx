@@ -41,7 +41,7 @@ import { shouldShowOnboardingEntry } from '@/lib/onboarding';
 import { safeReplace } from '@/lib/navigation';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { OnboardingProvider } from '@/context/OnboardingContext';
-import { TutorialProvider } from '@/context/TutorialContext';
+import { TutorialProvider, useTutorial } from '@/context/TutorialContext';
 import { InAppTutorialOverlay } from '@/components/ui/InAppTutorialOverlay';
 import { isTutorialCompleted } from '@/lib/tutorialStorage';
 import { markUserEnteredApp } from '@/lib/emailVerificationAnalytics';
@@ -75,10 +75,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const [needsLegalAcceptance, setNeedsLegalAcceptance] = useState(false);
   const [onboardingStatus, setOnboardingStatus] = useState<'checking' | 'required' | 'complete'>('checking');
   const [splashHidden, setSplashHidden] = useState(true);
-  const [shouldShowTutorial, setShouldShowTutorial] = useState(false);
+  const { setCurrentStep, setShowTutorial } = useTutorial();
   const [versionStatus, setVersionStatus] = useState<VersionStatus>({ type: 'ok' });
   const enteredAppTrackedRef = useRef<string | null>(null);
   const pushRegisteredUserRef = useRef<string | null>(null);
+  const tutorialCheckedRef = useRef<string | null>(null);
 
   const checkVersion = useCallback(async () => {
     try {
@@ -442,7 +443,42 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigationReady, user, profile, authLoading, emailVerified, segments, router, profileOffline, needsLegalAcceptance, onboardingStatus, signupVerificationFlowActive]);
 
-  // In-app tutorial overlay disabled to eliminate UI freeze risk
+  // Trigger first-time interactive app tour safely only once user enters main approved app
+  useEffect(() => {
+    const uid = user?.uid;
+    const topSegment = String(segments[0] || '');
+    const inRestrictedFlow =
+      topSegment === 'auth' ||
+      topSegment === 'legal-gate' ||
+      topSegment === 'onboarding-entry' ||
+      topSegment === 'register-madrasa' ||
+      topSegment === 'unauthorized';
+    const isApproved = profile?.status === 'approved' || isFounderEmail(profile?.email || user?.email);
+    if (
+      !uid ||
+      authLoading ||
+      onboardingStatus !== 'complete' ||
+      needsLegalAcceptance ||
+      isAppLocked ||
+      !isApproved ||
+      inRestrictedFlow ||
+      tutorialCheckedRef.current === uid
+    ) {
+      return;
+    }
+
+    tutorialCheckedRef.current = uid;
+    let active = true;
+    void isTutorialCompleted().then((done) => {
+      if (active && !done) {
+        setCurrentStep('dashboard');
+        setShowTutorial(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [authLoading, isAppLocked, needsLegalAcceptance, onboardingStatus, profile?.email, profile?.status, segments, setCurrentStep, setShowTutorial, user?.email, user?.uid]);
 
   useEffect(() => {
     try {
@@ -659,6 +695,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         <NetworkStatusBanner />
         <ForceUpdateModal status={versionStatus} onRefresh={checkVersion} />
         <AppLockModal visible={isAppLocked} onUnlock={() => setIsAppLocked(false)} />
+        <InAppTutorialOverlay />
         {children}
         <LiveClassFloatingBanner />
         <GlobalAudioMiniPlayer />
@@ -680,6 +717,7 @@ export default function RootLayout() {
       <AuthProvider>
         <DataProvider>
           <GlobalAudioProvider>
+            <TutorialProvider>
             <AuthGate>
             <Stack
               screenOptions={{
@@ -762,8 +800,10 @@ export default function RootLayout() {
               <Stack.Screen name="auth/pending" options={{ animation: 'fade' }} />
               <Stack.Screen name="auth/change-email" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="auth/forgot-password" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="+not-found" options={{ headerShown: false, animation: 'fade' }} />
             </Stack>
-          </AuthGate>
+            </AuthGate>
+            </TutorialProvider>
           </GlobalAudioProvider>
         </DataProvider>
       </AuthProvider>

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar, ActivityIndicator, Alert, TextInput,
-  Share, Linking, ScrollView,
+  Share, Linking, ScrollView, Modal, Image,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -37,6 +38,8 @@ type PaymentItem = {
   provider?: 'razorpay' | string;
   provider_order_id?: string;
   provider_payment_id?: string;
+  transaction_ref?: string;
+  proof_url?: string;
   course_id?: string;
   course_name?: string;
   payment_type?: string;
@@ -96,6 +99,7 @@ export default function AdminPaymentsScreen() {
   // Receipt Modal
   const [selectedReceipt, setSelectedReceipt] = useState<FeeReceiptData | null>(null);
   const [receiptModalVisible, setReceiptModalVisible] = useState(false);
+  const [proofPreview, setProofPreview] = useState<{ url: string; utr?: string; student?: string } | null>(null);
 
   // Bulk WhatsApp Reminder
   const [bulkReminderLoading, setBulkReminderLoading] = useState(false);
@@ -639,6 +643,44 @@ export default function AdminPaymentsScreen() {
 
                   {item.provider_order_id ? <Text style={styles.meta}>Razorpay Order: {item.provider_order_id}</Text> : null}
                   {item.provider_payment_id ? <Text style={styles.meta}>Razorpay Payment ID: {item.provider_payment_id}</Text> : null}
+                  {item.transaction_ref ? (
+                    <View style={styles.utrChipRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.utrChipLabel}>UPI UTR / Reference</Text>
+                        <Text style={styles.utrChipValue} selectable>{item.transaction_ref}</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.utrCopyMiniBtn}
+                        onPress={async () => {
+                          await Clipboard.setStringAsync(item.transaction_ref || '');
+                          Alert.alert('UTR Copied', `Copied ${item.transaction_ref}`);
+                        }}
+                      >
+                        <Ionicons name="copy-outline" size={14} color="#065F46" />
+                        <Text style={styles.utrCopyMiniText}>Copy</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                  {item.proof_url ? (
+                    <TouchableOpacity
+                      style={styles.proofThumbBtn}
+                      onPress={() =>
+                        setProofPreview({
+                          url: item.proof_url!,
+                          utr: item.transaction_ref,
+                          student: item.user_name || item.user_id,
+                        })
+                      }
+                      activeOpacity={0.85}
+                    >
+                      <Image source={{ uri: item.proof_url }} style={styles.proofThumbImg} resizeMode="cover" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.proofThumbTitle}>Payment Screenshot Attached</Text>
+                        <Text style={styles.proofThumbSub}>Tap to inspect full proof</Text>
+                      </View>
+                      <Ionicons name="expand-outline" size={16} color={COLORS.primary} />
+                    </TouchableOpacity>
+                  ) : null}
                   {item.refund_id ? (
                     <Text style={[styles.meta, { color: '#DC2626', fontWeight: '600' }]}>
                       Refund ID: {item.refund_id} ({item.refund_reason || 'Administrative refund'})
@@ -783,6 +825,37 @@ export default function AdminPaymentsScreen() {
           setSelectedReceipt(null);
         }}
       />
+
+      {/* Payment Screenshot Proof Viewer Modal */}
+      <Modal
+        visible={Boolean(proofPreview)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setProofPreview(null)}
+      >
+        <View style={styles.proofModalOverlay}>
+          <View style={styles.proofModalCard}>
+            <View style={styles.proofModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.proofModalTitle}>{proofPreview?.student || 'Payment Proof'}</Text>
+                {proofPreview?.utr ? (
+                  <Text style={styles.proofModalSub}>UTR: {proofPreview.utr}</Text>
+                ) : null}
+              </View>
+              <TouchableOpacity onPress={() => setProofPreview(null)} style={styles.proofModalCloseBtn}>
+                <Ionicons name="close" size={22} color="#FFF" />
+              </TouchableOpacity>
+            </View>
+            {proofPreview?.url ? (
+              <Image
+                source={{ uri: proofPreview.url }}
+                style={styles.proofModalImage}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -939,4 +1012,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 4, gap: 4, alignSelf: 'flex-start', marginTop: 4,
   },
   setDueDateBtnText: { color: '#92400E', fontWeight: '600', fontSize: 10 },
+  utrChipRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0',
+    borderRadius: RADIUS.md, paddingHorizontal: 10, paddingVertical: 6, marginTop: 6, gap: 8,
+  },
+  utrChipLabel: { fontSize: 9, fontWeight: '800', color: '#047857', textTransform: 'uppercase' },
+  utrChipValue: { fontSize: 13, fontWeight: '800', color: '#064E3B', marginTop: 1 },
+  utrCopyMiniBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#FFFFFF', borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 4,
+    borderWidth: 1, borderColor: '#A7F3D0',
+  },
+  utrCopyMiniText: { fontSize: 11, fontWeight: '700', color: '#065F46' },
+  proofThumbBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: RADIUS.md, padding: 8, marginTop: 6,
+  },
+  proofThumbImg: { width: 42, height: 42, borderRadius: 8 },
+  proofThumbTitle: { fontSize: 12, fontWeight: '700', color: COLORS.textMain },
+  proofThumbSub: { fontSize: 10, color: COLORS.textMuted },
+  proofModalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.md,
+  },
+  proofModalCard: {
+    backgroundColor: '#0F172A', borderRadius: RADIUS.lg, overflow: 'hidden', maxHeight: '85%',
+  },
+  proofModalHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.12)',
+  },
+  proofModalTitle: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+  proofModalSub: { fontSize: 12, color: '#A7F3D0', marginTop: 2 },
+  proofModalCloseBtn: { padding: 4 },
+  proofModalImage: { width: '100%', height: 440, backgroundColor: '#020617' },
 });

@@ -38,3 +38,17 @@ export function formatMonthlyDueDateLabel(referenceDate = new Date()): string {
   const dueDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 10);
   return dueDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/**
+ * Extracts a clean 12-digit numeric UTR (or alphanumeric UPI ref) from pasted receipt/SMS text.
+ */
+export function extractUtrFromClipboardText(raw: string): string {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  // Prefer exact 12-digit UPI UTR numbers commonly found in GPay/PhonePe/Paytm/Bank SMS
+  const twelveDigitMatch = text.match(/\b(\d{12})\b/);
+  if (twelveDigitMatch) return twelveDigitMatch[1];
+  // Fallback to alphanumeric ref token >= 6 chars matching Firestore rule ^[a-zA-Z0-9_./#-]+$
+  const cleaned = text.replace(/\s+/g, '').replace(/[^a-zA-Z0-9_./#-]/g, '');
+  return cleaned.slice(0, 30);
+}

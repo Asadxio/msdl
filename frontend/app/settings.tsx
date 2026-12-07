@@ -124,7 +124,7 @@ function SettingsSection({ title, icon, children, defaultOpen = true }: SectionP
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const { activeOrg } = useActiveOrganization();
   const { setShowTutorial, setCurrentStep } = useTutorial();
   const { language, setLanguage, languageName } = useLanguage();
@@ -143,6 +143,7 @@ export default function SettingsScreen() {
   const [featureModalVisible, setFeatureModalVisible] = useState(false);
   const [faqModalVisible, setFaqModalVisible] = useState(false);
   const [teacherCodeModalVisible, setTeacherCodeModalVisible] = useState(false);
+  const [accountModalVisible, setAccountModalVisible] = useState(false);
   
   const { refetch, refetchLearning, refetchBooks } = useData();
   const [syncingData, setSyncingData] = useState(false);
@@ -971,7 +972,7 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/(tabs)/profile' as any)}>
+          <TouchableOpacity style={styles.linkRow} onPress={() => setAccountModalVisible(true)}>
             <View style={styles.linkRowLeft}>
               <Ionicons name="person-circle-outline" size={20} color={COLORS.primary} />
               <View>
@@ -1771,6 +1772,110 @@ export default function SettingsScreen() {
         visible={teacherCodeModalVisible}
         onClose={() => setTeacherCodeModalVisible(false)}
       />
+
+      {/* Account & Profile Overview Modal */}
+      <Modal
+        visible={accountModalVisible}
+        animationType={reduceMotion ? 'none' : 'fade'}
+        transparent
+        onRequestClose={() => setAccountModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.langModalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.langModalHeader}>
+              <Text style={[styles.langModalTitle, { color: colors.text }]}>Account &amp; Profile</Text>
+              <TouchableOpacity onPress={() => setAccountModalVisible(false)} style={styles.iconBtn}>
+                <Ionicons name="close" size={22} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ paddingVertical: SPACING.sm, gap: 6 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+                {profile?.name || user?.displayName || 'Suffah Member'}
+              </Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted }}>
+                {profile?.email || user?.email || 'No email linked'}
+              </Text>
+              <Text style={{ fontSize: 12, color: COLORS.primary, fontWeight: '700', textTransform: 'uppercase' }}>
+                Role: {profile?.role || 'student'} • Status: {profile?.status || 'active'}
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                Campus: {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.linkRow}
+              onPress={() => {
+                setAccountModalVisible(false);
+                router.push('/auth/change-email');
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="mail-outline" size={20} color={COLORS.primary} />
+                <Text style={[styles.linkText, { color: colors.text }]}>Change Email Address</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.linkRow}
+              onPress={() => {
+                setAccountModalVisible(false);
+                router.push('/auth/forgot-password');
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="key-outline" size={20} color={COLORS.primary} />
+                <Text style={[styles.linkText, { color: colors.text }]}>Reset Password</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.linkRow}
+              onPress={() => {
+                setAccountModalVisible(false);
+                router.push('/data-privacy');
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primary} />
+                <Text style={[styles.linkText, { color: colors.text }]}>Data &amp; Privacy Controls</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.linkRow, { borderBottomWidth: 0 }]}
+              onPress={() => {
+                Alert.alert('Sign Out', 'Kya aap apna account sign out karna chahte hain?', [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Sign Out',
+                    style: 'destructive',
+                    onPress: async () => {
+                      setAccountModalVisible(false);
+                      try {
+                        await signOut();
+                        router.replace('/auth/login');
+                      } catch (err: any) {
+                        Alert.alert('Error', err?.message || 'Sign out failed.');
+                      }
+                    },
+                  },
+                ]);
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="log-out-outline" size={20} color="#DC2626" />
+                <Text style={[styles.linkText, { color: '#DC2626' }]}>Sign Out</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#DC2626" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
