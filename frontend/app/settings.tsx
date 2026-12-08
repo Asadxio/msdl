@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, StatusBar, TouchableOpacity, Switch, Alert, ScrollView, Linking, Platform, Modal
+  View, Text, StyleSheet, StatusBar, TouchableOpacity, Switch, Alert, ScrollView, Linking, Platform, Modal, Share
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -15,7 +15,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { LightSwitchCord } from '@/components/ui/LightSwitchCord';
 import { getNotificationPreferences, updateNotificationPreferences, type NotificationChannel } from '@/lib/notificationCenter';
 import Constants from 'expo-constants';
-import { WHATSAPP_HELP_URL, MADRASA_WEBSITE_URL, MADRASA_WEBSITE_DISPLAY, normalizeWhatsAppUrl } from '@/lib/links';
+import { WHATSAPP_HELP_URL, MADRASA_WEBSITE_URL, MADRASA_WEBSITE_DISPLAY, PLAY_STORE_WEB_URL, normalizeWhatsAppUrl } from '@/lib/links';
 import AdminHealthDashboard from '@/components/AdminHealthDashboard';
 import { useLanguage, type Language } from '@/context/LanguageContext';
 import { LanguageSwitcherSheet } from '@/components/LanguageSwitcherSheet';
@@ -1443,6 +1443,25 @@ export default function SettingsScreen() {
               </View>
             </View>
             <Ionicons name="open-outline" size={18} color={COLORS.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.linkRow}
+            onPress={() => {
+              void Share.share({
+                message: `Suffah: Digital Madrasa App Google Play Store se download karein:\n${PLAY_STORE_WEB_URL}`,
+                title: 'Share Suffah App',
+              });
+            }}
+          >
+            <View style={styles.linkRowLeft}>
+              <Ionicons name="share-social-outline" size={20} color={COLORS.primary} />
+              <View>
+                <Text style={styles.linkText}>Share App Link (Google Play)</Text>
+                <Text style={styles.linkSubtext}>Send official Play Store download link to students &amp; madrasas</Text>
+              </View>
+            </View>
+            <Ionicons name="share-outline" size={18} color={COLORS.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/terms')}>

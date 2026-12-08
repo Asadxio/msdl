@@ -49,7 +49,7 @@ export const CANONICAL_INSTITUTION_NAME = 'Madrasatu-s-Salikat Lil Banat';
 import { useData } from '@/context/DataContext';
 import { db, functions } from '@/lib/firebase';
 import { httpsCallable } from 'firebase/functions';
-import { WHATSAPP_HELP_URL, MADRASA_WEBSITE_URL, isValidHttpsUrl, normalizeWhatsAppUrl, prepareExternalUrl } from '@/lib/links';
+import { WHATSAPP_HELP_URL, MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL, isValidHttpsUrl, normalizeWhatsAppUrl, prepareExternalUrl } from '@/lib/links';
 
 // ─── Consolidated Central Design System ───
 const THEME = COLORS;
@@ -879,7 +879,10 @@ export default function AboutScreen() {
 
   const shareApp = async () => {
     await Share.share({
-      message: `Join ${activeOrg?.name || 'Suffah'} app for courses, library and updates.\n${MADRASA_WEBSITE_URL}`,
+      message:
+        `Join ${activeOrg?.name || 'Suffah'} on the official Suffah Digital Madrasa app for live Purdah classes, Quran, courses & Sanad certificates:\n` +
+        `📲 Google Play: ${PLAY_STORE_WEB_URL}\n` +
+        `🌐 Website: ${MADRASA_WEBSITE_URL}`,
     });
   };
 

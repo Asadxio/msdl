@@ -148,6 +148,9 @@ export function generateWhatsAppWelcomeMessage(
 کسی بھی معلومات یا رہنمائی کے لیے ہماری آفیشل ہیلپ لائن پر رابطہ فرمائیں:
 👉 https://wa.me/916366919122
 
+📲 *ایپ لنک (Google Play):*
+👉 https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat
+
 والسلام علیکم ورحمۃ اللہ وبرکاتہ
 *انتظامیہ و معلمات، مدرسۃ السالکات للبنات*`
   );

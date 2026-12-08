@@ -14,6 +14,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { PLAY_STORE_WEB_URL } from '@/lib/links';
 
 export interface ReferralRecord {
   id: string;
@@ -82,7 +83,7 @@ export function getReferralShareMessage(referralCode: string, studentName?: stri
     `🌸 *${institution}* — Online Islamic Education Platform.\n\n` +
     `Dear Student! I warmly invite you to join ${institution}, offering authentic Islamic education, Tajweed, Fiqh, and Hadith.\n\n` +
     '✨ *Referral / Invite Code:* ' + referralCode + '\n' +
-    '📲 *App Download & Registration:* https://mslb.app/join?ref=' + referralCode + '\n\n' +
+    '📲 *Download Suffah on Google Play:* ' + PLAY_STORE_WEB_URL + '\n\n' +
     'The Prophet ﷺ said:\n' +
     '*"مَنْ دَلَّ عَلَى خَيْرٍ فَلَهُ مِثْلُ أَجْرِ فَاعِلِهِ"*\n' +
     '"Whoever guides someone to goodness will have a reward like one who did it." (Sahih Muslim)'
