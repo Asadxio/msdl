@@ -35,7 +35,7 @@
       {
         "@type": "Organization",
         "@id": "https://suffah.nooreharam.com/#organization",
-        "name": "Suffah Digital Madrasa Portal",
+        "name": "Suffah Madrasa",
         "url": "https://suffah.nooreharam.com/",
         "logo": "https://suffah.nooreharam.com/emblem_pure.png",
         "email": "support@suffahportal.com",
@@ -47,7 +47,7 @@
       {
         "@type": "SoftwareApplication",
         "@id": "https://suffah.nooreharam.com/#software",
-        "name": "Suffah: Digital Madrasa",
+        "name": "Suffah Madrasa",
         "operatingSystem": "Android",
         "applicationCategory": "EducationalApplication",
         "url": "https://suffah.nooreharam.com/",
@@ -73,6 +73,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
+
   <style>
     :root {
       --primary: #065F46;
@@ -84,34 +85,58 @@
       --bg: #FAF9F5;
       --surface: #FFFFFF;
       --ink: #111827;
-      --muted: #4B5563;
+      --muted: #374151;
       --border: #E5E7EB;
+      --error: #B91C1C;
+      --error-bg: #FEF2F2;
       --radius: 16px;
       --shadow: 0 4px 18px rgba(6, 95, 70, 0.06);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; font-size: 16px; }
     body {
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-size: 1rem;
       background: var(--bg);
       color: var(--ink);
-      line-height: 1.6;
+      line-height: 1.65;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; }
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .icon {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .icon-sm { width: 18px; height: 18px; }
 
     .container {
       width: min(1080px, calc(100% - 32px));
       margin: 0 auto;
     }
 
-    /* ── Header ── */
+    /* ── Header (Logo, Features, Pricing, FAQ, Register free) ── */
     .navbar {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
@@ -121,7 +146,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      min-height: 64px;
+      min-height: 68px;
     }
     .brand {
       display: inline-flex;
@@ -131,8 +156,8 @@
       flex-shrink: 0;
     }
     .brand-mark {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
       background: var(--surface);
       border: 1.5px solid var(--accent);
@@ -153,28 +178,28 @@
       font-weight: 800;
       color: var(--primary-dark);
       white-space: nowrap;
-      line-height: 1.15;
+      line-height: 1.2;
     }
     .brand-ar {
       font-family: 'Amiri', serif;
       color: var(--primary);
-      font-size: 1.2rem;
+      font-size: 1.25rem;
     }
 
     .nav-links {
       display: none;
       list-style: none;
       align-items: center;
-      gap: 20px;
+      gap: 28px;
     }
     .nav-links a {
       text-decoration: none;
-      font-size: 0.9rem;
+      font-size: 1rem;
       font-weight: 600;
       color: var(--muted);
       white-space: nowrap;
     }
-    .nav-links a:hover { color: var(--primary); }
+    .nav-links a:hover { color: var(--primary-dark); }
 
     .btn.nav-desktop-cta { display: none; }
 
@@ -182,13 +207,12 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--primary-dark);
-      font-size: 1.25rem;
       cursor: pointer;
     }
 
@@ -207,19 +231,16 @@
     .mobile-drawer-list a {
       text-decoration: none;
       font-weight: 600;
-      font-size: 0.96rem;
-      padding: 10px 4px;
+      font-size: 1rem;
+      padding: 12px 4px;
       border-bottom: 1px solid #F3F4F6;
       color: var(--ink);
     }
     .mobile-drawer-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
       margin-top: 14px;
     }
 
-    @media (min-width: 900px) {
+    @media (min-width: 820px) {
       .nav-links { display: flex; }
       .btn.nav-desktop-cta { display: inline-flex; }
       .menu-btn { display: none; }
@@ -232,10 +253,11 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
+      min-height: 46px;
       padding: 12px 22px;
       border-radius: 999px;
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 1rem;
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
@@ -265,16 +287,14 @@
     }
 
     /* ── Sections Shared ── */
-    section {
-      padding: 56px 0;
-    }
+    section { padding: 60px 0; }
     .section-head {
       max-width: 680px;
       margin: 0 auto 32px;
       text-align: center;
     }
     .eyebrow {
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       font-weight: 800;
       letter-spacing: 0.09em;
       text-transform: uppercase;
@@ -282,7 +302,7 @@
       margin-bottom: 6px;
     }
     .section-title {
-      font-size: clamp(1.5rem, 4vw, 2.1rem);
+      font-size: clamp(1.55rem, 4vw, 2.15rem);
       font-weight: 800;
       color: var(--primary-dark);
       line-height: 1.25;
@@ -290,51 +310,56 @@
     }
     .section-sub {
       color: var(--muted);
-      font-size: 0.98rem;
+      font-size: 1rem;
     }
 
-    /* ── 1. Hero ── */
+    /* ── 1. Hero (Copy + App Screenshot Beside It) ── */
     .hero {
       background: linear-gradient(155deg, var(--primary-dark) 0%, var(--primary) 100%);
       color: #FFFFFF;
-      padding: 64px 0 72px;
-      text-align: center;
+      padding: 52px 0 64px;
       border-bottom: 4px solid var(--accent);
     }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+    @media (min-width: 860px) {
+      .hero-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 44px;
+      }
+    }
+    .hero-copy { text-align: center; }
+    @media (min-width: 860px) { .hero-copy { text-align: left; } }
     .hero-bismillah {
       font-family: 'Amiri', serif;
-      font-size: clamp(1.25rem, 3.5vw, 1.65rem);
+      font-size: clamp(1.3rem, 3.5vw, 1.7rem);
       color: var(--accent);
       margin-bottom: 10px;
     }
     .hero h1 {
-      font-size: clamp(1.9rem, 5.5vw, 3rem);
+      font-size: clamp(2rem, 5vw, 3rem);
       font-weight: 800;
-      line-height: 1.18;
+      line-height: 1.16;
       letter-spacing: -0.02em;
-      max-width: 720px;
-      margin: 0 auto 14px;
+      margin-bottom: 14px;
     }
     .hero-sub {
-      font-size: clamp(1rem, 2.5vw, 1.16rem);
-      color: #E5E7EB;
-      max-width: 620px;
-      margin: 0 auto 28px;
+      font-size: clamp(1.02rem, 2.4vw, 1.15rem);
+      color: #F3F4F6;
+      max-width: 560px;
+      margin: 0 auto 26px;
     }
+    @media (min-width: 860px) { .hero-sub { margin: 0 0 28px; } }
     .hero-actions {
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 14px;
     }
-    .hero-app-link {
-      color: #FDE68A;
-      font-weight: 700;
-      font-size: 0.95rem;
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-    .hero-app-link:hover { color: #FFFFFF; }
     @media (min-width: 600px) {
       .hero-actions {
         flex-direction: row;
@@ -342,60 +367,95 @@
         gap: 20px;
       }
     }
+    @media (min-width: 860px) { .hero-actions { justify-content: flex-start; } }
+    .hero-app-link {
+      color: #FDE68A;
+      font-weight: 700;
+      font-size: 1rem;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hero-app-link:hover { color: #FFFFFF; }
+
+    .hero-media {
+      display: flex;
+      justify-content: center;
+    }
+    .hero-phone-placeholder {
+      width: min(290px, 100%);
+      aspect-ratio: 9 / 16;
+      border-radius: 24px;
+      border: 2px dashed var(--accent);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      color: #FFFFFF;
+    }
+    .hero-phone-placeholder .shot-tag {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: none;
+    }
+    .hero-phone-placeholder span {
+      font-size: 0.95rem;
+      color: #D1FAE5;
+    }
 
     /* ── 2. Three Benefits ── */
     .grid-3 {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 18px;
+      gap: 20px;
     }
-    @media (min-width: 768px) {
-      .grid-3 { grid-template-columns: repeat(3, 1fr); }
-    }
+    @media (min-width: 768px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 24px;
+      padding: 26px 24px;
       box-shadow: var(--shadow);
     }
     .benefit-icon {
-      width: 44px;
-      height: 44px;
+      width: 46px;
+      height: 46px;
       border-radius: 12px;
       background: var(--primary-soft);
       color: var(--primary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.3rem;
       margin-bottom: 14px;
-      border: 1px solid rgba(6, 95, 70, 0.15);
+      border: 1px solid rgba(6, 95, 70, 0.16);
     }
     .card h3 {
-      font-size: 1.12rem;
+      font-size: 1.15rem;
       font-weight: 800;
       color: var(--primary-dark);
       margin-bottom: 8px;
     }
     .card p {
-      font-size: 0.94rem;
+      font-size: 1rem;
       color: var(--muted);
     }
 
-    /* ── 3. App Screenshots (Placeholders) ── */
+    /* ── 3. See the App (4 Screenshots + 30-sec Demo Video Placeholder) ── */
     .shots-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
     .shots-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 18px;
+      margin-bottom: 24px;
     }
-    @media (min-width: 560px) {
-      .shots-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (min-width: 960px) {
-      .shots-grid { grid-template-columns: repeat(4, 1fr); }
-    }
+    @media (min-width: 560px) { .shots-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 960px) { .shots-grid { grid-template-columns: repeat(4, 1fr); } }
     .shot-card {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -417,50 +477,137 @@
       text-align: center;
       padding: 18px;
       color: var(--primary-dark);
+      gap: 6px;
     }
     .shot-tag {
-      font-size: 0.72rem;
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       background: var(--accent-soft);
       border: 1px solid var(--accent);
       color: var(--accent-ink);
-      padding: 3px 10px;
+      padding: 4px 10px;
       border-radius: 999px;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
     }
-    .shot-placeholder strong {
-      font-size: 0.96rem;
-      margin-bottom: 4px;
-    }
-    .shot-placeholder span {
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
+    .shot-placeholder strong { font-size: 1rem; }
+    .shot-placeholder span { font-size: 0.92rem; color: var(--muted); }
     .shot-caption {
-      font-size: 0.88rem;
+      font-size: 0.95rem;
       font-weight: 700;
       color: var(--primary-dark);
       text-align: center;
     }
+    .video-placeholder-wrap {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .video-placeholder {
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      border: 2px dashed var(--accent);
+      background: var(--primary-soft);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 8px;
+      color: var(--primary-dark);
+    }
+    .video-placeholder strong { font-size: 1.06rem; }
+    .video-placeholder span { font-size: 0.95rem; color: var(--muted); }
 
-    /* ── 4. Three Steps ── */
+    /* ── 4. Role Features Tabs (Mudir, Teacher, Student) ── */
+    .role-tabs {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .role-tab {
+      min-height: 44px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .role-tab[aria-selected="true"] {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .role-panel {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .role-panel[hidden] { display: none; }
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 640px) { .role-grid { grid-template-columns: repeat(2, 1fr); } }
+    .role-point {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .role-point-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .role-point h3 {
+      font-size: 1.06rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 4px;
+    }
+    .role-point p {
+      font-size: 1rem;
+      color: var(--muted);
+    }
+
+    /* ── 5. Start in 3 Steps ── */
     .step-num {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 999px;
       background: var(--accent);
       color: var(--accent-ink);
       font-weight: 800;
-      font-size: 0.95rem;
+      font-size: 1rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       margin-bottom: 14px;
     }
 
-    /* ── 5. Pricing ── */
+    /* ── 6. Pricing ── */
     .pricing-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
     .billing-toggle {
       display: flex;
@@ -471,12 +618,13 @@
       margin-bottom: 28px;
     }
     .toggle-btn {
+      min-height: 42px;
       padding: 8px 18px;
       border-radius: 999px;
       border: 1.5px solid var(--border);
       background: var(--surface);
       font-family: inherit;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
       font-weight: 700;
       color: var(--muted);
       cursor: pointer;
@@ -492,7 +640,7 @@
       border: 1px solid var(--accent);
       padding: 4px 12px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.85rem;
       font-weight: 800;
     }
     .pricing-grid {
@@ -500,12 +648,8 @@
       grid-template-columns: 1fr;
       gap: 18px;
     }
-    @media (min-width: 640px) {
-      .pricing-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (min-width: 1024px) {
-      .pricing-grid { grid-template-columns: repeat(4, 1fr); }
-    }
+    @media (min-width: 640px) { .pricing-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .pricing-grid { grid-template-columns: repeat(4, 1fr); } }
     .price-card {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -524,11 +668,11 @@
       align-self: flex-start;
       background: var(--accent);
       color: var(--accent-ink);
-      font-size: 0.72rem;
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 3px 10px;
+      padding: 4px 10px;
       border-radius: 999px;
       margin-bottom: 10px;
     }
@@ -539,7 +683,7 @@
       margin-bottom: 4px;
     }
     .price-desc {
-      font-size: 0.86rem;
+      font-size: 0.96rem;
       color: var(--muted);
       margin-bottom: 16px;
     }
@@ -556,33 +700,38 @@
       line-height: 1.1;
     }
     .price-cycle {
-      font-size: 0.86rem;
+      font-size: 0.94rem;
       color: var(--muted);
       font-weight: 600;
     }
     .price-note {
-      font-size: 0.8rem;
+      font-size: 0.88rem;
       color: var(--primary);
       font-weight: 700;
-      min-height: 20px;
+      min-height: 22px;
       margin-bottom: 16px;
     }
     .price-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      font-size: 0.88rem;
+      gap: 10px;
+      font-size: 0.95rem;
       margin-bottom: 20px;
       flex: 1;
     }
-    .price-list li::before {
-      content: "✓ ";
+    .price-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--ink);
+    }
+    .price-list svg {
       color: var(--primary);
-      font-weight: 800;
+      margin-top: 3px;
     }
 
-    /* ── 6. Founding Campus ── */
+    /* ── 7. Founding Campus ── */
     .founding-card {
       background: var(--surface);
       border: 1.5px solid var(--border);
@@ -607,11 +756,11 @@
     }
     .founding-card p {
       color: var(--muted);
-      margin-bottom: 16px;
-      font-size: 0.96rem;
+      margin-bottom: 18px;
+      font-size: 1rem;
     }
 
-    /* ── 7. FAQ & Final CTA ── */
+    /* ── 8. FAQ & Final CTA ── */
     .faq-list {
       max-width: 780px;
       margin: 0 auto 40px;
@@ -623,16 +772,16 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px 20px;
+      padding: 20px 22px;
     }
     .faq-item h3 {
-      font-size: 1rem;
+      font-size: 1.06rem;
       font-weight: 800;
       color: var(--primary-dark);
       margin-bottom: 6px;
     }
     .faq-item p {
-      font-size: 0.92rem;
+      font-size: 1rem;
       color: var(--muted);
     }
     .faq-item a {
@@ -657,17 +806,24 @@
     }
     .final-cta p {
       color: #D1FAE5;
-      font-size: 0.95rem;
+      font-size: 1rem;
       margin-bottom: 20px;
+    }
+    .final-cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
     }
 
     /* ── Footer ── */
     footer {
       background: var(--surface);
       border-top: 1px solid var(--border);
-      padding: 32px 0;
+      padding: 36px 0;
       text-align: center;
-      font-size: 0.88rem;
+      font-size: 0.94rem;
       color: var(--muted);
     }
     .footer-links {
@@ -691,7 +847,7 @@
     .footer-links a:hover,
     .footer-links .footer-link-btn:hover { text-decoration: underline; }
 
-    /* ── Modals (1-column on mobile, 2-column on >=600px) ── */
+    /* ── Modals ── */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -706,7 +862,7 @@
     .modal-box {
       background: var(--surface);
       width: min(520px, 100%);
-      max-height: 90vh;
+      max-height: 92vh;
       overflow-y: auto;
       border-radius: var(--radius);
       border: 1.5px solid var(--accent);
@@ -715,24 +871,28 @@
     }
     .modal-close {
       position: absolute;
-      top: 14px;
-      right: 16px;
+      top: 12px;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       background: transparent;
       border: none;
-      font-size: 1.5rem;
       color: var(--muted);
       cursor: pointer;
-      line-height: 1;
+      border-radius: 8px;
     }
     .modal-title {
-      font-size: 1.2rem;
+      font-size: 1.25rem;
       font-weight: 800;
       color: var(--primary-dark);
       margin-bottom: 4px;
-      padding-right: 28px;
+      padding-right: 36px;
     }
     .modal-sub {
-      font-size: 0.88rem;
+      font-size: 0.96rem;
       color: var(--muted);
       margin-bottom: 16px;
     }
@@ -741,82 +901,122 @@
       grid-template-columns: 1fr;
       gap: 12px;
     }
-    @media (min-width: 600px) {
-      .form-row-2 { grid-template-columns: 1fr 1fr; }
-    }
-    .form-field { margin-bottom: 12px; }
+    @media (min-width: 600px) { .form-row-2 { grid-template-columns: 1fr 1fr; } }
+    .form-field { margin-bottom: 14px; }
     .form-field label {
       display: block;
-      font-size: 0.84rem;
+      font-size: 0.94rem;
       font-weight: 700;
-      margin-bottom: 5px;
+      margin-bottom: 6px;
       color: var(--ink);
     }
+    .opt-label { font-weight: 500; color: var(--muted); font-size: 0.86rem; }
     .form-field input,
     .form-field select,
     .form-field textarea {
       width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
       border-radius: 10px;
       font-family: inherit;
-      font-size: 0.92rem;
+      font-size: 1rem;
       background: var(--surface);
       color: var(--ink);
     }
-    .form-field input:focus,
-    .form-field select:focus,
-    .form-field textarea:focus {
-      outline: 2px solid rgba(6, 95, 70, 0.25);
-      border-color: var(--primary);
+    .form-field input[aria-invalid="true"],
+    .form-field textarea[aria-invalid="true"] {
+      border-color: var(--error);
+      background: var(--error-bg);
+    }
+    .field-error {
+      display: none;
+      color: var(--error);
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .field-error.visible { display: block; }
+    .form-summary-error {
+      display: none;
+      background: var(--error-bg);
+      color: var(--error);
+      border: 1px solid #FECACA;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .form-summary-error.visible { display: block; }
+    .optional-details {
+      margin: 12px 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: var(--bg);
+    }
+    .optional-details summary {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--primary-dark);
+      cursor: pointer;
+    }
+    .optional-details[open] summary { margin-bottom: 12px; }
+    .success-card {
+      display: none;
+      text-align: center;
+      padding: 12px 0;
+    }
+    .success-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
     }
   </style>
 </head>
 <body>
 
-  <!-- Header -->
+  <!-- Header: Logo, Features, Pricing, FAQ, Register free -->
   <header class="navbar">
     <div class="container nav-inner">
       <a href="#top" class="brand">
         <span class="brand-mark">
-          <img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="32" height="32" decoding="async" />
+          <img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="34" height="34" decoding="async" />
         </span>
-        <span class="brand-name">Suffah • <span class="brand-ar">صُفَّة</span></span>
+        <span class="brand-name">Suffah Madrasa • <span class="brand-ar" lang="ar" dir="rtl">صُفَّة</span></span>
       </a>
 
       <ul class="nav-links">
-        <li><a href="#benefits">Benefits</a></li>
-        <li><a href="#screenshots">Screenshots</a></li>
-        <li><a href="#steps">How It Works</a></li>
+        <li><a href="#features">Features</a></li>
         <li><a href="#pricing">Pricing</a></li>
-        <li><a href="#founding-campus">Founding Campus</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
 
       <button type="button" onclick="openDemoModal()" class="btn btn-accent nav-desktop-cta">
-        Register your madrasa free
+        Register free
       </button>
 
-      <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false">☰</button>
+      <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" /></svg>
+      </button>
     </div>
 
-    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile menu">
+    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile navigation">
       <div class="mobile-drawer-list">
-        <a href="#benefits" onclick="closeDrawer()">Benefits</a>
-        <a href="#screenshots" onclick="closeDrawer()">App Screenshots</a>
-        <a href="#steps" onclick="closeDrawer()">How It Works</a>
+        <a href="#features" onclick="closeDrawer()">Features</a>
         <a href="#pricing" onclick="closeDrawer()">Pricing</a>
-        <a href="#founding-campus" onclick="closeDrawer()">Founding Campus</a>
         <a href="#faq" onclick="closeDrawer()">FAQ</a>
-        <a href="verify-sanad.html" onclick="closeDrawer()">Verify Sanad</a>
       </div>
       <div class="mobile-drawer-actions">
         <button type="button" onclick="closeDrawer(); openDemoModal();" class="btn btn-accent" style="width:100%;">
-          Register your madrasa free
+          Register free
         </button>
-        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-outline" style="width:100%;">
-          Get the Android app
-        </a>
       </div>
     </nav>
   </header>
@@ -825,18 +1025,33 @@
     <!-- 1. Hero -->
     <section class="hero">
       <div class="container">
-        <div class="hero-bismillah">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</div>
-        <h1>Online Madrasa, Without a Camera</h1>
-        <p class="hero-sub">
-          Live audio classes, Hifz records and fee tracking for madrasas, maktabs and Quran teachers.
-        </p>
-        <div class="hero-actions">
-          <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-            Register your madrasa free
-          </button>
-          <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
-            Get the Android app
-          </a>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="hero-bismillah" lang="ar" dir="rtl">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</div>
+            <h1>Online Madrasa, Without a Camera</h1>
+            <p class="hero-sub">
+              Live audio classes, Hifz records and fee tracking for madrasas, maktabs and Quran teachers.
+            </p>
+            <div class="hero-actions">
+              <button type="button" onclick="openDemoModal()" class="btn btn-accent">
+                Register your madrasa free
+              </button>
+              <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
+                <span>Get the Android app</span>
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="hero-media">
+            <!-- Hero app screenshot placeholder until real app screenshot without student PII is approved -->
+            <div class="hero-phone-placeholder" aria-label="App screenshot placeholder">
+              <span class="shot-tag">Hero App Preview</span>
+              <svg class="icon" style="width:36px; height:36px;" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" /><line x1="11" y1="18" x2="13" y2="18" /></svg>
+              <strong>Suffah Android App Preview</strong>
+              <span>Placeholder for clean dashboard or live audio class screenshot</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -846,96 +1061,256 @@
       <div class="container">
         <div class="section-head">
           <div class="eyebrow">Built for Madrasas</div>
-          <h2 class="section-title">Everything needed to run online classes with modesty</h2>
+          <h2 class="section-title">Everything needed to teach with modesty</h2>
         </div>
 
         <div class="grid-3">
           <article class="card">
-            <div class="benefit-icon" aria-hidden="true">🎙️</div>
-            <h3>Audio-only classes</h3>
+            <div class="benefit-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="22" /></svg>
+            </div>
+            <h3>Purdah by design</h3>
             <p>
-              Conduct live lessons in voice-only rooms with camera capture disabled, protecting student and teacher Purdah while preserving turn-by-turn recitation.
+              Classes are audio only. Camera capture is disabled across live rooms so teachers and female students participate comfortably.
             </p>
           </article>
 
           <article class="card">
-            <div class="benefit-icon" aria-hidden="true">📖</div>
-            <h3>Sabaq, Sabqi and Manzil register</h3>
+            <div class="benefit-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
+            </div>
+            <h3>Every sabaq recorded</h3>
             <p>
-              Log each student's daily Sabaq, Sabqi and Manzil performance, mistakes and remarks in one structured register accessible to teachers, students and parents.
+              Sabaq, Sabqi and Manzil in one register, complete with Juz numbers, mistake counts, traditional grades and offline syncing.
             </p>
           </article>
 
           <article class="card">
-            <div class="benefit-icon" aria-hidden="true">💳</div>
-            <h3>Direct UPI fees, zero commission</h3>
+            <div class="benefit-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+            </div>
+            <h3>Fees go to you</h3>
             <p>
-              Students pay tuition directly to your madrasa's own UPI ID and submit UTR proof for quick admin approval — Suffah takes zero commission on your fees.
+              Parents pay your madrasa's UPI ID directly. Students submit UTR references for admin approval, with no commission from Suffah.
             </p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 3. App Screenshots -->
-    <section id="screenshots" class="shots-section">
+    <!-- 3. See the App (4 Screenshots + 30-second Demo Video Placeholders) -->
+    <section id="see-the-app" class="shots-section">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">Inside the App</div>
-          <h2 class="section-title">App screenshots</h2>
-          <p class="section-sub">Preview of the mobile experience for students, teachers and administrators.</p>
+          <div class="eyebrow">See the App</div>
+          <h2 class="section-title">Designed for everyday madrasa work</h2>
+          <p class="section-sub">Labelled placeholders ready for verified app screenshots and a 30-second walkthrough video.</p>
         </div>
 
         <div class="shots-grid">
           <div class="shot-card">
-            <!-- Replace placeholder-box below with your real screenshot <img> -->
             <div class="shot-placeholder">
-              <span class="shot-tag">Placeholder 1</span>
+              <span class="shot-tag">Screenshot 1</span>
               <strong>Dashboard &amp; Prayer Times</strong>
-              <span>Add real home screen screenshot</span>
+              <span>Placeholder for main screen</span>
             </div>
             <div class="shot-caption">1. Student Home &amp; Prayer Times</div>
           </div>
 
           <div class="shot-card">
-            <!-- Replace placeholder-box below with your real screenshot <img> -->
             <div class="shot-placeholder">
-              <span class="shot-tag">Placeholder 2</span>
+              <span class="shot-tag">Screenshot 2</span>
               <strong>Audio-Only Live Class</strong>
-              <span>Add real live classroom screenshot</span>
+              <span>Placeholder for live audio room</span>
             </div>
-            <div class="shot-caption">2. Purdah Live Audio Class</div>
+            <div class="shot-caption">2. Purdah Audio Classroom</div>
           </div>
 
           <div class="shot-card">
-            <!-- Replace placeholder-box below with your real screenshot <img> -->
             <div class="shot-placeholder">
-              <span class="shot-tag">Placeholder 3</span>
+              <span class="shot-tag">Screenshot 3</span>
               <strong>Sabaq, Sabqi &amp; Manzil</strong>
-              <span>Add real Hifz register screenshot</span>
+              <span>Placeholder for Hifz register</span>
             </div>
-            <div class="shot-caption">3. Hifz &amp; Dars Register</div>
+            <div class="shot-caption">3. Sabaq &amp; Hifz Register</div>
           </div>
 
           <div class="shot-card">
-            <!-- Replace placeholder-box below with your real screenshot <img> -->
             <div class="shot-placeholder">
-              <span class="shot-tag">Placeholder 4</span>
+              <span class="shot-tag">Screenshot 4</span>
               <strong>UPI Fees &amp; Sanad</strong>
-              <span>Add real fee receipt or Sanad screenshot</span>
+              <span>Placeholder for fee receipt / Sanad</span>
             </div>
-            <div class="shot-caption">4. Direct UPI &amp; Sanad Verification</div>
+            <div class="shot-caption">4. UPI Fee Verification &amp; Sanad</div>
+          </div>
+        </div>
+
+        <div class="video-placeholder-wrap">
+          <div class="video-placeholder">
+            <span class="shot-tag">30-Second Demo Video Placeholder</span>
+            <svg class="icon" style="width:40px; height:40px;" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
+            <strong>App Walkthrough Video (30 Seconds)</strong>
+            <span>Space reserved for a clean 30-second tour showing audio classes, Hifz diary and UPI fees</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 4. Three Steps -->
+    <!-- 4. Features in Three Tabs (Mudir, Teacher, Student — Max 4 Verified Points Each) -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Features by Role</div>
+          <h2 class="section-title">What Mudirs, teachers and students actually use</h2>
+          <p class="section-sub">Switch tabs to view verified features inside the Suffah Android app.</p>
+        </div>
+
+        <div class="role-tabs" role="tablist" aria-label="Features by role">
+          <button type="button" class="role-tab" id="tab-mudir" role="tab" aria-selected="true" aria-controls="panel-mudir">Mudir</button>
+          <button type="button" class="role-tab" id="tab-teacher" role="tab" aria-selected="false" aria-controls="panel-teacher">Teacher</button>
+          <button type="button" class="role-tab" id="tab-student" role="tab" aria-selected="false" aria-controls="panel-student">Student</button>
+        </div>
+
+        <div id="panel-mudir" class="role-panel" role="tabpanel" aria-labelledby="tab-mudir">
+          <div class="role-grid">
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" /></svg>
+              </div>
+              <div>
+                <h3>Admissions &amp; CSV Student Import</h3>
+                <p>Review pending student signups, track under-18 guardian details and import student rosters via CSV.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" /></svg>
+              </div>
+              <div>
+                <h3>Single-Use Teacher Access Codes</h3>
+                <p>Generate one-time teacher codes from campus settings so staff join your isolated workspace directly.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+              </div>
+              <div>
+                <h3>Direct UPI &amp; UTR Payment Review</h3>
+                <p>Configure your madrasa's UPI ID, review submitted UTR receipts and send WhatsApp fee notices for pending dues.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11" /></svg>
+              </div>
+              <div>
+                <h3>Quizzes, Result Cards &amp; QR Sanads</h3>
+                <p>Create quizzes with the AI Quiz Maker, generate annual result sheets and issue QR-verifiable digital Sanads.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div id="panel-teacher" class="role-panel" role="tabpanel" aria-labelledby="tab-teacher" hidden>
+          <div class="role-grid">
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg>
+              </div>
+              <div>
+                <h3>Audio Class Moderation</h3>
+                <p>Accept student Raise Hand requests to grant microphone turns, lower hands or mute all participants instantly.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>
+              </div>
+              <div>
+                <h3>Synced Mushaf &amp; Tajweed Board</h3>
+                <p>Share synchronized Ayah views, Makharij diagrams and Tajweed highlights inside the classroom without video.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
+              </div>
+              <div>
+                <h3>Sabaq, Sabqi &amp; Manzil Register</h3>
+                <p>Record daily mistakes, traditional Arabic grades and attendance offline or online, then share reports to WhatsApp.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" /></svg>
+              </div>
+              <div>
+                <h3>Audio Lesson Recordings</h3>
+                <p>Record live audio lessons and upload them to your course so absent students can revise missed classes from home.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div id="panel-student" class="role-panel" role="tabpanel" aria-labelledby="tab-student" hidden>
+          <div class="role-grid">
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+              </div>
+              <div>
+                <h3>Purdah Voice Classes &amp; Replay</h3>
+                <p>Join audio-only lessons with zero camera permissions, raise your hand to recite and replay saved lesson audio.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+              </div>
+              <div>
+                <h3>Hifz Diary, Quizzes &amp; Result Sheet</h3>
+                <p>Review teacher remarks on Sabaq, Sabqi and Manzil, complete course quizzes and view annual result cards.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>
+              </div>
+              <div>
+                <h3>Quran, Hadith, Qibla &amp; Prayer Tools</h3>
+                <p>Access the Arabic and Roman Urdu Quran reader, Hadith library, Hisn al-Muslim Duas, Qibla compass and local Prayer times.</p>
+              </div>
+            </article>
+
+            <article class="role-point">
+              <div class="role-point-icon" aria-hidden="true">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              </div>
+              <div>
+                <h3>Private Support &amp; UPI Receipts</h3>
+                <p>Ask confidential Dar-ul-Iftaa questions, use the private Taharat tracker and submit UPI fee receipts inside the app.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Start in 3 Steps -->
     <section id="steps">
       <div class="container">
         <div class="section-head">
           <div class="eyebrow">Simple Onboarding</div>
-          <h2 class="section-title">Get started in three steps</h2>
+          <h2 class="section-title">Start in 3 steps</h2>
         </div>
 
         <div class="grid-3">
@@ -943,36 +1318,36 @@
             <span class="step-num">1</span>
             <h3>Register</h3>
             <p>
-              Register your madrasa on Suffah to set up your separate campus with your name, courses and institutional UPI ID.
+              Submit your madrasa name and WhatsApp number. Our team will contact you on WhatsApp within 24 hours to activate your campus.
             </p>
           </article>
 
           <article class="card">
             <span class="step-num">2</span>
-            <h3>Invite teachers</h3>
+            <h3>Add teachers</h3>
             <p>
-              Generate teacher access codes from the admin console so your teachers join your campus with their assigned classes.
+              Generate single-use teacher access codes from your campus settings so teachers join directly and receive their assigned classes.
             </p>
           </article>
 
           <article class="card">
             <span class="step-num">3</span>
-            <h3>Start the first class</h3>
+            <h3>Take your first class</h3>
             <p>
-              Approve enrolled students, launch your first audio-only live class, and start recording attendance and daily Sabaq.
+              Approve enrolled students, launch your audio-only classroom, and start recording daily attendance and Sabaq in one place.
             </p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 5. Pricing -->
+    <!-- 6. Pricing -->
     <section id="pricing" class="pricing-section">
       <div class="container">
         <div class="section-head">
           <div class="eyebrow">Pricing</div>
           <h2 class="section-title">Simple plans for every madrasa size</h2>
-          <p class="section-sub">Start free with small groups or choose an annual plan with 2 months free.</p>
+          <p class="section-sub">Start free with up to 25 students or choose an annual plan with 2 months free.</p>
         </div>
 
         <div class="billing-toggle">
@@ -991,11 +1366,11 @@
             </div>
             <div class="price-note">No card required</div>
             <ul class="price-list">
-              <li>Up to 25 students</li>
-              <li>1 teacher</li>
-              <li>Audio-only live classes</li>
-              <li>Basic attendance tracking</li>
-              <li>Direct UPI fees (no commission)</li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 25 students</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>1 teacher</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Audio-only live classes</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Daily attendance tracking</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Direct UPI fees (no commission)</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Barakah Free (₹0)')" class="btn btn-outline" style="width:100%;">
               Start free
@@ -1011,11 +1386,11 @@
             </div>
             <div class="price-note" id="note-maktab">Monthly billing</div>
             <ul class="price-list">
-              <li>Up to 100 students</li>
-              <li>Up to 5 teachers</li>
-              <li>Sabaq, Sabqi &amp; Manzil register</li>
-              <li>Fee tracking &amp; reminders</li>
-              <li>Quizzes &amp; lesson recordings</li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 100 students</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 5 teachers</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Sabaq, Sabqi &amp; Manzil register</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Fee verification &amp; WhatsApp reminders</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Quizzes &amp; audio lesson recordings</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Maktab Starter (₹799/mo)')" class="btn btn-primary" style="width:100%;">
               Choose Maktab Starter
@@ -1032,11 +1407,11 @@
             </div>
             <div class="price-note" id="note-jamiya">Monthly billing</div>
             <ul class="price-list">
-              <li>Up to 350 students</li>
-              <li>Up to 15 teachers</li>
-              <li>QR-verified digital Sanads</li>
-              <li>Annual result cards</li>
-              <li>Admin console &amp; role permissions</li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 350 students</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 15 teachers</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>QR-verified digital Sanads</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Annual result cards</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Admin console &amp; teacher codes</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Jamiya Standard (₹1,999/mo)')" class="btn btn-accent" style="width:100%;">
               Choose Jamiya Standard
@@ -1045,18 +1420,18 @@
 
           <article class="price-card">
             <div class="price-name">Darul Uloom Enterprise</div>
-            <p class="price-desc">For large multi-branch seminaries and boards.</p>
+            <p class="price-desc">For large seminaries and high-capacity institutions.</p>
             <div class="price-row">
               <span class="price-amount" id="price-enterprise">₹3,999</span>
               <span class="price-cycle" id="cycle-enterprise">/ month</span>
             </div>
             <div class="price-note" id="note-enterprise">Monthly billing</div>
             <ul class="price-list">
-              <li>Unlimited students</li>
-              <li>Unlimited teachers</li>
-              <li>Multi-branch organization support</li>
-              <li>Bulk CSV student import</li>
-              <li>Custom institutional branding</li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Unlimited students</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Unlimited teachers</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Bulk CSV student import</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Custom campus logo &amp; colors</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Direct UPI fees (no commission)</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Darul Uloom Enterprise (₹3,999/mo)')" class="btn btn-outline" style="width:100%;">
               Register Enterprise
@@ -1066,7 +1441,7 @@
       </div>
     </section>
 
-    <!-- 6. About the Founding Campus -->
+    <!-- 7. Founding Campus -->
     <section id="founding-campus">
       <div class="container">
         <div class="founding-card">
@@ -1079,16 +1454,29 @@
           </div>
           <h2>Madrasatu-s-Salikat Lil Banat</h2>
           <p>
-            Suffah was created for Madrasatu-s-Salikat Lil Banat, an online Islamic seminary for female students teaching Tajweed, Hifz-ul-Quran, Fiqh and Dars-e-Nizami courses with strict Purdah compliance. The platform now allows any madrasa, maktab or Quran teacher to set up their own isolated digital campus using the same tools.
+            Suffah was built for Madrasatu-s-Salikat Lil Banat, an online girls' Islamic seminary teaching Tajweed, Hifz-ul-Quran, Fiqh and Dars-e-Nizami courses with strict Purdah compliance. Any madrasa, maktab or Quran teacher can now run their own separate campus using the same platform.
           </p>
           <a href="https://mslb.nooreharam.com" target="_blank" rel="noopener" class="btn btn-outline">
-            Visit mslb.nooreharam.com ↗
+            <span>Visit mslb.nooreharam.com</span>
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
           </a>
         </div>
       </div>
     </section>
 
-    <!-- 7. FAQ & Final Register Button -->
+    <!-- Hidden Testimonials Section (Keep hidden until real quotes with permission are provided) -->
+    <!--
+    <section id="testimonials" hidden aria-hidden="true">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Mudirs &amp; Teachers</div>
+          <h2 class="section-title">What partner madrasas say</h2>
+        </div>
+      </div>
+    </section>
+    -->
+
+    <!-- 8. FAQ (5 Questions) & Final CTA -->
     <section id="faq">
       <div class="container">
         <div class="section-head">
@@ -1100,45 +1488,50 @@
           <article class="faq-item">
             <h3>1. How much does Suffah cost?</h3>
             <p>
-              Small maktabs and independent teachers can start on the Barakah Free plan (₹0, up to 25 students and 1 teacher). Paid plans start at ₹799/month, and annual billing includes 2 months free.
+              Small maktabs and independent teachers can use the Barakah Free plan forever at ₹0 for up to 25 students and 1 teacher. Paid plans begin at ₹799/month, and annual billing includes 2 months free.
             </p>
           </article>
 
           <article class="faq-item">
             <h3>2. How is Purdah protected during online classes?</h3>
             <p>
-              Live classrooms are strictly audio-only with camera permissions removed from the Android app. Student phone numbers and private profile details are kept hidden from classmates.
+              Live classes use audio-only streams with camera capture disabled in the Android app. Student phone numbers and personal details remain hidden from classmates.
             </p>
           </article>
 
           <article class="faq-item">
             <h3>3. How is student and madrasa data privacy handled?</h3>
             <p>
-              Every madrasa operates as a separate organization in the database. Students, teachers and admins can only access records belonging to their own campus. Read our <a href="privacy-policy.html">Privacy Policy</a> or submit a <a href="account-deletion.html">Data Deletion Request</a> anytime.
+              Every madrasa has its own separate campus space in the database so records are not shared across institutions. Read our <a href="privacy-policy.html">Privacy Policy</a> or use our <a href="account-deletion.html">Account Deletion page</a> anytime.
             </p>
           </article>
 
           <article class="faq-item">
             <h3>4. How do fee payments work, and is there any commission?</h3>
             <p>
-              Each madrasa sets its own UPI ID and bank details. Student payments transfer directly to the madrasa's own UPI account, and the app verifies UTR and optional screenshot proof without taking any commission.
+              Your madrasa sets its own UPI ID and fee settings. Parents pay straight to your UPI account and upload UTR reference numbers or proof screenshots for verification, with ₹0 commission taken by Suffah.
             </p>
           </article>
 
           <article class="faq-item">
-            <h3>5. How do we set up our madrasa?</h3>
+            <h3>5. How long does setup take?</h3>
             <p>
-              Click "Register your madrasa free" on this page or register inside the Android app, configure your courses and UPI ID, generate access codes for your teachers, and start your first class.
+              Fill in the short registration form on this page. Our team will contact you on WhatsApp within 24 hours to activate your campus and guide you through adding courses and teachers.
             </p>
           </article>
         </div>
 
         <div class="final-cta">
           <h3>Ready to launch your digital madrasa?</h3>
-          <p>Start free with your campus details or download the Android app from Google Play.</p>
-          <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-            Register your madrasa free
-          </button>
+          <p>Register your campus in seconds — our team will contact you on WhatsApp within 24 hours.</p>
+          <div class="final-cta-actions">
+            <button type="button" onclick="openDemoModal()" class="btn btn-accent">
+              Register your madrasa free
+            </button>
+            <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
+              Get the Android app
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -1159,76 +1552,94 @@
         <button type="button" class="footer-link-btn" onclick="openFeatureModal()">Request a Feature</button>
         <a href="mailto:support@suffahportal.com">Support</a>
       </div>
-      <p>&copy; 2026 Suffah Digital Madrasa Portal &bull; Package: <code>com.madrasatussalikat.lilbanat</code> (v1.0.17)</p>
+      <p>&copy; 2026 Suffah Madrasa (صُفَّة) &bull; Support: <a href="mailto:support@suffahportal.com">support@suffahportal.com</a></p>
     </div>
   </footer>
 
-  <!-- Madrasa Registration Modal -->
+  <!-- Madrasa Registration Modal (4 required fields, rest optional, custom errors) -->
   <div id="demo-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
     <div class="modal-box">
-      <button type="button" class="modal-close" onclick="closeDemoModal()" aria-label="Close registration modal">&times;</button>
+      <button type="button" class="modal-close" onclick="closeDemoModal()" aria-label="Close registration modal">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+      </button>
       <div id="demo-modal-title" class="modal-title">Register your madrasa</div>
-      <p class="modal-sub">Enter your madrasa details below to continue campus setup on WhatsApp.</p>
+      <p class="modal-sub">Our team will contact you on WhatsApp within 24 hours to set up your campus.</p>
 
-      <form id="madrasa-registration-form" onsubmit="submitMadrasaInquiry(event)">
+      <div id="reg-form-summary-error" class="form-summary-error" role="alert"></div>
+
+      <form id="madrasa-registration-form" onsubmit="submitMadrasaInquiry(event)" novalidate>
         <div class="form-field">
-          <label for="reg-madrasa-name">Madrasa / Seminary Name *</label>
-          <input type="text" id="reg-madrasa-name" required placeholder="e.g. Madrasa Noor-ul-Huda" />
+          <label for="reg-madrasa-name">Madrasa name *</label>
+          <input type="text" id="reg-madrasa-name" autocomplete="organization" placeholder="e.g. Madrasa Noor-ul-Huda" aria-describedby="err-madrasa-name" />
+          <div id="err-madrasa-name" class="field-error" role="alert"></div>
         </div>
 
         <div class="form-field">
-          <label for="reg-mudir-name">Mudir / Principal Name *</label>
-          <input type="text" id="reg-mudir-name" required placeholder="e.g. Maulana / Ustaza Name" />
+          <label for="reg-mudir-name">Your name *</label>
+          <input type="text" id="reg-mudir-name" autocomplete="name" placeholder="e.g. Maulana / Ustaza Name" aria-describedby="err-mudir-name" />
+          <div id="err-mudir-name" class="field-error" role="alert"></div>
         </div>
 
         <div class="form-row-2">
           <div class="form-field">
-            <label for="reg-whatsapp">WhatsApp Number *</label>
-            <input type="tel" id="reg-whatsapp" required placeholder="+91 98765 43210" />
+            <label for="reg-whatsapp">WhatsApp number *</label>
+            <input type="tel" id="reg-whatsapp" autocomplete="tel" placeholder="+91 98765 43210" aria-describedby="err-whatsapp" />
+            <div id="err-whatsapp" class="field-error" role="alert"></div>
           </div>
           <div class="form-field">
-            <label for="reg-city">City &amp; Country *</label>
-            <input type="text" id="reg-city" required placeholder="e.g. Hyderabad, India" />
+            <label for="reg-city">City and country *</label>
+            <input type="text" id="reg-city" autocomplete="address-level2" placeholder="e.g. Hyderabad, India" aria-describedby="err-city" />
+            <div id="err-city" class="field-error" role="alert"></div>
           </div>
         </div>
 
-        <div class="form-row-2">
-          <div class="form-field">
-            <label for="reg-students">Approx. Students</label>
-            <select id="reg-students">
-              <option value="1-25">1 – 25 Students</option>
-              <option value="25-100" selected>25 – 100 Students</option>
-              <option value="100-350">100 – 350 Students</option>
-              <option value="350+">350+ Students</option>
-            </select>
+        <details class="optional-details">
+          <summary>Optional details (plan, students, notes)</summary>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="reg-students">Approx. students <span class="opt-label">(optional)</span></label>
+              <select id="reg-students">
+                <option value="Not specified">Prefer not to say</option>
+                <option value="1-25">1 – 25 Students</option>
+                <option value="25-100">25 – 100 Students</option>
+                <option value="100-350">100 – 350 Students</option>
+                <option value="350+">350+ Students</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="reg-plan-select">Plan <span class="opt-label">(optional)</span></label>
+              <select id="reg-plan-select">
+                <option value="Barakah Free (₹0)">Barakah Free (₹0)</option>
+                <option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option>
+                <option value="Jamiya Standard (₹1,999/mo)">Jamiya Standard (₹1,999/mo)</option>
+                <option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option>
+              </select>
+            </div>
           </div>
-          <div class="form-field">
-            <label for="reg-plan-select">Plan</label>
-            <select id="reg-plan-select">
-              <option value="Barakah Free (₹0)">Barakah Free (₹0)</option>
-              <option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option>
-              <option value="Jamiya Standard (₹1,999/mo)" selected>Jamiya Standard (₹1,999/mo)</option>
-              <option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option>
-            </select>
-          </div>
-        </div>
 
-        <div class="form-field">
-          <label for="reg-notes">Courses / Notes (Optional)</label>
-          <textarea id="reg-notes" rows="2" placeholder="e.g. Hifz, Tajweed, Banat classes..."></textarea>
-        </div>
+          <div class="form-field" style="margin-bottom:0;">
+            <label for="reg-notes">Courses or notes <span class="opt-label">(optional)</span></label>
+            <textarea id="reg-notes" rows="2" placeholder="e.g. Hifz, Tajweed, Banat classes..."></textarea>
+          </div>
+        </details>
 
         <button type="submit" class="btn btn-accent" style="width:100%;">
-          Submit &amp; Open WhatsApp
+          Register your madrasa free
         </button>
       </form>
 
-      <div id="reg-success-msg" style="display:none; text-align:center; padding:16px 0;">
+      <div id="reg-success-msg" class="success-card" role="status" aria-live="polite">
+        <div class="success-badge" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
+        </div>
         <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
-        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">
-          Opening WhatsApp with your registration details.
+        <p style="color:var(--muted); font-size:0.96rem; margin-bottom:16px;">
+          Opening WhatsApp with your details. Our team will contact you on WhatsApp within 24 hours.
         </p>
-        <a id="reg-wa-fallback" href="#" target="_blank" rel="noopener" class="btn btn-primary">Open WhatsApp</a>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <a id="reg-wa-fallback" href="#" target="_blank" rel="noopener" class="btn btn-primary">Open WhatsApp Now</a>
+          <button type="button" onclick="resetDemoForm()" class="btn btn-outline">Edit or submit another</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1236,30 +1647,34 @@
   <!-- Feature Request Modal -->
   <div id="feature-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="feature-modal-title">
     <div class="modal-box">
-      <button type="button" class="modal-close" onclick="closeFeatureModal()" aria-label="Close feature modal">&times;</button>
+      <button type="button" class="modal-close" onclick="closeFeatureModal()" aria-label="Close feature modal">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+      </button>
       <div id="feature-modal-title" class="modal-title">Request a Feature</div>
       <p class="modal-sub">Share an improvement or tool needed for your madrasa.</p>
 
-      <form id="feature-request-web-form" onsubmit="submitFeatureSuggestionWeb(event)">
+      <form id="feature-request-web-form" onsubmit="submitFeatureSuggestionWeb(event)" novalidate>
         <div class="form-field">
-          <label for="feat-name">Your Name *</label>
-          <input type="text" id="feat-name" required placeholder="Your name" />
+          <label for="feat-name">Your name *</label>
+          <input type="text" id="feat-name" placeholder="Your name" aria-describedby="err-feat-name" />
+          <div id="err-feat-name" class="field-error" role="alert"></div>
         </div>
 
         <div class="form-row-2">
           <div class="form-field">
-            <label for="feat-email">Email Address *</label>
-            <input type="email" id="feat-email" required placeholder="name@example.com" />
+            <label for="feat-email">Email address *</label>
+            <input type="email" id="feat-email" placeholder="name@example.com" aria-describedby="err-feat-email" />
+            <div id="err-feat-email" class="field-error" role="alert"></div>
           </div>
           <div class="form-field">
-            <label for="feat-madrasa">Madrasa Name</label>
+            <label for="feat-madrasa">Madrasa name <span class="opt-label">(optional)</span></label>
             <input type="text" id="feat-madrasa" placeholder="Optional" />
           </div>
         </div>
 
         <div class="form-row-2">
           <div class="form-field">
-            <label for="feat-category">Category *</label>
+            <label for="feat-category">Category</label>
             <select id="feat-category">
               <option value="New Feature">New Feature</option>
               <option value="UI/UX Improvement">UI/UX Improvement</option>
@@ -1271,7 +1686,7 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="feat-role">Your Role</label>
+            <label for="feat-role">Your role</label>
             <select id="feat-role">
               <option value="Student">Student</option>
               <option value="Teacher">Teacher</option>
@@ -1282,13 +1697,15 @@
         </div>
 
         <div class="form-field">
-          <label for="feat-title">Feature Title *</label>
-          <input type="text" id="feat-title" required placeholder="Short summary of your suggestion" />
+          <label for="feat-title">Feature title *</label>
+          <input type="text" id="feat-title" placeholder="Short summary of your suggestion" aria-describedby="err-feat-title" />
+          <div id="err-feat-title" class="field-error" role="alert"></div>
         </div>
 
         <div class="form-field">
           <label for="feat-desc">Details *</label>
-          <textarea id="feat-desc" rows="3" required placeholder="Describe what would help your madrasa..."></textarea>
+          <textarea id="feat-desc" rows="3" placeholder="Describe what would help your madrasa..." aria-describedby="err-feat-desc"></textarea>
+          <div id="err-feat-desc" class="field-error" role="alert"></div>
         </div>
 
         <button type="submit" class="btn btn-accent" style="width:100%;">
@@ -1296,9 +1713,12 @@
         </button>
       </form>
 
-      <div id="feat-success-msg" style="display:none; text-align:center; padding:16px 0;">
+      <div id="feat-success-msg" class="success-card" role="status" aria-live="polite">
+        <div class="success-badge" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
+        </div>
         <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
-        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">
+        <p style="color:var(--muted); font-size:0.96rem; margin-bottom:14px;">
           Opening your email app to send this suggestion to support@suffahportal.com.
         </p>
         <button type="button" onclick="closeFeatureModal()" class="btn btn-outline">Close</button>
@@ -1320,10 +1740,34 @@
       menuToggle.setAttribute('aria-expanded', 'false');
     }
 
+    // Role feature tabs (keyboard accessible: ArrowLeft / ArrowRight + click)
+    const roleTabs = Array.from(document.querySelectorAll('.role-tab'));
+    function activateRoleTab(tabEl) {
+      roleTabs.forEach((btn) => {
+        const selected = btn === tabEl;
+        btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+        const panel = document.getElementById(btn.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !selected;
+      });
+    }
+    roleTabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activateRoleTab(tab));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const nextIdx = e.key === 'ArrowRight'
+            ? (index + 1) % roleTabs.length
+            : (index - 1 + roleTabs.length) % roleTabs.length;
+          roleTabs[nextIdx].focus();
+          activateRoleTab(roleTabs[nextIdx]);
+        }
+      });
+    });
+
     // Annual pricing: 10 months paid (2 months free)
-    // Maktab Starter: ₹799 x 10 = ₹7,990/yr (~₹666/mo avg, save ₹1,598)
-    // Jamiya Standard: ₹1,999 x 10 = ₹19,990/yr (~₹1,666/mo avg, save ₹3,998)
-    // Darul Uloom Enterprise: ₹3,999 x 10 = ₹39,990/yr (~₹3,333/mo avg, save ₹7,998)
+    // Maktab Starter: ₹799 x 10 = ₹7,990/yr (≈₹666/mo avg, save ₹1,598)
+    // Jamiya Standard: ₹1,999 x 10 = ₹19,990/yr (≈₹1,666/mo avg, save ₹3,998)
+    // Darul Uloom Enterprise: ₹3,999 x 10 = ₹39,990/yr (≈₹3,333/mo avg, save ₹7,998)
     function setBilling(cycle) {
       const isAnnual = cycle === 'annual';
       document.getElementById('btn-monthly').classList.toggle('active', !isAnnual);
@@ -1342,9 +1786,40 @@
       document.getElementById('note-enterprise').textContent = isAnnual ? '2 months free (≈₹3,333/mo, save ₹7,998)' : 'Monthly billing';
     }
 
-    function openDemoModal(preselectedPlan) {
+    function clearFieldError(inputId, errId) {
+      const input = document.getElementById(inputId);
+      const err = document.getElementById(errId);
+      if (input) input.removeAttribute('aria-invalid');
+      if (err) {
+        err.textContent = '';
+        err.classList.remove('visible');
+      }
+    }
+
+    function setFieldError(inputId, errId, msg) {
+      const input = document.getElementById(inputId);
+      const err = document.getElementById(errId);
+      if (input) input.setAttribute('aria-invalid', 'true');
+      if (err) {
+        err.textContent = msg;
+        err.classList.add('visible');
+      }
+    }
+
+    function resetDemoForm() {
       document.getElementById('madrasa-registration-form').style.display = 'block';
       document.getElementById('reg-success-msg').style.display = 'none';
+      const summaryErr = document.getElementById('reg-form-summary-error');
+      summaryErr.textContent = '';
+      summaryErr.classList.remove('visible');
+      clearFieldError('reg-madrasa-name', 'err-madrasa-name');
+      clearFieldError('reg-mudir-name', 'err-mudir-name');
+      clearFieldError('reg-whatsapp', 'err-whatsapp');
+      clearFieldError('reg-city', 'err-city');
+    }
+
+    function openDemoModal(preselectedPlan) {
+      resetDemoForm();
       if (preselectedPlan) {
         const select = document.getElementById('reg-plan-select');
         for (let i = 0; i < select.options.length; i++) {
@@ -1353,8 +1828,11 @@
             break;
           }
         }
+        const optDetails = document.querySelector('.optional-details');
+        if (optDetails) optDetails.open = true;
       }
       document.getElementById('demo-modal').classList.add('active');
+      setTimeout(() => document.getElementById('reg-madrasa-name').focus(), 40);
     }
 
     function closeDemoModal() {
@@ -1363,10 +1841,44 @@
 
     function submitMadrasaInquiry(e) {
       e.preventDefault();
+      clearFieldError('reg-madrasa-name', 'err-madrasa-name');
+      clearFieldError('reg-mudir-name', 'err-mudir-name');
+      clearFieldError('reg-whatsapp', 'err-whatsapp');
+      clearFieldError('reg-city', 'err-city');
+      const summaryErr = document.getElementById('reg-form-summary-error');
+      summaryErr.classList.remove('visible');
+
       const madrasaName = document.getElementById('reg-madrasa-name').value.trim();
       const mudirName = document.getElementById('reg-mudir-name').value.trim();
       const whatsapp = document.getElementById('reg-whatsapp').value.trim();
       const city = document.getElementById('reg-city').value.trim();
+
+      let firstInvalid = null;
+      if (madrasaName.length < 2) {
+        setFieldError('reg-madrasa-name', 'err-madrasa-name', 'Please enter your madrasa name.');
+        firstInvalid = firstInvalid || 'reg-madrasa-name';
+      }
+      if (mudirName.length < 2) {
+        setFieldError('reg-mudir-name', 'err-mudir-name', 'Please enter your name.');
+        firstInvalid = firstInvalid || 'reg-mudir-name';
+      }
+      const digits = whatsapp.replace(/\D/g, '');
+      if (digits.length < 8) {
+        setFieldError('reg-whatsapp', 'err-whatsapp', 'Please enter a valid WhatsApp number with country code.');
+        firstInvalid = firstInvalid || 'reg-whatsapp';
+      }
+      if (city.length < 2) {
+        setFieldError('reg-city', 'err-city', 'Please enter your city and country.');
+        firstInvalid = firstInvalid || 'reg-city';
+      }
+
+      if (firstInvalid) {
+        summaryErr.textContent = 'Please check the highlighted required fields below.';
+        summaryErr.classList.add('visible');
+        document.getElementById(firstInvalid).focus();
+        return;
+      }
+
       const students = document.getElementById('reg-students').value;
       const plan = document.getElementById('reg-plan-select').value;
       const notes = document.getElementById('reg-notes').value.trim() || 'None';
@@ -1375,14 +1887,14 @@
         'Assalamu Alaikum Suffah Team!\n\n' +
         'I would like to register my Madrasa on Suffah:\n' +
         '• Madrasa: ' + madrasaName + '\n' +
-        '• Mudir/Admin: ' + mudirName + '\n' +
+        '• Name: ' + mudirName + '\n' +
         '• WhatsApp: ' + whatsapp + '\n' +
-        '• City/Country: ' + city + '\n' +
-        '• Students: ' + students + '\n' +
+        '• City & Country: ' + city + '\n' +
+        '• Approx. Students: ' + students + '\n' +
         '• Plan: ' + plan + '\n' +
         '• Notes: ' + notes;
 
-      const waUrl = 'https://wa.me/918459453272?text=' + encodeURIComponent(msg);
+      const waUrl = 'https://wa.me/916366919122?text=' + encodeURIComponent(msg);
       document.getElementById('reg-wa-fallback').href = waUrl;
       document.getElementById('madrasa-registration-form').style.display = 'none';
       document.getElementById('reg-success-msg').style.display = 'block';
@@ -1392,7 +1904,11 @@
     function openFeatureModal() {
       document.getElementById('feature-request-web-form').style.display = 'block';
       document.getElementById('feat-success-msg').style.display = 'none';
+      ['feat-name', 'feat-email', 'feat-title', 'feat-desc'].forEach((id) => {
+        clearFieldError(id, 'err-' + id);
+      });
       document.getElementById('feature-modal').classList.add('active');
+      setTimeout(() => document.getElementById('feat-name').focus(), 40);
     }
 
     function closeFeatureModal() {
@@ -1401,6 +1917,10 @@
 
     function submitFeatureSuggestionWeb(e) {
       e.preventDefault();
+      ['feat-name', 'feat-email', 'feat-title', 'feat-desc'].forEach((id) => {
+        clearFieldError(id, 'err-' + id);
+      });
+
       const name = document.getElementById('feat-name').value.trim();
       const email = document.getElementById('feat-email').value.trim();
       const madrasa = document.getElementById('feat-madrasa').value.trim() || 'Not specified';
@@ -1408,6 +1928,29 @@
       const role = document.getElementById('feat-role').value;
       const title = document.getElementById('feat-title').value.trim();
       const desc = document.getElementById('feat-desc').value.trim();
+
+      let firstInvalid = null;
+      if (name.length < 2) {
+        setFieldError('feat-name', 'err-feat-name', 'Please enter your name.');
+        firstInvalid = firstInvalid || 'feat-name';
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFieldError('feat-email', 'err-feat-email', 'Please enter a valid email address.');
+        firstInvalid = firstInvalid || 'feat-email';
+      }
+      if (title.length < 3) {
+        setFieldError('feat-title', 'err-feat-title', 'Please enter a short feature title.');
+        firstInvalid = firstInvalid || 'feat-title';
+      }
+      if (desc.length < 8) {
+        setFieldError('feat-desc', 'err-feat-desc', 'Please describe the feature or suggestion.');
+        firstInvalid = firstInvalid || 'feat-desc';
+      }
+
+      if (firstInvalid) {
+        document.getElementById(firstInvalid).focus();
+        return;
+      }
 
       const subject = encodeURIComponent(`[Suffah Feature Request] [${category}]: ${title}`);
       const body = encodeURIComponent(
@@ -1425,7 +1968,6 @@
       window.location.href = `mailto:support@suffahportal.com?subject=${subject}&body=${body}`;
     }
 
-    // Close modal on backdrop click or Escape
     document.querySelectorAll('.modal-overlay').forEach((overlay) => {
       overlay.addEventListener('click', (event) => {
         if (event.target === overlay) overlay.classList.remove('active');
