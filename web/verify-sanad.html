@@ -113,30 +113,32 @@
     }
     .brand-emblem img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .brand-title {
-      font-size: 1.25rem;
+      font-size: clamp(1rem, 3.8vw, 1.25rem);
       font-weight: 800;
       color: var(--green-dark);
       letter-spacing: -0.02em;
     }
     .brand-sub {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: var(--gold-primary);
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
     }
     .btn-back {
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       font-weight: 700;
       color: var(--green-primary);
       text-decoration: none;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 16px;
+      padding: 8px 12px;
       border-radius: 999px;
       background: var(--green-soft);
       border: 1px solid #A7F3D0;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.2s;
     }
     .btn-back:hover {
