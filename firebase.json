@@ -40,6 +40,18 @@
       {
         "source": "/terms-of-service",
         "destination": "/terms-of-service.html"
+      },
+      {
+        "source": "/madrasa-management-software",
+        "destination": "/madrasa-management-software.html"
+      },
+      {
+        "source": "/online-madrasa-for-girls",
+        "destination": "/online-madrasa-for-girls.html"
+      },
+      {
+        "source": "/hifz-tracking-app",
+        "destination": "/hifz-tracking-app.html"
       }
     ]
   },

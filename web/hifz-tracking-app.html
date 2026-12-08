@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hifz Tracking App for Sabaq, Sabqi &amp; Manzil | Suffah</title>
+  <meta name="description" content="Record daily Hifz Sabaq, Sabqi and Manzil lessons with mistake counts, traditional Arabic grades, offline queueing and WhatsApp parent reports." />
+  <meta name="theme-color" content="#065F46" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
+  <link rel="canonical" href="https://suffah.nooreharam.com/hifz-tracking-app" />
+
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Suffah Madrasa" />
+  <meta property="og:title" content="Hifz Tracking App for Sabaq, Sabqi &amp; Manzil | Suffah" />
+  <meta property="og:description" content="Record daily Hifz Sabaq, Sabqi and Manzil lessons with mistake counts, traditional Arabic grades, offline queueing and WhatsApp parent reports." />
+  <meta property="og:url" content="https://suffah.nooreharam.com/hifz-tracking-app" />
+  <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Hifz Tracking App for Sabaq, Sabqi &amp; Manzil | Suffah" />
+  <meta name="twitter:description" content="Record daily Hifz Sabaq, Sabqi and Manzil lessons with mistake counts, traditional Arabic grades, offline queueing and WhatsApp parent reports." />
+  <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
+
+  <style>
+    :root {
+      --primary: #065F46;
+      --primary-dark: #043927;
+      --primary-soft: #ECFDF5;
+      --accent: #C8A84E;
+      --accent-soft: #FEF9E7;
+      --accent-ink: #042F24;
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --ink: #111827;
+      --muted: #4B5563;
+      --border: #E5E7EB;
+      --radius: 16px;
+      --shadow: 0 4px 18px rgba(6, 95, 70, 0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .container { width: min(960px, calc(100% - 32px)); margin: 0 auto; }
+    .navbar { position: sticky; top: 0; z-index: 100; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 10px; background: var(--surface); border: 1.5px solid var(--accent); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; padding: 3px; }
+    .brand-mark img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .brand-name { font-size: 1.08rem; font-weight: 800; color: var(--primary-dark); white-space: nowrap; }
+    .brand-ar { font-family: 'Amiri', serif; color: var(--primary); font-size: 1.2rem; }
+    .nav-links { display: none; list-style: none; align-items: center; gap: 18px; }
+    .nav-links a { text-decoration: none; font-size: 0.9rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .nav-links a:hover { color: var(--primary); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 999px; font-family: inherit; font-size: 0.95rem; font-weight: 700; text-decoration: none; cursor: pointer; border: 1.5px solid transparent; }
+    .btn-accent { background: var(--accent); color: var(--accent-ink); font-weight: 800; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--ink); }
+    .btn.nav-desktop-cta { display: none; }
+    .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--primary-dark); font-size: 1.25rem; cursor: pointer; }
+    .mobile-drawer { display: none; background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px 20px; }
+    .mobile-drawer.open { display: block; }
+    .mobile-drawer-list { display: flex; flex-direction: column; gap: 4px; }
+    .mobile-drawer-list a { text-decoration: none; font-weight: 600; font-size: 0.96rem; padding: 10px 4px; border-bottom: 1px solid #F3F4F6; }
+    .mobile-drawer-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    @media (min-width: 900px) { .nav-links { display: flex; } .btn.nav-desktop-cta { display: inline-flex; } .menu-btn { display: none; } .mobile-drawer.open { display: none; } }
+
+    .page-hero { background: linear-gradient(155deg, var(--primary-dark) 0%, var(--primary) 100%); color: #FFFFFF; padding: 52px 0 56px; border-bottom: 4px solid var(--accent); }
+    .eyebrow { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+    .page-hero h1 { font-size: clamp(1.75rem, 4.8vw, 2.65rem); font-weight: 800; line-height: 1.2; margin-bottom: 12px; }
+    .page-hero p { font-size: 1.04rem; color: #E5E7EB; max-width: 680px; }
+
+    article.content { padding: 48px 0 56px; }
+    .prose-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+    .prose-section h2 { font-size: 1.25rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 10px; }
+    .prose-section p { color: var(--muted); font-size: 0.96rem; margin-bottom: 12px; }
+    .prose-section p:last-child { margin-bottom: 0; }
+    .prose-section ul { padding-left: 20px; color: var(--muted); font-size: 0.96rem; display: flex; flex-direction: column; gap: 8px; }
+    .prose-section li strong { color: var(--ink); }
+
+    .final-cta { background: var(--primary-dark); color: #FFFFFF; border-radius: var(--radius); border: 1.5px solid var(--accent); padding: 36px 24px; text-align: center; margin-top: 28px; }
+    .final-cta h2 { font-size: clamp(1.35rem, 3.5vw, 1.8rem); font-weight: 800; margin-bottom: 8px; color: #FFFFFF; }
+    .final-cta p { color: #D1FAE5; font-size: 0.95rem; margin-bottom: 20px; }
+
+    footer { background: var(--surface); border-top: 1px solid var(--border); padding: 32px 0; text-align: center; font-size: 0.88rem; color: var(--muted); }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 20px; margin-bottom: 14px; }
+    .footer-links a, .footer-links .footer-link-btn { text-decoration: none; font-weight: 600; color: var(--primary-dark); background: none; border: none; padding: 0; font: inherit; cursor: pointer; }
+    .footer-links a:hover, .footer-links .footer-link-btn:hover { text-decoration: underline; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(4, 57, 39, 0.72); z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-overlay.active { display: flex; }
+    .modal-box { background: var(--surface); width: min(520px, 100%); max-height: 90vh; overflow-y: auto; border-radius: var(--radius); border: 1.5px solid var(--accent); padding: 24px 20px; position: relative; }
+    .modal-close { position: absolute; top: 14px; right: 16px; background: transparent; border: none; font-size: 1.5rem; color: var(--muted); cursor: pointer; line-height: 1; }
+    .modal-title { font-size: 1.2rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px; padding-right: 28px; }
+    .modal-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 16px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 600px) { .form-row-2 { grid-template-columns: 1fr 1fr; } }
+    .form-field { margin-bottom: 12px; }
+    .form-field label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 5px; color: var(--ink); }
+    .form-field input, .form-field select, .form-field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.92rem; background: var(--surface); color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark"><img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="32" height="32" decoding="async" /></span>
+        <span class="brand-name">Suffah • <span class="brand-ar">صُفَّة</span></span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/madrasa-management-software">Madrasa Software</a></li>
+        <li><a href="/online-madrasa-for-girls">Girls Madrasa</a></li>
+        <li><a href="/#pricing">Pricing</a></li>
+        <li><a href="verify-sanad.html">Verify Sanad</a></li>
+      </ul>
+      <button type="button" onclick="openDemoModal()" class="btn btn-accent nav-desktop-cta">Register your madrasa free</button>
+      <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    </div>
+    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile menu">
+      <div class="mobile-drawer-list">
+        <a href="/" onclick="closeDrawer()">Home</a>
+        <a href="/madrasa-management-software" onclick="closeDrawer()">Madrasa Software</a>
+        <a href="/online-madrasa-for-girls" onclick="closeDrawer()">Girls Madrasa</a>
+        <a href="/hifz-tracking-app" onclick="closeDrawer()">Hifz Tracking</a>
+        <a href="/#pricing" onclick="closeDrawer()">Pricing</a>
+        <a href="verify-sanad.html" onclick="closeDrawer()">Verify Sanad</a>
+      </div>
+      <div class="mobile-drawer-actions">
+        <button type="button" onclick="closeDrawer(); openDemoModal();" class="btn btn-accent" style="width:100%;">Register your madrasa free</button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="eyebrow">Hifz &amp; Dars Register</div>
+        <h1>Hifz Tracking App for Sabaq, Sabqi and Manzil</h1>
+        <p>
+          Keep a clean, permanent record of every student's daily Quran memorization, mistakes and traditional madrasa grades without relying on torn notebooks or buried chat voice clips.
+        </p>
+      </div>
+    </section>
+
+    <article class="content">
+      <div class="container">
+        <section class="prose-section">
+          <h2>Built Around Traditional Madrasa Hifz Accountability</h2>
+          <p>
+            Consistent Hifz progress depends on balancing new memorization with steady revision. Generic school trackers do not match how Quran teachers actually listen to students every morning. Inside Suffah, the dedicated <strong>Sabaq, Sabqi &amp; Manzil Diary</strong> structures every evaluation into the exact three portions used in madrasas:
+          </p>
+          <ul>
+            <li><strong>Sabaq (Today's New Lesson):</strong> Record today's new Surah, verses or lines along with exact mistake count and evaluation grade so yesterday's progress and today's target stay unmistakable.</li>
+            <li><strong>Sabqi (Recent Revision):</strong> Log the student's recent days of revision separately from the new lesson so weakening verses or recurring slips are caught before moving ahead.</li>
+            <li><strong>Manzil (Long-Term Retention):</strong> Track Juz-by-Juz revision progress using the dedicated Juz number selector, mistake tally and retention grade across previously memorized paras.</li>
+          </ul>
+        </section>
+
+        <section class="prose-section">
+          <h2>Traditional Grading, Attendance and Halqa Workflow</h2>
+          <p>
+            Every daily entry records the lesson date and attendance status (Present, Absent or Leave) so teachers and principals do not need a separate paper register just to check why a student missed recitation. For each portion listened to, teachers assign traditional Arabic evaluation grades — <strong>Mumtaz</strong>, <strong>Jayyid Jiddan</strong>, <strong>Jayyid</strong>, <strong>Maqbool</strong> or <strong>Doharayein</strong> (Repeat) — together with specific teacher remarks about pronunciation, Madd, Ghunnah or memorized lines.
+          </p>
+          <p>
+            Teachers select students quickly from their madrasa's Halqa student roster picker, saving time during busy class sessions instead of typing full student names repeatedly. Each student also views their own chronological diary history scoped strictly to their campus workspace, keeping personal evaluation records private while giving teachers full oversight of their halqa.
+          </p>
+        </section>
+
+        <section class="prose-section">
+          <h2>Offline Queue Sync When Internet Drops</h2>
+          <p>
+            Classroom and home internet connections are not always reliable during morning or evening Hifz sessions. Suffah's Sabaq Diary caches student entries locally for instant loading and queues new evaluations offline whenever connectivity drops. Clear pending queue indicators appear in the diary header, and as soon as the teacher's phone reconnects or refreshes, pending offline entries sync automatically to cloud storage without losing a single mistake count or teacher remark.
+          </p>
+        </section>
+
+        <section class="prose-section">
+          <h2>WhatsApp Parent Reports and Revision Tools</h2>
+          <p>
+            Parents want clear updates on their child's daily memorization without having to interrupt the teacher after class. Right after saving an evaluation — or when reviewing any past entry — teachers and students can format the Sabaq, Sabqi and Manzil summary and share it to WhatsApp with one tap, showing the campus name, date, portions covered, mistakes, grades and remarks (with automatic clipboard copy fallback if needed).
+          </p>
+          <p>
+            Inside the same Android app, students pair their Hifz diary with audio-only live recitation classes, a Quran reader with Arabic and Roman Urdu Tajweed study support, saved audio class recordings for home revision, spaced-repetition flashcards and progress tracking across enrolled courses. When completing a Hifz or Tajweed programme, students can receive annual result cards and QR-verified digital Sanads issued by their madrasa.
+          </p>
+        </section>
+
+        <section class="prose-section">
+          <h2>From Single Halqas to Multi-Teacher Campuses</h2>
+          <p>
+            Whether a Quran teacher manages a small evening maktab of fifteen students or an established Hifz department runs multiple parallel halqas under one Mudir, every madrasa operates inside its own isolated campus workspace. Teachers join securely using single-use campus access codes, log daily Sabaq, Sabqi and Manzil progress from any Android phone, and keep attendance, student notices and tuition fee tracking organized under the institution's own administration without mixing student records across campuses.
+          </p>
+        </section>
+
+        <div class="final-cta">
+          <h2>Start digital Hifz tracking for your halqa</h2>
+          <p>Free for up to 25 students and 1 teacher, with audio-only Purdah classrooms and direct UPI fees included.</p>
+          <button type="button" onclick="openDemoModal()" class="btn btn-accent">
+            Register your madrasa free
+          </button>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/madrasa-management-software">Madrasa Software</a>
+        <a href="/online-madrasa-for-girls">Girls Madrasa</a>
+        <a href="/hifz-tracking-app">Hifz Tracking</a>
+        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener">Get the Android app</a>
+        <a href="verify-sanad.html">Verify Sanad</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="terms-of-service.html">Terms of Service</a>
+        <a href="account-deletion.html">Account Deletion</a>
+        <button type="button" class="footer-link-btn" onclick="openFeatureModal()">Request a Feature</button>
+      </div>
+      <p>&copy; 2026 Suffah Digital Madrasa Portal &bull; Package: <code>com.madrasatussalikat.lilbanat</code> (v1.0.17)</p>
+    </div>
+  </footer>
+
+  <!-- Modals -->
+  <div id="demo-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
+    <div class="modal-box">
+      <button type="button" class="modal-close" onclick="closeDemoModal()" aria-label="Close registration modal">&times;</button>
+      <div id="demo-modal-title" class="modal-title">Register your madrasa</div>
+      <p class="modal-sub">Enter your madrasa details below to continue campus setup on WhatsApp.</p>
+      <form id="madrasa-registration-form" onsubmit="submitMadrasaInquiry(event)">
+        <div class="form-field"><label for="reg-madrasa-name">Madrasa / Seminary Name *</label><input type="text" id="reg-madrasa-name" required placeholder="e.g. Madrasa Noor-ul-Huda" /></div>
+        <div class="form-field"><label for="reg-mudir-name">Mudir / Principal Name *</label><input type="text" id="reg-mudir-name" required placeholder="e.g. Qari / Ustaza Name" /></div>
+        <div class="form-row-2">
+          <div class="form-field"><label for="reg-whatsapp">WhatsApp Number *</label><input type="tel" id="reg-whatsapp" required placeholder="+91 98765 43210" /></div>
+          <div class="form-field"><label for="reg-city">City &amp; Country *</label><input type="text" id="reg-city" required placeholder="e.g. Hyderabad, India" /></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field"><label for="reg-students">Approx. Students</label><select id="reg-students"><option value="1-25">1 – 25 Students</option><option value="25-100" selected>25 – 100 Students</option><option value="100-350">100 – 350 Students</option><option value="350+">350+ Students</option></select></div>
+          <div class="form-field"><label for="reg-plan-select">Plan</label><select id="reg-plan-select"><option value="Barakah Free (₹0)">Barakah Free (₹0)</option><option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option><option value="Jamiya Standard (₹1,999/mo)" selected>Jamiya Standard (₹1,999/mo)</option><option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option></select></div>
+        </div>
+        <div class="form-field"><label for="reg-notes">Courses / Notes (Optional)</label><textarea id="reg-notes" rows="2" placeholder="e.g. Hifz halqa, Nazra, Tajweed..."></textarea></div>
+        <button type="submit" class="btn btn-accent" style="width:100%;">Submit &amp; Open WhatsApp</button>
+      </form>
+      <div id="reg-success-msg" style="display:none; text-align:center; padding:16px 0;">
+        <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
+        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">Opening WhatsApp with your registration details.</p>
+        <a id="reg-wa-fallback" href="#" target="_blank" rel="noopener" class="btn btn-accent">Open WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="feature-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="feature-modal-title">
+    <div class="modal-box">
+      <button type="button" class="modal-close" onclick="closeFeatureModal()" aria-label="Close feature modal">&times;</button>
+      <div id="feature-modal-title" class="modal-title">Request a Feature</div>
+      <p class="modal-sub">Share an improvement or tool needed for your madrasa.</p>
+      <form id="feature-request-web-form" onsubmit="submitFeatureSuggestionWeb(event)">
+        <div class="form-field"><label for="feat-name">Your Name *</label><input type="text" id="feat-name" required placeholder="Your name" /></div>
+        <div class="form-row-2">
+          <div class="form-field"><label for="feat-email">Email Address *</label><input type="email" id="feat-email" required placeholder="name@example.com" /></div>
+          <div class="form-field"><label for="feat-madrasa">Madrasa Name</label><input type="text" id="feat-madrasa" placeholder="Optional" /></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field"><label for="feat-category">Category *</label><select id="feat-category"><option value="New Feature">New Feature</option><option value="Courses & Learning">Courses &amp; Learning</option><option value="Live Classroom">Live Classroom</option><option value="Other">Other</option></select></div>
+          <div class="form-field"><label for="feat-role">Your Role</label><select id="feat-role"><option value="Student">Student</option><option value="Teacher">Teacher</option><option value="Madrasa Admin / Mudir">Madrasa Admin / Mudir</option></select></div>
+        </div>
+        <div class="form-field"><label for="feat-title">Feature Title *</label><input type="text" id="feat-title" required placeholder="Short summary" /></div>
+        <div class="form-field"><label for="feat-desc">Details *</label><textarea id="feat-desc" rows="3" required placeholder="Describe what would help..."></textarea></div>
+        <button type="submit" class="btn btn-accent" style="width:100%;">Send Feature Suggestion</button>
+      </form>
+      <div id="feat-success-msg" style="display:none; text-align:center; padding:16px 0;">
+        <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
+        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">Opening your email app to send this suggestion to support@suffahportal.com.</p>
+        <button type="button" onclick="closeFeatureModal()" class="btn btn-outline">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const menuToggle = document.getElementById('menu-toggle');
+    const mobileDrawer = document.getElementById('mobile-drawer');
+    menuToggle.addEventListener('click', () => {
+      const open = mobileDrawer.classList.toggle('open');
+      menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    function closeDrawer() { mobileDrawer.classList.remove('open'); menuToggle.setAttribute('aria-expanded', 'false'); }
+    function openDemoModal() { document.getElementById('madrasa-registration-form').style.display = 'block'; document.getElementById('reg-success-msg').style.display = 'none'; document.getElementById('demo-modal').classList.add('active'); }
+    function closeDemoModal() { document.getElementById('demo-modal').classList.remove('active'); }
+    function submitMadrasaInquiry(e) {
+      e.preventDefault();
+      const msg = 'Assalamu Alaikum Suffah Team!\n\nI would like to register my Madrasa on Suffah:\n• Madrasa: ' + document.getElementById('reg-madrasa-name').value.trim() + '\n• Mudir/Admin: ' + document.getElementById('reg-mudir-name').value.trim() + '\n• WhatsApp: ' + document.getElementById('reg-whatsapp').value.trim() + '\n• City/Country: ' + document.getElementById('reg-city').value.trim() + '\n• Students: ' + document.getElementById('reg-students').value + '\n• Plan: ' + document.getElementById('reg-plan-select').value + '\n• Notes: ' + (document.getElementById('reg-notes').value.trim() || 'None');
+      const waUrl = 'https://wa.me/918459453272?text=' + encodeURIComponent(msg);
+      document.getElementById('reg-wa-fallback').href = waUrl;
+      document.getElementById('madrasa-registration-form').style.display = 'none';
+      document.getElementById('reg-success-msg').style.display = 'block';
+      window.open(waUrl, '_blank', 'noopener');
+    }
+    function openFeatureModal() { document.getElementById('feature-request-web-form').style.display = 'block'; document.getElementById('feat-success-msg').style.display = 'none'; document.getElementById('feature-modal').classList.add('active'); }
+    function closeFeatureModal() { document.getElementById('feature-modal').classList.remove('active'); }
+    function submitFeatureSuggestionWeb(e) {
+      e.preventDefault();
+      const title = document.getElementById('feat-title').value.trim();
+      const subject = encodeURIComponent(`[Suffah Feature Request]: ${title}`);
+      const body = encodeURIComponent(`From: ${document.getElementById('feat-name').value.trim()} (${document.getElementById('feat-email').value.trim()})\nDetails:\n${document.getElementById('feat-desc').value.trim()}\n\nSubmitted via suffah.nooreharam.com`);
+      document.getElementById('feature-request-web-form').style.display = 'none';
+      document.getElementById('feat-success-msg').style.display = 'block';
+      window.location.href = `mailto:support@suffahportal.com?subject=${subject}&body=${body}`;
+    }
+    document.querySelectorAll('.modal-overlay').forEach((overlay) => { overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.classList.remove('active'); }); });
+  </script>
+</body>
+</html>
