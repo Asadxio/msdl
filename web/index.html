@@ -3,14 +3,76 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Suffah | صُفَّة — Online Madrasa, Without a Camera</title>
-  <meta name="description" content="Live audio classes, Hifz records (Sabaq, Sabqi and Manzil) and direct UPI fee tracking for madrasas, maktabs and Quran teachers." />
+  <title>Suffah Madrasa: Online Madrasa App Without Camera</title>
+  <meta name="description" content="Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students." />
+  <meta name="theme-color" content="#065F46" />
   <meta name="google-site-verification" content="M4oRZv-xIpbtOF2ljZ_id3zgZMfJuk9Yrakt2lxqq7Y" />
   <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
   <link rel="canonical" href="https://suffah.nooreharam.com/" />
+
+  <!-- Open Graph / Twitter -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Suffah Madrasa" />
+  <meta property="og:title" content="Suffah Madrasa: Online Madrasa App Without Camera" />
+  <meta property="og:description" content="Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students." />
+  <meta property="og:url" content="https://suffah.nooreharam.com/" />
+  <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Suffah Madrasa: Online Madrasa App Without Camera" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Suffah Madrasa: Online Madrasa App Without Camera" />
+  <meta name="twitter:description" content="Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students." />
+  <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta name="twitter:image:alt" content="Suffah Madrasa: Online Madrasa App Without Camera" />
+
+  <!-- Structured Data (Organization & SoftwareApplication) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://suffah.nooreharam.com/#organization",
+        "name": "Suffah Digital Madrasa Portal",
+        "url": "https://suffah.nooreharam.com/",
+        "logo": "https://suffah.nooreharam.com/emblem_pure.png",
+        "email": "support@suffahportal.com",
+        "sameAs": [
+          "https://mslb.nooreharam.com/",
+          "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://suffah.nooreharam.com/#software",
+        "name": "Suffah: Digital Madrasa",
+        "operatingSystem": "Android",
+        "applicationCategory": "EducationalApplication",
+        "url": "https://suffah.nooreharam.com/",
+        "downloadUrl": "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat",
+        "image": "https://suffah.nooreharam.com/og-preview.jpg",
+        "description": "Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students.",
+        "publisher": {
+          "@id": "https://suffah.nooreharam.com/#organization"
+        },
+        "offers": {
+          "@type": "AggregateOffer",
+          "priceCurrency": "INR",
+          "lowPrice": "0",
+          "highPrice": "3999",
+          "offerCount": "4"
+        }
+      }
+    ]
+  }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
   <style>
     :root {
       --primary: #065F46;
@@ -72,13 +134,19 @@
       width: 38px;
       height: 38px;
       border-radius: 10px;
-      background: var(--primary);
+      background: var(--surface);
       border: 1.5px solid var(--accent);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
-      color: #FFFFFF;
+      overflow: hidden;
+      padding: 3px;
+    }
+    .brand-mark img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
     }
     .brand-name {
       font-size: 1.08rem;
@@ -609,12 +677,19 @@
       gap: 14px 20px;
       margin-bottom: 14px;
     }
-    .footer-links a {
+    .footer-links a,
+    .footer-links .footer-link-btn {
       text-decoration: none;
       font-weight: 600;
       color: var(--primary-dark);
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
     }
-    .footer-links a:hover { text-decoration: underline; }
+    .footer-links a:hover,
+    .footer-links .footer-link-btn:hover { text-decoration: underline; }
 
     /* ── Modals (1-column on mobile, 2-column on >=600px) ── */
     .modal-overlay {
@@ -703,7 +778,9 @@
   <header class="navbar">
     <div class="container nav-inner">
       <a href="#top" class="brand">
-        <span class="brand-mark" aria-hidden="true">🕌</span>
+        <span class="brand-mark">
+          <img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="32" height="32" decoding="async" />
+        </span>
         <span class="brand-name">Suffah • <span class="brand-ar">صُفَّة</span></span>
       </a>
 
@@ -993,8 +1070,13 @@
     <section id="founding-campus">
       <div class="container">
         <div class="founding-card">
-          <div class="eyebrow">Founding Campus</div>
-          <div class="founding-ar" lang="ar" dir="rtl">مَدْرَسَةُ السَّالِكَاتِ لِلْبَنَات</div>
+          <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px;">
+            <img src="emblem_pure.png" alt="Madrasatu-s-Salikat Lil Banat founding campus emblem" width="56" height="60" loading="lazy" decoding="async" style="flex-shrink:0; object-fit:contain;" />
+            <div>
+              <div class="eyebrow">Founding Campus</div>
+              <div class="founding-ar" lang="ar" dir="rtl">مَدْرَسَةُ السَّالِكَاتِ لِلْبَنَات</div>
+            </div>
+          </div>
           <h2>Madrasatu-s-Salikat Lil Banat</h2>
           <p>
             Suffah was created for Madrasatu-s-Salikat Lil Banat, an online Islamic seminary for female students teaching Tajweed, Hifz-ul-Quran, Fiqh and Dars-e-Nizami courses with strict Purdah compliance. The platform now allows any madrasa, maktab or Quran teacher to set up their own isolated digital campus using the same tools.
@@ -1071,7 +1153,7 @@
         <a href="privacy-policy.html">Privacy Policy</a>
         <a href="terms-of-service.html">Terms of Service</a>
         <a href="account-deletion.html">Account Deletion</a>
-        <a href="javascript:void(0)" onclick="openFeatureModal()">Request a Feature</a>
+        <button type="button" class="footer-link-btn" onclick="openFeatureModal()">Request a Feature</button>
         <a href="mailto:support@suffahportal.com">Support</a>
       </div>
       <p>&copy; 2026 Suffah Digital Madrasa Portal &bull; Package: <code>com.madrasatussalikat.lilbanat</code> (v1.0.17)</p>

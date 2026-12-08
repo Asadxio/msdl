@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /auth/
+Disallow: /verify-redirect.html
+
+Sitemap: https://suffah.nooreharam.com/sitemap.xml
