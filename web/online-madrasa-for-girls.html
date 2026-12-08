@@ -125,7 +125,7 @@
         <li><a href="verify-sanad.html">Verify Sanad</a></li>
       </ul>
       <button type="button" onclick="openDemoModal()" class="btn btn-accent nav-desktop-cta">Register your madrasa free</button>
-      <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false">☰</button>
+      <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" /></svg></button>
     </div>
     <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile menu">
       <div class="mobile-drawer-list">
@@ -232,7 +232,7 @@
         <a href="account-deletion.html">Account Deletion</a>
         <button type="button" class="footer-link-btn" onclick="openFeatureModal()">Request a Feature</button>
       </div>
-      <p>&copy; 2026 Suffah Digital Madrasa Portal &bull; Package: <code>com.madrasatussalikat.lilbanat</code> (v1.0.17)</p>
+      <p>&copy; 2026 Suffah Madrasa (صُفَّة) &bull; Support: <a href="mailto:support@suffahportal.com">support@suffahportal.com</a></p>
     </div>
   </footer>
 
@@ -241,25 +241,29 @@
     <div class="modal-box">
       <button type="button" class="modal-close" onclick="closeDemoModal()" aria-label="Close registration modal">&times;</button>
       <div id="demo-modal-title" class="modal-title">Register your madrasa</div>
-      <p class="modal-sub">Enter your madrasa details below to continue campus setup on WhatsApp.</p>
-      <form id="madrasa-registration-form" onsubmit="submitMadrasaInquiry(event)">
-        <div class="form-field"><label for="reg-madrasa-name">Madrasa / Seminary Name *</label><input type="text" id="reg-madrasa-name" required placeholder="e.g. Madrasa Noor-ul-Huda" /></div>
-        <div class="form-field"><label for="reg-mudir-name">Mudir / Principal Name *</label><input type="text" id="reg-mudir-name" required placeholder="e.g. Ustaza Fatima" /></div>
+      <p class="modal-sub">Our team will contact you on WhatsApp within 24 hours to set up your campus.</p>
+      <div id="reg-error" style="display:none; background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA; border-radius:10px; padding:10px 12px; font-size:0.88rem; font-weight:600; margin-bottom:12px;" role="alert"></div>
+      <form id="madrasa-registration-form" onsubmit="submitMadrasaInquiry(event)" novalidate>
+        <div class="form-field"><label for="reg-madrasa-name">Madrasa name *</label><input type="text" id="reg-madrasa-name" required placeholder="e.g. Madrasa Noor-ul-Huda" /></div>
+        <div class="form-field"><label for="reg-mudir-name">Your name *</label><input type="text" id="reg-mudir-name" required placeholder="e.g. Ustaza Fatima" /></div>
         <div class="form-row-2">
-          <div class="form-field"><label for="reg-whatsapp">WhatsApp Number *</label><input type="tel" id="reg-whatsapp" required placeholder="+91 98765 43210" /></div>
-          <div class="form-field"><label for="reg-city">City &amp; Country *</label><input type="text" id="reg-city" required placeholder="e.g. Hyderabad, India" /></div>
+          <div class="form-field"><label for="reg-whatsapp">WhatsApp number *</label><input type="tel" id="reg-whatsapp" required placeholder="+91 98765 43210" /></div>
+          <div class="form-field"><label for="reg-city">City and country *</label><input type="text" id="reg-city" required placeholder="e.g. Hyderabad, India" /></div>
         </div>
-        <div class="form-row-2">
-          <div class="form-field"><label for="reg-students">Approx. Students</label><select id="reg-students"><option value="1-25">1 – 25 Students</option><option value="25-100" selected>25 – 100 Students</option><option value="100-350">100 – 350 Students</option><option value="350+">350+ Students</option></select></div>
-          <div class="form-field"><label for="reg-plan-select">Plan</label><select id="reg-plan-select"><option value="Barakah Free (₹0)">Barakah Free (₹0)</option><option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option><option value="Jamiya Standard (₹1,999/mo)" selected>Jamiya Standard (₹1,999/mo)</option><option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option></select></div>
-        </div>
-        <div class="form-field"><label for="reg-notes">Courses / Notes (Optional)</label><textarea id="reg-notes" rows="2" placeholder="e.g. Banat Hifz, Alimah, Tajweed..."></textarea></div>
-        <button type="submit" class="btn btn-accent" style="width:100%;">Submit &amp; Open WhatsApp</button>
+        <details style="margin:10px 0 14px; border:1px solid var(--border); border-radius:10px; padding:8px 12px; background:var(--bg);">
+          <summary style="font-weight:700; font-size:0.88rem; cursor:pointer; color:var(--primary-dark);">Optional details (students, plan, notes)</summary>
+          <div class="form-row-2" style="margin-top:10px;">
+            <div class="form-field"><label for="reg-students">Approx. students (optional)</label><select id="reg-students"><option value="Not specified">Prefer not to say</option><option value="1-25">1 – 25 Students</option><option value="25-100">25 – 100 Students</option><option value="100-350">100 – 350 Students</option><option value="350+">350+ Students</option></select></div>
+            <div class="form-field"><label for="reg-plan-select">Plan (optional)</label><select id="reg-plan-select"><option value="Barakah Free (₹0)">Barakah Free (₹0)</option><option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option><option value="Jamiya Standard (₹1,999/mo)">Jamiya Standard (₹1,999/mo)</option><option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option></select></div>
+          </div>
+          <div class="form-field" style="margin-bottom:0;"><label for="reg-notes">Courses / notes (optional)</label><textarea id="reg-notes" rows="2" placeholder="e.g. Banat Hifz, Alimah, Tajweed..."></textarea></div>
+        </details>
+        <button type="submit" class="btn btn-accent" style="width:100%;">Register your madrasa free</button>
       </form>
-      <div id="reg-success-msg" style="display:none; text-align:center; padding:16px 0;">
+      <div id="reg-success-msg" style="display:none; text-align:center; padding:16px 0;" role="status" aria-live="polite">
         <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
-        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">Opening WhatsApp with your registration details.</p>
-        <a id="reg-wa-fallback" href="#" target="_blank" rel="noopener" class="btn btn-accent">Open WhatsApp</a>
+        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">Opening WhatsApp with your details. Our team will contact you on WhatsApp within 24 hours.</p>
+        <a id="reg-wa-fallback" href="#" target="_blank" rel="noopener" class="btn btn-primary">Open WhatsApp</a>
       </div>
     </div>
   </div>
@@ -299,12 +303,23 @@
       menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     function closeDrawer() { mobileDrawer.classList.remove('open'); menuToggle.setAttribute('aria-expanded', 'false'); }
-    function openDemoModal() { document.getElementById('madrasa-registration-form').style.display = 'block'; document.getElementById('reg-success-msg').style.display = 'none'; document.getElementById('demo-modal').classList.add('active'); }
+    function openDemoModal() { document.getElementById('madrasa-registration-form').style.display = 'block'; document.getElementById('reg-success-msg').style.display = 'none'; document.getElementById('reg-error').style.display = 'none'; document.getElementById('demo-modal').classList.add('active'); }
     function closeDemoModal() { document.getElementById('demo-modal').classList.remove('active'); }
     function submitMadrasaInquiry(e) {
       e.preventDefault();
-      const msg = 'Assalamu Alaikum Suffah Team!\n\nI would like to register my Madrasa on Suffah:\n• Madrasa: ' + document.getElementById('reg-madrasa-name').value.trim() + '\n• Mudir/Admin: ' + document.getElementById('reg-mudir-name').value.trim() + '\n• WhatsApp: ' + document.getElementById('reg-whatsapp').value.trim() + '\n• City/Country: ' + document.getElementById('reg-city').value.trim() + '\n• Students: ' + document.getElementById('reg-students').value + '\n• Plan: ' + document.getElementById('reg-plan-select').value + '\n• Notes: ' + (document.getElementById('reg-notes').value.trim() || 'None');
-      const waUrl = 'https://wa.me/918459453272?text=' + encodeURIComponent(msg);
+      const madrasa = document.getElementById('reg-madrasa-name').value.trim();
+      const name = document.getElementById('reg-mudir-name').value.trim();
+      const wa = document.getElementById('reg-whatsapp').value.trim();
+      const city = document.getElementById('reg-city').value.trim();
+      const errEl = document.getElementById('reg-error');
+      if (madrasa.length < 2 || name.length < 2 || wa.replace(/\D/g, '').length < 8 || city.length < 2) {
+        errEl.textContent = 'Please fill in Madrasa name, Your name, a valid WhatsApp number, and City and country.';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+      const msg = 'Assalamu Alaikum Suffah Team!\n\nI would like to register my Madrasa on Suffah:\n• Madrasa: ' + madrasa + '\n• Name: ' + name + '\n• WhatsApp: ' + wa + '\n• City & Country: ' + city + '\n• Students: ' + document.getElementById('reg-students').value + '\n• Plan: ' + document.getElementById('reg-plan-select').value + '\n• Notes: ' + (document.getElementById('reg-notes').value.trim() || 'None');
+      const waUrl = 'https://wa.me/916366919122?text=' + encodeURIComponent(msg);
       document.getElementById('reg-wa-fallback').href = waUrl;
       document.getElementById('madrasa-registration-form').style.display = 'none';
       document.getElementById('reg-success-msg').style.display = 'block';

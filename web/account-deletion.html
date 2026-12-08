@@ -18,7 +18,7 @@
   <style>
     :root { color-scheme: light; --green:#0F5132; --gold:#D4AF37; --bg:#F7F6EF; --card:#FFFFFF; --text:#1F2937; --muted:#6B7280; --border:#E5E7EB; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; background: var(--bg); color: var(--text); line-height: 1.55; }
     main { width: min(680px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; box-shadow: 0 12px 32px rgba(15, 81, 50, 0.12); }
     h1 { margin: 0 0 8px; color: var(--green); font-size: clamp(1.7rem, 5vw, 2.3rem); }
@@ -44,11 +44,11 @@
 <body>
   <div style="background:#FFFFFF; border-bottom:1px solid #E5E7EB; padding:14px 20px;">
     <div style="max-width:680px; margin:0 auto; display:flex; align-items:center; justify-content:space-between;">
-      <a href="index.html" style="text-decoration:none; display:flex; align-items:center; gap:8px; font-weight:800; color:#0F5132; font-size:1.15rem;">
-        <span>🕌</span>
-        <span>Suffah • صُـفَّة</span>
+      <a href="/" style="text-decoration:none; display:flex; align-items:center; gap:10px; font-weight:800; color:#043927; font-size:1.1rem;">
+        <img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="28" height="28" decoding="async" style="border-radius:6px;" />
+        <span>Suffah Madrasa • صُفَّة</span>
       </a>
-      <a href="index.html" style="text-decoration:none; color:#0F5132; font-size:0.9rem; font-weight:700;">← Back to Home</a>
+      <a href="/" style="text-decoration:none; color:#065F46; font-size:0.95rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>Back to Home</a>
     </div>
   </div>
   <main>
@@ -88,7 +88,7 @@
       </div>
 
       <div id="message" class="message" role="status"></div>
-      <p class="small" style="margin-top:20px;">Privacy Helpline: madrastussalikatlilbanat@gmail.com</p>
+      <p class="small" style="margin-top:20px;">Privacy &amp; Support Helpline: <a href="mailto:support@suffahportal.com">support@suffahportal.com</a></p>
       <p class="small"><a href="privacy-policy.html">Read our Privacy Policy & Data Retention Policy</a></p>
     </section>
   </main>

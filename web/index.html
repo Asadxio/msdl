@@ -384,29 +384,20 @@
       display: flex;
       justify-content: center;
     }
-    .hero-phone-placeholder {
-      width: min(290px, 100%);
-      aspect-ratio: 9 / 16;
-      border-radius: 24px;
-      border: 2px dashed var(--accent);
-      background: rgba(255, 255, 255, 0.08);
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 10px;
-      color: #FFFFFF;
+    .hero-phone-frame {
+      width: min(275px, 100%);
+      border-radius: 26px;
+      border: 3px solid var(--accent);
+      background: #FFFFFF;
+      padding: 6px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
     }
-    .hero-phone-placeholder .shot-tag {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border: none;
-    }
-    .hero-phone-placeholder span {
-      font-size: 0.95rem;
-      color: #D1FAE5;
+    .hero-phone-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 20px;
     }
 
     /* ── 2. Three Benefits ── */
@@ -446,16 +437,16 @@
       color: var(--muted);
     }
 
-    /* ── 3. See the App (4 Screenshots + 30-sec Demo Video Placeholder) ── */
+    /* ── 3. See the App ── */
     .shots-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
     .shots-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 18px;
-      margin-bottom: 24px;
+      gap: 24px;
+      max-width: 680px;
+      margin: 0 auto;
     }
-    @media (min-width: 560px) { .shots-grid { grid-template-columns: repeat(2, 1fr); } }
-    @media (min-width: 960px) { .shots-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 600px) { .shots-grid { grid-template-columns: repeat(2, 1fr); } }
     .shot-card {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -465,64 +456,19 @@
       flex-direction: column;
       gap: 12px;
     }
-    .shot-placeholder {
-      aspect-ratio: 9 / 16;
+    .shot-card img {
+      width: 100%;
+      height: auto;
+      display: block;
       border-radius: 12px;
-      border: 2px dashed var(--accent);
-      background: var(--primary-soft);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 18px;
-      color: var(--primary-dark);
-      gap: 6px;
+      border: 1px solid var(--border);
     }
-    .shot-tag {
-      font-size: 0.78rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      background: var(--accent-soft);
-      border: 1px solid var(--accent);
-      color: var(--accent-ink);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 6px;
-    }
-    .shot-placeholder strong { font-size: 1rem; }
-    .shot-placeholder span { font-size: 0.92rem; color: var(--muted); }
     .shot-caption {
-      font-size: 0.95rem;
+      font-size: 0.96rem;
       font-weight: 700;
       color: var(--primary-dark);
       text-align: center;
     }
-    .video-placeholder-wrap {
-      max-width: 740px;
-      margin: 0 auto;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-    }
-    .video-placeholder {
-      aspect-ratio: 16 / 9;
-      border-radius: 12px;
-      border: 2px dashed var(--accent);
-      background: var(--primary-soft);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      gap: 8px;
-      color: var(--primary-dark);
-    }
-    .video-placeholder strong { font-size: 1.06rem; }
-    .video-placeholder span { font-size: 0.95rem; color: var(--muted); }
 
     /* ── 4. Role Features Tabs (Mudir, Teacher, Student) ── */
     .role-tabs {
@@ -1044,12 +990,8 @@
           </div>
 
           <div class="hero-media">
-            <!-- Hero app screenshot placeholder until real app screenshot without student PII is approved -->
-            <div class="hero-phone-placeholder" aria-label="App screenshot placeholder">
-              <span class="shot-tag">Hero App Preview</span>
-              <svg class="icon" style="width:36px; height:36px;" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" /><line x1="11" y1="18" x2="13" y2="18" /></svg>
-              <strong>Suffah Android App Preview</strong>
-              <span>Placeholder for clean dashboard or live audio class screenshot</span>
+            <div class="hero-phone-frame">
+              <img src="screenshots/hero-services.webp" alt="Suffah Madrasa Quick Access app screen showing My Courses, Live Classes, Dars Audio, Quiz, Quran Karim, Dar-ul-Iftaa, Sanad and Pay Fees" width="540" height="1200" fetchpriority="high" decoding="async" />
             </div>
           </div>
         </div>
@@ -1098,61 +1040,32 @@
       </div>
     </section>
 
-    <!-- 3. See the App (4 Screenshots + 30-second Demo Video Placeholders) -->
+    <!-- 3. See the App (Real Screenshots Only; Unused Placeholders & Video Hidden) -->
     <section id="see-the-app" class="shots-section">
       <div class="container">
         <div class="section-head">
           <div class="eyebrow">See the App</div>
           <h2 class="section-title">Designed for everyday madrasa work</h2>
-          <p class="section-sub">Labelled placeholders ready for verified app screenshots and a 30-second walkthrough video.</p>
+          <p class="section-sub">Real screens from the Suffah Android application.</p>
         </div>
 
         <div class="shots-grid">
-          <div class="shot-card">
-            <div class="shot-placeholder">
-              <span class="shot-tag">Screenshot 1</span>
-              <strong>Dashboard &amp; Prayer Times</strong>
-              <span>Placeholder for main screen</span>
-            </div>
-            <div class="shot-caption">1. Student Home &amp; Prayer Times</div>
-          </div>
+          <figure class="shot-card">
+            <img src="screenshots/quran-reader.webp" alt="Suffah Quran reader showing Arabic verses alongside Roman Urdu transliteration and Urdu translation" width="540" height="1200" loading="lazy" decoding="async" />
+            <figcaption class="shot-caption">1. Quran Reader (Arabic, Roman Urdu &amp; Urdu)</figcaption>
+          </figure>
 
-          <div class="shot-card">
-            <div class="shot-placeholder">
-              <span class="shot-tag">Screenshot 2</span>
-              <strong>Audio-Only Live Class</strong>
-              <span>Placeholder for live audio room</span>
-            </div>
-            <div class="shot-caption">2. Purdah Audio Classroom</div>
-          </div>
-
-          <div class="shot-card">
-            <div class="shot-placeholder">
-              <span class="shot-tag">Screenshot 3</span>
-              <strong>Sabaq, Sabqi &amp; Manzil</strong>
-              <span>Placeholder for Hifz register</span>
-            </div>
-            <div class="shot-caption">3. Sabaq &amp; Hifz Register</div>
-          </div>
-
-          <div class="shot-card">
-            <div class="shot-placeholder">
-              <span class="shot-tag">Screenshot 4</span>
-              <strong>UPI Fees &amp; Sanad</strong>
-              <span>Placeholder for fee receipt / Sanad</span>
-            </div>
-            <div class="shot-caption">4. UPI Fee Verification &amp; Sanad</div>
-          </div>
+          <figure class="shot-card">
+            <img src="screenshots/quizzes.webp" alt="Suffah Quizzes screen displaying Islamic quiz categories and recent score trend" width="540" height="1200" loading="lazy" decoding="async" />
+            <figcaption class="shot-caption">2. Course Quizzes &amp; Score Tracking</figcaption>
+          </figure>
         </div>
 
-        <div class="video-placeholder-wrap">
-          <div class="video-placeholder">
-            <span class="shot-tag">30-Second Demo Video Placeholder</span>
-            <svg class="icon" style="width:40px; height:40px;" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
-            <strong>App Walkthrough Video (30 Seconds)</strong>
-            <span>Space reserved for a clean 30-second tour showing audio classes, Hifz diary and UPI fees</span>
-          </div>
-        </div>
+        <!-- Additional screenshots and 30-second demo video stay hidden until clean real media without PII is provided -->
+        <!--
+        <div class="shots-grid" hidden aria-hidden="true"></div>
+        <div class="video-placeholder-wrap" hidden aria-hidden="true"></div>
+        -->
       </div>
     </section>
 
@@ -1389,7 +1302,7 @@
               <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 100 students</span></li>
               <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 5 teachers</span></li>
               <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Sabaq, Sabqi &amp; Manzil register</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Fee verification &amp; WhatsApp reminders</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>WhatsApp fee reminders &amp; UTR review</span></li>
               <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Quizzes &amp; audio lesson recordings</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Maktab Starter (₹799/mo)')" class="btn btn-primary" style="width:100%;">

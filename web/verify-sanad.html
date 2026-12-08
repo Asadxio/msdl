@@ -44,12 +44,38 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-size: 16px;
       background: var(--bg-cream);
       color: var(--text-main);
-      line-height: 1.6;
+      line-height: 1.65;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .demo-banner {
+      background: var(--gold-soft);
+      border: 1.5px solid var(--gold-primary);
+      color: var(--green-darkest);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+    .verified-pill.demo-pill {
+      background: var(--gold-soft);
+      color: #78350F;
+      border: 1px solid var(--gold-primary);
     }
     header {
       background: #FFFFFF;
@@ -78,13 +104,14 @@
       width: 42px;
       height: 42px;
       border-radius: 12px;
-      background: linear-gradient(135deg, var(--green-dark) 0%, var(--green-primary) 100%);
+      background: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 22px;
+      padding: 4px;
       border: 1.5px solid var(--gold-primary);
     }
+    .brand-emblem img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .brand-title {
       font-size: 1.25rem;
       font-weight: 800;
@@ -417,14 +444,17 @@
   <!-- Top Navigation -->
   <header>
     <div class="header-container">
-      <a href="index.html" class="brand-link">
-        <div class="brand-emblem">🕌</div>
+      <a href="/" class="brand-link">
+        <div class="brand-emblem"><img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="32" height="32" decoding="async" /></div>
         <div>
-          <div class="brand-title">Suffah • صُـفَّة</div>
-          <div class="brand-sub">Central Sanad Registry</div>
+          <div class="brand-title">Suffah Madrasa • صُفَّة</div>
+          <div class="brand-sub">Sanad Verification Registry</div>
         </div>
       </a>
-      <a href="index.html" class="btn-back">← Back to Portal Home</a>
+      <a href="/" class="btn-back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+        Back to Home
+      </a>
     </div>
   </header>
 
@@ -432,23 +462,27 @@
   <main>
     <!-- Search / Verify Box -->
     <section class="search-card">
-      <div class="bismillah">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</div>
-      <h1 class="portal-heading">Digital Sanad Verification Portal</h1>
+      <div class="bismillah" lang="ar" dir="rtl">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</div>
+      <h1 class="portal-heading">Digital Sanad Verification</h1>
       <p class="portal-desc">
-        Enter the unique Sanad serial number printed on the certificate or scanned from the QR code to verify its authenticity across all Suffah member madrasas worldwide.
+        Enter the Sanad serial number printed on a certificate or scanned from its QR code to check its status in the issuing madrasa's registry. Tip: include <strong>DEMO</strong> in a test code to view a clearly labelled sample.
       </p>
 
       <form id="verify-form" class="search-box">
+        <label for="cert-input" class="sr-only">Sanad Serial Number</label>
         <input
           id="cert-input"
           class="search-input"
           type="text"
-          placeholder="e.g. SANAD-2026-..."
+          placeholder="e.g. cert_... or DEMO-SANAD"
           required
           autocomplete="off"
           spellcheck="false"
         />
-        <button id="verify-btn" class="btn-verify" type="submit">🔍 Verify Authenticity</button>
+        <button id="verify-btn" class="btn-verify" type="submit" style="display:inline-flex; align-items:center; gap:8px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+          Verify Sanad
+        </button>
       </form>
     </section>
 
@@ -458,11 +492,15 @@
 
   <!-- Footer -->
   <footer>
-    <p>&copy; 2026 Suffah Digital Madrasa Portal. Central Accreditation & Verification System.</p>
-    <p style="margin-top:6px;">
-      <a href="index.html">Portal Home</a> •
-      <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener">Google Play App</a> •
-      <a href="privacy-policy.html">Privacy Policy</a> •
+    <p>&copy; 2026 Suffah Madrasa (صُفَّة) &bull; Support: <a href="mailto:support@suffahportal.com">support@suffahportal.com</a></p>
+    <p style="margin-top:8px;">
+      <a href="/">Home</a> &bull;
+      <a href="/madrasa-management-software">Madrasa Software</a> &bull;
+      <a href="/online-madrasa-for-girls">Girls Madrasa</a> &bull;
+      <a href="/hifz-tracking-app">Hifz Tracking</a> &bull;
+      <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener">Get the Android app</a> &bull;
+      <a href="privacy-policy.html">Privacy Policy</a> &bull;
+      <a href="terms-of-service.html">Terms of Service</a> &bull;
       <a href="account-deletion.html">Account Deletion</a>
     </p>
   </footer>
@@ -512,7 +550,7 @@
       if (!certId) return;
 
       verifyBtn.disabled = true;
-      verifyBtn.textContent = '⏳ Verifying...';
+      verifyBtn.textContent = 'Checking registry...';
       resultArea.style.display = 'none';
 
       try {
@@ -560,17 +598,18 @@
           }
         }
 
-        // 3. Demo / Exemplar fallback for testing or sample verification
+        // 3. Demo / Sample fallback for testing (clearly labelled as a Demo)
         if (!record && certId.toUpperCase().includes('DEMO')) {
           record = {
             certificateId: certId.toUpperCase(),
-            studentName: 'Fatima Zahra (طالبہ)',
-            courseName: 'Dars-e-Nizami: Al-Fiqh & Tajweed',
-            institutionName: 'Madrasatu-s-Salikat Lil Banat (Flagship)',
-            completionDate: 'November 2026',
-            hijriDate: 'Jumada al-Awwal 1448ھ',
-            gradeLabel: 'ممتاز مرتفع (High Distinction - 96%)',
-            status: 'verified',
+            studentName: 'Sample Student (DEMO)',
+            courseName: 'Sample Course: Fiqh & Tajweed',
+            institutionName: 'Sample Madrasa (Demo Record)',
+            completionDate: 'Demo Preview',
+            hijriDate: '1448 AH (Demo)',
+            gradeLabel: 'Mumtaz (Demo Sample)',
+            status: 'demo',
+            isDemo: true,
           };
         }
 
@@ -584,33 +623,41 @@
         renderNotFoundCard(certId);
       } finally {
         verifyBtn.disabled = false;
-        verifyBtn.textContent = '🔍 Verify Authenticity';
+        verifyBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg> Verify Sanad';
       }
     }
 
     function renderSuccessCard(data) {
+      const prefixLabel = data.isDemo ? '[DEMO SAMPLE] ' : '';
       const shareText = encodeURIComponent(
-        `📜 *Official Sanad Verification — ${data.institutionName}*\n\n` +
-        `✅ This certificate is officially authenticated & verified.\n` +
+        `${prefixLabel}Sanad Verification — ${data.institutionName}\n\n` +
         `• Student: ${data.studentName}\n` +
         `• Course: ${data.courseName}\n` +
-        `• Distinction: ${data.gradeLabel}\n` +
+        `• Grade: ${data.gradeLabel}\n` +
         `• Issued: ${data.completionDate} (${data.hijriDate})\n` +
         `• Serial: ${data.certificateId}\n\n` +
-        `🔗 Live Link: ${window.location.href}`
+        `Verification Link: ${window.location.href}`
       );
+
+      const demoBanner = data.isDemo
+        ? `<div class="demo-banner" role="note">DEMO SAMPLE RECORD — NOT A REAL ISSUED CERTIFICATE. Real student certificates are verified only against issued cloud registry records.</div>`
+        : '';
+      const badgeClass = data.isDemo ? 'verified-pill demo-pill' : 'verified-pill';
+      const badgeText = data.isDemo ? 'SAMPLE DEMO RECORD (NOT LIVE)' : 'VERIFIED REGISTRY RECORD';
+      const registryLabel = data.isDemo ? 'Demo Sample Preview' : 'Issued Campus Registry Record';
 
       resultArea.innerHTML = `
         <article class="sanad-diploma">
+          ${demoBanner}
           <div class="sanad-header">
-            <div class="verified-pill">
-              <span>🛡️</span>
-              <span>OFFICIALLY VERIFIED & AUTHENTICATED</span>
+            <div class="${badgeClass}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><polyline points="9 12 11 14 15 10" /></svg>
+              <span>${badgeText}</span>
             </div>
             <div class="cert-id-tag">SERIAL: ${escapeHtml(data.certificateId)}</div>
-            <div class="cert-arabic-title">سَنَدُ التَّخَرُّجِ وَالإِجَازَةِ الإِسْلَامِيَّة</div>
+            <div class="cert-arabic-title" lang="ar" dir="rtl">سَنَدُ التَّخَرُّجِ</div>
             <div class="cert-org-name">${escapeHtml(data.institutionName)}</div>
-            <div class="cert-sub">Institutional Academic & Shariah Board</div>
+            <div class="cert-sub">Issuing Madrasa Administration</div>
           </div>
 
           <div class="cert-body-grid">
@@ -634,19 +681,23 @@
 
           <div class="sanad-seal-bar">
             <div class="seal-box">
-              <div class="seal-circle">★</div>
+              <div class="seal-circle" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11" /></svg>
+              </div>
               <div class="seal-text">
-                <div>SUFFAH DIGITAL REGISTRY</div>
-                <div style="color:var(--text-muted); font-size:0.75rem;">Cryptographically Validated Record</div>
+                <div>SUFFAH SANAD REGISTRY</div>
+                <div style="color:var(--text-muted); font-size:0.75rem;">${registryLabel}</div>
               </div>
             </div>
 
             <div class="sanad-actions">
               <a href="https://api.whatsapp.com/send?text=${shareText}" target="_blank" rel="noopener" class="btn-action btn-whatsapp">
-                💬 Share on WhatsApp
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                Share on WhatsApp
               </a>
               <button onclick="window.print()" class="btn-action btn-print">
-                🖨️ Print Record
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+                Print Record
               </button>
             </div>
           </div>
@@ -658,7 +709,10 @@
     function renderNotFoundCard(id) {
       resultArea.innerHTML = `
         <div class="not-found-card">
-          <h3>⚠️ Certificate Record Not Found</h3>
+          <h3 style="display:inline-flex; align-items:center; gap:8px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+            Certificate Record Not Found
+          </h3>
           <p>
             No active certificate was found matching serial number <strong>${escapeHtml(id)}</strong>.<br/>
             Please check the spelling of the serial number or contact the issuing Madrasa administration desk for assistance.
