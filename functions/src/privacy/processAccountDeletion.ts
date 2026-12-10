@@ -33,6 +33,7 @@ import {
   internalError,
 } from '../shared/errors';
 import { collections } from '../shared/firestore';
+import { isSuperAdminEmail } from '../shared/tenantAuth';
 
 /**
  * Public payload accepted by the external onCall Cloud Function.
@@ -72,6 +73,7 @@ export interface CallerContext {
   uid: string;
   role?: string;
   email?: string;
+  organization_id?: string;
 }
 
 /**
@@ -85,6 +87,19 @@ export async function executeAccountDeletion(
   internalOptions?: InternalTestOptions
 ): Promise<ProcessDeletionResponse> {
   const isAdmin = caller.role === 'admin' || caller.role === 'super_admin';
+  const isPlatformSuperAdmin = caller.role === 'super_admin' || isSuperAdminEmail(caller.email);
+  let callerOrgId =
+    typeof caller.organization_id === 'string' && caller.organization_id.trim()
+      ? caller.organization_id.trim()
+      : '';
+  if (isAdmin && !isPlatformSuperAdmin && !callerOrgId) {
+    const callerSnap = await collections.users().doc(caller.uid).get();
+    if (callerSnap.exists) {
+      const orgVal = callerSnap.data()?.organization_id;
+      if (typeof orgVal === 'string' && orgVal.trim()) callerOrgId = orgVal.trim();
+    }
+    if (!callerOrgId) callerOrgId = 'mslb-main';
+  }
   const {
     targetUid: rawUid,
     targetEmail: rawEmail,
@@ -119,6 +134,22 @@ export async function executeAccountDeletion(
 
       if (docData.type !== 'deletion') {
         throw invalidArgumentError(`Privacy request '${requestId}' is type '${docData.type}', not 'deletion'.`);
+      }
+
+      const docIsPublicWeb = docData.source === 'public_web' || docData.requester_type === 'public_web';
+      const docOwnerUid = docData.target_uid || (docIsPublicWeb ? '' : docData.user_id || '');
+      const docIsSelf = Boolean(docOwnerUid && docOwnerUid === caller.uid);
+      if (!docIsSelf && !isAdmin) {
+        throw permissionDeniedError('You are not authorized to process another user\'s deletion request.');
+      }
+      if (!docIsSelf && isAdmin && !isPlatformSuperAdmin) {
+        const reqOrgId =
+          typeof docData.organization_id === 'string' && docData.organization_id.trim()
+            ? docData.organization_id.trim()
+            : 'mslb-main';
+        if (callerOrgId !== reqOrgId) {
+          throw permissionDeniedError('Tenant admins may only process deletion requests belonging to their own organization.');
+        }
       }
 
       // Idempotency: already completed
@@ -239,7 +270,7 @@ export async function executeAccountDeletion(
           throw invalidArgumentError('Supplied targetUid does not match the target UID recorded in the privacy request document.');
         }
         // 3. Request must be in an eligible incomplete/failed state.
-        const eligibleStates = ['failed', 'pending', 'processing'];
+        const eligibleStates = ['requested', 'reviewing', 'failed', 'pending', 'processing'];
         if (!eligibleStates.includes(privacyReqDoc.state)) {
           throw failedPreconditionError(
             `Privacy request '${requestId}' has ineligible state '${privacyReqDoc.state}' for deletion processing.`
@@ -497,6 +528,7 @@ export const processAccountDeletion = onCall(
         uid: caller.uid,
         role: caller.role,
         email: caller.email,
+        organization_id: caller.organization_id,
       },
       sanitizedData
       // No internalOptions are ever passed from the public callable

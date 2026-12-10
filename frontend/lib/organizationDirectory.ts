@@ -16,6 +16,7 @@ export interface OrganizationSummary {
   primary_color?: string;
   secondary_color?: string;
   is_featured?: boolean;
+  is_demo?: boolean;
   student_count_approx?: number;
 }
 
@@ -53,6 +54,7 @@ export async function getPublicOrganizations(): Promise<OrganizationSummary[]> {
 
     snapshot.forEach((docSnap) => {
       const data = docSnap.data();
+      if (data.is_demo === true) return;
       const isMslb = docSnap.id === DEFAULT_ORGANIZATION_ID || data.slug === 'mslb';
       if (isMslb) hasMslb = true;
 
@@ -107,6 +109,7 @@ export async function getPublicOrganizations(): Promise<OrganizationSummary[]> {
         if (Array.isArray(parsed) && parsed.length > 0) {
           const fallbackSeen = new Set<string>();
           return parsed.filter((org) => {
+            if (org.is_demo === true || org.id === 'jamia-noor-mwi98h77') return false;
             const key = `${(org.name || '').trim().toLowerCase()}_${(org.city || '').trim().toLowerCase()}`;
             if (fallbackSeen.has(key)) return false;
             fallbackSeen.add(key);

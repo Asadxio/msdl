@@ -102,9 +102,9 @@ export async function sendAccountDeletionVerificationEmail(
   if (customTransport) {
     try {
       const info = await customTransport.sendMail({
-        from: '"Madrasa Tus Salikat" <privacy@madrasatussalikat.com>',
+        from: '"Suffah Digital Madrasa" <support@suffahportal.com>',
         to: cleanEmail,
-        subject: 'MSLB Account Deletion Verification Code',
+        subject: 'Suffah Account Deletion Verification Code',
         text: `Your verification code is: ${verificationCode}`,
       });
       return {
@@ -139,7 +139,7 @@ export async function sendAccountDeletionVerificationEmail(
 
   try {
     const transporter = createSmtpTransporter();
-    let fromAddress = '"Madrasa Tus Salikat Lil Banat" <privacy@madrasatussalikat.com>';
+    let fromAddress = '"Suffah Digital Madrasa" <support@suffahportal.com>';
     try {
       const configuredFrom = getSecret(SMTP_FROM, 'SMTP_FROM').trim();
       if (configuredFrom) fromAddress = configuredFrom;
@@ -150,12 +150,12 @@ export async function sendAccountDeletionVerificationEmail(
     const htmlBody = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
         <div style="text-align: center; margin-bottom: 20px;">
-          <h2 style="color: #005F46; margin: 0;">Madrasa Tus Salikat Lil Banat</h2>
+          <h2 style="color: #005F46; margin: 0;">Suffah Digital Madrasa</h2>
           <p style="color: #666; font-size: 14px; margin-top: 4px;">Account Deletion Verification</p>
         </div>
         <p style="color: #333; font-size: 15px; line-height: 1.5;">Assalamu Alaikum,</p>
         <p style="color: #333; font-size: 15px; line-height: 1.5;">
-          A request has been submitted on our website to delete the Madrasa Tus Salikat account associated with this email address.
+          A request has been submitted on our website to delete the Suffah account associated with this email address.
         </p>
         <div style="background-color: #F4F7F5; border: 2px dashed #005F46; border-radius: 6px; padding: 16px; text-align: center; margin: 24px 0;">
           <span style="font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 8px;">Your 6-Digit Verification Code</span>
@@ -167,17 +167,17 @@ export async function sendAccountDeletionVerificationEmail(
         <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
         <p style="color: #999; font-size: 11px; text-align: center; margin: 0;">
           Reference Request ID: ${requestId}<br />
-          Madrasa Tus Salikat Lil Banat Privacy Administration
+          Suffah Digital Madrasa Privacy Administration
         </p>
       </div>
     `;
 
-    const textBody = `Assalamu Alaikum,\n\nA request has been submitted to delete the Madrasa Tus Salikat account associated with this email address.\n\nYour 6-digit verification code is:\n${verificationCode}\n\nThis code will expire in 15 minutes. If you did not request this, please ignore this email.\n\nRequest ID: ${requestId}\nMadrasa Tus Salikat Lil Banat`;
+    const textBody = `Assalamu Alaikum,\n\nA request has been submitted to delete the Suffah account associated with this email address.\n\nYour 6-digit verification code is:\n${verificationCode}\n\nThis code will expire in 15 minutes. If you did not request this, please ignore this email.\n\nRequest ID: ${requestId}\nSuffah Digital Madrasa`;
 
     const info = await transporter.sendMail({
       from: fromAddress,
       to: cleanEmail,
-      subject: 'MSLB Account Deletion Verification Code',
+      subject: 'Suffah Account Deletion Verification Code',
       text: textBody,
       html: htmlBody,
     });

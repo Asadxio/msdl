@@ -11,12 +11,14 @@ import { goBackOrReplace } from "@/lib/navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, addDoc, updateDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from "@/lib/tenantContext";
+import { isFounderEmail } from "@/lib/founderPolicy";
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from "@/lib/tenantContext";
 import { useData } from "@/context/DataContext";
-import { db, auth, storage } from "@/lib/firebase";
+import { db, auth, storage, functions } from "@/lib/firebase";
 import { normalizeFirebaseError } from "@/lib/errors";
 import { logFirestoreFailure } from "@/lib/firestoreDebug";
 import { createRazorpayOrder, verifyRazorpayPayment, enrollInFreeCourse } from "@/lib/razorpayFunctions";
@@ -50,10 +52,23 @@ export default function PaymentFlowScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ courseId?: string; domain?: string }>();
-  const { user, profile } = useAuth();
+  const { user, profile, authLoading } = useAuth();
   const isAdmin = profile?.role === "admin" || profile?.role === "super_admin";
-  const { activeOrg } = useActiveOrganization();
+  const { activeOrg, activeOrgId, loading: orgLoading } = useActiveOrganization();
   const { courses } = useData();
+  const isOrgLoaded = !authLoading && !orgLoading && Boolean(activeOrg?.id);
+  const effectiveOrgId = isOrgLoaded
+    ? activeOrg!.id
+    : (String(profile?.organization_id || activeOrgId || "").trim());
+  const isMslbOrg = isOrgLoaded && effectiveOrgId === "mslb-main";
+  const resolvedOrgUpi = !isOrgLoaded
+    ? ""
+    : isMslbOrg
+      ? (typeof activeOrg?.upi_id === "string" && activeOrg.upi_id.trim() ? activeOrg.upi_id.trim() : "madrasatussalikat@icici")
+      : (typeof activeOrg?.upi_id === "string" ? activeOrg.upi_id.trim() : "");
+  const upiLoading = !isOrgLoaded;
+  const orgDonationUrl = typeof activeOrg?.donation_url === "string" ? activeOrg.donation_url.trim() : "";
+  const hasDonationUrl = orgDonationUrl.length > 0;
 
   // Admin Fee Management State
   const [adminFeeInput, setAdminFeeInput] = useState("");
@@ -79,7 +94,9 @@ export default function PaymentFlowScreen() {
   const [donationAmount, setDonationAmount] = useState("1000");
   const [donorNote, setDonorNote] = useState("");
 
-  const [feesAmount, setFeesAmount] = useState(500);
+  const [feesAmount, setFeesAmount] = useState(() =>
+    isMslbOrg ? 500 : Number((activeOrg as any)?.standard_fee ?? (activeOrg as any)?.monthly_fee ?? 0)
+  );
   const [error, setError] = useState("");
   const [openingPayment, setOpeningPayment] = useState(false);
   const [paymentHistory, setPaymentHistory] = useState<PaymentHistoryItem[]>([]);
@@ -108,7 +125,7 @@ export default function PaymentFlowScreen() {
 
   // Direct 1-Tap UPI States & Handlers
   const [directUpiModalVisible, setDirectUpiModalVisible] = useState(false);
-  const [directUpiVpa, setDirectUpiVpa] = useState(activeOrg?.upi_id || "madrasatussalikat@icici");
+  const [directUpiVpa, setDirectUpiVpa] = useState(resolvedOrgUpi);
   const [directUpiUtr, setDirectUpiUtr] = useState("");
   const [directUpiProofUri, setDirectUpiProofUri] = useState<string | null>(null);
   const [directUpiPasted, setDirectUpiPasted] = useState(false);
@@ -120,13 +137,24 @@ export default function PaymentFlowScreen() {
   const [directUpiAmountOverride, setDirectUpiAmountOverride] = useState<number | null>(null);
   const [directUpiPurposeOverride, setDirectUpiPurposeOverride] = useState<string | null>(null);
 
+  const hasUpiConfigured = isOrgLoaded && directUpiVpa.trim().length > 0;
+
   useEffect(() => {
-    if (activeOrg?.upi_id) {
-      setDirectUpiVpa(activeOrg.upi_id);
-    }
-  }, [activeOrg?.upi_id]);
+    setDirectUpiVpa(resolvedOrgUpi);
+  }, [resolvedOrgUpi]);
 
   const getPaymentSettings = async () => {
+    if (!isOrgLoaded) {
+      return { fee: 0, donationUrl: "", vpa: "", donationContent: "" };
+    }
+    const orgAny = activeOrg as any;
+    const donationUrl = typeof activeOrg?.donation_url === "string" ? activeOrg.donation_url.trim() : "";
+    if (!isMslbOrg) {
+      const fee = Number(orgAny?.standard_fee ?? orgAny?.monthly_fee ?? 0);
+      const vpa = typeof activeOrg?.upi_id === "string" ? activeOrg.upi_id.trim() : "";
+      const donationContent = typeof orgAny?.donation_content === "string" ? orgAny.donation_content : "";
+      return { fee: Number.isFinite(fee) ? fee : 0, donationUrl, vpa, donationContent };
+    }
     const globalSnap = await getDoc(doc(db, "app_settings", "global"));
     const platformSnap = await getDoc(doc(db, "app_settings", "platform"));
     const merged = {
@@ -134,8 +162,7 @@ export default function PaymentFlowScreen() {
       ...(globalSnap.exists() ? (globalSnap.data() as Record<string, unknown>) : {}),
     };
     const fee = Number(merged.fees_amount || 500);
-    const donationUrl = String(activeOrg?.donation_url || merged.donation_url || merged.razorpay_link || "https://pages.razorpay.com/mslb-donation");
-    const vpa = String(activeOrg?.upi_id || merged.upi_id || merged.upi_vpa || "madrasatussalikat@icici");
+    const vpa = String(activeOrg?.upi_id || merged.upi_id || merged.upi_vpa || "madrasatussalikat@icici").trim();
     const donationContent = String(merged.donation_content || "");
     return { fee, donationUrl, vpa, donationContent };
   };
@@ -150,16 +177,21 @@ export default function PaymentFlowScreen() {
     setSavingAdminSettings(true);
     setAdminSaveMessage("");
     try {
-      await setDoc(doc(db, "app_settings", "platform"), {
-        fees_amount: val,
-        donation_content: adminDonationNote,
-        updated_at: serverTimestamp(),
-      }, { merge: true });
-      if (activeOrg?.id) {
-        await updateDoc(doc(db, "organizations", activeOrg.id), {
-          standard_fee: val,
+      if (isMslbOrg && (profile?.role === "super_admin" || isFounderEmail(profile?.email || user?.email))) {
+        await setDoc(doc(db, "app_settings", "platform"), {
+          fees_amount: val,
+          donation_content: adminDonationNote,
           updated_at: serverTimestamp(),
-        }).catch(() => {});
+        }, { merge: true });
+      }
+      if (activeOrg?.id) {
+        const updateOrgSettings = httpsCallable(functions, "updateOrganizationSettings");
+        await updateOrgSettings({
+          organization_id: activeOrg.id,
+          standard_fee: val,
+          monthly_fee: val,
+          donation_content: adminDonationNote.trim(),
+        });
       }
       setFeesAmount(val);
       setAdminSaveMessage("Fee settings saved successfully!");
@@ -174,6 +206,16 @@ export default function PaymentFlowScreen() {
   const handleOpenDirectUpiModal = async (overrideAmount?: number, overridePurpose?: string) => {
     if (!user?.uid) {
       setError("Please sign in to make a payment.");
+      return;
+    }
+    if (!isOrgLoaded) {
+      Alert.alert("Please Wait", "Loading your madrasa payment details...");
+      return;
+    }
+    if (!hasUpiConfigured) {
+      const msg = "Your madrasa has not added a UPI ID yet";
+      setError(msg);
+      Alert.alert("UPI Not Configured", msg);
       return;
     }
     const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
@@ -211,6 +253,16 @@ export default function PaymentFlowScreen() {
     overrideAmount?: number,
     overridePurpose?: string,
   ) => {
+    if (!isOrgLoaded) {
+      Alert.alert("Please Wait", "Loading your madrasa payment details...");
+      return;
+    }
+    if (!hasUpiConfigured) {
+      const msg = "Your madrasa has not added a UPI ID yet";
+      setError(msg);
+      Alert.alert("UPI Not Configured", msg);
+      return;
+    }
     const orgName = activeOrg?.upi_name || activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
     const amountToPay = typeof overrideAmount === 'number' && overrideAmount > 0
       ? overrideAmount
@@ -319,7 +371,7 @@ export default function PaymentFlowScreen() {
 
     setDirectUpiSubmitting(true);
     try {
-      const orgId = activeOrg?.id || "mslb-main";
+      const orgId = effectiveOrgId;
       const courseName = activeDomain === "academic_fee" ? (selectedCourse?.name || "Selected Course") : null;
       const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
       const ref = activeUpiRef || (orgSlug + Date.now().toString(36).toUpperCase());
@@ -436,11 +488,13 @@ export default function PaymentFlowScreen() {
     if (!user?.uid || !selectedCourseId) return;
     setConcessionLoading(true);
     try {
+      const orgId = effectiveOrgId || DEFAULT_ORGANIZATION_ID;
       await addDoc(collection(db, "admission_inquiries"), {
         student_name: profile?.name || user.displayName || "Student",
         whatsapp_number: profile?.phone && profile.phone.length >= 7 ? profile.phone : "9999999999",
         course_id: selectedCourseId,
         course_name: selectedCourse?.name || "Selected Course",
+        organization_id: orgId,
         notes: `Institutional Fee Concession & Scholarship Request. Academic Fee: ₹${payableAcademicAmount}. Student email: ${user.email || ""}`,
         created_at: serverTimestamp(),
       });
@@ -474,11 +528,15 @@ export default function PaymentFlowScreen() {
 
   const onProceedToDonationWeb = async () => {
     const { donationUrl } = await getPaymentSettings();
-    const targetUrl = donationUrl || "https://pages.razorpay.com/mslb-donation";
+    const targetUrl = donationUrl.trim();
+    if (!targetUrl) {
+      Alert.alert("Unavailable", "This institution has not configured an external donation page. You can donate via Direct UPI instead.");
+      return;
+    }
     try {
       await Linking.openURL(targetUrl);
     } catch {
-      Alert.alert("Donation Portal", `Please visit our donation page in your browser: ${targetUrl}`);
+      Alert.alert("Donation Portal", `Please visit the institution donation page in your browser: ${targetUrl}`);
     }
   };
 
@@ -511,21 +569,26 @@ export default function PaymentFlowScreen() {
   useEffect(() => {
     const load = async () => {
       try {
+        if (!isOrgLoaded) {
+          setDirectUpiVpa("");
+          await loadHistory();
+          return;
+        }
         const { fee, vpa, donationContent } = await getPaymentSettings();
         setFeesAmount(fee);
         setAdminFeeInput(String(fee));
-        if (donationContent) setAdminDonationNote(donationContent);
-        if (vpa) setDirectUpiVpa(vpa);
+        setAdminDonationNote(donationContent || "");
+        setDirectUpiVpa(vpa);
         await loadHistory();
       } catch (err) {
         logFirestoreFailure(
-          { collection: "app_settings/platform", operation: "get", query: "load payment settings", role: profile?.role, status: profile?.status },
+          { collection: isMslbOrg ? "app_settings/platform" : `organizations/${effectiveOrgId}`, operation: "get", query: "load payment settings", role: profile?.role, status: profile?.status },
           err
         );
       }
     };
     load().catch(() => {});
-  }, [user?.uid, activeOrg?.upi_id]);
+  }, [user?.uid, isOrgLoaded, effectiveOrgId, activeOrg?.upi_id, isMslbOrg]);
 
   const selectedCourse = useMemo(
     () => courses.find((course) => course.id === selectedCourseId) || null,
@@ -541,9 +604,14 @@ export default function PaymentFlowScreen() {
   }, [courses, params.courseId, selectedCourseId]);
 
   // Compute calculated amounts
-  const monthlyFeeVal = (activeOrg as any)?.monthly_fee || 500;
-  const courseFeeVal = selectedCourse?.course_fee !== undefined ? selectedCourse.course_fee : (feesAmount || 500);
-  const admissionFeeVal = selectedCourse?.admission_fee ?? 100;
+  const orgStandardFee = Number((activeOrg as any)?.standard_fee ?? (activeOrg as any)?.monthly_fee ?? 0);
+  const monthlyFeeVal = isMslbOrg
+    ? ((activeOrg as any)?.monthly_fee || 500)
+    : (Number((activeOrg as any)?.monthly_fee ?? orgStandardFee) || 0);
+  const courseFeeVal = selectedCourse?.course_fee !== undefined
+    ? selectedCourse.course_fee
+    : (isMslbOrg ? (feesAmount || 500) : (feesAmount || orgStandardFee || 0));
+  const admissionFeeVal = selectedCourse?.admission_fee ?? (isMslbOrg ? 100 : 0);
   const isFreeCourse = selectedCourse?.course_fee === 0;
 
   const payableAcademicAmount = useMemo(() => {
@@ -610,11 +678,27 @@ export default function PaymentFlowScreen() {
         handleFreeCourseEnrollment();
         return;
       }
+      if (upiLoading) {
+        setError("Loading your madrasa payment settings...");
+        return;
+      }
+      if (!hasUpiConfigured && !isMslbOrg) {
+        setError("Your madrasa has not added a UPI ID yet");
+        return;
+      }
       if (payableAcademicAmount <= 0) {
         setError("Invalid course fee amount.");
         return;
       }
     } else {
+      if (upiLoading) {
+        setError("Loading your madrasa payment settings...");
+        return;
+      }
+      if (!hasUpiConfigured) {
+        setError("Your madrasa has not added a UPI ID yet");
+        return;
+      }
       if (payableDonationAmount < 10) {
         setError("Minimum donation amount is ₹10.");
         return;
@@ -650,6 +734,12 @@ export default function PaymentFlowScreen() {
   const onInitiateRazorpayPayment = async () => {
     if (!user?.uid) {
       setError("Please sign in to make a payment.");
+      return;
+    }
+    if (!isMslbOrg) {
+      const msg = "Razorpay Gateway is currently disabled for this organization. Please use 1-Tap Direct UPI Apps.";
+      setError(msg);
+      Alert.alert("Payment Method", msg);
       return;
     }
     setError("");
@@ -859,18 +949,42 @@ export default function PaymentFlowScreen() {
             <View style={styles.card}>
               {activeDomain === "academic_fee" ? (
                 <>
-                  <StudentFeeDueCard
-                    organizationId={activeOrg?.id}
-                    organizationName={activeOrg?.name}
-                    monthlyFee={monthlyFeeVal}
-                  />
+                  {isOrgLoaded ? (
+                    <StudentFeeDueCard
+                      organizationId={activeOrg?.id}
+                      organizationName={activeOrg?.name}
+                      monthlyFee={monthlyFeeVal}
+                      upiConfigured={hasUpiConfigured}
+                    />
+                  ) : null}
 
                   <View style={styles.sectionHeaderRow}>
                     <Ionicons name="school" size={20} color={COLORS.primary} />
                     <Text style={styles.cardTitle}>Academic Course & Fee Selection</Text>
                   </View>
 
+                  {upiLoading ? (
+                    <View style={styles.donationNoticeBox}>
+                      <ActivityIndicator size="small" color={COLORS.primary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.donationNoticeText}>
+                          Loading your madrasa payment settings...
+                        </Text>
+                      </View>
+                    </View>
+                  ) : !hasUpiConfigured ? (
+                    <View style={styles.donationNoticeBox}>
+                      <Ionicons name="alert-circle" size={20} color="#B45309" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
+                          Your madrasa has not added a UPI ID yet
+                        </Text>
+                      </View>
+                    </View>
+                  ) : null}
+
                   {/* 1-Tap Quick Monthly Fee Pay Card (Ghalati 6 Fix) */}
+                  {monthlyFeeVal > 0 ? (
                   <View style={styles.quickFeePayCard}>
                     <View style={styles.quickFeeHeaderRow}>
                       <View style={styles.quickFeeIconBox}>
@@ -896,8 +1010,9 @@ export default function PaymentFlowScreen() {
                     {/* Instant App Launchers */}
                     <View style={styles.quickUpiAppRow}>
                       <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#5F259F' }]}
+                        style={[styles.quickUpiAppBtn, { borderColor: '#5F259F' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
                         onPress={() => launchSpecificUpiApp('phonepe', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
+                        disabled={!hasUpiConfigured}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="flash" size={13} color="#5F259F" />
@@ -905,8 +1020,9 @@ export default function PaymentFlowScreen() {
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#1A73E8' }]}
+                        style={[styles.quickUpiAppBtn, { borderColor: '#1A73E8' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
                         onPress={() => launchSpecificUpiApp('gpay', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
+                        disabled={!hasUpiConfigured}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="logo-google" size={13} color="#1A73E8" />
@@ -914,8 +1030,9 @@ export default function PaymentFlowScreen() {
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#00B9F5' }]}
+                        style={[styles.quickUpiAppBtn, { borderColor: '#00B9F5' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
                         onPress={() => launchSpecificUpiApp('paytm', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
+                        disabled={!hasUpiConfigured}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="wallet-outline" size={13} color="#00B9F5" />
@@ -923,8 +1040,9 @@ export default function PaymentFlowScreen() {
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#059669' }]}
+                        style={[styles.quickUpiAppBtn, { borderColor: '#059669' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
                         onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
+                        disabled={!hasUpiConfigured}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="qr-code-outline" size={13} color="#059669" />
@@ -933,16 +1051,20 @@ export default function PaymentFlowScreen() {
                     </View>
 
                     <TouchableOpacity
-                      style={styles.instantPayNowBtn}
+                      style={[styles.instantPayNowBtn, !hasUpiConfigured && styles.primaryBtnDisabled]}
                       onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
+                      disabled={!hasUpiConfigured}
                       activeOpacity={0.85}
                     >
                       <Ionicons name="flash" size={18} color="#FFFFFF" />
                       <Text style={styles.instantPayNowBtnText}>
-                        1-Tap Pay ₹{monthlyFeeVal} via UPI (فوری فیس ادا کریں)
+                        {hasUpiConfigured
+                          ? `1-Tap Pay ₹${monthlyFeeVal} via UPI (فوری فیس ادا کریں)`
+                          : "Your madrasa has not added a UPI ID yet"}
                       </Text>
                     </TouchableOpacity>
                   </View>
+                  ) : null}
 
                   <Text style={[styles.label, { marginTop: SPACING.md }]}>
                     Or Select Specific Course / Exam (دیگر کورس منتخب کریں)
@@ -950,7 +1072,7 @@ export default function PaymentFlowScreen() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.courseChipsScroll}>
                     {courses.map((course) => {
                       const isSelected = selectedCourseId === course.id;
-                      const fee = course.course_fee ?? 500;
+                      const fee = course.course_fee ?? (isMslbOrg ? 500 : (feesAmount || orgStandardFee || 0));
                       return (
                         <TouchableOpacity
                           key={course.id}
@@ -1033,8 +1155,18 @@ export default function PaymentFlowScreen() {
                         </View>
                       </View>
 
-                      <TouchableOpacity style={styles.primaryBtn} onPress={onContinueToReview}>
-                        <Text style={styles.primaryBtnText}>Continue to Review (₹{payableAcademicAmount})</Text>
+                      <TouchableOpacity
+                        style={[styles.primaryBtn, (!hasUpiConfigured && !isMslbOrg) && styles.primaryBtnDisabled]}
+                        onPress={onContinueToReview}
+                        disabled={!hasUpiConfigured && !isMslbOrg}
+                      >
+                        <Text style={styles.primaryBtnText}>
+                          {upiLoading
+                            ? "Loading payment settings..."
+                            : (!hasUpiConfigured && !isMslbOrg)
+                              ? "Your madrasa has not added a UPI ID yet"
+                              : `Continue to Review (₹${payableAcademicAmount})`}
+                        </Text>
                       </TouchableOpacity>
                     </>
                   )}
@@ -1114,9 +1246,37 @@ export default function PaymentFlowScreen() {
                     </View>
                   </View>
 
-                  <TouchableOpacity style={styles.primaryBtn} onPress={onContinueToReview}>
+                  {upiLoading ? (
+                    <View style={styles.donationNoticeBox}>
+                      <ActivityIndicator size="small" color={COLORS.primary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.donationNoticeText}>
+                          Loading your madrasa payment settings...
+                        </Text>
+                      </View>
+                    </View>
+                  ) : !hasUpiConfigured ? (
+                    <View style={styles.donationNoticeBox}>
+                      <Ionicons name="alert-circle" size={20} color="#B45309" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
+                          Your madrasa has not added a UPI ID yet
+                        </Text>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, !hasUpiConfigured && styles.primaryBtnDisabled]}
+                    onPress={onContinueToReview}
+                    disabled={!hasUpiConfigured}
+                  >
                     <Text style={styles.primaryBtnText}>
-                      Continue to Donate (₹{payableDonationAmount.toLocaleString()})
+                      {upiLoading
+                        ? "Loading payment settings..."
+                        : hasUpiConfigured
+                          ? `Continue to Donate (₹${payableDonationAmount.toLocaleString()})`
+                          : "Your madrasa has not added a UPI ID yet"}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -1188,9 +1348,30 @@ export default function PaymentFlowScreen() {
                 <Text style={styles.paymentMethodsHeading}>Choose Payment Method (طریقہ کار منتخب کریں)</Text>
 
                 {/* OPTION 1: DIRECT UPI APPS (1-TAP) */}
+                {upiLoading ? (
+                  <View style={styles.donationNoticeBox}>
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.donationNoticeText}>
+                        Loading your madrasa payment settings...
+                      </Text>
+                    </View>
+                  </View>
+                ) : !hasUpiConfigured ? (
+                  <View style={styles.donationNoticeBox}>
+                    <Ionicons name="alert-circle" size={20} color="#B45309" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
+                        Your madrasa has not added a UPI ID yet
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
                 <TouchableOpacity
-                  style={styles.directUpiCard}
+                  style={[styles.directUpiCard, !hasUpiConfigured && styles.primaryBtnDisabled]}
                   onPress={() => { void handleOpenDirectUpiModal(); }}
+                  disabled={!hasUpiConfigured}
                   activeOpacity={0.88}
                 >
                   <View style={styles.directUpiHeaderRow}>
@@ -1229,54 +1410,56 @@ export default function PaymentFlowScreen() {
                   </View>
                 </TouchableOpacity>
 
-                {/* OPTION 2: RAZORPAY GATEWAY */}
-                <TouchableOpacity
-                  style={[styles.razorpayCard, openingPayment && styles.primaryBtnDisabled]}
-                  onPress={onInitiateRazorpayPayment}
-                  disabled={openingPayment}
-                  activeOpacity={0.88}
-                >
-                  <View style={styles.directUpiHeaderRow}>
-                    <View style={styles.upiBadgeRow}>
-                      <View style={[styles.directUpiIconWrap, { backgroundColor: COLORS.primary }]}>
-                        <Ionicons name="card" size={18} color="#FFFFFF" />
+                {/* OPTION 2: RAZORPAY GATEWAY (MSLB ONLY) */}
+                {isMslbOrg ? (
+                  <TouchableOpacity
+                    style={[styles.razorpayCard, openingPayment && styles.primaryBtnDisabled]}
+                    onPress={onInitiateRazorpayPayment}
+                    disabled={openingPayment}
+                    activeOpacity={0.88}
+                  >
+                    <View style={styles.directUpiHeaderRow}>
+                      <View style={styles.upiBadgeRow}>
+                        <View style={[styles.directUpiIconWrap, { backgroundColor: COLORS.primary }]}>
+                          <Ionicons name="card" size={18} color="#FFFFFF" />
+                        </View>
+                        <View>
+                          <Text style={styles.directUpiCardTitle}>Razorpay Gateway</Text>
+                          <Text style={styles.directUpiCardSubtitle}>Instant Auto-Access • Cards, UPI, NetBanking</Text>
+                        </View>
                       </View>
-                      <View>
-                        <Text style={styles.directUpiCardTitle}>Razorpay Gateway</Text>
-                        <Text style={styles.directUpiCardSubtitle}>Instant Auto-Access • Cards, UPI, NetBanking</Text>
+                      {openingPayment ? (
+                        <ActivityIndicator size="small" color={COLORS.primary} />
+                      ) : (
+                        <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+                      )}
+                    </View>
+
+                    <View style={styles.upiAppsPillsRow}>
+                      <View style={styles.razorpayPill}>
+                        <Ionicons name="card-outline" size={12} color={COLORS.textMuted} />
+                        <Text style={styles.razorpayPillText}>Debit / Credit Card</Text>
+                      </View>
+                      <View style={styles.razorpayPill}>
+                        <Ionicons name="business-outline" size={12} color={COLORS.textMuted} />
+                        <Text style={styles.razorpayPillText}>Net Banking</Text>
+                      </View>
+                      <View style={styles.razorpayPill}>
+                        <Ionicons name="wallet-outline" size={12} color={COLORS.textMuted} />
+                        <Text style={styles.razorpayPillText}>Wallets</Text>
                       </View>
                     </View>
-                    {openingPayment ? (
-                      <ActivityIndicator size="small" color={COLORS.primary} />
-                    ) : (
-                      <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
-                    )}
-                  </View>
 
-                  <View style={styles.upiAppsPillsRow}>
-                    <View style={styles.razorpayPill}>
-                      <Ionicons name="card-outline" size={12} color={COLORS.textMuted} />
-                      <Text style={styles.razorpayPillText}>Debit / Credit Card</Text>
+                    <View style={[styles.primaryBtn, { marginTop: 4 }]}>
+                      <View style={styles.btnRow}>
+                        <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
+                        <Text style={styles.primaryBtnText}>
+                          Pay ₹{currentTotalAmount.toLocaleString()} with Razorpay
+                        </Text>
+                      </View>
                     </View>
-                    <View style={styles.razorpayPill}>
-                      <Ionicons name="business-outline" size={12} color={COLORS.textMuted} />
-                      <Text style={styles.razorpayPillText}>Net Banking</Text>
-                    </View>
-                    <View style={styles.razorpayPill}>
-                      <Ionicons name="wallet-outline" size={12} color={COLORS.textMuted} />
-                      <Text style={styles.razorpayPillText}>Wallets</Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.primaryBtn, { marginTop: 4 }]}>
-                    <View style={styles.btnRow}>
-                      <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
-                      <Text style={styles.primaryBtnText}>
-                        Pay ₹{currentTotalAmount.toLocaleString()} with Razorpay
-                      </Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
               {activeDomain === "academic_fee" ? (
@@ -1303,7 +1486,7 @@ export default function PaymentFlowScreen() {
                     <Text style={styles.contactAdmissionsText}>Contact Admissions Desk</Text>
                   </TouchableOpacity>
                 </>
-              ) : (
+              ) : hasDonationUrl ? (
                 <TouchableOpacity
                   style={styles.secondaryBtn}
                   onPress={onProceedToDonationWeb}
@@ -1315,7 +1498,7 @@ export default function PaymentFlowScreen() {
                     </Text>
                   </View>
                 </TouchableOpacity>
-              )}
+              ) : null}
 
               <TouchableOpacity style={styles.secondaryBtn} onPress={() => setStep(1)}>
                 <Text style={styles.secondaryBtnText}>Modify Selection</Text>

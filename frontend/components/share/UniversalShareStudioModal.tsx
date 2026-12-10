@@ -15,7 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OffscreenPngRasterizer, type PngRasterJob } from '@/components/OffscreenPngRasterizer';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import {
   buildShareStudioSvg,
   containsRtlText,
@@ -58,8 +58,9 @@ export function UniversalShareStudioModal({
 }: UniversalShareStudioModalProps) {
   const insets = useSafeAreaInsets();
   const { activeOrg } = useActiveOrganization();
-  const orgName = activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
-  const orgArabic = activeOrg?.name_arabic || 'مدرسۃ السالکات للبنات';
+  const orgBranding = getOrgDisplayBranding(activeOrg);
+  const orgName = orgBranding.name;
+  const orgArabic = orgBranding.nameArabic || orgBranding.name;
 
   const [config, setConfig] = useState<ShareCustomization>(DEFAULT_SHARE_CUSTOMIZATION);
   const [studioTab, setStudioTab] = useState<'theme' | 'type' | 'layout'>('theme');

@@ -371,7 +371,7 @@ export function AdminTeacherProfileModal({
                 style={styles.input}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="teacher@mslb.com"
+                placeholder="teacher@madrasa.org"
                 placeholderTextColor={COLORS.textMuted}
                 autoCapitalize="none"
                 keyboardType="email-address"

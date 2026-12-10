@@ -23,6 +23,7 @@ import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { IslamicReceiptModal } from '@/components/IslamicReceiptModal';
 import { shareReceiptToWhatsApp, type FeeReceiptData } from '@/lib/receiptGenerator';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { isDonationPayment, normalizePaymentAmountInr } from '@/lib/paymentAmount';
 
 type PaymentStatus = 'pending' | 'processing' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' | 'refunded' | 'disputed' | 'expired' | 'approved' | 'verified' | 'submitted';
 type PaymentDomain = 'academic_fee' | 'donation';
@@ -32,6 +33,9 @@ type PaymentItem = {
   user_id: string;
   user_name?: string;
   amount: number;
+  amount_rupees?: number;
+  amount_unit?: string;
+  source?: string;
   payment_domain?: PaymentDomain;
   state?: PaymentStatus;
   status?: PaymentStatus;
@@ -57,12 +61,7 @@ function paymentState(payment: Pick<PaymentItem, 'state' | 'status'>): PaymentSt
 }
 
 function resolveDomain(item: PaymentItem): PaymentDomain {
-  if (item.payment_domain === 'donation' || item.payment_domain === 'academic_fee') {
-    return item.payment_domain;
-  }
-  const typeStr = String(item.payment_type || item.type || '').toLowerCase();
-  const donationTypes = ['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'];
-  return donationTypes.includes(typeStr) ? 'donation' : 'academic_fee';
+  return isDonationPayment(item) ? 'donation' : 'academic_fee';
 }
 
 function formatDate(item: PaymentItem) {
@@ -94,7 +93,9 @@ export default function AdminPaymentsScreen() {
   const [domainFilter, setDomainFilter] = useState<'all' | 'academic_fee' | 'donation'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | PaymentStatus>('all');
   const [cursor, setCursor] = useState<any>(null);
+  const cursorRef = React.useRef<any>(null);
   const [fetching, setFetching] = useState(false);
+  const fetchingRef = React.useRef(false);
 
   // Receipt Modal
   const [selectedReceipt, setSelectedReceipt] = useState<FeeReceiptData | null>(null);
@@ -109,10 +110,13 @@ export default function AdminPaymentsScreen() {
   const [dueDateText, setDueDateText] = useState('');
 
   const loadPayments = useCallback(async (direction: 'reset' | 'next' | 'prev' = 'reset') => {
-    if (!isAdmin || fetching) return;
+    if (!isAdmin || fetchingRef.current) return;
+    fetchingRef.current = true;
     setFetching(true);
     if (direction === 'reset') {
-      setPayments((curr) => (curr.length === 0 ? [] : curr));
+      cursorRef.current = null;
+      setCursor(null);
+      setPayments([]);
       setLoading(true);
     }
     try {
@@ -129,11 +133,23 @@ export default function AdminPaymentsScreen() {
         const merged = new Map<string, PaymentItem>();
         [...statePage.items, ...statusPage.items].forEach((item: any) => merged.set(item.id, { ...item, status: paymentState(item) }));
         setPayments([...merged.values()].sort((a, b) => Number(b.created_at?.toDate?.() || 0) - Number(a.created_at?.toDate?.() || 0)).slice(0, ADMIN_DEFAULT_PAGE_SIZE));
+        cursorRef.current = null;
         setCursor(null);
       } else {
-        const page = await fetchCursorPage<PaymentItem>({ ref: collection(db, 'payments'), orderField: 'created_at', pageSize: ADMIN_DEFAULT_PAGE_SIZE, cursor: direction === 'reset' ? null : cursor, direction: direction === 'reset' ? 'next' : direction, extra: tenantExtra });
-        setPayments(page.items.map((item: any) => ({ ...item, status: paymentState(item) })) as PaymentItem[]);
-        setCursor(direction === 'prev' ? page.prevCursor : page.nextCursor);
+        const activeCursor = direction === 'reset' ? null : cursorRef.current;
+        const page = await fetchCursorPage<PaymentItem>({ ref: collection(db, 'payments'), orderField: 'created_at', pageSize: ADMIN_DEFAULT_PAGE_SIZE, cursor: activeCursor, direction: direction === 'reset' ? 'next' : direction, extra: tenantExtra });
+        const mapped = page.items.map((item: any) => ({ ...item, status: paymentState(item) })) as PaymentItem[];
+        if (direction === 'next') {
+          setPayments((prev) => {
+            const seen = new Set(prev.map((x) => x.id));
+            return [...prev, ...mapped.filter((x) => !seen.has(x.id))];
+          });
+        } else {
+          setPayments(mapped);
+        }
+        const nextCur = direction === 'prev' ? page.prevCursor : page.nextCursor;
+        cursorRef.current = nextCur || null;
+        setCursor(nextCur || null);
       }
       setError('');
     } catch (err) {
@@ -142,8 +158,9 @@ export default function AdminPaymentsScreen() {
     } finally {
       setLoading(false);
       setFetching(false);
+      fetchingRef.current = false;
     }
-  }, [cursor, fetching, isAdmin, statusFilter, profile?.role, profile?.status, activeOrgId, isDefaultOrg]);
+  }, [isAdmin, statusFilter, profile?.role, profile?.status, activeOrgId, isDefaultOrg]);
 
   const { refreshing, onRefresh } = usePullToRefresh(async () => {
     await loadPayments('reset');
@@ -155,8 +172,8 @@ export default function AdminPaymentsScreen() {
       return;
     }
     if (!isAdmin) return;
-    loadPayments('reset');
-  }, [isAdmin, statusFilter]);
+    void loadPayments('reset');
+  }, [isAdmin, statusFilter, activeOrgId, isDefaultOrg, loadPayments, profile, router]);
 
   // Financial Accounting Analytics
   const accounting = useMemo(() => {
@@ -179,8 +196,7 @@ export default function AdminPaymentsScreen() {
       const state = paymentState(p);
       const isSucceeded = ['succeeded', 'approved', 'verified'].includes(state);
       const isRefund = state === 'refunded';
-      const rawAmt = Number(p.amount || 0);
-      const amt = rawAmt > 10000 ? rawAmt / 100 : rawAmt;
+      const amt = normalizePaymentAmountInr(p);
       const domain = resolveDomain(p);
       const typeStr = String(p.payment_type || p.type || '').toLowerCase();
 
@@ -258,8 +274,7 @@ export default function AdminPaymentsScreen() {
 
     const domain = resolveDomain(payment);
     const domainText = domain === 'donation' ? 'Donation' : 'Academic Course Fee';
-    const rawAmt = Number(payment.amount || 0);
-    const amt = rawAmt > 10000 ? rawAmt / 100 : rawAmt;
+    const amt = normalizePaymentAmountInr(payment);
 
     Alert.alert(
       `Issue Razorpay Refund (${domainText})`,
@@ -292,18 +307,19 @@ export default function AdminPaymentsScreen() {
 
   // Handle Offline / Manual Approval
   const handleApprovePayment = async (payment: PaymentItem) => {
+    const amt = normalizePaymentAmountInr(payment);
     setUpdatingId(payment.id);
     try {
       await adminPaymentAction({
         paymentId: payment.id,
         action: 'approve',
-        note: adminNote.trim() || 'Offline bank verification approved by admin',
+        note: adminNote.trim().length >= 4 ? adminNote.trim() : 'Offline bank verification approved by admin',
       });
       await createAdminLog(profile, {
         action: 'approve_payment',
         performed_by: profile?.email || profile?.name || 'admin',
         target_id: payment.id,
-        details: `Approved payment of ₹${payment.amount} for user ${payment.user_id}`,
+        details: `Approved payment of ₹${amt} for user ${payment.user_id}`,
       }).catch(() => {});
       Alert.alert('Success', 'Payment approved successfully.');
       await loadPayments('reset');
@@ -312,6 +328,46 @@ export default function AdminPaymentsScreen() {
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  // Handle Manual Payment Rejection (Direct UPI / Pending)
+  const handleRejectPayment = (payment: PaymentItem) => {
+    const amt = normalizePaymentAmountInr(payment);
+    const noteText = adminNote.trim().length >= 4 ? adminNote.trim() : 'Payment reference / receipt rejected by admin';
+    Alert.alert(
+      'Reject Payment Proof?',
+      `Reject ₹${amt.toFixed(0)} submission from ${payment.user_name || payment.user_id}?\n\nReason: "${noteText}"`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reject',
+          style: 'destructive',
+          onPress: async () => {
+            setUpdatingId(payment.id);
+            try {
+              await adminPaymentAction({
+                paymentId: payment.id,
+                action: 'reject',
+                note: noteText,
+              });
+              await createAdminLog(profile, {
+                action: 'reject_payment',
+                performed_by: profile?.email || profile?.name || 'admin',
+                target_id: payment.id,
+                details: `Rejected payment of ₹${amt} for user ${payment.user_id}`,
+              }).catch(() => {});
+              setAdminNote('');
+              Alert.alert('Rejected', 'Payment submission marked as rejected.');
+              await loadPayments('reset');
+            } catch (err: any) {
+              Alert.alert('Rejection Failed', err?.message || 'Could not reject payment.');
+            } finally {
+              setUpdatingId(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleSendWhatsAppReceipt = async (payment: PaymentItem) => {
@@ -325,8 +381,7 @@ export default function AdminPaymentsScreen() {
     } catch {}
 
     const isDonation = resolveDomain(payment) === 'donation';
-    const rawAmt = Number(payment.amount || 0);
-    const amt = rawAmt > 10000 ? rawAmt / 100 : rawAmt;
+    const amt = normalizePaymentAmountInr(payment);
 
     const orgPrefix = (activeOrg?.slug || 'CAMPUS').toUpperCase();
     const receiptData: FeeReceiptData = {
@@ -371,8 +426,7 @@ export default function AdminPaymentsScreen() {
       ];
       for (const p of pendingAcademic) {
         const name = p.user_name || p.user_id;
-        const rawAmt = Number(p.amount || 0);
-        const amount = `₹${(rawAmt > 10000 ? rawAmt / 100 : rawAmt).toFixed(0)}`;
+        const amount = `₹${normalizePaymentAmountInr(p).toFixed(0)}`;
         const type = (p.payment_type || p.type || 'fees').toUpperCase();
         const course = p.course_name || p.course_id || 'Course';
         const dueNote = p.due_date ? `\n   ⏰ Due Date: ${p.due_date}` : '';
@@ -473,7 +527,9 @@ export default function AdminPaymentsScreen() {
           <View style={[styles.metricCard, { borderColor: '#E2E8F0' }]}>
             <Text style={styles.metricLabel}>Total Collection</Text>
             <Text style={styles.metricValue}>₹{accounting.combinedTotal.toLocaleString()}</Text>
-            <Text style={styles.metricSub}>All Succeeded Payments</Text>
+            <Text style={styles.metricSub}>
+              {cursor ? `Loaded (${payments.length}) Succeeded` : 'All Succeeded Payments'}
+            </Text>
           </View>
 
           {/* Card 2: Academic Fees */}
@@ -533,25 +589,37 @@ export default function AdminPaymentsScreen() {
       {/* SECONDARY STATUS FILTER */}
       <View style={styles.statusFiltersRow}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}>
-          {(['all', 'succeeded', 'pending', 'refunded', 'failed'] as const).map((st) => (
+          {([
+            { key: 'all', label: 'ALL' },
+            { key: 'submitted', label: 'UPI SUBMITTED' },
+            { key: 'pending', label: 'PENDING' },
+            { key: 'succeeded', label: 'APPROVED' },
+            { key: 'rejected', label: 'REJECTED' },
+            { key: 'refunded', label: 'REFUNDED' },
+            { key: 'failed', label: 'FAILED' },
+          ] as const).map((st) => (
             <TouchableOpacity
-              key={st}
-              style={[styles.statusFilterChip, statusFilter === st && styles.statusFilterChipActive]}
-              onPress={() => setStatusFilter(st as any)}
+              key={st.key}
+              style={[styles.statusFilterChip, statusFilter === st.key && styles.statusFilterChipActive]}
+              onPress={() => setStatusFilter(st.key as any)}
             >
-              <Text style={[styles.statusFilterText, statusFilter === st && styles.statusFilterTextActive]}>
-                {st.toUpperCase()}
+              <Text style={[styles.statusFilterText, statusFilter === st.key && styles.statusFilterTextActive]}>
+                {st.label}
               </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
       </View>
 
-      {/* ADMIN NOTE INPUT (FOR REFUNDS) */}
+      {/* ADMIN NOTE INPUT (FOR REVIEW / REJECTION / REFUND) */}
       <View style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
         <TextInput
           style={styles.noteInput}
-          placeholder="Admin audit note (required before issuing a Razorpay refund)"
+          placeholder={
+            isDefaultOrg
+              ? 'Admin note (optional for approve/reject, required for Razorpay refund)'
+              : 'Optional admin review / rejection reason (e.g. UTR mismatch)'
+          }
           placeholderTextColor={COLORS.textMuted}
           value={adminNote}
           onChangeText={setAdminNote}
@@ -600,11 +668,10 @@ export default function AdminPaymentsScreen() {
               const domain = resolveDomain(item);
               const isDonation = domain === 'donation';
               const isSucceeded = ['succeeded', 'approved', 'verified'].includes(state);
-              const isRefunded = state === 'refunded';
+              const isDangerState = ['refunded', 'rejected', 'failed'].includes(state);
               const isPending = ['pending', 'processing', 'submitted'].includes(state);
 
-              const rawAmt = Number(item.amount || 0);
-              const amt = rawAmt > 10000 ? rawAmt / 100 : rawAmt;
+              const amt = normalizePaymentAmountInr(item);
 
               return (
                 <View style={[styles.card, isDonation && styles.cardDonation]} testID={`admin-payment-${item.id}`}>
@@ -624,8 +691,8 @@ export default function AdminPaymentsScreen() {
                       <Text style={styles.name}>{item.user_name || item.user_id}</Text>
                     </View>
 
-                    <View style={[styles.badge, isSucceeded ? styles.badgeSuccess : isRefunded ? styles.badgeRefunded : styles.badgePending]}>
-                      <Text style={[styles.badgeText, isSucceeded ? styles.badgeTextSuccess : isRefunded ? styles.badgeTextRefunded : styles.badgeTextPending]}>
+                    <View style={[styles.badge, isSucceeded ? styles.badgeSuccess : isDangerState ? styles.badgeRefunded : styles.badgePending]}>
+                      <Text style={[styles.badgeText, isSucceeded ? styles.badgeTextSuccess : isDangerState ? styles.badgeTextRefunded : styles.badgeTextPending]}>
                         {state.toUpperCase()}
                       </Text>
                     </View>
@@ -752,7 +819,7 @@ export default function AdminPaymentsScreen() {
                           paymentMethod: item.provider ? 'Razorpay Online' : 'Direct Payment',
                           transactionId: item.provider_payment_id || item.id,
                           issueDateGregorian: formatDate(item) || new Date().toLocaleDateString(),
-                          status: isSucceeded ? 'Verified & Paid' : isRefunded ? 'Refunded' : 'Pending',
+                          status: isSucceeded ? 'Verified & Paid' : state === 'refunded' ? 'Refunded' : state === 'rejected' ? 'Rejected' : 'Pending',
                           institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
                           institutionArabic: activeOrg?.name_arabic,
                           institutionSeal: orgPrefix,
@@ -775,17 +842,26 @@ export default function AdminPaymentsScreen() {
 
                     {/* Pending Manual Action: Approve / Reject */}
                     {isPending ? (
-                      <TouchableOpacity
-                        style={[styles.approveBtn, updatingId === item.id && styles.disabledBtn]}
-                        onPress={() => handleApprovePayment(item)}
-                        disabled={updatingId === item.id}
-                      >
-                        {updatingId === item.id ? (
-                          <ActivityIndicator size="small" color="#FFF" />
-                        ) : (
-                          <Text style={styles.approveBtnText}>Approve</Text>
-                        )}
-                      </TouchableOpacity>
+                      <>
+                        <TouchableOpacity
+                          style={[styles.approveBtn, updatingId === item.id && styles.disabledBtn]}
+                          onPress={() => handleApprovePayment(item)}
+                          disabled={updatingId === item.id}
+                        >
+                          {updatingId === item.id ? (
+                            <ActivityIndicator size="small" color="#FFF" />
+                          ) : (
+                            <Text style={styles.approveBtnText}>Approve</Text>
+                          )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.refundBtn, updatingId === item.id && styles.disabledBtn]}
+                          onPress={() => handleRejectPayment(item)}
+                          disabled={updatingId === item.id}
+                        >
+                          <Text style={styles.refundText}>Reject</Text>
+                        </TouchableOpacity>
+                      </>
                     ) : null}
 
                     {/* Razorpay Authoritative Refund */}
@@ -812,6 +888,21 @@ export default function AdminPaymentsScreen() {
                 <Text style={styles.empty}>No payments found for selected criteria</Text>
               </View>
             )}
+            ListFooterComponent={
+              statusFilter === 'all' && cursor ? (
+                <TouchableOpacity
+                  style={[styles.loadMoreBtn, fetching && styles.disabledBtn]}
+                  onPress={() => void loadPayments('next')}
+                  disabled={fetching}
+                >
+                  {fetching ? (
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                  ) : (
+                    <Text style={styles.loadMoreText}>Load More Payments</Text>
+                  )}
+                </TouchableOpacity>
+              ) : null
+            }
           />
         </>
       )}
@@ -967,6 +1058,12 @@ const styles = StyleSheet.create({
     paddingVertical: 7, alignItems: 'center', justifyContent: 'center',
   },
   approveBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 11 },
+  loadMoreBtn: {
+    marginTop: 8, marginBottom: 16, paddingVertical: 11, borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  loadMoreText: { color: COLORS.primary, fontWeight: '700', fontSize: 13 },
   disabledBtn: { opacity: 0.6 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
   empty: { color: COLORS.textMuted, fontSize: 13, marginTop: 8 },

@@ -34,6 +34,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { getTeacherAcademicScope } from '@/lib/teacherScoping';
+import { useActiveOrganization } from '@/lib/tenantContext';
 import {
   createTeacherLesson,
   updateTeacherLesson,
@@ -71,6 +72,7 @@ export default function TeacherLessonsScreen() {
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const { courses, teachers } = useData();
+  const { activeOrgId } = useActiveOrganization();
   const { courseId: initialCourseId } = useLocalSearchParams<{ courseId?: string }>();
 
   // Teacher scope
@@ -261,6 +263,7 @@ export default function TeacherLessonsScreen() {
       const input: CreateLessonInput = {
         courseId: selectedCourseId,
         moduleId: lessonModuleId || modules[0]?.id || 'module_1',
+        organizationId: activeOrgId || undefined,
         title: lessonTitle.trim(),
         description: lessonDescription.trim(),
         duration_minutes: parseInt(lessonDuration, 10) || 30,
@@ -308,7 +311,7 @@ export default function TeacherLessonsScreen() {
 
     setSavingModule(true);
     try {
-      const res = await createTeacherModule(scope, selectedCourseId, newModuleTitle, modules.length + 1);
+      const res = await createTeacherModule(scope, selectedCourseId, newModuleTitle, modules.length + 1, activeOrgId || undefined);
       if (!res.success) {
         Alert.alert('Error', res.error || 'Failed to create module.');
         return;

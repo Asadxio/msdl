@@ -13,12 +13,14 @@ interface StudentFeeDueCardProps {
   organizationId?: string;
   organizationName?: string;
   monthlyFee?: number;
+  upiConfigured: boolean;
 }
 
 export function StudentFeeDueCard({
   organizationId,
   organizationName,
   monthlyFee = 500,
+  upiConfigured,
 }: StudentFeeDueCardProps) {
   const router = useRouter();
   const { user, profile } = useAuth();
@@ -162,16 +164,27 @@ export function StudentFeeDueCard({
       </View>
 
       {/* Action Buttons */}
+      {!upiConfigured ? (
+        <View style={{ backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 10, padding: 10, marginTop: 10 }}>
+          <Text style={{ color: '#991B1B', fontSize: 13, fontWeight: '700' }}>
+            Your madrasa has not added a UPI ID yet
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.btnRow}>
         <TouchableOpacity
-          style={styles.payNowBtn}
+          style={[styles.payNowBtn, !upiConfigured && { opacity: 0.45 }]}
           onPress={() => router.push('/payment')}
+          disabled={!upiConfigured}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Pay Monthly Fee via Direct UPI"
         >
           <Ionicons name="flash" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-          <Text style={styles.payNowBtnText}>Pay via Direct UPI (GPay/PhonePe)</Text>
+          <Text style={styles.payNowBtnText}>
+            {upiConfigured ? 'Pay via Direct UPI (GPay/PhonePe)' : 'UPI Not Configured'}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity

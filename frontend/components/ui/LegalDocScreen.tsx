@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
+import { androidStatusBarBg } from '@/lib/statusBar';
 
 export function LegalDocScreen({
   title,
@@ -24,7 +25,7 @@ export function LegalDocScreen({
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#003D2E" />
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#003D2E')} />
 
       {/* ─── Islamic Hero Header ─── */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>

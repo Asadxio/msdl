@@ -11,7 +11,7 @@ import {
   searchOrganizations,
   OrganizationSummary,
 } from './organizationDirectory';
-import { DEFAULT_ORGANIZATION_ID } from './tenantContext';
+import { DEFAULT_ORGANIZATION_ID, getOrgDisplayBranding, resolveOrgHelpline } from './tenantContext';
 
 describe('Multi-Madrasa Organization Directory Service', () => {
   const mockOrganizations: OrganizationSummary[] = [
@@ -106,5 +106,39 @@ describe('Multi-Madrasa Organization Directory Service', () => {
     expect(madrasaA.youtube_link).not.toBe(madrasaB.youtube_link);
     expect(madrasaA.telegram_link).not.toBe(madrasaB.telegram_link);
     expect(madrasaA.website).not.toBe(madrasaB.website);
+  });
+
+  test('getOrgDisplayBranding keeps MSLB branding for default org and isolates non-MSLB orgs', () => {
+    const mslb = getOrgDisplayBranding({ id: 'mslb-main' });
+    expect(mslb.nameArabic).toBe('مدرسۃ السالکات للبنات');
+    expect(mslb.seal).toBe('MSLB');
+
+    const nonMslb = getOrgDisplayBranding({
+      id: 'darul-ilm',
+      name: 'Darul Ilm Academy',
+    });
+    expect(nonMslb.name).toBe('Darul Ilm Academy');
+    expect(nonMslb.nameArabic).toBe('');
+    expect(nonMslb.seal).toBe('DARULI');
+  });
+
+  test('resolveOrgHelpline keeps MSLB support for default org and isolates non-MSLB helplines', () => {
+    const mslbHelp = resolveOrgHelpline({ id: 'mslb-main' }, 'Salam');
+    expect(mslbHelp.webUrl).toContain('https://wa.me/916366919122');
+
+    const ownHelp = resolveOrgHelpline({
+      id: 'darul-ilm',
+      name: 'Darul Ilm',
+      whatsapp_contact: '9876543210',
+    }, 'Salam');
+    expect(ownHelp.webUrl).toContain('https://wa.me/919876543210');
+
+    const noPhoneHelp = resolveOrgHelpline({
+      id: 'jamia-noor',
+      name: 'Jamia Noor',
+      email: 'support@jamianoor.org',
+    }, 'Salam');
+    expect(noPhoneHelp.webUrl).toBe('');
+    expect(noPhoneHelp.email).toBe('support@jamianoor.org');
   });
 });

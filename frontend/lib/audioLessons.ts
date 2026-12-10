@@ -16,6 +16,7 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
+import { DEFAULT_ORGANIZATION_ID, getActiveOrganizationIdSync } from '@/lib/tenantContext';
 
 export const AUDIO_LESSON_PAGE_SIZE = 10;
 export const AUDIO_LESSON_MAX_BYTES = 100 * 1024 * 1024; // Keeping to avoid TS errors
@@ -47,6 +48,7 @@ export type AudioLessonPage = {
 export type UploadAudioLessonInput = {
   courseId: string;
   teacherId: string;
+  organizationId?: string;
   title: string;
   description: string;
   duration: number;
@@ -114,12 +116,15 @@ export async function uploadAudioLesson(
   const uri = input.uri.trim();
   if (!uri) throw new Error('Please enter a valid URL.');
 
+  const organizationId = (input.organizationId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+
   const docRef = await addDoc(collection(db, 'audio_lessons'), {
     title,
     title_lower: title.toLowerCase(),
     description: input.description.trim(),
     course_id: input.courseId,
     teacher_id: input.teacherId,
+    organization_id: organizationId,
     duration: Math.max(0, Math.round(input.duration || 0)),
     upload_date: serverTimestamp(),
     updated_at: serverTimestamp(),

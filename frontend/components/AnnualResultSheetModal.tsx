@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
-import { DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
 import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
@@ -54,6 +54,8 @@ export function AnnualResultSheetModal({
   resultData,
 }: AnnualResultSheetModalProps) {
   const insets = useSafeAreaInsets();
+  const { activeOrg } = useActiveOrganization();
+  const orgBranding = getOrgDisplayBranding(activeOrg);
 
   const totalMarksSum = resultData.subjects.reduce((sum, s) => sum + s.totalMarks, 0);
   const obtainedMarksSum = resultData.subjects.reduce((sum, s) => sum + s.obtainedMarks, 0);
@@ -66,12 +68,12 @@ export function AnnualResultSheetModal({
   const [sharePayload, setSharePayload] = React.useState<ShareStudioPayload | null>(null);
 
   const handleShareResult = () => {
-    const institution = resultData.institutionName || DEFAULT_ORGANIZATION_NAME;
-    const arabicTitle = resultData.institutionNameArabic || 'مدرسۃ السالکات للبنات';
+    const institution = resultData.institutionName || orgBranding.name;
+    const arabicTitle = resultData.institutionNameArabic !== undefined ? resultData.institutionNameArabic : orgBranding.nameArabic;
 
     const textLines = [
       `📜 *ANNUAL RESULT SHEET / سالانہ تعلیمی کارکردگی رپورٹ*`,
-      `🏛️ ${institution} (${arabicTitle})`,
+      `🏛️ ${institution}${arabicTitle ? ` (${arabicTitle})` : ''}`,
       `━━━━━━━━━━━━━━━━━━━━━━━━━━`,
       `👤 *Talibah Name:* ${resultData.studentName}`,
       `🆔 *Roll Number:* ${resultData.rollNumber}`,
@@ -142,10 +144,10 @@ export function AnnualResultSheetModal({
             <View style={styles.sheetHeader}>
               <Text style={styles.bismillahText}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
               <Text style={styles.institutionArabic}>
-                {resultData.institutionNameArabic || 'مدرسۃ السالکات للبنات'}
+                {(resultData.institutionNameArabic !== undefined ? resultData.institutionNameArabic : orgBranding.nameArabic) || orgBranding.name}
               </Text>
               <Text style={styles.institutionEnglish}>
-                {resultData.institutionName || DEFAULT_ORGANIZATION_NAME}
+                {resultData.institutionName || orgBranding.name}
               </Text>
               <View style={styles.goldDivider} />
               <Text style={styles.sheetMainTitle}>ANNUAL ACADEMIC RESULT SHEET</Text>
@@ -279,7 +281,7 @@ export function AnnualResultSheetModal({
             {/* Verification Footer */}
             <View style={styles.footerRow}>
               <Text style={styles.footerNote}>
-                This official mark sheet is digitally certified by {resultData.institutionName || DEFAULT_ORGANIZATION_NAME}.
+                This official mark sheet is digitally certified by {resultData.institutionName || orgBranding.name}.
               </Text>
             </View>
           </View>

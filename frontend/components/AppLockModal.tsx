@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { SafeDialPad } from '@/components/ui/SafeDialPad';
 import { useTheme } from '@/context/ThemeContext';
 import { triggerErrorHaptic, triggerSuccessHaptic } from '@/lib/motion';
@@ -205,7 +206,7 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
 
   return (
     <Modal visible={visible} transparent={false} animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg(colors.background)} />
       <Animated.View
         style={[
           styles.container,

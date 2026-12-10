@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import {
   loadTasbeehStats,
   queueTasbeehTap,
@@ -438,7 +439,7 @@ export default function DigitalTasbeehScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#003D2E" />
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#003D2E')} />
 
       {/* ─── Top Header Bar ─── */}
       <View style={styles.headerBar}>

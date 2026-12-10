@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY, getTeacherAvatar, getCourseImage } from '@/constants/theme';
 import { useData, Course, CourseSubject } from '@/context/DataContext';
 import { normalizeGoogleDriveFileUrl } from '@/lib/links';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 
 export default function TeacherDetailScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -199,7 +199,9 @@ export default function TeacherDetailScreen() {
           <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
         </TouchableOpacity>
         <View style={styles.topBarTitleCenter}>
-          <Text style={styles.topBarInstitution}>{activeOrg?.name_arabic || (teacher as any)?.organization_name || activeOrg?.name || 'مدرسۃ السالکات للبنات'}</Text>
+          <Text style={styles.topBarInstitution}>
+            {activeOrg?.name_arabic || (teacher as any)?.organization_name || getOrgDisplayBranding(activeOrg).nameArabic || getOrgDisplayBranding(activeOrg).name}
+          </Text>
           <Text style={styles.topBarTitle}>Faculty Profile</Text>
         </View>
         <TouchableOpacity

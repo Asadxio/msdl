@@ -27,7 +27,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       fatawa: 'Dar-ul-Iftaa',
     },
     home: {
-      madrasaName: 'Madrasatu-s-Salikat Lil Banat',
+      madrasaName: 'Suffah Digital Madrasa',
       welcome: 'Welcome to Islamic Learning',
       hadithTitle: 'Hadith of the Day',
       quickAccess: 'Quick Access',
@@ -86,7 +86,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       fatawa: 'دار الافتاء',
     },
     home: {
-      madrasaName: 'مدرسۃ السالکات للبنات',
+      madrasaName: 'صفہ ڈیجیٹل مدرسہ',
       welcome: 'اسلامی تعلیم و تربیت میں خوش آمدید',
       hadithTitle: 'آج کی حدیثِ مبارکہ',
       quickAccess: 'فوری رسائی',
@@ -145,7 +145,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       fatawa: 'Dar-ul-Iftaa',
     },
     home: {
-      madrasaName: 'Madrasatu-s-Salikat Lil Banat',
+      madrasaName: 'Suffah Digital Madrasa',
       welcome: 'Islami Taleem me Khush Aamdeed',
       hadithTitle: 'Aaj ki Hadith-e-Mubarak',
       quickAccess: 'Quick Access',
@@ -204,7 +204,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       fatawa: 'دار الإفتاء',
     },
     home: {
-      madrasaName: 'مدرسة السالكات للبنات',
+      madrasaName: 'مدرسة صفة الرقمية',
       welcome: 'أهلاً بكم في التعليم الشرعي',
       hadithTitle: 'حديث اليوم المبارك',
       quickAccess: 'الوصول السريع',

@@ -50,7 +50,7 @@ export default function AiAssistantScreen() {
   const { getResumeLearning } = useData();
   const { activeOrg } = useActiveOrganization();
   const activeOrgId = activeOrg?.id;
-  const madrasaName = activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat';
+  const madrasaName = activeOrg?.name || 'Suffah Madrasa';
 
   // 8.3 Context from active course: auto-detect if not explicitly provided in params
   const resume = getResumeLearning();

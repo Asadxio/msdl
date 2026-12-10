@@ -221,6 +221,9 @@ export const createRazorpayOrder = onCall(
         orderOrgId = String(cSnap.data()?.organization_id || 'mslb-main').trim();
       }
     }
+    if (orderOrgId !== 'mslb-main') {
+      throw permissionDeniedError('Razorpay gateway is currently disabled for this organization. Please use Direct UPI payment.');
+    }
     await assertTenantMember(user.uid, user.email, orderOrgId, [
       'student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin'
     ]);

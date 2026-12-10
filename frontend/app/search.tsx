@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { useTheme } from '@/context/ThemeContext';
 import { useData } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
@@ -709,7 +710,7 @@ export default function GlobalSearchScreen() {
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={colors.surface}
+        backgroundColor={androidStatusBarBg(colors.surface)}
       />
 
       {/* Top Search Input Bar */}

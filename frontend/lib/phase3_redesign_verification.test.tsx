@@ -580,6 +580,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
           organizationId: 'org_default_1',
           organizationName: 'Suffah',
           monthlyFee: 500,
+          upiConfigured: true,
         })
       );
       await harness.settle();
@@ -607,6 +608,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
           organizationId: 'org_default_1',
           organizationName: 'Suffah',
           monthlyFee: 500,
+          upiConfigured: true,
         })
       );
       await harness.settle();

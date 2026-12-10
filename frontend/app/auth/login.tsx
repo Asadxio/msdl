@@ -21,7 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME, resolveOrgHelpline } from '@/lib/tenantContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, TYPOGRAPHY, getThemeColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -452,20 +452,27 @@ export default function LoginScreen() {
             ]}
             onPress={async () => {
               try { void Haptics.selectionAsync(); } catch {}
-              const phone = '916366919122';
               const orgName = activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
               const text = `Salam. I need assistance signing in to ${orgName} on Suffah.`;
-              const webUrl = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
-              const directUrl = `whatsapp://send?phone=${phone}&text=${encodeURIComponent(text)}`;
+              const helpline = resolveOrgHelpline(activeOrg, text);
+              if (!helpline.webUrl) {
+                Alert.alert(
+                  'Madrasa Support',
+                  helpline.email
+                    ? `Please contact ${helpline.orgName} directly at ${helpline.email}.`
+                    : `Your madrasa (${helpline.orgName}) has not added a WhatsApp support number yet. Please contact your madrasa administrator.`
+                );
+                return;
+              }
               try {
                 if (Platform.OS === 'android') {
-                  await Linking.openURL(webUrl);
+                  await Linking.openURL(helpline.webUrl);
                 } else {
-                  const canOpen = await Linking.canOpenURL(directUrl);
+                  const canOpen = await Linking.canOpenURL(helpline.directUrl);
                   if (canOpen) {
-                    await Linking.openURL(directUrl);
+                    await Linking.openURL(helpline.directUrl);
                   } else {
-                    await Linking.openURL(webUrl);
+                    await Linking.openURL(helpline.webUrl);
                   }
                 }
               } catch {

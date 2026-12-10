@@ -326,7 +326,10 @@ console.log('=================================================================\n
     const cardPath = path.join(__dirname, '../../frontend/components/dashboard/PremiumWelcomeCard.tsx');
     const content = fs.readFileSync(cardPath, 'utf8');
     assert.ok(content.includes('Assalamu Alaikum, main'));
-    assert.ok(content.includes('Maine Madrasatu-s-Salikat Lil Banat mein registration kiya hai'));
+    assert.ok(
+      content.includes("Maine ${activeOrg?.name || 'Madrasa'} mein registration kiya hai") ||
+      content.includes('Maine Madrasatu-s-Salikat Lil Banat mein registration kiya hai')
+    );
   });
 
   // ─── 6. FUTURE WHATSAPP COMPATIBILITY & PRESERVATION ───────────────────────

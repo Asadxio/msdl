@@ -326,6 +326,19 @@ test('P65-13: Short SMS message is concise, professional and under 160 character
     scanDir(path.join(frontendDir, 'lib'));
   });
 
+  test('P65-21: Non-MSLB welcome message isolates madrasa branding and helpline', () => {
+    const msg = generateWhatsAppWelcomeMessage('Amina', 'Tajweed', {
+      organizationId: 'darul-huda',
+      name: 'Darul Huda Academy',
+      nameArabic: 'دار الہدیٰ اکیڈمی',
+      helplineUrl: 'https://wa.me/919123456789',
+    });
+    assert.ok(msg.includes('دار الہدیٰ اکیڈمی'), 'Must include non-MSLB Arabic/Urdu org name');
+    assert.ok(!msg.includes('مدرسۃ السالکات للبنات'), 'Must not leak MSLB Arabic name');
+    assert.ok(!msg.includes('916366919122'), 'Must not leak MSLB helpline');
+    assert.ok(msg.includes('https://wa.me/919123456789'), 'Must include org helpline');
+  });
+
   console.log('\n=================================================================');
   console.log(`ALL ${testCount} TESTS PASSED SUCCESSFULLY!`);
   console.log('=================================================================\n');

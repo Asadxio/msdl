@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { logger } from '@/lib/logger';
+import { DEFAULT_ORGANIZATION_ID, getActiveOrganizationIdSync } from '@/lib/tenantContext';
 
 export type NotificationChannel =
   | 'chat'
@@ -177,9 +178,11 @@ export async function createNotificationRecord(input: {
   category: string;
   data?: Record<string, unknown>;
   dedupe_id: string;
+  organization_id?: string;
 }): Promise<boolean> {
   const dedupe = String(input.dedupe_id || '').trim();
   if (!dedupe) return false;
+  const orgId = (input.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
   const markerRef = doc(db, 'notification_dedupe', dedupe);
   const marker = await getDoc(markerRef).catch(() => null);
   if (marker?.exists()) return false;
@@ -190,6 +193,7 @@ export async function createNotificationRecord(input: {
     title: input.title,
     message: input.message,
     user_id: input.user_id,
+    organization_id: orgId,
     category: input.category,
     data: input.data || {},
     dedupe_id: dedupe,

@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
@@ -206,7 +207,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#043C32" />
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#043C32')} />
       <View style={{ height: insets.top, backgroundColor: '#043C32' }} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 64 }}

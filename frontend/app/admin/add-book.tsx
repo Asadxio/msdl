@@ -248,8 +248,13 @@ export default function AddBookScreen() {
       return;
     }
     try {
+      const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
       await withTimeout(
-        addDoc(collection(db, 'categories'), { name, created_at: serverTimestamp() }),
+        addDoc(collection(db, 'categories'), {
+          name,
+          organization_id: targetOrg,
+          created_at: serverTimestamp(),
+        }),
         10000,
         'Adding category timed out'
       );

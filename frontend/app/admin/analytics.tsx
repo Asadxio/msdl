@@ -154,7 +154,7 @@ export default function AdminAnalyticsScreen() {
         getDocs(
           isDefaultOrg
             ? query(collection(db, 'users'), where('last_login_at', '>=', cutoffDateTs))
-            : query(collection(db, 'users'), where('last_login_at', '>=', cutoffDateTs), where('organization_id', '==', tenantId))
+            : query(collection(db, 'users'), where('organization_id', '==', tenantId))
         ).catch(() => ({ size: 0, docs: [] as any[] })),
 
         getCountFromServer(
@@ -163,10 +163,11 @@ export default function AdminAnalyticsScreen() {
             : query(collection(db, 'courses'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        getCountFromServer(
-          isDefaultOrg
-            ? query(collection(db, 'courses'), where('status', '==', 'active'))
-            : query(collection(db, 'courses'), where('status', '==', 'active'), where('organization_id', '==', tenantId))
+        (isDefaultOrg
+          ? getCountFromServer(query(collection(db, 'courses'), where('status', '==', 'active')))
+          : getDocs(query(collection(db, 'courses'), where('organization_id', '==', tenantId))).then((snap) => ({
+              data: () => ({ count: snap.docs.filter((d) => d.data()?.status === 'active').length }),
+            }))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getCountFromServer(
@@ -182,7 +183,7 @@ export default function AdminAnalyticsScreen() {
         getDocs(
           isDefaultOrg
             ? query(collection(db, 'live_classes'), orderBy('started_at', 'desc'), limit(200))
-            : query(collection(db, 'live_classes'), where('organization_id', '==', tenantId), orderBy('started_at', 'desc'), limit(200))
+            : query(collection(db, 'live_classes'), where('organization_id', '==', tenantId), orderBy('created_at', 'desc'), limit(200))
         ).catch(() => ({ size: 0 })),
         getDocs(
           isDefaultOrg
@@ -234,12 +235,24 @@ export default function AdminAnalyticsScreen() {
         }
       });
 
+      let activeUsers30d = 0;
+      if (isDefaultOrg) {
+        activeUsers30d = activeUsersSnap.size;
+      } else {
+        const cutoffMs = cutoffDateTs.toMillis();
+        activeUsersSnap.docs?.forEach((d: any) => {
+          const ll = d.data()?.last_login_at;
+          const ms = ll?.toMillis ? ll.toMillis() : (ll?.seconds ? ll.seconds * 1000 : 0);
+          if (ms >= cutoffMs) activeUsers30d++;
+        });
+      }
+
       setMetrics({
         totalStudents: studentsCount.data().count,
         totalTeachers: teachersCount.data().count,
         totalAdmins: adminsCount.data().count,
         totalUsers: studentsCount.data().count + teachersCount.data().count + adminsCount.data().count,
-        activeUsers30d: activeUsersSnap.size,
+        activeUsers30d,
         totalCourses: allCoursesCount.data().count,
         activeCourses: activeCoursesCount.data().count,
         quizAttempts: quizResultsCount.data().count,
@@ -280,16 +293,21 @@ export default function AdminAnalyticsScreen() {
     }
     if (isAdmin) {
       loadAnalytics().catch(() => setLoading(false));
-      // 12.5 — Fetch courses for course-specific quiz export
-      getDocs(collection(db, 'courses')).then((snap) => {
+      // 12.5 — Fetch courses scoped to active madrasa for course-specific quiz export
+      const coursesQ = isDefaultOrg
+        ? collection(db, 'courses')
+        : query(collection(db, 'courses'), where('organization_id', '==', activeOrgId));
+      getDocs(coursesQ).then((snap) => {
         const list: Array<{ id: string; name: string }> = [];
         snap.forEach((d) => {
-          list.push({ id: d.id, name: d.data().name || d.id });
+          const data = d.data();
+          if (isDefaultOrg && data.organization_id && data.organization_id !== activeOrgId) return;
+          list.push({ id: d.id, name: data.name || d.id });
         });
         setCourseList(list);
       }).catch(() => {});
     }
-  }, [isAdmin, dateFilter]);
+  }, [isAdmin, dateFilter, activeOrgId, isDefaultOrg]);
 
   if (profile && !isAdmin) return null;
 

@@ -21,6 +21,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { db, messaging } from "../config/admin";
 import { collections } from "../shared/firestore";
 import { requireAdminUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
 import { invalidArgumentError, notFoundError } from "../shared/errors";
 import {
   WHATSAPP_API_TOKEN,
@@ -109,14 +110,37 @@ export function normalizeIndianPhoneNumber(rawPhone?: string | null): PhoneNorma
  * Generates the authentic Islamic, educational welcome message for WhatsApp.
  * Accurately represents Madrasatu-s-Salikat Lil Banat without marketing hype.
  */
+export interface WelcomeOrgContext {
+  organizationId?: string;
+  name?: string;
+  nameArabic?: string;
+  helplineUrl?: string;
+}
+
 export function generateWhatsAppWelcomeMessage(
   studentName: string,
-  enrolledCourse?: string | null
+  enrolledCourse?: string | null,
+  orgContext?: WelcomeOrgContext
 ): string {
   const safeName = studentName.trim() || "طالبہ";
+  const orgId = (orgContext?.organizationId || "mslb-main").trim() || "mslb-main";
+  const isDefaultOrg = orgId === "mslb-main";
+  const orgArabic = orgContext?.nameArabic || orgContext?.name || (isDefaultOrg ? INSTITUTION_NAME_URDU : "صفہ ڈیجیٹل مدرسہ");
+  const helpline = orgContext?.helplineUrl !== undefined
+    ? orgContext.helplineUrl
+    : (isDefaultOrg ? OFFICIAL_HELPLINE_URL : "");
   const enrollmentLine = enrolledCourse
     ? `\n📖 *منتخب کردہ شعبہ:* ${enrolledCourse}\n`
     : "";
+  const helplineSection = helpline
+    ? `\n📞 *رابطہ و رہنمائی (Official Helpline):*\nکسی بھی معلومات یا رہنمائی کے لیے ہماری آفیشل ہیلپ لائن پر رابطہ فرمائیں:\n👉 ${helpline}\n`
+    : "";
+  const mslbLevelsSection = isDefaultOrg
+    ? `\n🔹 *ہمارے تعلیمی شعبہ جات (Academic Levels):*\n• رابعہ (Rabiya)\n• اولیٰ (Ula)\n• اعدادیہ (Aaidadiya)\n• ثالثہ (Salisa)\n• تجوید و قراءت (Qirat)\n`
+    : "";
+  const descLine = isDefaultOrg
+    ? `${orgArabic} طالبات کے لیے ایک مستند آن لائن دینی و تعلیمی ادارہ ہے جہاں مکمل شرعی پردہ اور شرعی اصولوں کے تحت علوم اسلامیہ کی معیاری تعلیم دی جاتی ہے۔`
+    : `${orgArabic} طالبات و طلبہ کے لیے ایک مستند آن لائن دینی و تعلیمی ادارہ ہے جہاں اسلامی اصولوں کے تحت علوم اسلامیہ کی معیاری تعلیم دی جاتی ہے۔`;
 
   return (
 `بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
@@ -124,35 +148,24 @@ export function generateWhatsAppWelcomeMessage(
 السلام علیکم ورحمۃ اللہ وبرکاتہ
 
 محترمہ *${safeName}* صاحبہ!
-مدرسۃ السالکات للبنات میں آپ کا دلی خیر مقدم ہے۔ اللہ تعالیٰ آپ کے اس بابرکت تعلیمی سفر کو قبول فرمائے اور علم نافع عطا فرمائے۔ آمین۔${enrollmentLine}
-مدرسۃ السالکات للبنات طالبات کے لیے ایک مستند آن لائن دینی و تعلیمی ادارہ ہے جہاں مکمل شرعی پردہ اور شرعی اصولوں کے تحت علوم اسلامیہ کی معیاری تعلیم دی جاتی ہے۔
-
-🔹 *ہمارے تعلیمی شعبہ جات (Academic Levels):*
-• رابعہ (Rabiya)
-• اولیٰ (Ula)
-• اعدادیہ (Aaidadiya)
-• ثالثہ (Salisa)
-• تجوید و قراءت (Qirat)
-
+${orgArabic} میں آپ کا دلی خیر مقدم ہے۔ اللہ تعالیٰ آپ کے اس بابرکت تعلیمی سفر کو قبول فرمائے اور علم نافع عطا فرمائے۔ آمین۔${enrollmentLine}
+${descLine}
+${mslbLevelsSection}
 📱 *ایپ کی خصوصیات اور سہولیات (App Features):*
-• معلمات کے ساتھ آن لائن لائیو کلاسز (Live Interactive Classes)
+• معلمات/اساتذہ کے ساتھ آن لائن لائیو کلاسز (Live Interactive Classes)
 • محفوظ آڈیو و ویڈیو اسباق کی لائبریری (Recorded Lessons & Library)
-• معلمات کے ساتھ علمی سوال و جواب اور رہنمائی (Teacher Chat & Q&A)
+• اساتذہ کے ساتھ علمی سوال و جواب اور رہنمائی (Teacher Chat & Q&A)
 • نماز کے اوقات، قبلہ رخ اور تلاوتِ قرآن کی سہولت (Prayer Times, Qibla & Quran)
 • داخلے اور تکمیل کے بعد باقاعدہ معائنہ، امتحانات اور مصدقہ اسناد (Assessments & Sanad)
 
 📌 *اگلا مرحلہ (Next Steps):*
-آپ کا رجسٹریشن بحمداللہ کامیابی سے درج ہو چکا ہے۔ پردہ اور تعلیمی قواعد کی توثیق کے بعد انتظامیہ کی جانب سے آپ کے داخلے کی تصدیق کی جائے گی۔ داخلے کے بعد آپ اپنے درجات کے اسباق اور لائیو کلاسز تک مکمل رسائی حاصل کر سکیں گی۔
-
-📞 *رابطہ و رہنمائی (Official Helpline):*
-کسی بھی معلومات یا رہنمائی کے لیے ہماری آفیشل ہیلپ لائن پر رابطہ فرمائیں:
-👉 https://wa.me/916366919122
-
+آپ کا رجسٹریشن بحمداللہ کامیابی سے درج ہو چکا ہے۔ تعلیمی قواعد کی توثیق کے بعد انتظامیہ کی جانب سے آپ کے داخلے کی تصدیق کی جائے گی۔ داخلے کے بعد آپ اپنے درجات کے اسباق اور لائیو کلاسز تک مکمل رسائی حاصل کر سکیں گی۔
+${helplineSection}
 📲 *ایپ لنک (Google Play):*
 👉 https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat
 
 والسلام علیکم ورحمۃ اللہ وبرکاتہ
-*انتظامیہ و معلمات، مدرسۃ السالکات للبنات*`
+*انتظامیہ و ${isDefaultOrg ? "معلمات" : "اساتذہ"}، ${orgArabic}*`
   );
 }
 
@@ -160,9 +173,15 @@ export function generateWhatsAppWelcomeMessage(
  * Generates the short transactional welcome message for standard SMS.
  * Prioritizes student name, institution welcome, and clickable official support link.
  */
-export function generateSmsWelcomeMessage(studentName: string): string {
+export function generateSmsWelcomeMessage(studentName: string, orgContext?: WelcomeOrgContext): string {
   const safeName = (studentName || "Student").trim().slice(0, 25);
-  return `Bismillah. Assalamu Alaikum ${safeName}, Madrasatu-s-Salikat Lil Banat me aapka registration darj ho gaya hai. Support: https://wa.me/916366919122`;
+  const orgId = (orgContext?.organizationId || "mslb-main").trim() || "mslb-main";
+  const isDefaultOrg = orgId === "mslb-main";
+  const orgName = orgContext?.name || (isDefaultOrg ? INSTITUTION_NAME_EN : "Suffah Digital Madrasa");
+  const helpline = orgContext?.helplineUrl !== undefined ? orgContext.helplineUrl : (isDefaultOrg ? OFFICIAL_HELPLINE_URL : "");
+  return helpline
+    ? `Bismillah. Assalamu Alaikum ${safeName}, ${orgName} me aapka registration darj ho gaya hai. Support: ${helpline}`
+    : `Bismillah. Assalamu Alaikum ${safeName}, ${orgName} me aapka registration darj ho gaya hai.`;
 }
 
 export interface SendWhatsAppResult {
@@ -348,6 +367,7 @@ export async function processWelcomeCommunication(
     phone?: string;
     email?: string;
     role?: string;
+    organization_id?: string;
     enrolledCourse?: string;
     whatsappConsent?: boolean;
   },
@@ -356,6 +376,30 @@ export async function processWelcomeCommunication(
   const studentName = (userData.name || "طالبہ").trim();
   const rawPhone = userData.phone;
   const userEmail = (userData.email || "").trim().toLowerCase();
+  const orgId = String(userData.organization_id || "mslb-main").trim() || "mslb-main";
+  const isDefaultOrg = orgId === "mslb-main";
+
+  let orgName = isDefaultOrg ? INSTITUTION_NAME_EN : "Suffah Digital Madrasa";
+  let orgArabic = isDefaultOrg ? INSTITUTION_NAME_URDU : "";
+  let orgHelplineUrl = isDefaultOrg ? OFFICIAL_HELPLINE_URL : "";
+  if (!isDefaultOrg) {
+    try {
+      const orgSnap = await db.collection("organizations").doc(orgId).get();
+      if (orgSnap.exists) {
+        const orgDoc = orgSnap.data() || {};
+        if (typeof orgDoc.name === "string" && orgDoc.name.trim()) orgName = orgDoc.name.trim();
+        if (typeof orgDoc.name_arabic === "string" && orgDoc.name_arabic.trim()) orgArabic = orgDoc.name_arabic.trim();
+        const rawWa = String(orgDoc.whatsapp_contact || orgDoc.phone || "").trim();
+        if (rawWa.startsWith("http")) {
+          orgHelplineUrl = rawWa;
+        } else if (rawWa.replace(/\D/g, "").length >= 10) {
+          orgHelplineUrl = `https://wa.me/${rawWa.replace(/\D/g, "")}`;
+        }
+      }
+    } catch (orgErr) {
+      logger.warn(`[WelcomeCommunication] Failed to resolve org "${orgId}" metadata:`, orgErr);
+    }
+  }
 
   // 1. Validate & Normalize Phone Number if provided
   const norm = normalizeIndianPhoneNumber(rawPhone);
@@ -414,6 +458,7 @@ export async function processWelcomeCommunication(
           e164Phone: norm.isValid ? norm.e164Phone : null,
           email: userEmail,
           role: userData.role || "student",
+          organization_id: orgId,
           senderNumber: OFFICIAL_SENDER_NUMBER,
           channel: "firebase",
           inApp: "processing",
@@ -464,8 +509,9 @@ export async function processWelcomeCommunication(
   try {
     const notifRef = await collections.notifications().add({
       user_id: userId,
-      title: "🌙 Welcome to Madrasatu-s-Salikat Lil Banat",
-      message: `Assalamu Alaikum ${studentName}! Aapka registration darj ho gaya hai. Idara me aapka dilli khair-maqdam hai.`,
+      organization_id: orgId,
+      title: `🌙 Welcome to ${orgName}`,
+      message: `Assalamu Alaikum ${studentName}! Aapka registration ${orgName} mein darj ho gaya hai. Idara me aapka dilli khair-maqdam hai.`,
       category: "announcement",
       type: "welcome_onboarding",
       data: {
@@ -473,7 +519,8 @@ export async function processWelcomeCommunication(
         route: "/(tabs)/notifications",
         studentName,
         enrolledCourse: userData.enrolledCourse || "",
-        helpline: OFFICIAL_HELPLINE_URL,
+        organization_id: orgId,
+        ...(orgHelplineUrl ? { helpline: orgHelplineUrl } : {}),
       },
       dedupe_id: `welcome_inapp_${userId}`,
       read: {},
@@ -497,7 +544,7 @@ export async function processWelcomeCommunication(
       const resp = await messaging.send({
         token: tokens.fcmToken,
         notification: {
-          title: "🌙 Madrasatu-s-Salikat Lil Banat",
+          title: `🌙 ${orgName}`,
           body: `Assalamu Alaikum ${studentName}! Aapka Madrasa registration successfully receive ho gaya hai. Welcome message app mein aapka intezar kar raha hai.`,
         },
         data: {
@@ -526,7 +573,7 @@ export async function processWelcomeCommunication(
         body: JSON.stringify({
           to: tokens.expoToken,
           sound: "default",
-          title: "🌙 Madrasatu-s-Salikat Lil Banat",
+          title: `🌙 ${orgName}`,
           body: `Assalamu Alaikum ${studentName}! Aapka Madrasa registration successfully receive ho gaya hai. Welcome message app mein aapka intezar kar raha hai.`,
           data: {
             type: "welcome_onboarding",
@@ -564,7 +611,12 @@ export async function processWelcomeCommunication(
   } else if (options.providerType === "meta" || options.providerType === "self_hosted") {
     // Preserved for admin testing or explicit provider activation
     if (norm.isValid && norm.e164Phone) {
-      const messageBody = generateWhatsAppWelcomeMessage(studentName, userData.enrolledCourse);
+      const messageBody = generateWhatsAppWelcomeMessage(studentName, userData.enrolledCourse, {
+        organizationId: orgId,
+        name: orgName,
+        nameArabic: orgArabic,
+        helplineUrl: orgHelplineUrl,
+      });
       const res = await dispatchWelcomeWhatsApp(
         {
           recipientE164: norm.e164Phone,
@@ -667,6 +719,7 @@ export const onUserCreatedWelcomeTrigger = onDocumentCreated(
         phone: userData.phone,
         email: userData.email,
         role: userData.role,
+        organization_id: userData.organization_id,
         enrolledCourse: userData.enrolled_course || userData.course,
         whatsappConsent: userData.whatsapp_consent,
       });
@@ -710,6 +763,10 @@ export const retryStudentWelcomeMessage = onCall(
     }
 
     const userData = userDocSnap.data() || {};
+    const targetOrg = String(userData.organization_id || "mslb-main").trim() || "mslb-main";
+    if (adminUser.role !== "super_admin") {
+      await assertTenantMember(adminUser.uid, adminUser.email, targetOrg, ["admin", "super_admin"]);
+    }
 
     // 3. Process welcome message with safe retry
     const result = await processWelcomeCommunication(
@@ -719,6 +776,7 @@ export const retryStudentWelcomeMessage = onCall(
         phone: userData.phone,
         email: userData.email,
         role: userData.role,
+        organization_id: targetOrg,
         enrolledCourse: userData.enrolled_course || userData.course,
         whatsappConsent: userData.whatsapp_consent,
       },

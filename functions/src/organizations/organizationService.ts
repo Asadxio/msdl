@@ -393,6 +393,9 @@ export interface UpdateOrgSettingsPayload {
   ifsc_code?: string;
   account_holder?: string;
   fee_instructions?: string;
+  standard_fee?: number;
+  monthly_fee?: number;
+  donation_content?: string;
   setup_checklist_dismissed?: boolean;
 }
 
@@ -452,6 +455,15 @@ export const updateOrganizationSettings = onCall(
     if (typeof settings.ifsc_code === "string") allowedUpdates.ifsc_code = settings.ifsc_code.trim().toUpperCase();
     if (typeof settings.account_holder === "string") allowedUpdates.account_holder = settings.account_holder.trim();
     if (typeof settings.fee_instructions === "string") allowedUpdates.fee_instructions = settings.fee_instructions.trim();
+    const rawMonthlyFee = typeof settings.standard_fee === "number" ? settings.standard_fee : settings.monthly_fee;
+    if (typeof rawMonthlyFee === "number" && Number.isFinite(rawMonthlyFee) && rawMonthlyFee >= 0 && rawMonthlyFee <= 1000000) {
+      const normalizedFee = Math.round(rawMonthlyFee);
+      allowedUpdates.standard_fee = normalizedFee;
+      allowedUpdates.monthly_fee = normalizedFee;
+    }
+    if (typeof settings.donation_content === "string") {
+      allowedUpdates.donation_content = settings.donation_content.trim().slice(0, 2000);
+    }
     if (typeof settings.setup_checklist_dismissed === "boolean") allowedUpdates.setup_checklist_dismissed = settings.setup_checklist_dismissed;
 
     await orgRef.update(allowedUpdates);

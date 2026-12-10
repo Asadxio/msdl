@@ -7,6 +7,89 @@ export const DEFAULT_ORGANIZATION_ID = 'mslb-main';
 export const DEFAULT_ORGANIZATION_NAME = "Madrasatu-s-Salikat Lil Banat";
 const STORAGE_KEY_ACTIVE_ORG = '@mslb_active_organization_id_v1';
 
+/**
+ * Resolves organization display branding safely without leaking MSLB Arabic/seal
+ * to other madrasas unless explicitly configured on their organization doc.
+ */
+export function getOrgDisplayBranding(
+  org: { id?: string; name?: string; name_arabic?: string; slug?: string } | null | undefined,
+  fallbackOrgId?: string
+): {
+  organizationId: string;
+  isDefaultOrg: boolean;
+  name: string;
+  nameArabic: string;
+  seal: string;
+} {
+  const orgId = (org?.id || fallbackOrgId || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+  const isDefaultOrg = orgId === DEFAULT_ORGANIZATION_ID;
+  const cleanName = typeof org?.name === 'string' ? org.name.trim() : '';
+  const cleanArabic = typeof org?.name_arabic === 'string' ? org.name_arabic.trim() : '';
+  const cleanSlug = typeof org?.slug === 'string' ? org.slug.trim().toUpperCase() : '';
+
+  return {
+    organizationId: orgId,
+    isDefaultOrg,
+    name: cleanName || (isDefaultOrg ? DEFAULT_ORGANIZATION_NAME : 'Suffah Digital Madrasa'),
+    nameArabic: cleanArabic || (isDefaultOrg ? 'مدرسۃ السالکات للبنات' : ''),
+    seal: cleanSlug || (isDefaultOrg ? 'MSLB' : orgId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'SUFFAH'),
+  };
+}
+
+/**
+ * Resolves organization support WhatsApp / phone / email without falling back
+ * to MSLB's phone number for other madrasas.
+ */
+export function resolveOrgHelpline(
+  org: { id?: string; name?: string; whatsapp_contact?: string; phone?: string; email?: string } | null | undefined,
+  messageText?: string
+): {
+  isDefaultOrg: boolean;
+  orgName: string;
+  displayPhone: string;
+  digits: string;
+  webUrl: string;
+  directUrl: string;
+  email: string;
+} {
+  const orgId = (org?.id || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+  const isDefaultOrg = orgId === DEFAULT_ORGANIZATION_ID;
+  const orgName = (typeof org?.name === 'string' && org.name.trim())
+    || (isDefaultOrg ? DEFAULT_ORGANIZATION_NAME : 'your Madrasa');
+
+  const rawWa = typeof org?.whatsapp_contact === 'string' ? org.whatsapp_contact.trim() : '';
+  const rawPhone = typeof org?.phone === 'string' ? org.phone.trim() : '';
+  const email = typeof org?.email === 'string' ? org.email.trim() : '';
+  const candidate = rawWa || rawPhone || (isDefaultOrg ? '+916366919122' : '');
+  const encodedMsg = messageText ? `?text=${encodeURIComponent(messageText)}` : '';
+
+  if (candidate.startsWith('http://') || candidate.startsWith('https://')) {
+    const base = candidate.split('?')[0];
+    const digits = candidate.replace(/\D/g, '');
+    return {
+      isDefaultOrg,
+      orgName,
+      displayPhone: candidate,
+      digits,
+      webUrl: `${base}${encodedMsg}`,
+      directUrl: digits ? `whatsapp://send?phone=${digits}${messageText ? `&text=${encodeURIComponent(messageText)}` : ''}` : `${base}${encodedMsg}`,
+      email,
+    };
+  }
+
+  const rawDigits = candidate.replace(/\D/g, '');
+  const normalizedDigits = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+  return {
+    isDefaultOrg,
+    orgName,
+    displayPhone: candidate,
+    digits: normalizedDigits,
+    webUrl: normalizedDigits ? `https://wa.me/${normalizedDigits}${encodedMsg}` : '',
+    directUrl: normalizedDigits ? `whatsapp://send?phone=${normalizedDigits}${messageText ? `&text=${encodeURIComponent(messageText)}` : ''}` : '',
+    email,
+  };
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -48,6 +131,9 @@ export interface Organization {
   ifsc_code?: string;
   account_holder?: string;
   fee_instructions?: string;
+  standard_fee?: number;
+  monthly_fee?: number;
+  donation_content?: string;
   setup_checklist_dismissed?: boolean;
   is_demo?: boolean;
   created_at?: any;

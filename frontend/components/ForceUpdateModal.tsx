@@ -19,6 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import {
   type VersionStatus,
   getCurrentAppVersion,
@@ -91,7 +92,7 @@ export function ForceUpdateModal({ status, onRefresh }: ForceUpdateModalProps) {
   if (status.type === 'maintenance') {
     return (
       <Modal visible={true} transparent={false} animationType="fade">
-        <StatusBar barStyle="dark-content" backgroundColor="#F7F2E9" />
+        <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#F7F2E9')} />
         <View style={styles.fullscreenContainer}>
           <View style={styles.card}>
             <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
@@ -115,7 +116,7 @@ export function ForceUpdateModal({ status, onRefresh }: ForceUpdateModalProps) {
   if (status.type === 'force_update') {
     return (
       <Modal visible={true} transparent={false} animationType="fade">
-        <StatusBar barStyle="dark-content" backgroundColor="#F7F2E9" />
+        <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#F7F2E9')} />
         <View style={styles.fullscreenContainer}>
           <View style={styles.card}>
             <View style={[styles.iconCircle, { backgroundColor: '#FEE2E2' }]}>

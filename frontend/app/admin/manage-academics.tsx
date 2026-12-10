@@ -6,7 +6,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc, setDoc, getCountFromServer, query, where, limit,
@@ -28,11 +29,13 @@ import { deleteClassRecording } from '@/lib/classRecording';
 import { deleteCloudClassRecording } from '@/lib/classRecordingCloud';
 import { AdminTeacherProfileModal } from '@/components/admin/AdminTeacherProfileModal';
 import { CurriculumTemplateModal } from '@/components/admin/CurriculumTemplateModal';
+import { AdminCourseSyllabusModal } from '@/components/admin/AdminCourseSyllabusModal';
 import {
   type TeacherProfile,
   getNextTeacherId,
   fetchExistingTeacherIds,
 } from '@/lib/teacherIdentity';
+import { allocateNextTeacherId } from '@/lib/teacherIdCounter';
 
 export type CourseSubject = {
   id: string;
@@ -154,11 +157,25 @@ export default function ManageAcademicsScreen() {
   // Teacher management state
   const [teacherName, setTeacherName] = useState('');
   const [teacherTitle, setTeacherTitle] = useState('');
+  const [teacherEmail, setTeacherEmail] = useState('');
+  const [teacherPassword, setTeacherPassword] = useState('');
+  const [teacherPhone, setTeacherPhone] = useState('');
   const [teacherPhoto, setTeacherPhoto] = useState('');
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
   const [adminEditTeacher, setAdminEditTeacher] = useState<Partial<TeacherProfile> | null>(null);
   const [showAdminTeacherModal, setShowAdminTeacherModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const { tab: routeTab } = useLocalSearchParams<{ tab?: string }>();
+  const [activeSectionTab, setActiveSectionTab] = useState<'courses' | 'teachers' | 'roster' | 'recordings'>(
+    routeTab === 'teachers' || routeTab === 'roster' || routeTab === 'recordings' ? routeTab : 'courses'
+  );
+  const [syllabusCourse, setSyllabusCourse] = useState<CourseItem | null>(null);
+
+  useEffect(() => {
+    if (routeTab === 'courses' || routeTab === 'teachers' || routeTab === 'roster' || routeTab === 'recordings') {
+      setActiveSectionTab(routeTab);
+    }
+  }, [routeTab]);
 
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
   
@@ -953,11 +970,77 @@ export default function ManageAcademicsScreen() {
       Alert.alert('Missing', 'Teacher name is required');
       return;
     }
+    const cleanEmail = teacherEmail.trim().toLowerCase();
+    const cleanPassword = teacherPassword.trim();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address for the teacher login account.');
+      return;
+    }
+    if (cleanPassword && cleanPassword.length < 6) {
+      Alert.alert('Short Password', 'Initial password must be at least 6 characters.');
+      return;
+    }
+
     try {
       setActionLoading(true);
       const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
-      const existingIds = await fetchExistingTeacherIds(targetOrg);
-      const nextTeacherId = getNextTeacherId(existingIds);
+
+      if (cleanEmail) {
+        const createTeacherCall = httpsCallable<
+          any,
+          { success: boolean; uid: string; teacher_id: string; created_new_auth: boolean; password_setup_link?: string | null }
+        >(functions, 'createOrganizationTeacher');
+        const res = await createTeacherCall({
+          organization_id: targetOrg,
+          name: teacherName.trim(),
+          email: cleanEmail,
+          password: cleanPassword || undefined,
+          title: teacherTitle.trim() || 'Teacher',
+          phone: teacherPhone.trim() || undefined,
+          photo_url: teacherPhoto.trim() || undefined,
+        });
+        setTeacherName('');
+        setTeacherTitle('');
+        setTeacherEmail('');
+        setTeacherPassword('');
+        setTeacherPhone('');
+        setTeacherPhoto('');
+        await fetchData();
+
+        const setupLink = res.data?.password_setup_link;
+        if (setupLink) {
+          Alert.alert(
+            'Teacher Account Ready! ✅',
+            `${teacherName.trim()} (${res.data.teacher_id}) can now log in as a teacher.\n\nNo initial password was set — share this Password Setup Link via WhatsApp:`,
+            [
+              {
+                text: 'Copy Setup Link',
+                onPress: async () => {
+                  await Clipboard.setStringAsync(setupLink);
+                  Alert.alert('Copied', 'Password setup link copied to clipboard.');
+                },
+              },
+              { text: 'OK' },
+            ]
+          );
+        } else {
+          Alert.alert(
+            'Teacher Account Ready! ✅',
+            cleanPassword
+              ? `${teacherName.trim()} (${res.data.teacher_id}) has been created with a live login account (${cleanEmail}).`
+              : `${teacherName.trim()} (${res.data.teacher_id}) has been upgraded to Teacher.`
+          );
+        }
+        return;
+      }
+
+      let nextTeacherId = '';
+      try {
+        nextTeacherId = await allocateNextTeacherId(targetOrg);
+      } catch {
+        const existingIds = await fetchExistingTeacherIds(targetOrg);
+        nextTeacherId = getNextTeacherId(existingIds);
+      }
       await withTimeout(addDoc(collection(db, 'teachers'), {
         name: teacherName.trim(),
         organization_id: targetOrg,
@@ -973,9 +1056,15 @@ export default function ManageAcademicsScreen() {
       }), 10000);
       setTeacherName('');
       setTeacherTitle('');
+      setTeacherEmail('');
+      setTeacherPassword('');
+      setTeacherPhone('');
       setTeacherPhoto('');
       await fetchData();
-      Alert.alert('Success', 'Teacher added successfully!');
+      Alert.alert(
+        'Display Profile Added',
+        `Teacher profile created with code ${nextTeacherId}.\n\nTip: Enter Teacher Email above next time to create a direct login account in 1 step.`
+      );
     } catch (error: any) {
       logFirestoreFailure({ collection: 'teachers', operation: 'add', path: 'teachers', query: 'create teacher', role: profile?.role, status: profile?.status }, error);
       Alert.alert('Add Failed', error?.message || 'Could not add teacher. Please try again.');
@@ -1605,44 +1694,6 @@ export default function ManageAcademicsScreen() {
         ) : null}
         {loadError ? <Text style={styles.errorText}>{loadError}</Text> : null}
 
-        {/* 1-Click Feed Official Curriculum & Teachers Button */}
-        <TouchableOpacity
-          style={styles.populateBannerBtn}
-          onPress={populateOfficialAcademics}
-          disabled={actionLoading}
-          activeOpacity={0.8}
-        >
-          <View style={styles.populateBannerIconWrap}>
-            <Ionicons name="sparkles" size={20} color="#D4AF37" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.populateBannerTitle}>Feed Official Curriculum & Faculty</Text>
-            <Text style={styles.populateBannerSubtitle}>
-              1-Click auto-create 4 Teachers & 12 Classes with exact fees (Admission ₹100, Course fees ₹500/₹300/₹200/₹100/FREE/etc.)
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#D4AF37" />
-        </TouchableOpacity>
-
-        {/* 1-Click Accredited Curriculum Templates Importer */}
-        <TouchableOpacity
-          style={[styles.populateBannerBtn, { borderColor: '#064E3B', backgroundColor: '#ECFDF5', marginTop: 10 }]}
-          onPress={() => setShowTemplateModal(true)}
-          disabled={actionLoading}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.populateBannerIconWrap, { backgroundColor: '#064E3B' }]}>
-            <Ionicons name="library" size={20} color="#D4AF37" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.populateBannerTitle, { color: '#064E3B' }]}>1-Click Curriculum Template Importer (نصاب کے سانچے)</Text>
-            <Text style={[styles.populateBannerSubtitle, { color: '#047857' }]}>
-              Dars-e-Nizami (5 Years), Hifz & Tajweed, or Maktab Essentials with structured syllabus & fees.
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#064E3B" />
-        </TouchableOpacity>
-
         <View style={styles.lmsBanner}>
           <View style={styles.lmsBannerHeader}>
             <Ionicons name="school" size={24} color={COLORS.primary} />
@@ -1679,25 +1730,92 @@ export default function ManageAcademicsScreen() {
           </View>
         </View>
 
-        {courses.length > 0 && (
-          <View style={styles.scheduleCard}>
-            <View style={styles.scheduleHeader}>
-              <Ionicons name="calendar-outline" size={20} color={COLORS.primary} />
-              <Text style={styles.scheduleTitle}>Upcoming Class Schedule</Text>
-            </View>
-            {courses.slice(0, 4).map((c) => (
-              <View key={c.id} style={styles.scheduleRow}>
+        {/* Clean 4-Tab Workspace Switcher */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sectionTabsBar}>
+          {[
+            { key: 'courses', label: `Courses & Syllabus (${courses.length})`, icon: 'book-outline' as const },
+            { key: 'teachers', label: `Teachers (${teachers.length})`, icon: 'people-outline' as const },
+            { key: 'roster', label: 'Student Roster', icon: 'school-outline' as const },
+            { key: 'recordings', label: `Recordings (${recordings.length})`, icon: 'videocam-outline' as const },
+          ].map((tab) => {
+            const active = activeSectionTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.sectionTabChip, active && styles.sectionTabChipActive]}
+                onPress={() => setActiveSectionTab(tab.key as any)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name={tab.icon} size={15} color={active ? '#FFFFFF' : COLORS.primary} />
+                <Text style={[styles.sectionTabChipText, active && styles.sectionTabChipTextActive]}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {activeSectionTab === 'courses' && (
+          <>
+            {/* 1-Click Feed Official Curriculum & Teachers Button (MSLB Default Org Only) */}
+            {isDefaultOrg ? (
+              <TouchableOpacity
+                style={styles.populateBannerBtn}
+                onPress={populateOfficialAcademics}
+                disabled={actionLoading}
+                activeOpacity={0.8}
+              >
+                <View style={styles.populateBannerIconWrap}>
+                  <Ionicons name="sparkles" size={20} color="#D4AF37" />
+                </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.scheduleCourseName}>{c.name}</Text>
-                  <Text style={styles.scheduleTeacher}>Faculty: {c.teacher_name || 'Unassigned'}</Text>
+                  <Text style={styles.populateBannerTitle}>Feed Official Curriculum & Faculty</Text>
+                  <Text style={styles.populateBannerSubtitle}>
+                    1-Click auto-create 4 Teachers & 12 Classes with exact fees (Admission ₹100, Course fees ₹500/₹300/₹200/₹100/FREE/etc.)
+                  </Text>
                 </View>
-                <View style={styles.scheduleTimeBadge}>
-                  <Text style={styles.scheduleTimeText}>{c.schedule || 'Weekly'} {c.class_time ? `• ${c.class_time}` : ''}</Text>
-                </View>
+                <Ionicons name="chevron-forward" size={18} color="#D4AF37" />
+              </TouchableOpacity>
+            ) : null}
+
+            {/* 1-Click Accredited Curriculum Templates Importer */}
+            <TouchableOpacity
+              style={[styles.populateBannerBtn, { borderColor: '#064E3B', backgroundColor: '#ECFDF5', marginTop: 4 }]}
+              onPress={() => setShowTemplateModal(true)}
+              disabled={actionLoading}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.populateBannerIconWrap, { backgroundColor: '#064E3B' }]}>
+                <Ionicons name="library" size={20} color="#D4AF37" />
               </View>
-            ))}
-          </View>
-        )}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.populateBannerTitle, { color: '#064E3B' }]}>1-Click Curriculum Template Importer (نصاب کے سانچے)</Text>
+                <Text style={[styles.populateBannerSubtitle, { color: '#047857' }]}>
+                  Dars-e-Nizami (5 Years), Hifz & Tajweed, or Maktab Essentials with structured syllabus & fees.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#064E3B" />
+            </TouchableOpacity>
+
+            {courses.length > 0 && (
+              <View style={styles.scheduleCard}>
+                <View style={styles.scheduleHeader}>
+                  <Ionicons name="calendar-outline" size={20} color={COLORS.primary} />
+                  <Text style={styles.scheduleTitle}>Upcoming Class Schedule</Text>
+                </View>
+                {courses.slice(0, 4).map((c) => (
+                  <View key={c.id} style={styles.scheduleRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.scheduleCourseName}>{c.name}</Text>
+                      <Text style={styles.scheduleTeacher}>Faculty: {c.teacher_name || 'Unassigned'}</Text>
+                    </View>
+                    <View style={styles.scheduleTimeBadge}>
+                      <Text style={styles.scheduleTimeText}>{c.schedule || 'Weekly'} {c.class_time ? `• ${c.class_time}` : ''}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Courses & Institutional Classes</Text>
@@ -2009,6 +2127,12 @@ export default function ManageAcademicsScreen() {
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
                   <TouchableOpacity
+                    onPress={() => setSyllabusCourse(course)}
+                    style={[styles.smallBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+                  >
+                    <Text style={[styles.smallBtnText, { color: '#065F46' }]}>Syllabus</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     onPress={() => toggleCourseStatus(course)}
                     style={[styles.smallBtn, { backgroundColor: course.status === 'inactive' ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.1)' }]}
                   >
@@ -2019,6 +2143,7 @@ export default function ManageAcademicsScreen() {
                   <TouchableOpacity
                     onPress={() => {
                       setSelectedRosterCourseId(course.id);
+                      setActiveSectionTab('roster');
                     }}
                     style={[styles.smallBtn, { backgroundColor: 'rgba(59,130,246,0.1)' }]}
                   >
@@ -2037,8 +2162,11 @@ export default function ManageAcademicsScreen() {
             </View>
           ))}
         </View>
+          </>
+        )}
 
         {/* ══════════════════ STUDENT CLASS ENROLLMENT & ROSTER MANAGER ══════════════════ */}
+        {activeSectionTab === 'roster' && (
         <View style={styles.section}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <Ionicons name="people" size={22} color={COLORS.primary} />
@@ -2145,14 +2273,56 @@ export default function ManageAcademicsScreen() {
             </Text>
           )}
         </View>
+        )}
 
+        {activeSectionTab === 'teachers' && (
+          <>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Teachers</Text>
-          <TextInput style={styles.input} placeholder="Teacher name" placeholderTextColor={COLORS.textMuted} value={teacherName} onChangeText={setTeacherName} />
+          <Text style={styles.sectionTitle}>Teachers & Direct Login Setup</Text>
+          <Text style={[styles.helper, { marginBottom: 4 }]}>
+            Email aur Password bharne par Teacher ka login account aur Faculty profile ek saath ban jaayega (bina student signup kiye).
+          </Text>
+          <TextInput style={styles.input} placeholder="Teacher name *" placeholderTextColor={COLORS.textMuted} value={teacherName} onChangeText={setTeacherName} />
           <TextInput style={styles.input} placeholder="Title (e.g. Alima Fazila)" placeholderTextColor={COLORS.textMuted} value={teacherTitle} onChangeText={setTeacherTitle} />
+          <TextInput
+            style={styles.input}
+            placeholder="Teacher Email (for direct login account)"
+            placeholderTextColor={COLORS.textMuted}
+            value={teacherEmail}
+            onChangeText={setTeacherEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          {teacherEmail.trim().length > 0 ? (
+            <>
+              <TextInput
+                style={styles.input}
+                placeholder="Initial Password (min 6 chars, or blank for setup link)"
+                placeholderTextColor={COLORS.textMuted}
+                value={teacherPassword}
+                onChangeText={setTeacherPassword}
+                secureTextEntry
+                autoCapitalize="none"
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Phone / WhatsApp (optional)"
+                placeholderTextColor={COLORS.textMuted}
+                value={teacherPhone}
+                onChangeText={setTeacherPhone}
+                keyboardType="phone-pad"
+              />
+            </>
+          ) : null}
           <TextInput style={styles.input} placeholder="Photo URL (optional)" placeholderTextColor={COLORS.textMuted} value={teacherPhoto} onChangeText={setTeacherPhoto} autoCapitalize="none" />
           <TouchableOpacity style={[styles.primaryBtn, actionLoading && styles.disabledBtn]} onPress={addTeacher} disabled={actionLoading}>
-            {actionLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.primaryBtnText}>Add Teacher</Text>}
+            {actionLoading ? (
+              <ActivityIndicator size="small" color={COLORS.primary} />
+            ) : (
+              <Text style={styles.primaryBtnText}>
+                {teacherEmail.trim() ? 'Create Teacher Login & Profile' : 'Add Display Profile Only'}
+              </Text>
+            )}
           </TouchableOpacity>
           {selectedTeacherId ? (
             <TouchableOpacity style={styles.secondaryBtn} onPress={saveTeacherProfile}>
@@ -2167,13 +2337,18 @@ export default function ManageAcademicsScreen() {
               onPress={() => setSelectedTeacherId(teacher.id)}
             >
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <Text style={styles.itemTitle}>{teacher.name}</Text>
                   {teacher.teacher_id ? (
                     <View style={{ backgroundColor: '#EDE9FE', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                       <Text style={{ fontSize: 10, fontWeight: '800', color: '#6D28D9' }}>{teacher.teacher_id}</Text>
                     </View>
                   ) : null}
+                  <View style={{ backgroundColor: teacher.user_uid ? '#D1FAE5' : '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: teacher.user_uid ? '#065F46' : '#92400E' }}>
+                      {teacher.user_uid ? 'Login Active' : 'Profile Only'}
+                    </Text>
+                  </View>
                 </View>
                 <Text style={styles.itemMeta}>{teacher.title}</Text>
               </View>
@@ -2218,7 +2393,10 @@ export default function ManageAcademicsScreen() {
             {actionLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.primaryBtnText}>Save Assignment</Text>}
           </TouchableOpacity>
         </View>
+          </>
+        )}
 
+        {activeSectionTab === 'recordings' && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Recordings</Text>
           <TextInput style={styles.input} placeholder="Recording title" placeholderTextColor={COLORS.textMuted} value={recordingTitle} onChangeText={setRecordingTitle} />
@@ -2261,7 +2439,17 @@ export default function ManageAcademicsScreen() {
             </View>
           ))}
         </View>
+        )}
       </ScrollView>
+      <AdminCourseSyllabusModal
+        visible={Boolean(syllabusCourse)}
+        course={syllabusCourse}
+        organizationId={activeOrgId || DEFAULT_ORGANIZATION_ID}
+        actorUid={user?.uid}
+        actorName={profile?.name || profile?.email}
+        onClose={() => setSyllabusCourse(null)}
+        onSyllabusChanged={fetchData}
+      />
       <AdminTeacherProfileModal
         visible={showAdminTeacherModal}
         onClose={() => setShowAdminTeacherModal(false)}
@@ -2307,6 +2495,15 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   body: { padding: SPACING.md, gap: SPACING.md, paddingBottom: 40 },
+  sectionTabsBar: { gap: 8, paddingVertical: 4 },
+  sectionTabChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 14, paddingVertical: 9, borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
+  },
+  sectionTabChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  sectionTabChipText: { fontSize: 12.5, fontWeight: '700', color: COLORS.primary },
+  sectionTabChipTextActive: { color: '#FFFFFF' },
   section: { backgroundColor: COLORS.surface, borderRadius: RADIUS.xxl, padding: SPACING.lg, gap: 12, ...SHADOWS.card, borderWidth: 1, borderColor: COLORS.border, marginBottom: 8 },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: COLORS.primary, marginBottom: 4 },
   input: {

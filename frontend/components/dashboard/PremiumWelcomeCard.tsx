@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { UserProfile } from '@/context/AuthContext';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, resolveOrgHelpline } from '@/lib/tenantContext';
 
 export const OFFICIAL_SENDER_NUMBER = '+916366919122';
 export const OFFICIAL_HELPLINE_URL = 'https://wa.me/916366919122';
@@ -72,31 +72,46 @@ export function PremiumWelcomeCard({
 
   const handleWhatsAppContact = async () => {
     const prefilledText = `Assalamu Alaikum, main ${studentName} hoon. Maine ${activeOrg?.name || 'Madrasa'} mein registration kiya hai.`;
-    const encodedText = encodeURIComponent(prefilledText);
-    const waUrl = `${OFFICIAL_HELPLINE_URL}?text=${encodedText}`;
+    const helpline = resolveOrgHelpline(activeOrg, prefilledText);
+
+    if (!helpline.webUrl) {
+      Alert.alert(
+        'Madrasa Support',
+        helpline.email
+          ? `Apne madrasa (${helpline.orgName}) se rabta karne ke liye email karein: ${helpline.email}`
+          : `${helpline.orgName} ne abhi WhatsApp helpline number add nahi kiya hai. Kripya apne madrasa administrator se rabta karein.`
+      );
+      return;
+    }
+
+    const fallbackNumber = helpline.displayPhone || (helpline.isDefaultOrg ? OFFICIAL_SENDER_NUMBER : helpline.digits);
 
     try {
-      const canOpen = await Linking.canOpenURL(waUrl);
+      const canOpen = await Linking.canOpenURL(helpline.webUrl);
       if (canOpen) {
-        await Linking.openURL(waUrl);
+        await Linking.openURL(helpline.webUrl);
       } else {
         // Fallback if WhatsApp is not installed
         Alert.alert(
           'WhatsApp Helpline',
-          `Hamari official helpline number par rabta farmayein:\n${OFFICIAL_SENDER_NUMBER}\n\n(WhatsApp application device par open nahi ho saki).`,
+          `Madrasa helpline par rabta farmayein:\n${fallbackNumber}\n\n(WhatsApp application device par open nahi ho saki).`,
           [
             { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Call Helpline',
-              onPress: () => Linking.openURL(`tel:${OFFICIAL_SENDER_NUMBER}`).catch(() => {}),
-            },
+            ...(helpline.digits
+              ? [
+                  {
+                    text: 'Call Helpline',
+                    onPress: () => Linking.openURL(`tel:+${helpline.digits}`).catch(() => {}),
+                  },
+                ]
+              : []),
           ]
         );
       }
     } catch (err) {
       Alert.alert(
         'WhatsApp Helpline',
-        `Official Helpline: ${OFFICIAL_SENDER_NUMBER}\n\nKripya is number ko apne phone mein save karke WhatsApp par rabta karein.`
+        `Helpline: ${fallbackNumber}\n\nKripya is contact par apne madrasa se rabta karein.`
       );
     }
   };

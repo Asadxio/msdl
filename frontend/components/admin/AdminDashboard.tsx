@@ -24,6 +24,7 @@ import { AdminPendingTasks, type PendingTasksCounts } from '@/components/admin/A
 import { AdminActivityCenter } from '@/components/admin/AdminActivityCenter';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { ROUTES } from '@/lib/routes';
 
 // ─── Institutional Palette ───
@@ -108,6 +109,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   });
   const [loadingKpi, setLoadingKpi] = useState<boolean>(true);
 
+  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email);
+
   const fetchKpiSummary = useCallback(async (force = false) => {
     const tenantId = activeOrgId || DEFAULT_ORGANIZATION_ID;
     const tenantCacheKey = `admin_kpi_summary_${tenantId}_v2`;
@@ -163,23 +166,23 @@ export const AdminDashboard = React.memo(function AdminDashboard({
             : query(usersCol, where('status', '==', 'pending'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // Payment pending by legacy `status` field
+        // Payment pending/submitted by legacy `status` field
         getCountFromServer(
           isDefaultOrg
-            ? query(paymentsCol, where('status', '==', 'pending'))
-            : query(paymentsCol, where('status', '==', 'pending'), where('organization_id', '==', tenantId))
+            ? query(paymentsCol, where('status', 'in', ['pending', 'submitted']))
+            : query(paymentsCol, where('status', 'in', ['pending', 'submitted']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // Payment pending by newer `state` field (some payments only have this)
+        // Payment pending/submitted by newer `state` field (Direct UPI uses `submitted`)
         getCountFromServer(
           isDefaultOrg
-            ? query(paymentsCol, where('state', '==', 'pending'))
-            : query(paymentsCol, where('state', '==', 'pending'), where('organization_id', '==', tenantId))
+            ? query(paymentsCol, where('state', 'in', ['pending', 'submitted']))
+            : query(paymentsCol, where('state', 'in', ['pending', 'submitted']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         // CORRECTED: privacy field is `state`, pending states are requested/reviewing/processing
         getCountFromServer(
-          isDefaultOrg
+          (isDefaultOrg || isSuperAdmin)
             ? query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']))
             : query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
@@ -285,6 +288,16 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
   const tenantId = activeOrgId || DEFAULT_ORGANIZATION_ID;
 
+  const scopedCourses = useMemo(
+    () => courses.filter((c) => ((c as any).organization_id || DEFAULT_ORGANIZATION_ID) === tenantId),
+    [courses, tenantId]
+  );
+
+  const scopedTeachers = useMemo(
+    () => teachers.filter((t) => ((t as any).organization_id || DEFAULT_ORGANIZATION_ID) === tenantId),
+    [teachers, tenantId]
+  );
+
   // Authoritative Setup Checklist States (Driven by Real Underlying Data)
   const isProfileDone = useMemo(() => {
     if (!activeOrg) return false;
@@ -295,17 +308,9 @@ export const AdminDashboard = React.memo(function AdminDashboard({
     );
   }, [activeOrg]);
 
-  const isClassDone = useMemo(() => {
-    return courses.some(
-      (c) => (c as any).organization_id === tenantId || (isDefaultOrg && !(c as any).organization_id)
-    );
-  }, [courses, tenantId, isDefaultOrg]);
+  const isClassDone = useMemo(() => scopedCourses.length > 0, [scopedCourses.length]);
 
-  const isFacultyDone = useMemo(() => {
-    return teachers.some(
-      (t) => (t as any).organization_id === tenantId || (isDefaultOrg && !(t as any).organization_id)
-    );
-  }, [teachers, tenantId, isDefaultOrg]);
+  const isFacultyDone = useMemo(() => scopedTeachers.length > 0, [scopedTeachers.length]);
 
   const isFeesDone = useMemo(() => {
     return Boolean(
@@ -341,7 +346,9 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               <View style={styles.badgeRow}>
                 <View style={styles.adminBadge}>
                   <Ionicons name="shield-checkmark" size={13} color={THEME.primary} />
-                  <Text style={styles.adminBadgeText}>ENTERPRISE LMS ADMIN</Text>
+                  <Text style={styles.adminBadgeText}>
+                    {isSuperAdmin ? 'PLATFORM SUPER ADMIN' : 'MADRASA ADMIN'}
+                  </Text>
                 </View>
                 <Text style={styles.adminNameText} numberOfLines={1}>• {adminName}</Text>
               </View>
@@ -509,7 +516,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
                 <TouchableOpacity
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
-                  onPress={() => safePush(ROUTES.admin.users)}
+                  onPress={() => safePush('/admin/manage-academics?tab=teachers' as Href)}
                 >
                   <Ionicons name={isFacultyDone ? "checkmark-circle" : "people-outline"} size={18} color={isFacultyDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
                   <Text style={{ flex: 1, fontSize: 13, color: THEME.textMain, fontWeight: '500', textDecorationLine: isFacultyDone ? 'line-through' : 'none' }}>
@@ -569,14 +576,14 @@ export const AdminDashboard = React.memo(function AdminDashboard({
             {/* 2. Total Teachers */}
             <TouchableOpacity
               style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
-              onPress={() => safePush(ROUTES.teachers)}
+              onPress={() => safePush('/admin/manage-academics?tab=teachers' as Href)}
               accessibilityRole="button"
               accessibilityLabel="View Total Teachers"
             >
               <View style={[styles.kpiIconBox, { backgroundColor: '#3B82F615' }]}>
                 <Ionicons name="people" size={18} color="#3B82F6" />
               </View>
-              <Text style={styles.kpiValue}>{teachers.length}</Text>
+              <Text style={styles.kpiValue}>{scopedTeachers.length}</Text>
               <Text style={styles.kpiLabel}>Total Faculty</Text>
             </TouchableOpacity>
 
@@ -590,7 +597,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               <View style={[styles.kpiIconBox, { backgroundColor: '#8B5CF615' }]}>
                 <Ionicons name="book" size={18} color="#8B5CF6" />
               </View>
-              <Text style={styles.kpiValue}>{courses.length}</Text>
+              <Text style={styles.kpiValue}>{scopedCourses.length}</Text>
               <Text style={styles.kpiLabel}>Active Courses</Text>
             </TouchableOpacity>
 
@@ -667,13 +674,13 @@ export const AdminDashboard = React.memo(function AdminDashboard({
         </View>
 
         {/* ─── Quick Admin Actions ─── */}
-        <QuickAdminActions />
+        <QuickAdminActions isSuperAdmin={isSuperAdmin} />
 
         {/* ─── Pending Tasks Center ─── */}
-        <AdminPendingTasks counts={pendingCounts} />
+        <AdminPendingTasks counts={pendingCounts} isSuperAdmin={isSuperAdmin} />
 
         {/* ─── Activity Center ─── */}
-        <AdminActivityCenter courses={courses} teachers={teachers} books={books} />
+        <AdminActivityCenter courses={scopedCourses} teachers={scopedTeachers} books={books} />
       </ScrollView>
 
       <CustomerSupportModal

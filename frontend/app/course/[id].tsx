@@ -23,6 +23,7 @@ import { goBackOrReplace } from "@/lib/navigation";
 import { UniversalShareStudioModal } from "@/components/share/UniversalShareStudioModal";
 import type { ShareStudioPayload } from "@/lib/shareStudioRenderer";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -942,7 +943,12 @@ export default function CourseDetailScreen() {
             source={{ uri: getCourseImage(courseIndex) }}
             style={styles.heroImage}
           />
-          <View style={styles.heroGradient} /><View style={styles.heroGradientBottom} />
+          <LinearGradient
+            colors={["transparent", "rgba(0,0,0,0.38)"]}
+            locations={[0, 1]}
+            style={styles.heroTitleGradient}
+            pointerEvents="none"
+          />
           <TouchableOpacity
             style={[styles.backBtn, { top: insets.top + 10 }]}
             onPress={() => goBackOrReplace(router, "/(tabs)/courses")}
@@ -2290,10 +2296,12 @@ export default function CourseDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  heroGradientBottom: {
+  heroTitleGradient: {
     position: "absolute",
-    left: 0, right: 0, bottom: 0, height: "60%",
-    backgroundColor: "rgba(0,0,0,0.6)",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 112,
   },
   progressSummaryCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.xxl, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border, ...SHADOWS.card, marginBottom: SPACING.md },
   progressSummaryHeader: { alignItems: 'flex-start', width: '100%' },
@@ -2335,10 +2343,6 @@ const styles = StyleSheet.create({
 
   heroWrapper: { position: "relative", height: 300 },
   heroImage: { width: "100%", height: "100%" },
-  heroGradient: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.4)",
-  },
   backBtn: {
     position: "absolute",
     left: 16,

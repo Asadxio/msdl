@@ -88,7 +88,7 @@ export const generateAIFlashcards = onCall(
       }
 
       // 5. Build prompt (no client-controlled system instructions)
-      const systemInstruction = `You are an Islamic education expert at Madrasatu-s-Salikat Lil Banat.
+      const systemInstruction = `You are an Islamic education expert at Suffah Digital Madrasa, an online Islamic educational platform.
 Create exactly ${cardCount} Islamic flashcards about: "${topic}".
 All content must be authentic, scholarly, appropriate for Muslim women students.
 Fiqh school: Hanafi where applicable.

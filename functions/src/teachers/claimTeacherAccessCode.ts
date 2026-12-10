@@ -181,17 +181,29 @@ export const claimTeacherAccessCode = onCall(
     const batch = db.batch();
     const now = FieldValue.serverTimestamp();
 
-    // 5a. Update the canonical teacher document
-    batch.update(targetDoc.ref, {
+    // 5a. Update or consolidate into canonical teachers/{user.uid}
+    const canonicalTeacherRef = collections.teachers().doc(user.uid);
+    const canonicalPayload = {
+      ...teacherData,
+      id: user.uid,
       user_uid: user.uid,
+      teacher_id: teacherId,
+      name: teacherName,
       email: callerEmail || existingEmail,
       status: "approved",
       verification_status: "verified",
       assigned_courses: finalAssignedCourses,
       courses: finalAssignedCourses,
+      organization_id: teacherData.organization_id || "mslb-main",
       updated_at: now,
       claimed_at: now,
-    });
+    };
+    batch.set(canonicalTeacherRef, canonicalPayload, { merge: true });
+
+    // Remove the unclaimed random-ID teacher doc to prevent duplicate teacher cards
+    if (user.uid !== teacherDocId) {
+      batch.delete(targetDoc.ref);
+    }
 
     // 5b. Update the user's document
     const userRef = collections.users().doc(user.uid);
@@ -204,36 +216,33 @@ export const claimTeacherAccessCode = onCall(
       updated_at: now,
     });
 
-    // 5c. Mirror to teachers/{user.uid} if different from teacherDocId
-    // This ensures fast lookups by Auth UID always have all profile & course fields
-    if (user.uid !== teacherDocId) {
-      const mirrorRef = collections.teachers().doc(user.uid);
-      batch.set(mirrorRef, {
-        id: user.uid,
-        user_uid: user.uid,
-        teacher_id: teacherId,
-        canonical_teacher_doc_id: teacherDocId,
-        name: teacherName,
-        email: callerEmail || existingEmail,
-        status: "approved",
-        verification_status: "verified",
-        assigned_courses: finalAssignedCourses,
-        courses: finalAssignedCourses,
-        organization_id: teacherData.organization_id || "mslb-main",
-        updated_at: now,
-        claimed_at: now,
-      }, { merge: true });
-    }
-
-    // 5d. Update all matched courses with assigned_teacher_id
+    // 5c. Update all matched courses to point to canonical user.uid
     matchedCourses.forEach((c) => {
-      const cRef = collections.courses().doc(c.id);
-      batch.update(cRef, {
+      const cSnap = scopedCourseDocs.find((docItem) => docItem.id === c.id);
+      const cData = cSnap?.data() || {};
+      const courseUpdate: Record<string, any> = {
         assigned_teacher_id: user.uid,
-        teacher_id: teacherDocId,
+        teacher_id: user.uid,
         teacher_name: teacherName,
         updated_at: now,
-      });
+      };
+      if (Array.isArray(cData.assigned_teachers)) {
+        const remappedTeachers = Array.from(
+          new Set(
+            cData.assigned_teachers.map((tid: string) =>
+              tid === teacherDocId ? user.uid : tid
+            )
+          )
+        );
+        if (!remappedTeachers.includes(user.uid)) remappedTeachers.push(user.uid);
+        courseUpdate.assigned_teachers = remappedTeachers;
+      }
+      if (Array.isArray(cData.subjects)) {
+        courseUpdate.subjects = cData.subjects.map((sub: any) =>
+          sub && sub.teacher_id === teacherDocId ? { ...sub, teacher_id: user.uid } : sub
+        );
+      }
+      batch.update(collections.courses().doc(c.id), courseUpdate);
     });
 
     // 5e. Log audit entry

@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { useRouter } from 'expo-router';
 import { getInstitutionalDateString } from '@/lib/attendanceId';
 import { deduplicateAttendanceRecords } from '@/lib/attendanceDeduplication';
@@ -42,6 +43,7 @@ import {
 } from 'firebase/firestore';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 // Canonical fallback: Madrasatu-s-Salikat Lil Banat
 // Unified destinations: /payment (Pay Fees) & /settings (Settings)
@@ -327,8 +329,11 @@ export default function AboutScreen() {
   const { user, profile, signOut, updateProfileName } = useAuth();
   const { lessonProgress, courses, books } = useData();
   const router = useRouter();
-  const { activeOrg, activeOrgId } = useActiveOrganization();
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
+  const { activeOrg, activeOrgId, loading: orgLoading } = useActiveOrganization();
+  const effectiveOrgId = activeOrg?.id || activeOrgId || DEFAULT_ORGANIZATION_ID;
+  const isDefaultOrg = !orgLoading && Boolean(activeOrg?.id) && effectiveOrgId === DEFAULT_ORGANIZATION_ID;
+  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email || user?.email);
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || isSuperAdmin;
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
 
   const [editNameModalVisible, setEditNameModalVisible] = useState(false);
@@ -440,15 +445,28 @@ export default function AboutScreen() {
   }, [courses, profile?.name, user?.uid]);
 
   useEffect(() => {
-    if (!isTeacher || !user?.uid) return;
-    const qLive = query(collection(db, 'live_classes'), where('teacher_id', '==', user.uid), where('status', 'in', ['live', 'scheduled']), limit(20));
-    const unsubLive = onSnapshot(qLive, (snap) => setTeacherLiveCount(snap.size), () => {});
+    if (!isTeacher || !user?.uid || orgLoading) return;
+    const targetOrg = (effectiveOrgId || DEFAULT_ORGANIZATION_ID).trim();
 
-    const qSub = query(collection(db, 'submissions'), where('status', '==', 'submitted'), limit(20));
+    const qLive = query(collection(db, 'live_classes'), where('teacher_id', '==', user.uid), limit(50));
+    const unsubLive = onSnapshot(qLive, (snap) => {
+      const count = snap.docs.filter((d) => {
+        const data = d.data() as any;
+        const docOrg = (data.organization_id || DEFAULT_ORGANIZATION_ID).trim();
+        return docOrg === targetOrg && (data.status === 'live' || data.status === 'scheduled');
+      }).length;
+      setTeacherLiveCount(count);
+    }, () => {});
+
+    const qSub = isDefaultOrg
+      ? query(collection(db, 'submissions'), where('status', '==', 'submitted'), limit(20))
+      : query(collection(db, 'submissions'), where('organization_id', '==', targetOrg), where('status', '==', 'submitted'), limit(20));
     const unsubSub = onSnapshot(qSub, (snap) => setTeacherSubmissionsCount(snap.size), () => {});
 
     const todayStr = getInstitutionalDateString(new Date());
-    const qAtt = query(collection(db, 'attendance'), where('date', '==', todayStr), limit(100));
+    const qAtt = isDefaultOrg
+      ? query(collection(db, 'attendance'), where('date', '==', todayStr), limit(100))
+      : query(collection(db, 'attendance'), where('organization_id', '==', targetOrg), where('date', '==', todayStr), limit(100));
     const unsubAtt = onSnapshot(qAtt, (snap) => {
       const raw = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
       const deduped = deduplicateAttendanceRecords(raw);
@@ -460,7 +478,7 @@ export default function AboutScreen() {
       unsubSub();
       unsubAtt();
     };
-  }, [isTeacher]);
+  }, [isTeacher, user?.uid, orgLoading, isDefaultOrg, effectiveOrgId]);
 
   const rotateInspiration = useCallback(() => {
     setInspirationIdx((prev) => (prev + 1) % ISLAMIC_INSPIRATIONS.length);
@@ -581,6 +599,7 @@ export default function AboutScreen() {
   };
 
   useEffect(() => {
+    if (!isDefaultOrg) return;
     const settingsRef = doc(db, 'app_settings', 'platform');
     const unsubscribe = onSnapshot(
       settingsRef,
@@ -611,20 +630,24 @@ export default function AboutScreen() {
       },
     );
     return unsubscribe;
-  }, []);
+  }, [isDefaultOrg]);
 
   useEffect(() => {
     if (!activeOrg) return;
+    const orgAny = activeOrg as any;
     setSettings((prev) => ({
       ...prev,
-      whatsapp_channel: activeOrg.whatsapp_channel ?? prev.whatsapp_channel,
-      whatsapp_contact: activeOrg.whatsapp_contact ?? prev.whatsapp_contact,
-      instagram: activeOrg.instagram ?? prev.instagram,
-      youtube_link: activeOrg.youtube_link ?? prev.youtube_link,
-      telegram_link: activeOrg.telegram_link ?? prev.telegram_link,
-      about_madrasa: activeOrg.about_madrasa ?? prev.about_madrasa,
+      fees_amount: isDefaultOrg ? prev.fees_amount : Number(orgAny.standard_fee ?? orgAny.monthly_fee ?? 0),
+      razorpay_link: isDefaultOrg ? prev.razorpay_link : '',
+      whatsapp_channel: isDefaultOrg ? (activeOrg.whatsapp_channel ?? prev.whatsapp_channel) : (activeOrg.whatsapp_channel ?? ''),
+      whatsapp_contact: isDefaultOrg ? (activeOrg.whatsapp_contact ?? prev.whatsapp_contact) : (activeOrg.whatsapp_contact ?? ''),
+      instagram: isDefaultOrg ? (activeOrg.instagram ?? prev.instagram) : (activeOrg.instagram ?? ''),
+      youtube_link: isDefaultOrg ? (activeOrg.youtube_link ?? prev.youtube_link) : (activeOrg.youtube_link ?? ''),
+      telegram_link: isDefaultOrg ? (activeOrg.telegram_link ?? prev.telegram_link) : (activeOrg.telegram_link ?? ''),
+      donation_content: isDefaultOrg ? (orgAny.donation_content ?? prev.donation_content) : String(orgAny.donation_content ?? ''),
+      about_madrasa: isDefaultOrg ? (activeOrg.about_madrasa ?? prev.about_madrasa) : (activeOrg.about_madrasa ?? ''),
     }));
-  }, [activeOrg]);
+  }, [activeOrg, isDefaultOrg]);
 
   useEffect(() => {
     const targetOrgId = activeOrgId || DEFAULT_ORGANIZATION_ID;
@@ -688,7 +711,7 @@ export default function AboutScreen() {
     if (!isAdmin) return;
     const settingsPayload = {
       fees_amount: settings.fees_amount,
-      razorpay_link: settings.razorpay_link,
+      ...(isDefaultOrg ? { razorpay_link: settings.razorpay_link } : {}),
       whatsapp_channel: settings.whatsapp_channel,
       whatsapp_contact: settings.whatsapp_contact,
       instagram: settings.instagram,
@@ -697,8 +720,21 @@ export default function AboutScreen() {
       donation_content: settings.donation_content,
     };
     try {
-      await setDoc(doc(db, 'app_settings', 'platform'), {
-        ...settingsPayload,
+      if (isDefaultOrg) {
+        await setDoc(doc(db, 'app_settings', 'platform'), {
+          ...settingsPayload,
+          updated_at: serverTimestamp(),
+        }, { merge: true });
+      }
+      await setDoc(doc(db, 'organizations', effectiveOrgId), {
+        standard_fee: settings.fees_amount,
+        monthly_fee: settings.fees_amount,
+        whatsapp_channel: settings.whatsapp_channel,
+        whatsapp_contact: settings.whatsapp_contact,
+        instagram: settings.instagram,
+        youtube_link: settings.youtube_link,
+        telegram_link: settings.telegram_link,
+        donation_content: settings.donation_content,
         updated_at: serverTimestamp(),
       }, { merge: true });
       Alert.alert('Saved', 'Settings updated successfully.');
@@ -739,7 +775,7 @@ export default function AboutScreen() {
         }, { merge: true });
       }
 
-      if (targetOrgId === DEFAULT_ORGANIZATION_ID || profile?.role === 'super_admin') {
+      if (targetOrgId === DEFAULT_ORGANIZATION_ID) {
         await setDoc(doc(db, 'app_settings', 'platform'), {
           ...socialPayload,
           updated_at: serverTimestamp(),
@@ -887,6 +923,12 @@ export default function AboutScreen() {
   };
 
   const getLatestPaymentSettings = async () => {
+    if (!isDefaultOrg) {
+      const orgAny = activeOrg as any;
+      return {
+        fees_amount: Number(orgAny?.standard_fee ?? orgAny?.monthly_fee ?? settings.fees_amount ?? 0),
+      };
+    }
     const platformSnap = await getDoc(doc(db, 'app_settings', 'platform'));
     const globalSnap = await getDoc(doc(db, 'app_settings', 'global'));
     const data = {
@@ -948,7 +990,7 @@ export default function AboutScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={THEME.background} />
+      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg(THEME.background)} />
       
       {/* ─── Hero Header Bar ─── */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
@@ -1580,17 +1622,21 @@ export default function AboutScreen() {
               <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/privacy-requests')} testID="privacy-requests-btn">
-              <Ionicons name="shield-checkmark-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Privacy & Deletion Requests</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/analytics')}>
-              <Ionicons name="stats-chart-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Analytics & Health Dashboard</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
+            {isSuperAdmin && (
+              <>
+                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/privacy-requests')} testID="privacy-requests-btn">
+                  <Ionicons name="shield-checkmark-outline" size={20} color={THEME.primary} />
+                  <Text style={styles.adminItemText}>Privacy & Deletion Requests</Text>
+                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+                </TouchableOpacity>
+                
+                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/analytics')}>
+                  <Ionicons name="stats-chart-outline" size={20} color={THEME.primary} />
+                  <Text style={styles.adminItemText}>Analytics & Health Dashboard</Text>
+                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+                </TouchableOpacity>
+              </>
+            )}
             
             <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/send-push')} testID="send-push-btn">
               <Ionicons name="notifications-outline" size={20} color={THEME.primary} />
@@ -1598,42 +1644,46 @@ export default function AboutScreen() {
               <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/moderation')} testID="moderation-btn">
-              <Ionicons name="flag-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Community Moderation Queue</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/security')} testID="security-btn">
-              <Ionicons name="shield-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Security Diagnostics</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
+            {isSuperAdmin && (
+              <>
+                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/moderation')} testID="moderation-btn">
+                  <Ionicons name="flag-outline" size={20} color={THEME.primary} />
+                  <Text style={styles.adminItemText}>Community Moderation Queue</Text>
+                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+                </TouchableOpacity>
+                
+                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/security')} testID="security-btn">
+                  <Ionicons name="shield-outline" size={20} color={THEME.primary} />
+                  <Text style={styles.adminItemText}>Security Diagnostics</Text>
+                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
+                </TouchableOpacity>
 
-            <View style={styles.exportBlock}>
-              <Text style={styles.subTitle}>Database Data Export</Text>
-              <Text style={styles.bodyText}>
-                Export clean JSON backups of Firestore collections directly:
-              </Text>
-              <View style={styles.exportRow}>
-                {(['users', 'courses', 'payments', 'feedback'] as const).map((name) => (
-                  <TouchableOpacity
-                    key={name}
-                    style={[styles.secondaryBtn, styles.exportBtn]}
-                    onPress={() => exportCollection(name)}
-                    disabled={!!exportingCollection}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Export ${name} collection`}
-                  >
-                    {exportingCollection === name ? (
-                      <ActivityIndicator size="small" color={THEME.primary} />
-                    ) : (
-                      <Text style={styles.secondaryBtnText}>Export {name}</Text>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
+                <View style={styles.exportBlock}>
+                  <Text style={styles.subTitle}>Database Data Export</Text>
+                  <Text style={styles.bodyText}>
+                    Export clean JSON backups of Firestore collections directly:
+                  </Text>
+                  <View style={styles.exportRow}>
+                    {(['users', 'courses', 'payments', 'feedback'] as const).map((name) => (
+                      <TouchableOpacity
+                        key={name}
+                        style={[styles.secondaryBtn, styles.exportBtn]}
+                        onPress={() => exportCollection(name)}
+                        disabled={!!exportingCollection}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Export ${name} collection`}
+                      >
+                        {exportingCollection === name ? (
+                          <ActivityIndicator size="small" color={THEME.primary} />
+                        ) : (
+                          <Text style={styles.secondaryBtnText}>Export {name}</Text>
+                        )}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              </>
+            )}
           </View>
         )}
 

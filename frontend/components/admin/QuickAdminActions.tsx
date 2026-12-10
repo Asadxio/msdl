@@ -60,7 +60,7 @@ const ACTION_CATEGORIES: ActionCategory[] = [
   },
 ];
 
-export const QuickAdminActions = React.memo(function QuickAdminActions() {
+export const QuickAdminActions = React.memo(function QuickAdminActions({ isSuperAdmin = false }: { isSuperAdmin?: boolean }) {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 768;
@@ -86,10 +86,10 @@ export const QuickAdminActions = React.memo(function QuickAdminActions() {
           <Ionicons name="grid-outline" size={17} color={THEME.primary} />
           <Text style={styles.title}>Administrative Control Center</Text>
         </View>
-        <Text style={styles.subtitle}>Enterprise LMS</Text>
+        <Text style={styles.subtitle}>{isSuperAdmin ? 'Platform Admin' : 'Madrasa Workspace'}</Text>
       </View>
 
-      {ACTION_CATEGORIES.map((category) => (
+      {ACTION_CATEGORIES.filter((cat) => isSuperAdmin || cat.title !== 'Governance & Security').map((category) => (
         <View key={category.title} style={styles.categorySection}>
           <Text style={styles.categoryTitle}>{category.title}</Text>
           <View style={styles.grid}>

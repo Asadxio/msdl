@@ -499,7 +499,7 @@ export default function AdminSendPushScreen() {
           </View>
           <View style={{ marginLeft: 10, flex: 1 }}>
             <Text style={styles.institutionBannerLabel}>Broadcasting For Madrasa:</Text>
-            <Text style={styles.institutionBannerTitle}>{activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat'}</Text>
+            <Text style={styles.institutionBannerTitle}>{activeOrg?.name || 'Suffah Madrasa'}</Text>
           </View>
           <View style={styles.institutionPill}>
             <Text style={styles.institutionPillText}>Madrasa Broadcast</Text>

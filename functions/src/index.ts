@@ -54,6 +54,7 @@ export { deleteCourse } from "./courses/deleteCourse";
 
 // ─── Teacher Claim / Access Code System ───────────────────────────────────────
 export { claimTeacherAccessCode } from "./teachers/claimTeacherAccessCode";
+export { createOrganizationTeacher } from "./teachers/createOrganizationTeacher";
 
 // ─── Phase 78: End-to-End Automated Notification Triggers ───────────────────
 export {
@@ -64,10 +65,12 @@ export {
   onAssignmentCreatedTrigger,
   onCertificateIssuedTrigger,
   onPaymentSubmittedNotifyAdminsTrigger,
+  onPrivacyRequestCreatedAlertTrigger,
 } from "./notifications/notificationTriggers";
 
 // ─── Phase 79: User Data & Play Store Account Deletion Compliance ─────────────
 export { processAccountDeletion } from "./privacy/processAccountDeletion";
+export { submitSignedInDeletionRequest } from "./privacy/submitSignedInDeletionRequest";
 export {
   initiatePublicDeletionVerification,
   verifyPublicDeletionRequest,

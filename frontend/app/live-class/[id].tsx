@@ -621,6 +621,14 @@ export default function LiveClassroomScreen() {
     setLoadingStudents(true);
     try {
       let studentList: Array<{ id: string; name: string; email: string; status: 'present' | 'absent' }> = [];
+      const targetOrg = (liveClass.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+      const isDefaultLiveOrg = targetOrg === DEFAULT_ORGANIZATION_ID;
+      const loadScopedStudentDocs = () =>
+        getDocs(
+          isDefaultLiveOrg
+            ? query(collection(db, 'users'), where('role', '==', 'student'))
+            : query(collection(db, 'users'), where('organization_id', '==', targetOrg))
+        );
 
       // Try fetching enrolled students for this course
       if (liveClass.course_id) {
@@ -633,12 +641,11 @@ export default function LiveClassroomScreen() {
         );
         const userIds = enrollmentsSnap.docs.map((d) => d.data().user_id).filter(Boolean);
         if (userIds.length > 0) {
-          const usersSnap = await getDocs(
-            query(collection(db, 'users'), where('role', '==', 'student'))
-          );
+          const usersSnap = await loadScopedStudentDocs();
           usersSnap.forEach((docSnap) => {
             if (userIds.includes(docSnap.id)) {
               const uData = docSnap.data();
+              if (!isDefaultLiveOrg && uData.role !== 'student') return;
               if (uData.status === 'approved' || uData.status === 'active' || !uData.status) {
                 studentList.push({
                   id: docSnap.id,
@@ -652,13 +659,12 @@ export default function LiveClassroomScreen() {
         }
       }
 
-      // Fallback: if no enrollment records found, load approved and active students
+      // Fallback: if no enrollment records found, load approved and active students in same madrasa
       if (studentList.length === 0) {
-        const usersSnap = await getDocs(
-          query(collection(db, 'users'), where('role', '==', 'student'))
-        );
+        const usersSnap = await loadScopedStudentDocs();
         usersSnap.forEach((docSnap) => {
           const uData = docSnap.data();
+          if (!isDefaultLiveOrg && uData.role !== 'student') return;
           if (uData.status === 'approved' || uData.status === 'active' || !uData.status) {
             studentList.push({
               id: docSnap.id,
@@ -760,11 +766,22 @@ export default function LiveClassroomScreen() {
         );
         recipientUids = enrollSnap.docs.map((d) => d.data().user_id).filter(Boolean);
       }
+      const targetOrg = (liveClass.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+      const isDefaultLiveOrg = targetOrg === DEFAULT_ORGANIZATION_ID;
       if (recipientUids.length === 0) {
         const usersSnap = await getDocs(
-          query(collection(db, 'users'), where('role', '==', 'student'), where('status', '==', 'approved'))
+          isDefaultLiveOrg
+            ? query(collection(db, 'users'), where('role', '==', 'student'), where('status', '==', 'approved'))
+            : query(collection(db, 'users'), where('organization_id', '==', targetOrg))
         );
-        recipientUids = usersSnap.docs.map((d) => d.id).filter(Boolean);
+        recipientUids = usersSnap.docs
+          .filter((d) => {
+            if (isDefaultLiveOrg) return true;
+            const uData = d.data();
+            return uData.role === 'student' && uData.status === 'approved';
+          })
+          .map((d) => d.id)
+          .filter(Boolean);
       }
 
       await dispatchNotification({
@@ -773,6 +790,7 @@ export default function LiveClassroomScreen() {
         title: `🔴 Live Class: ${liveClass.title}`,
         body: `Ustaadha ${profile.name || liveClass.teacher_name || 'Faculty'} is now live. Tap to join class now!`,
         recipientIds: recipientUids,
+        organization_id: targetOrg,
         route: { pathname: `/live-class/${classId}` },
         dedupeId: `live_alert_${classId}_${Date.now()}`,
       });

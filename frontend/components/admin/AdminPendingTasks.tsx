@@ -30,9 +30,10 @@ export type PendingTasksCounts = {
 
 type Props = {
   counts?: PendingTasksCounts;
+  isSuperAdmin?: boolean;
 };
 
-export const AdminPendingTasks = React.memo(function AdminPendingTasks({ counts }: Props) {
+export const AdminPendingTasks = React.memo(function AdminPendingTasks({ counts, isSuperAdmin = false }: Props) {
   const router = useRouter();
 
   const handleNavigate = useCallback((route: Href) => {
@@ -45,8 +46,8 @@ export const AdminPendingTasks = React.memo(function AdminPendingTasks({ counts 
 
   const approvals = counts?.approvals || 0;
   const payments = counts?.payments || 0;
-  const privacy = counts?.privacy || 0;
-  const moderation = counts?.moderation || 0;
+  const privacy = isSuperAdmin ? (counts?.privacy || 0) : 0;
+  const moderation = isSuperAdmin ? (counts?.moderation || 0) : 0;
   const totalPending = approvals + payments + privacy + moderation;
 
   return (
@@ -112,7 +113,7 @@ export const AdminPendingTasks = React.memo(function AdminPendingTasks({ counts 
               </View>
               <View style={styles.taskTextCol}>
                 <Text style={styles.taskTitle}>{payments} Unverified Payment Receipts</Text>
-                <Text style={styles.taskSub}>Audit Razorpay transaction references and approve access</Text>
+                <Text style={styles.taskSub}>Review submitted UPI / fee receipts and approve access</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
             </TouchableOpacity>

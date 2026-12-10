@@ -89,4 +89,25 @@ describe('resolveQuizCertificateFromSubmit (Stream 2 client certificate handling
     expect(addDoc).not.toHaveBeenCalled();
     expect(res.cert).toBeNull();
   });
+
+  it('does not leak MSLB Arabic fallback for non-MSLB madrasas when institutionArabic is blank', async () => {
+    const res = await resolveQuizCertificateFromSubmit({
+      serverResult: {
+        score: 9,
+        total: 10,
+        certificateId: 'cert_quiz_u2_Fiqh_1700000001',
+      },
+      userId: 'u2',
+      studentName: 'Amina',
+      quizCategory: 'Fiqh',
+      options: {
+        organizationId: 'darul-ilm',
+        institutionName: 'Darul Ilm Academy',
+        institutionArabic: '',
+      },
+    });
+
+    expect(res.cert?.institutionName).toBe('Darul Ilm Academy');
+    expect(res.cert?.institutionArabic).toBe('');
+  });
 });

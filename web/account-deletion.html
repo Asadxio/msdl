@@ -4,37 +4,43 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Account Deletion Request | Suffah Madrasa</title>
-  <meta name="description" content="Submit a verified request to permanently delete your Suffah student, teacher or madrasa account and personal profile data." />
+  <meta name="description" content="Sign in with your Suffah account to submit an official deletion request, or contact support@suffahportal.com." />
   <meta name="theme-color" content="#065F46" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="canonical" href="https://suffah.nooreharam.com/account-deletion.html" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Account Deletion Request | Suffah Madrasa" />
-  <meta property="og:description" content="Submit a verified request to permanently delete your Suffah student, teacher or madrasa account and personal profile data." />
+  <meta property="og:description" content="Sign in with your Suffah account to submit an official deletion request, or contact support@suffahportal.com." />
   <meta property="og:url" content="https://suffah.nooreharam.com/account-deletion.html" />
   <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
   <style>
-    :root { color-scheme: light; --green:#0F5132; --gold:#D4AF37; --bg:#F7F6EF; --card:#FFFFFF; --text:#1F2937; --muted:#6B7280; --border:#E5E7EB; }
+    :root { color-scheme: light; --green:#065F46; --green-dark:#043927; --gold:#C8A84E; --bg:#FAF9F5; --card:#FFFFFF; --text:#111827; --muted:#4B5563; --border:#E5E7EB; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; background: var(--bg); color: var(--text); line-height: 1.55; }
-    main { width: min(680px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; box-shadow: 0 12px 32px rgba(15, 81, 50, 0.12); }
-    h1 { margin: 0 0 8px; color: var(--green); font-size: clamp(1.7rem, 5vw, 2.3rem); }
-    .accent { width: 72px; height: 4px; border-radius: 999px; background: var(--gold); margin: 14px 0 20px; }
-    p { color: var(--muted); margin: 0 0 18px; }
-    label { display: block; font-weight: 700; margin: 16px 0 6px; color: var(--text); }
-    input, textarea { width: 100%; border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; font: inherit; background: #fff; color: var(--text); }
-    textarea { min-height: 120px; resize: vertical; }
-    .code-input { letter-spacing: 0.3em; font-size: 1.4rem; font-weight: 800; text-align: center; }
-    button { width: 100%; margin-top: 18px; border: 0; border-radius: 999px; padding: 14px 18px; background: var(--green); color: #fff; font-weight: 800; font-size: 1rem; cursor: pointer; transition: opacity .2s; }
+    main { width: min(680px, calc(100% - 32px)); margin: 0 auto; padding: 36px 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; box-shadow: 0 12px 32px rgba(6, 95, 70, 0.1); }
+    h1 { margin: 0 0 8px; color: var(--green-dark); font-size: clamp(1.6rem, 5vw, 2.2rem); }
+    .accent { width: 72px; height: 4px; border-radius: 999px; background: var(--gold); margin: 14px 0 18px; }
+    p { color: var(--muted); margin: 0 0 16px; }
+    label { display: block; font-weight: 700; margin: 14px 0 6px; color: var(--text); font-size: 0.95rem; }
+    input, textarea { width: 100%; border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; font: inherit; background: #fff; color: var(--text); }
+    textarea { min-height: 110px; resize: vertical; }
+    button, .btn-link { width: 100%; margin-top: 16px; border: 0; border-radius: 999px; padding: 13px 18px; background: var(--green); color: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; text-align: center; text-decoration: none; display: inline-block; }
+    button:hover, .btn-link:hover { background: var(--green-dark); }
     button:disabled { opacity: .65; cursor: wait; }
-    .btn-secondary { background: #6B7280; margin-top: 10px; }
-    .message { margin-top: 16px; padding: 12px 14px; border-radius: 14px; display: none; }
+    .btn-secondary { background: #4B5563; margin-top: 10px; }
+    .btn-secondary:hover { background: #374151; }
+    .btn-outline { background: transparent; color: var(--green-dark); border: 1.5px solid var(--border); margin-top: 10px; }
+    .btn-outline:hover { background: #ECFDF5; border-color: var(--green); }
+    .link-btn { background: none; border: 0; color: var(--green); font-weight: 700; font-size: 0.9rem; cursor: pointer; width: auto; padding: 4px 0; margin: 6px 0 0; text-align: left; }
+    .link-btn:hover { background: none; text-decoration: underline; }
+    .message { margin-top: 16px; padding: 12px 14px; border-radius: 12px; display: none; font-size: 0.94rem; }
     .success { display: block; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
     .error { display: block; background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
     .info { display: block; background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
+    .fallback-box { margin-top: 20px; padding: 14px 16px; border-radius: 14px; background: #FAF9F5; border: 1px solid var(--border); font-size: 0.92rem; }
     .small { font-size: .9rem; }
     .step-box { display: none; }
     .step-box.active { display: block; }
@@ -43,60 +49,60 @@
 </head>
 <body>
   <div style="background:#FFFFFF; border-bottom:1px solid #E5E7EB; padding:14px 20px;">
-    <div style="max-width:680px; margin:0 auto; display:flex; align-items:center; justify-content:space-between;">
-      <a href="/" style="text-decoration:none; display:flex; align-items:center; gap:10px; font-weight:800; color:#043927; font-size:1.1rem;">
+    <div style="max-width:680px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <a href="/" style="text-decoration:none; display:flex; align-items:center; gap:10px; font-weight:800; color:#043927; font-size:1.05rem;">
         <img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="28" height="28" decoding="async" style="border-radius:6px;" />
         <span>Suffah Madrasa • صُفَّة</span>
       </a>
-      <a href="/" style="text-decoration:none; color:#065F46; font-size:0.95rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>Back to Home</a>
+      <a href="/" style="text-decoration:none; color:#065F46; font-size:0.92rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+        Back to Home
+      </a>
     </div>
   </div>
   <main>
     <section class="card" aria-labelledby="page-title">
       <h1 id="page-title">Account Deletion Request</h1>
       <div class="accent" aria-hidden="true"></div>
-      <p>Use this official form to request permanent deletion of your Suffah account and student profile. Statutory financial and certificate records are preserved where required by law.</p>
+      <p>Sign in with your Suffah account email and password to submit a verified permanent deletion request. Statutory payment and certificate records are preserved where required.</p>
 
-      <!-- STEP 1: SUBMIT EMAIL & DETAILS -->
+      <!-- STEP 1: SIGN IN WITH ACCOUNT + SUBMIT REASON -->
       <div id="step-1" class="step-box active">
         <form id="deletion-form">
           <label for="email">Account Email Address</label>
           <input id="email" name="email" type="email" autocomplete="email" required placeholder="student@example.com" />
 
+          <label for="password">Account Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Enter your account password" />
+          <button id="reset-pw-btn" type="button" class="link-btn">Forgot password? Send password reset email</button>
+
           <label for="reason">Reason / Deletion Details</label>
           <textarea id="reason" name="reason" required minlength="8" maxlength="500" placeholder="Please describe your deletion request (minimum 8 characters)."></textarea>
 
-          <button id="submit-btn" type="submit">Request Verification Code</button>
+          <button id="submit-btn" type="submit">Sign In &amp; Submit Deletion Request</button>
         </form>
       </div>
 
-      <!-- STEP 2: VERIFY 6-DIGIT EMAIL CODE -->
-      <div id="step-2" class="step-box">
-        <div id="step-2-info" class="message info"></div>
-        <form id="verify-form">
-          <label for="code">6-Digit Verification Code</label>
-          <input id="code" name="code" class="code-input" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="123456" />
-
-          <button id="verify-btn" type="submit">Verify & Confirm Deletion</button>
-          <button id="back-btn" type="button" class="btn-secondary">Change Email</button>
-        </form>
-      </div>
-
-      <!-- STEP 3: CONFIRMATION -->
-      <div id="step-3" class="step-box">
+      <!-- STEP 2: CONFIRMATION -->
+      <div id="step-confirm" class="step-box">
         <div id="confirmation-message" class="message success"></div>
       </div>
 
       <div id="message" class="message" role="status"></div>
-      <p class="small" style="margin-top:20px;">Privacy &amp; Support Helpline: <a href="mailto:support@suffahportal.com">support@suffahportal.com</a></p>
-      <p class="small"><a href="privacy-policy.html">Read our Privacy Policy & Data Retention Policy</a></p>
+
+      <div class="fallback-box">
+        <strong>Cannot sign in or prefer email?</strong>
+        <p style="margin:6px 0 0;">Send your deletion request directly from your registered email address to <a href="mailto:support@suffahportal.com">support@suffahportal.com</a>.</p>
+        <a id="email-fallback-btn" class="btn-link btn-outline" href="mailto:support@suffahportal.com?subject=Suffah%20Account%20Deletion%20Request&body=Please%20permanently%20delete%20my%20Suffah%20account%20associated%20with%20this%20email%20address.">Email Deletion Request to support@suffahportal.com</a>
+      </div>
+
+      <p class="small" style="margin-top:18px;"><a href="privacy-policy.html">Read our Privacy Policy &amp; Data Retention Policy</a></p>
     </section>
   </main>
 
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-    import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
-    import { getFirestore, collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+    import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
     import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
     const firebaseConfig = {
@@ -110,112 +116,88 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
     const functions = getFunctions(app, 'us-central1');
 
     const form = document.getElementById('deletion-form');
-    const verifyForm = document.getElementById('verify-form');
     const submitBtn = document.getElementById('submit-btn');
-    const verifyBtn = document.getElementById('verify-btn');
-    const backBtn = document.getElementById('back-btn');
+    const resetPwBtn = document.getElementById('reset-pw-btn');
+    const emailFallbackBtn = document.getElementById('email-fallback-btn');
     const message = document.getElementById('message');
-
-    let currentRequestId = null;
-    let currentEmail = null;
 
     function showMessage(text, type) {
       message.textContent = text;
       message.className = `message ${type}`;
     }
 
-    function setStep(step) {
-      document.getElementById('step-1').className = step === 1 ? 'step-box active' : 'step-box';
-      document.getElementById('step-2').className = step === 2 ? 'step-box active' : 'step-box';
-      document.getElementById('step-3').className = step === 3 ? 'step-box active' : 'step-box';
+    function updateFallbackMailto(email, reason, requestId) {
+      const subject = encodeURIComponent(`Suffah Account Deletion Request${email ? ` (${email})` : ''}`);
+      const body = encodeURIComponent(
+        `Assalamu Alaikum Suffah Support Team,\n\nPlease permanently delete my Suffah account:\n` +
+        `• Account Email: ${email || '[Enter your account email]'}\n` +
+        (requestId ? `• Request ID: ${requestId}\n` : '') +
+        `• Reason / Details: ${reason || 'Please delete my account and personal data.'}\n`
+      );
+      emailFallbackBtn.href = `mailto:support@suffahportal.com?subject=${subject}&body=${body}`;
     }
 
-    // Step 1: Submit email & generate verification code
+    function showConfirmation(text) {
+      document.getElementById('step-1').className = 'step-box';
+      document.getElementById('step-confirm').className = 'step-box active';
+      document.getElementById('confirmation-message').textContent = text;
+    }
+
+    resetPwBtn.addEventListener('click', async () => {
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      if (!email) {
+        showMessage('Enter your account email address above first to receive a password reset link.', 'error');
+        document.getElementById('email').focus();
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showMessage(`If an account exists for '${email}', a password reset email has been sent.`, 'info');
+      } catch (err) {
+        showMessage(err?.message || 'Could not send reset email. Please email support@suffahportal.com.', 'error');
+      }
+    });
+
+    // Authenticate with user password and record the verified deletion request server-side
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       submitBtn.disabled = true;
       message.className = 'message';
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      const password = document.getElementById('password').value;
+      const reason = document.getElementById('reason').value.trim();
+      updateFallbackMailto(email, reason, null);
+
       try {
-        const email = document.getElementById('email').value.trim().toLowerCase();
-        const reason = document.getElementById('reason').value.trim();
-        if (!email || reason.length < 8) {
-          throw new Error('Please enter your email and at least 8 characters describing your deletion request.');
+        if (!email || !password || reason.length < 8) {
+          throw new Error('Please enter your email, password, and at least 8 characters describing your deletion request.');
         }
 
-        const credential = await signInAnonymously(auth);
-        const combinedReason = `Email: ${email}\nRequest: ${reason}`.slice(0, 600);
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        const signedInEmail = (credential.user.email || email).trim().toLowerCase();
 
-        // Register initial unverified request
-        const docRef = await addDoc(collection(db, 'privacy_requests'), {
-          user_id: credential.user.uid,
-          anonymous_requester_uid: credential.user.uid,
-          source: 'public_web',
-          email: email,
-          type: 'deletion',
-          reason: combinedReason,
-          state: 'requested',
-          verification_status: 'unverified',
-          target_uid: null,
-          lifecycle: [{ state: 'requested', at: new Date().toISOString(), source: 'public_account_deletion_page' }],
-          created_at: serverTimestamp(),
-          updated_at: serverTimestamp(),
-        });
+        const submitFn = httpsCallable(functions, 'submitSignedInDeletionRequest');
+        const res = await submitFn({ reason });
+        const requestId = res.data?.requestId || '';
 
-        currentRequestId = docRef.id;
-        currentEmail = email;
-
-        // Trigger secure server-side code generation and email dispatch
-        const initiateFn = httpsCallable(functions, 'initiatePublicDeletionVerification');
-        const initRes = await initiateFn({ requestId: currentRequestId, email: currentEmail });
-
-        if (!initRes.data?.success) {
-          throw new Error(initRes.data?.message || 'Verification email delivery failed. Please contact support.');
-        }
-
-        const infoBox = document.getElementById('step-2-info');
-        infoBox.textContent = initRes.data?.message || `If an account is associated with '${email}', a 6-digit verification code has been dispatched. Enter the code below to confirm ownership.`;
-        setStep(2);
-        document.getElementById('code').focus();
+        updateFallbackMailto(signedInEmail, reason, requestId);
+        showConfirmation(
+          res.data?.message ||
+          `Your account deletion request${requestId ? ` (ID: ${requestId})` : ''} has been submitted under your signed-in account (${signedInEmail}). Our team has been notified.`
+        );
       } catch (error) {
         console.error(error);
-        showMessage(error.message || 'Could not submit request. Please try again.', 'error');
+        const code = error?.code || '';
+        const friendly = code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found'
+          ? 'Incorrect email or password. Use "Forgot password?" above or email support@suffahportal.com below.'
+          : (error.message || 'Could not submit request. Please email support@suffahportal.com.');
+        showMessage(friendly, 'error');
       } finally {
         submitBtn.disabled = false;
       }
-    });
-
-    // Step 2: Verify 6-digit code
-    verifyForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      verifyBtn.disabled = true;
-      message.className = 'message';
-      try {
-        const code = document.getElementById('code').value.trim();
-        if (!/^\d{6}$/.test(code)) {
-          throw new Error('Please enter a valid 6-digit verification code.');
-        }
-
-        const verifyFn = httpsCallable(functions, 'verifyPublicDeletionRequest');
-        const res = await verifyFn({ requestId: currentRequestId, code: code });
-
-        const confirmBox = document.getElementById('confirmation-message');
-        confirmBox.textContent = res.data?.message || 'Email ownership successfully verified. Your account deletion request is now registered.';
-        setStep(3);
-      } catch (error) {
-        console.error(error);
-        showMessage(error.message || 'Verification failed. Please check the code and try again.', 'error');
-      } finally {
-        verifyBtn.disabled = false;
-      }
-    });
-
-    backBtn.addEventListener('click', () => {
-      setStep(1);
-      message.className = 'message';
     });
   </script>
 </body>

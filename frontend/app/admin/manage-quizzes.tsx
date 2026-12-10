@@ -13,9 +13,11 @@ import {
   Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  addDoc,
   collection,
   getDocs,
   doc,
@@ -62,8 +64,9 @@ export default function AdminManageQuizzesScreen() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   
-  // Edit Modal State
+  // Create / Edit Modal State
   const [editingQuestion, setEditingQuestion] = useState<QuizDoc | null>(null);
+  const [isCreatingQuestion, setIsCreatingQuestion] = useState(false);
   const [editQText, setEditQText] = useState('');
   const [editOptions, setEditOptions] = useState<string[]>(['', '', '', '']);
   const [editCorrect, setEditCorrect] = useState('');
@@ -200,7 +203,18 @@ export default function AdminManageQuizzesScreen() {
     );
   };
 
+  const openCreateModal = () => {
+    setEditingQuestion(null);
+    setEditQText('');
+    setEditOptions(['', '', '', '']);
+    setEditCorrect('');
+    setEditCategory(selectedCategory !== 'all' ? selectedCategory : (QUIZ_CATEGORIES[0] || 'Wudu'));
+    setEditExplanation('');
+    setIsCreatingQuestion(true);
+  };
+
   const openEditModal = (item: QuizDoc) => {
+    setIsCreatingQuestion(false);
     setEditingQuestion(item);
     setEditQText(item.question);
     setEditOptions(item.options.length === 4 ? [...item.options] : [...item.options, '', '', '', ''].slice(0, 4));
@@ -209,8 +223,13 @@ export default function AdminManageQuizzesScreen() {
     setEditExplanation(item.explanation || '');
   };
 
+  const closeQuestionModal = () => {
+    setEditingQuestion(null);
+    setIsCreatingQuestion(false);
+  };
+
   const saveEditModal = async () => {
-    if (!editingQuestion) return;
+    if (!editingQuestion && !isCreatingQuestion) return;
     if (!editQText.trim()) {
       Alert.alert('Validation Error', 'Question cannot be empty.');
       return;
@@ -225,36 +244,70 @@ export default function AdminManageQuizzesScreen() {
       return;
     }
 
+    const cleanCategory = editCategory.trim() || 'General';
+
     setSavingEdit(true);
     try {
-      await updateDoc(doc(db, 'quizzes', editingQuestion.id), {
-        question: editQText.trim(),
-        options: cleanOpts,
-        correct_answer: editCorrect.trim(),
-        category: editCategory.trim() || 'General',
-        organization_id: activeOrgId,
-        explanation: editExplanation.trim(),
-        updated_at: serverTimestamp(),
-      });
-      await clearQuizCounts().catch(() => {});
-      setQuestions((prev) =>
-        prev.map((q) =>
-          q.id === editingQuestion.id
-            ? {
-                ...q,
-                question: editQText.trim(),
-                options: cleanOpts,
-                correct_answer: editCorrect.trim(),
-                category: editCategory.trim() || 'General',
-                explanation: editExplanation.trim(),
-              }
-            : q
-        )
-      );
-      setEditingQuestion(null);
-      Alert.alert('Updated! ✨', 'Question updated successfully in Firestore.');
+      if (isCreatingQuestion) {
+        const ref = await addDoc(collection(db, 'quizzes'), {
+          question: editQText.trim(),
+          options: cleanOpts,
+          correct_answer: editCorrect.trim(),
+          category: cleanCategory,
+          organization_id: activeOrgId,
+          explanation: editExplanation.trim(),
+          difficulty: 'easy',
+          source: 'manual_admin',
+          created_by: profile?.email || profile?.name || 'admin',
+          created_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        });
+        await clearQuizCounts(activeOrgId).catch(() => {});
+        setQuestions((prev) => [
+          {
+            id: ref.id,
+            question: editQText.trim(),
+            options: cleanOpts,
+            correct_answer: editCorrect.trim(),
+            category: cleanCategory,
+            explanation: editExplanation.trim(),
+            difficulty: 'easy',
+            organization_id: activeOrgId,
+          },
+          ...prev,
+        ]);
+        closeQuestionModal();
+        Alert.alert('Added! ✨', 'New question published to your quiz bank.');
+      } else if (editingQuestion) {
+        await updateDoc(doc(db, 'quizzes', editingQuestion.id), {
+          question: editQText.trim(),
+          options: cleanOpts,
+          correct_answer: editCorrect.trim(),
+          category: cleanCategory,
+          organization_id: activeOrgId,
+          explanation: editExplanation.trim(),
+          updated_at: serverTimestamp(),
+        });
+        await clearQuizCounts(activeOrgId).catch(() => {});
+        setQuestions((prev) =>
+          prev.map((q) =>
+            q.id === editingQuestion.id
+              ? {
+                  ...q,
+                  question: editQText.trim(),
+                  options: cleanOpts,
+                  correct_answer: editCorrect.trim(),
+                  category: cleanCategory,
+                  explanation: editExplanation.trim(),
+                }
+              : q
+          )
+        );
+        closeQuestionModal();
+        Alert.alert('Updated! ✨', 'Question updated successfully in Firestore.');
+      }
     } catch (err: any) {
-      Alert.alert('Update Error', err?.message || 'Failed to update question.');
+      Alert.alert(isCreatingQuestion ? 'Add Error' : 'Update Error', err?.message || 'Failed to save question.');
     } finally {
       setSavingEdit(false);
     }
@@ -339,7 +392,7 @@ export default function AdminManageQuizzesScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#FFFFFF')} />
 
       {/* Top Navigation Bar */}
       <View style={styles.topBar}>
@@ -357,6 +410,14 @@ export default function AdminManageQuizzesScreen() {
           </Text>
         </View>
         <TouchableOpacity
+          style={styles.addManualBtn}
+          onPress={openCreateModal}
+          accessibilityLabel="Add question manually"
+        >
+          <Ionicons name="add" size={18} color="#FFFFFF" />
+          <Text style={styles.addManualBtnText}>Add</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={styles.aiMakerBtn}
           onPress={() => router.push('/admin/ai-quiz-maker' as any)}
           accessibilityLabel="AI Quiz Maker"
@@ -372,7 +433,7 @@ export default function AdminManageQuizzesScreen() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.institutionName} numberOfLines={1}>
-            {activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat'}
+            {activeOrg?.name || (activeOrgId === 'mslb-main' ? 'Madrasatu-s-Salikat Lil Banat' : 'Suffah Madrasa')}
           </Text>
           <Text style={styles.institutionSub}>
             Quizzes & Assessments Scoped to this Madrasa
@@ -456,13 +517,22 @@ export default function AdminManageQuizzesScreen() {
               ? 'No quiz questions exist in Firestore. Use AI Auto-Quiz Maker to generate them in seconds!'
               : `No questions found under "${selectedCategory}".`}
           </Text>
-          <TouchableOpacity
-            style={styles.createNowBtn}
-            onPress={() => router.push('/admin/ai-quiz-maker' as any)}
-          >
-            <Ionicons name="sparkles" size={16} color="#002E23" />
-            <Text style={styles.createNowBtnText}>Generate with AI Now</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <TouchableOpacity
+              style={[styles.createNowBtn, { backgroundColor: '#005F46' }]}
+              onPress={openCreateModal}
+            >
+              <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+              <Text style={[styles.createNowBtnText, { color: '#FFFFFF' }]}>Add Question Manually</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.createNowBtn}
+              onPress={() => router.push('/admin/ai-quiz-maker' as any)}
+            >
+              <Ionicons name="sparkles" size={16} color="#002E23" />
+              <Text style={styles.createNowBtnText}>Generate with AI</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <FlatList
@@ -475,13 +545,13 @@ export default function AdminManageQuizzesScreen() {
         />
       )}
 
-      {/* Edit Question Modal */}
-      <Modal visible={Boolean(editingQuestion)} animationType="slide" transparent={true}>
+      {/* Create / Edit Question Modal */}
+      <Modal visible={Boolean(editingQuestion) || isCreatingQuestion} animationType="slide" transparent={true} onRequestClose={closeQuestionModal}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { maxHeight: '90%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Question</Text>
-              <TouchableOpacity onPress={() => setEditingQuestion(null)}>
+              <Text style={styles.modalTitle}>{isCreatingQuestion ? 'Add New Question' : 'Edit Question'}</Text>
+              <TouchableOpacity onPress={closeQuestionModal}>
                 <Ionicons name="close" size={22} color="#0F172A" />
               </TouchableOpacity>
             </View>
@@ -492,15 +562,30 @@ export default function AdminManageQuizzesScreen() {
                 style={styles.modalInputArea}
                 value={editQText}
                 onChangeText={setEditQText}
+                placeholder="Write question in English / Urdu..."
                 multiline
               />
 
               <Text style={styles.modalLabel}>Category / Masala:</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 4 }}>
+                {QUIZ_CATEGORIES.map((cat) => {
+                  const sel = editCategory.trim().toLowerCase() === cat.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      style={[styles.chip, sel && styles.chipActive]}
+                      onPress={() => setEditCategory(cat)}
+                    >
+                      <Text style={[styles.chipText, sel && styles.chipTextActive]}>{cat}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
               <TextInput
                 style={styles.modalInput}
                 value={editCategory}
                 onChangeText={setEditCategory}
-                placeholder="Category"
+                placeholder="Category (e.g. Wudu, Namaz, Aqaid)"
               />
 
               <Text style={styles.modalLabel}>Answer Options (Tap radio to mark as Correct):</Text>
@@ -547,7 +632,9 @@ export default function AdminManageQuizzesScreen() {
                 {savingEdit ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.saveModalBtnText}>Save Changes to Firestore</Text>
+                  <Text style={styles.saveModalBtnText}>
+                    {isCreatingQuestion ? 'Publish Question' : 'Save Changes to Firestore'}
+                  </Text>
                 )}
               </TouchableOpacity>
             </ScrollView>
@@ -590,6 +677,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     marginTop: 1,
+  },
+  addManualBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 10,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#005F46',
+  },
+  addManualBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   aiMakerBtn: {
     width: 36,

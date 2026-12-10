@@ -29,6 +29,6 @@ describe('phase 1 launch fixes', () => {
     expect(notifications).toContain("hidden_by: arrayUnion(user?.uid || '')");
     expect(notifications).toContain("setItems((prev) => prev.filter((entry) => entry.id !== item.id))");
     expect(rules).toContain("affectedKeys().hasOnly(['read', 'hidden_by'])");
-    expect(rules).toContain('request.auth.uid in request.resource.data.hidden_by');
+    expect(rules).toMatch(/request\.auth\.uid in (request\.resource\.data|d)\.hidden_by/);
   });
 });

@@ -12,12 +12,14 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  arrayUnion, collection, doc, limit, orderBy, query, updateDoc, where,
+  arrayUnion, collection, doc, limit, query, updateDoc, where,
   deleteDoc,
 } from 'firebase/firestore';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { buildScopedNotificationQueries } from '@/lib/notificationQueries';
 import type { AppRole } from '@/lib/roles';
 import { createNotificationAsAdmin } from '@/lib/notifications';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
@@ -81,6 +83,8 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, profile } = useAuth();
+  const { activeOrgId } = useActiveOrganization();
+  const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
 
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -128,26 +132,15 @@ export default function NotificationsScreen() {
     if (!user?.uid) return;
     setLoadError('');
     setLoading(true);
-    const notificationQueries = [
-      {
-        key: 'direct_or_all',
-        description: `notifications where user_id in [${user.uid}, all] orderBy created_at desc limit 50`,
-        ref: query(collection(db, 'notifications'), where('user_id', 'in', [user.uid, 'all']), orderBy('created_at', 'desc'), limit(50)),
-      },
-      ...(profile?.role ? [{
-        key: 'role_targeted_role',
-        description: `notifications where user_id == role_targeted and target_roles array-contains ${profile.role} orderBy created_at desc limit 50`,
-        ref: query(collection(db, 'notifications'), where('user_id', '==', 'role_targeted'), where('target_roles', 'array-contains', profile.role), orderBy('created_at', 'desc'), limit(50)),
-      }] : []),
-      {
-        key: 'role_targeted_user',
-        description: `notifications where user_id == role_targeted and target_user_ids array-contains ${user.uid} orderBy created_at desc limit 50`,
-        ref: query(collection(db, 'notifications'), where('user_id', '==', 'role_targeted'), where('target_user_ids', 'array-contains', user.uid), orderBy('created_at', 'desc'), limit(50)),
-      },
-    ];
+    const notificationQueries = buildScopedNotificationQueries({
+      uid: user.uid,
+      role: profile?.role,
+      organizationId: effectiveOrgId,
+      limitCount: 50,
+    });
     const byId = new Map<string, NotificationItem>();
     const publish = () => {
-      const userOrgId = profile?.organization_id || 'mslb-main';
+      const userOrgId = effectiveOrgId;
       const isSuper = profile?.role === 'super_admin';
       const next = Array.from(byId.values())
         .filter((item) => {
@@ -166,7 +159,7 @@ export default function NotificationsScreen() {
       perfRef.current.touch();
     };
     const unsubs = notificationQueries.map((entry) => {
-      const lkey = stableQueryKey(['notifications', entry.key, user.uid, profile?.role || '']);
+      const lkey = stableQueryKey(['notifications', entry.key, user.uid, profile?.role || '', effectiveOrgId]);
       return subscribeDeduped(lkey, entry.ref as any, (snap) => {
         snap.docChanges().forEach((change) => {
           if (change.type === 'removed') byId.delete(change.doc.id);
@@ -184,7 +177,7 @@ export default function NotificationsScreen() {
       cancelMetric();
       unsubs.forEach((unsub) => unsub());
     };
-  }, [profile?.role, profile?.organization_id, user?.uid, reloadKey]);
+  }, [profile?.role, effectiveOrgId, user?.uid, reloadKey]);
 
   const markAsRead = async (item: NotificationItem) => {
     if (!user?.uid) return;

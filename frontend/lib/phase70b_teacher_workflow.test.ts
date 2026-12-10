@@ -329,7 +329,7 @@ describe('Domain 2: Lesson Authoring', () => {
 
     expect(updateRes.success).toBe(true);
     expect(mockFirestoreDocs['lessons/lesson_101'].title).toBe('Updated Lesson Title by Ustadha Ayesha');
-    expect(mockFirestoreDocs['lessons/lesson_101'].updated_by).toBe(teacherA.uid);
+    expect(mockFirestoreDocs['lessons/lesson_101'].updated_at).toBeDefined();
   });
 
   test("Case 9: Teacher cannot edit another teacher's lesson in unassigned course", async () => {
@@ -381,7 +381,8 @@ describe('Domain 3: Assignment Creation & Grading', () => {
     const createdKey = `assignments/${res.assignmentId}`;
     expect(mockFirestoreDocs[createdKey]).toBeDefined();
     expect(mockFirestoreDocs[createdKey].course_id).toBe('course_a');
-    expect(mockFirestoreDocs[createdKey].creator_uid).toBe(teacherA.uid);
+    expect(mockFirestoreDocs[createdKey].created_by).toBe(teacherA.uid);
+    expect(mockFirestoreDocs[createdKey].organization_id).toBe('mslb-main');
   });
 
   test('Case 11: Teacher cannot create assignment in unassigned course', async () => {
@@ -633,5 +634,46 @@ describe('Domain 6: Security & Non-Admin Boundaries', () => {
       teacherA.name
     );
     expect(assignRes.success).toBe(true);
+  });
+
+  test('Case 28: Non-MSLB teacher writes preserve course organization_id and conform to rules keys', async () => {
+    const orgCourse = { ...courseA, id: 'course_org_x', organization_id: 'madrasa-x' };
+    const orgScope = getTeacherAcademicScope([orgCourse], teacherA, teacherA.uid);
+
+    const modRes = await createTeacherModule(orgScope, 'course_org_x', 'Module Org X', 1);
+    expect(modRes.success).toBe(true);
+    expect(mockFirestoreDocs[`modules/${modRes.moduleId}`].organization_id).toBe('madrasa-x');
+
+    const lesRes = await createTeacherLesson(
+      orgScope,
+      {
+        courseId: 'course_org_x',
+        moduleId: modRes.moduleId!,
+        title: 'Lesson Org X',
+        description: 'Org scoped lesson',
+      },
+      teacherA.uid,
+      teacherA.name
+    );
+    expect(lesRes.success).toBe(true);
+    const lesDoc = mockFirestoreDocs[`lessons/${lesRes.lessonId}`];
+    expect(lesDoc.organization_id).toBe('madrasa-x');
+    expect(lesDoc.teacher_name).toBeUndefined();
+
+    const assignRes = await createTeacherAssignment(
+      orgScope,
+      {
+        courseId: 'course_org_x',
+        title: 'Assignment Org X',
+        description: 'Org scoped assignment',
+      },
+      teacherA.uid,
+      teacherA.name
+    );
+    expect(assignRes.success).toBe(true);
+    const assignDoc = mockFirestoreDocs[`assignments/${assignRes.assignmentId}`];
+    expect(assignDoc.organization_id).toBe('madrasa-x');
+    expect(assignDoc.creator_uid).toBeUndefined();
+    expect(assignDoc.status).toBeUndefined();
   });
 });

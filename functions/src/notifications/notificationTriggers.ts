@@ -11,7 +11,7 @@
  *    - When status transitions to 'live', notifies all enrolled students.
  */
 import { logger } from "firebase-functions/v2";
-import { onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { FieldValue, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { db } from "../config/admin";
 import { collections } from "../shared/firestore";
@@ -684,6 +684,67 @@ export const onPaymentSubmittedNotifyAdminsTrigger = onDocumentWritten(
       logger.info(`[onPaymentSubmittedNotifyAdminsTrigger] Notified ${recipientUids.length} admin(s) for payment ${paymentId}`);
     } catch (err) {
       logger.error(`[onPaymentSubmittedNotifyAdminsTrigger] Error notifying admins:`, err);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trigger 8: New Privacy / Deletion Request -> Sanitized Push to Super Admins Only
+// ─────────────────────────────────────────────────────────────────────────────
+export const onPrivacyRequestCreatedAlertTrigger = onDocumentCreated(
+  {
+    document: "privacy_requests/{requestId}",
+    region: "us-central1",
+  },
+  async (event) => {
+    const reqData = event.data?.data();
+    const requestId = event.params.requestId;
+    if (!reqData) return;
+
+    const requestType = reqData.type === "export" ? "export" : "deletion";
+    const title = requestType === "export" ? "New Data Export Request" : "New Account Deletion Request";
+    // Privacy invariant: keep notification text generic with zero personal details.
+    const body = requestType === "export"
+      ? "A new data export request has been submitted for super admin review."
+      : "A new account deletion request has been submitted for super admin review.";
+
+    try {
+      const superAdminsSnap = await collections
+        .users()
+        .where("role", "==", "super_admin")
+        .get();
+
+      const recipientUids = superAdminsSnap.docs
+        .filter((docSnap: QueryDocumentSnapshot) => {
+          const st = String(docSnap.data().status || "approved");
+          return st === "approved" || st === "active";
+        })
+        .map((docSnap: QueryDocumentSnapshot) => docSnap.id);
+
+      if (recipientUids.length === 0) {
+        logger.warn(`[onPrivacyRequestCreatedAlertTrigger] No active platform super_admin users found for requestId=${requestId}`);
+        return;
+      }
+
+      const result = await deliverPushNotificationInternal({
+        recipientUids,
+        title,
+        body,
+        channelId: "default",
+        sentByUid: "system",
+        dedupeId: `privacy_req_${requestId}`,
+        data: {
+          type: "privacy_request_created",
+          route: "/admin/privacy-requests",
+          requestId,
+        },
+      });
+
+      logger.info(
+        `[onPrivacyRequestCreatedAlertTrigger] Push sent for requestId=${requestId} (recipients=${recipientUids.length}, sent=${result.sent}, failed=${result.failed}, noToken=${result.noToken})`
+      );
+    } catch (err) {
+      logger.error(`[onPrivacyRequestCreatedAlertTrigger] Failed sending alert for requestId=${requestId}`, err);
     }
   }
 );

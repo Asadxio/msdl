@@ -81,6 +81,7 @@ export interface TeacherStudentRosterItem {
 export interface CreateLessonInput {
   courseId: string;
   moduleId: string;
+  organizationId?: string;
   title: string;
   description?: string;
   duration_minutes?: number;
@@ -91,6 +92,16 @@ export interface CreateLessonInput {
   subject_id?: string;
   subject_name?: string;
   published?: boolean;
+}
+
+function resolveTeacherCourseOrgId(
+  scope: TeacherAcademicScope,
+  courseId: string,
+  fallbackOrgId?: string
+): string {
+  const course = scope.assignedCourses.find((c) => c.id.toLowerCase() === courseId.toLowerCase());
+  const raw = (course as any)?.organization_id || fallbackOrgId || '';
+  return String(raw).trim() || 'mslb-main';
 }
 
 export async function createTeacherLesson(
@@ -116,9 +127,11 @@ export async function createTeacherLesson(
   }
 
   try {
+    const organizationId = resolveTeacherCourseOrgId(scope, input.courseId, input.organizationId);
     const payload = {
       course_id: input.courseId,
       module_id: input.moduleId,
+      organization_id: organizationId,
       title: input.title.trim(),
       description: (input.description || '').trim(),
       duration_minutes: Number(input.duration_minutes) || 30,
@@ -131,7 +144,6 @@ export async function createTeacherLesson(
       published: input.published ?? true,
       created_by: userUid,
       teacher_id: userUid,
-      teacher_name: teacherName || scope.teacherName,
       created_at: serverTimestamp(),
       updated_at: serverTimestamp(),
     };
@@ -168,7 +180,6 @@ export async function updateTeacherLesson(
 
     const updatePayload: Record<string, any> = {
       updated_at: serverTimestamp(),
-      updated_by: userUid,
     };
 
     if (updates.title !== undefined) updatePayload.title = updates.title.trim();
@@ -194,17 +205,21 @@ export async function createTeacherModule(
   scope: TeacherAcademicScope,
   courseId: string,
   title: string,
-  order: number = 1
+  order: number = 1,
+  organizationId?: string
 ): Promise<{ success: boolean; moduleId?: string; error?: string }> {
   if (!scope.assignedCourseIds.has(courseId.toLowerCase())) {
     return { success: false, error: 'Unauthorized: You are not assigned to teach this course.' };
   }
 
   try {
+    const resolvedOrgId = resolveTeacherCourseOrgId(scope, courseId, organizationId);
     const docRef = await addDoc(collection(db, 'modules'), {
       course_id: courseId,
+      organization_id: resolvedOrgId,
       title: title.trim(),
       order,
+      ...(scope.teacherUid ? { created_by: scope.teacherUid } : {}),
       created_at: serverTimestamp(),
       updated_at: serverTimestamp(),
     });
@@ -223,6 +238,7 @@ export interface CreateAssignmentInput {
   courseId: string;
   moduleId?: string;
   lessonId?: string;
+  organizationId?: string;
   subjectId?: string;
   subjectName?: string;
   title: string;
@@ -242,10 +258,12 @@ export async function createTeacherAssignment(
   }
 
   try {
+    const organizationId = resolveTeacherCourseOrgId(scope, input.courseId, input.organizationId);
     const payload = {
       course_id: input.courseId,
       module_id: input.moduleId || 'general',
       lesson_id: input.lessonId || 'general',
+      organization_id: organizationId,
       subject_id: input.subjectId || null,
       subject_name: input.subjectName || null,
       title: input.title.trim(),
@@ -253,10 +271,8 @@ export async function createTeacherAssignment(
       due_date: input.dueDate || null,
       file_url: input.fileUrl || null,
       created_by: userUid,
-      creator_uid: userUid,
       teacher_id: userUid,
       teacher_name: teacherName || scope.teacherName,
-      status: 'active',
       created_at: serverTimestamp(),
       updated_at: serverTimestamp(),
     };
@@ -280,6 +296,7 @@ export async function createTeacherAssignment(
           title: `📝 New Assignment: ${input.title}`,
           body: `Ustadh(a) ${teacherName || scope.teacherName} posted a new assignment for ${input.subjectName || 'your course'}.`,
           recipientIds: studentUids,
+          organization_id: organizationId,
           dedupeId: `new_assignment:${docRef.id}`,
         });
       }

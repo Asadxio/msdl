@@ -321,7 +321,7 @@ export default function SabaqDiaryScreen() {
   };
 
   const handleShareWhatsApp = async (entry: SabaqDiaryEntry) => {
-    const orgTitle = activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat';
+    const orgTitle = activeOrg?.name || 'Suffah Madrasa';
     const message = formatSabaqDiaryForWhatsApp(entry, orgTitle);
     const url = `whatsapp://send?text=${encodeURIComponent(message)}`;
 

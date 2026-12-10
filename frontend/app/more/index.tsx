@@ -8,7 +8,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Constants from 'expo-constants';
 
 import { COLORS, SHADOWS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants/theme';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { useAuth } from '@/context/AuthContext';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { useData } from '@/context/DataContext';
 import { DAILY_WISDOM, MASNOON_DUAS, HADITHS } from '@/constants/wisdomData';
@@ -27,6 +29,7 @@ type MenuItem = {
   colorBg?: string;
   colorIcon?: string;
   disabled?: boolean;
+  superAdminOnly?: boolean;
 };
 
 type MenuSection = {
@@ -148,17 +151,17 @@ const MENU_SECTIONS: MenuSection[] = [
       { label: 'AI Auto-Quiz Maker', subtitle: 'Generate Islamic exams in 5 seconds', icon: 'sparkles-outline', route: '/admin/ai-quiz-maker', colorBg: '#FEF3C7', colorIcon: '#D97706' },
       { label: 'Manage Academics', subtitle: 'Admin controls for academics', icon: 'school-outline', route: '/admin/manage-academics' },
       { label: 'Madrasa Settings', subtitle: 'Institutional profile, branding & support', icon: 'settings-outline', route: '/admin/organization-settings', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Madrasa Organizations', subtitle: 'Platform-wide multi-tenant governance', icon: 'business-outline', route: '/admin/organizations', colorBg: '#F5F3FF', colorIcon: '#7C3AED' },
+      { label: 'Madrasa Organizations', subtitle: 'Platform-wide multi-tenant governance', icon: 'business-outline', route: '/admin/organizations', colorBg: '#F5F3FF', colorIcon: '#7C3AED', superAdminOnly: true },
       { label: 'Admin Payments', subtitle: 'Admin billing tools', icon: 'card-outline', route: '/admin/payments' },
       { label: 'Admin Users', subtitle: 'Manage registered users', icon: 'people-circle-outline', route: '/admin/users' },
       { label: 'Start a Madrasa', subtitle: 'Onboard a new Islamic institution', icon: 'add-circle-outline', route: '/onboarding/start-madrasa', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Analytics Dashboard', subtitle: 'Platform-wide metrics and reports', icon: 'bar-chart-outline', route: '/admin/analytics' },
-      { label: 'Moderation Queue', subtitle: 'Review flagged content and reports', icon: 'flag-outline', route: '/admin/moderation' },
-      { label: 'Security Dashboard', subtitle: 'Monitor security events and access', icon: 'shield-outline', route: '/admin/security' },
-      { label: 'Live Telemetry & Errors', subtitle: 'Real-time crash & error stream', icon: 'pulse-outline', route: '/admin/telemetry', colorBg: '#FEF2F2', colorIcon: '#DC2626' },
-      { label: 'Privacy Requests', subtitle: 'Review user data requests', icon: 'document-lock-outline', route: '/admin/privacy-requests' },
+      { label: 'Analytics Dashboard', subtitle: 'Platform-wide metrics and reports', icon: 'bar-chart-outline', route: '/admin/analytics', superAdminOnly: true },
+      { label: 'Moderation Queue', subtitle: 'Review flagged content and reports', icon: 'flag-outline', route: '/admin/moderation', superAdminOnly: true },
+      { label: 'Security Dashboard', subtitle: 'Monitor security events and access', icon: 'shield-outline', route: '/admin/security', superAdminOnly: true },
+      { label: 'Live Telemetry & Errors', subtitle: 'Real-time crash & error stream', icon: 'pulse-outline', route: '/admin/telemetry', colorBg: '#FEF2F2', colorIcon: '#DC2626', superAdminOnly: true },
+      { label: 'Privacy Requests', subtitle: 'Review user data requests', icon: 'document-lock-outline', route: '/admin/privacy-requests', superAdminOnly: true },
       { label: 'Send Push Notifications', subtitle: 'Broadcast messages to users', icon: 'notifications-outline', route: '/admin/send-push' },
-      { label: 'Islamic Content Console', subtitle: 'Review & audit Hadiths, Duas, audio & cache', icon: 'shield-checkmark-outline', route: '/admin/islamic-content', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Islamic Content Console', subtitle: 'Review & audit Hadiths, Duas, audio & cache', icon: 'shield-checkmark-outline', route: '/admin/islamic-content', colorBg: '#ECFDF5', colorIcon: '#059669', superAdminOnly: true },
     ]
   }
 ];
@@ -192,7 +195,8 @@ export default function MoreLandingScreen() {
   }, [lessonProgress]);
   const totalCourses = useMemo(() => Array.isArray(courses) ? courses.length : 0, [courses]);
   const totalBooks = useMemo(() => Array.isArray(books) ? books.length : 0, [books]);
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
+  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email || user?.email);
+  const isAdmin = isSuperAdmin || profile?.role === 'admin';
   const [teacherCodeModalVisible, setTeacherCodeModalVisible] = useState(false);
 
   const { refreshing, onRefresh } = usePullToRefresh(async () => {
@@ -223,7 +227,7 @@ export default function MoreLandingScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#F8FAFC')} />
       <ScrollView 
         style={styles.container} 
         contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 40 }]} 
@@ -347,7 +351,9 @@ export default function MoreLandingScreen() {
         <View key={section.title} style={styles.sectionBlock}>
           <Text style={styles.sectionTitle}>{section.emoji}  {section.title.toUpperCase()}</Text>
           <View style={styles.sectionList}>
-            {section.items.map((item) => (
+            {section.items
+              .filter((item) => !item.superAdminOnly || isSuperAdmin)
+              .map((item) => (
               <ScalePressable
                 key={item.label}
                 style={styles.rowCard}

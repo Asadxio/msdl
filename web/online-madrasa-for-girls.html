@@ -92,10 +92,35 @@
     .final-cta h2 { font-size: clamp(1.35rem, 3.5vw, 1.8rem); font-weight: 800; margin-bottom: 8px; color: #FFFFFF; }
     .final-cta p { color: #D1FAE5; font-size: 0.95rem; margin-bottom: 20px; }
 
-    footer { background: var(--surface); border-top: 1px solid var(--border); padding: 32px 0; text-align: center; font-size: 0.88rem; color: var(--muted); }
+    footer { background: var(--surface); border-top: 1px solid var(--border); padding: 32px 0 92px; text-align: center; font-size: 0.88rem; color: var(--muted); }
     .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 20px; margin-bottom: 14px; }
     .footer-links a, .footer-links .footer-link-btn { text-decoration: none; font-weight: 600; color: var(--primary-dark); background: none; border: none; padding: 0; font: inherit; cursor: pointer; }
     .footer-links a:hover, .footer-links .footer-link-btn:hover { text-decoration: underline; }
+
+    .wa-float {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 90;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: var(--primary-dark);
+      color: #FFFFFF;
+      border: 2px solid var(--accent);
+      box-shadow: 0 8px 24px rgba(4, 57, 39, 0.28);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .wa-float:hover { background: var(--primary); }
+    .wa-float svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .wa-float-label { display: none; }
+    @media (min-width: 560px) { .wa-float-label { display: inline; } }
+    body.modal-open .wa-float { display: none; }
 
     .modal-overlay { position: fixed; inset: 0; background: rgba(4, 57, 39, 0.72); z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
     .modal-overlay.active { display: flex; }
@@ -236,6 +261,11 @@
     </div>
   </footer>
 
+  <a href="https://wa.me/916366919122?text=Assalamu%20Alaikum%20Suffah%20Team%2C%20I%20would%20like%20help%20setting%20up%20a%20madrasa." target="_blank" rel="noopener" class="wa-float" aria-label="Chat on WhatsApp with Suffah Madrasa team (+91 63669 19122)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+    <span class="wa-float-label">WhatsApp Chat</span>
+  </a>
+
   <!-- Modals -->
   <div id="demo-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
     <div class="modal-box">
@@ -303,8 +333,8 @@
       menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     function closeDrawer() { mobileDrawer.classList.remove('open'); menuToggle.setAttribute('aria-expanded', 'false'); }
-    function openDemoModal() { document.getElementById('madrasa-registration-form').style.display = 'block'; document.getElementById('reg-success-msg').style.display = 'none'; document.getElementById('reg-error').style.display = 'none'; document.getElementById('demo-modal').classList.add('active'); }
-    function closeDemoModal() { document.getElementById('demo-modal').classList.remove('active'); }
+    function openDemoModal() { document.getElementById('madrasa-registration-form').style.display = 'block'; document.getElementById('reg-success-msg').style.display = 'none'; document.getElementById('reg-error').style.display = 'none'; document.body.classList.add('modal-open'); document.getElementById('demo-modal').classList.add('active'); }
+    function closeDemoModal() { document.getElementById('demo-modal').classList.remove('active'); document.body.classList.remove('modal-open'); }
     function submitMadrasaInquiry(e) {
       e.preventDefault();
       const madrasa = document.getElementById('reg-madrasa-name').value.trim();
@@ -325,8 +355,8 @@
       document.getElementById('reg-success-msg').style.display = 'block';
       window.open(waUrl, '_blank', 'noopener');
     }
-    function openFeatureModal() { document.getElementById('feature-request-web-form').style.display = 'block'; document.getElementById('feat-success-msg').style.display = 'none'; document.getElementById('feature-modal').classList.add('active'); }
-    function closeFeatureModal() { document.getElementById('feature-modal').classList.remove('active'); }
+    function openFeatureModal() { document.getElementById('feature-request-web-form').style.display = 'block'; document.getElementById('feat-success-msg').style.display = 'none'; document.body.classList.add('modal-open'); document.getElementById('feature-modal').classList.add('active'); }
+    function closeFeatureModal() { document.getElementById('feature-modal').classList.remove('active'); document.body.classList.remove('modal-open'); }
     function submitFeatureSuggestionWeb(e) {
       e.preventDefault();
       const title = document.getElementById('feat-title').value.trim();
@@ -336,7 +366,8 @@
       document.getElementById('feat-success-msg').style.display = 'block';
       window.location.href = `mailto:support@suffahportal.com?subject=${subject}&body=${body}`;
     }
-    document.querySelectorAll('.modal-overlay').forEach((overlay) => { overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.classList.remove('active'); }); });
+    document.querySelectorAll('.modal-overlay').forEach((overlay) => { overlay.addEventListener('click', (event) => { if (event.target === overlay) { overlay.classList.remove('active'); document.body.classList.remove('modal-open'); } }); });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeDemoModal(); closeFeatureModal(); } });
   </script>
 </body>
 </html>

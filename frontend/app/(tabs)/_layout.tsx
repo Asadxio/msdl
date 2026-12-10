@@ -5,8 +5,9 @@ import { COLORS, RADIUS, SPACING } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { buildScopedNotificationQueries } from '@/lib/notificationQueries';
 import { useEffect, useState } from 'react';
-import { collection, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, limit, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import * as Notifications from 'expo-notifications';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,25 +75,14 @@ export default function TabLayout() {
     const recomputeNotifications = () => {
       setUnreadNotifications(Array.from(notificationCounts.values()).filter(Boolean).length);
     };
-    const notifQueries = [
-      {
-        key: 'direct_or_all',
-        description: `notifications where user_id in [${user.uid}, all] orderBy created_at desc limit 80`,
-        ref: query(collection(db, 'notifications'), where('user_id', 'in', [user.uid, 'all']), orderBy('created_at', 'desc'), limit(80)),
-      },
-      ...(profile?.role ? [{
-        key: 'role_targeted_role',
-        description: `notifications where user_id == role_targeted and target_roles array-contains ${profile.role} orderBy created_at desc limit 80`,
-        ref: query(collection(db, 'notifications'), where('user_id', '==', 'role_targeted'), where('target_roles', 'array-contains', profile.role), orderBy('created_at', 'desc'), limit(80)),
-      }] : []),
-      {
-        key: 'role_targeted_user',
-        description: `notifications where user_id == role_targeted and target_user_ids array-contains ${user.uid} orderBy created_at desc limit 80`,
-        ref: query(collection(db, 'notifications'), where('user_id', '==', 'role_targeted'), where('target_user_ids', 'array-contains', user.uid), orderBy('created_at', 'desc'), limit(80)),
-      },
-    ];
+    const notifQueries = buildScopedNotificationQueries({
+      uid: user.uid,
+      role: profile?.role,
+      organizationId: effectiveOrgId,
+      limitCount: 80,
+    });
     const unsubNotifs = notifQueries.map((entry) => {
-      const notifKey = stableQueryKey(['tabs_notif', entry.key, user.uid, profile?.role || '']);
+      const notifKey = stableQueryKey(['tabs_notif', entry.key, user.uid, profile?.role || '', effectiveOrgId]);
       return subscribeDeduped(notifKey, entry.ref as any, (snap) => {
         snap.docChanges().forEach((change) => {
           if (change.type === 'removed') notificationCounts.delete(change.doc.id);

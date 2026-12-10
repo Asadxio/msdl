@@ -14,7 +14,7 @@ import { useData, type Course } from '@/context/DataContext';
 import { useRouter } from 'expo-router';
 import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
 import { AnnualResultSheetModal, type AnnualResultData } from '@/components/AnnualResultSheetModal';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME, getOrgDisplayBranding } from '@/lib/tenantContext';
 import type { QuizCertificateData } from '@/lib/quizCertificate';
 import { generateCertificateSvg, shareCertificateImageFile, shareCertificateToWhatsApp } from '@/lib/certificateImageGenerator';
 import { deduplicateAttendanceRecords } from '@/lib/attendanceDeduplication';
@@ -97,14 +97,15 @@ export default function CertificateScreen() {
       ? 'Passed'
       : 'Needs Improvement';
 
+    const branding = getOrgDisplayBranding(activeOrg);
     return {
       studentName,
       rollNumber,
       academicYear: `${nowYear - 1} - ${nowYear}`,
       hijriYear: '1447 AH',
       programName: progName,
-      institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
-      institutionNameArabic: (activeOrg as any)?.name_arabic || 'مدرسۃ السالکات للبنات',
+      institutionName: branding.name,
+      institutionNameArabic: branding.nameArabic,
       attendancePercent: attendancePct,
       examDate: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
       overallGrade,
@@ -264,22 +265,25 @@ export default function CertificateScreen() {
 
   const eligible = useMemo(() => quizAttempts > 0 && attendancePct >= 75, [quizAttempts, attendancePct]);
 
-  const buildCertData = (cert: Certificate): QuizCertificateData => ({
-    certificateId: cert.certificate_id || cert.id,
-    userId: user?.uid || '',
-    studentName: cert.user_name || profile?.name || 'Student',
-    quizCategory: cert.quiz_category || cert.course_name || 'Islamic Knowledge',
-    score: cert.score ?? 0,
-    totalQuestions: cert.total_questions ?? 0,
-    percentage: cert.percentage ?? 0,
-    issueDateGregorian: cert.completion_date || new Date().toLocaleDateString('en-GB'),
-    issueDateHijri: cert.hijri_date || '1447 AH',
-    gradeLabel: cert.grade_label || (cert.type === 'course_completion' ? 'Verified Course Completion' : 'Verified Assessment'),
-    institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
-    institutionArabic: (activeOrg as any)?.name_arabic || 'مدرسۃ السالکات للبنات',
-    institutionSeal: activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'MSLB',
-    createdAtMs: Date.now(),
-  });
+  const buildCertData = (cert: Certificate): QuizCertificateData => {
+    const branding = getOrgDisplayBranding(activeOrg);
+    return {
+      certificateId: cert.certificate_id || cert.id,
+      userId: user?.uid || '',
+      studentName: cert.user_name || profile?.name || 'Student',
+      quizCategory: cert.quiz_category || cert.course_name || 'Islamic Knowledge',
+      score: cert.score ?? 0,
+      totalQuestions: cert.total_questions ?? 0,
+      percentage: cert.percentage ?? 0,
+      issueDateGregorian: cert.completion_date || new Date().toLocaleDateString('en-GB'),
+      issueDateHijri: cert.hijri_date || '1447 AH',
+      gradeLabel: cert.grade_label || (cert.type === 'course_completion' ? 'Verified Course Completion' : 'Verified Assessment'),
+      institutionName: branding.name,
+      institutionArabic: branding.nameArabic,
+      institutionSeal: branding.seal,
+      createdAtMs: Date.now(),
+    };
+  };
 
   const handleOpenCertPreview = (cert: Certificate) => {
     setPreviewCert(buildCertData(cert));
@@ -324,6 +328,7 @@ export default function CertificateScreen() {
       // FastAPI route /certificates/generate remains active for rollback
       const certData = await getCertificate(selectedCourseId);
       
+      const branding = getOrgDisplayBranding(activeOrg);
       const newlyCreatedCert: QuizCertificateData = {
         certificateId: certData.certificateId,
         userId: user?.uid || '',
@@ -335,9 +340,9 @@ export default function CertificateScreen() {
         issueDateGregorian: new Date().toLocaleDateString('en-GB'),
         issueDateHijri: '1447 AH',
         gradeLabel: 'Verified Course Completion',
-        institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
-        institutionArabic: (activeOrg as any)?.name_arabic || 'مدرسۃ السالکات للبنات',
-        institutionSeal: activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'MSLB',
+        institutionName: branding.name,
+        institutionArabic: branding.nameArabic,
+        institutionSeal: branding.seal,
         createdAtMs: Date.now(),
       };
 

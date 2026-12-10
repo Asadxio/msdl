@@ -15,10 +15,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
-import { functions } from '@/lib/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { setActiveOrganizationId } from '@/lib/tenantContext';
+import { allocateNextTeacherId } from '@/lib/teacherIdCounter';
 import { parseCSVToStudentRows, validateStudentImportRows, type RawImportRow } from '@/lib/bulkStudentImport';
 import { goBackOrReplace } from '@/lib/navigation';
 
@@ -139,6 +141,28 @@ export default function StartMadrasaScreen() {
       await setActiveOrganizationId(newOrg.id);
       await refreshProfile().catch(() => {});
 
+      // Save optional Head Teacher profile from Step 4 if provided
+      if (headTeacherName.trim()) {
+        try {
+          const nextTeacherId = await allocateNextTeacherId(newOrg.id).catch(() => 'TCH-0001');
+          await addDoc(collection(db, 'teachers'), {
+            name: headTeacherName.trim(),
+            phone: headTeacherPhone.trim(),
+            title: 'Head Teacher / Ustaadha',
+            teacher_id: nextTeacherId,
+            organization_id: newOrg.id,
+            status: 'approved',
+            verification_status: 'approved',
+            assigned_courses: orgResult.data.starter_course_id ? [starterCourseName.trim() || 'Awwaleen / Class 1'] : [],
+            courses: orgResult.data.starter_course_id ? [starterCourseName.trim() || 'Awwaleen / Class 1'] : [],
+            created_at: serverTimestamp(),
+            updated_at: serverTimestamp(),
+          });
+        } catch (teacherErr) {
+          console.warn('[StartMadrasa] Starter head teacher save warning:', teacherErr);
+        }
+      }
+
       // Import starter students if provided
       if (parsedStudents.length > 0) {
         try {
@@ -157,7 +181,7 @@ export default function StartMadrasaScreen() {
 
       Alert.alert(
         'Mabrook! 🎉',
-        `'${newOrg.name}' has been successfully established on the MSLB Platform. You are now the Head Administrator.`,
+        `'${newOrg.name}' has been successfully established on the SUFFAH Platform. You are now the Head Administrator.`,
         [
           {
             text: 'Go to Admin Workspace',
@@ -212,7 +236,7 @@ export default function StartMadrasaScreen() {
               onChangeText={setName}
             />
 
-            <Text style={styles.label}>Institution Slug (Unique Subdomain / ID)</Text>
+            <Text style={styles.label}>Madrasa Short Code (auto-generated)</Text>
             <TextInput
               style={styles.input}
               placeholder="e.g. jamia-ayesha"

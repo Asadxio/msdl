@@ -1,6 +1,6 @@
 import { ScreenRefreshControl } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   StatusBar, ActivityIndicator, Alert, ScrollView, TextInput, Image, Modal,
@@ -52,9 +52,12 @@ export default function AdminUsersScreen() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [cursor, setCursor] = useState<any>(null);
+  const cursorRef = useRef<any>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | AppRole>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | UserWithId['status']>('all');
   const [fetching, setFetching] = useState(false);
+  const fetchingRef = useRef(false);
+  const [loadingTeacherProfileId, setLoadingTeacherProfileId] = useState<string | null>(null);
   const [selectedTeacherForEdit, setSelectedTeacherForEdit] = useState<Partial<TeacherProfile> | null>(null);
   const [showTeacherProfileModal, setShowTeacherProfileModal] = useState(false);
   const [studentForCourseEnrollment, setStudentForCourseEnrollment] = useState<UserWithId | null>(null);
@@ -67,13 +70,13 @@ export default function AdminUsersScreen() {
   }, [search]);
 
   const fetchUsers = useCallback(async (direction: 'next' | 'prev' | 'reset' = 'reset') => {
-    if (fetching) return;
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
     setFetching(true);
     if (direction === 'reset') {
-      setUsers((current) => {
-        if (current.length === 0) setLoading(true);
-        return current;
-      });
+      cursorRef.current = null;
+      setCursor(null);
+      setLoading(true);
     }
     try {
       const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
@@ -85,28 +88,43 @@ export default function AdminUsersScreen() {
       }
       if (roleFilter !== 'all') extra.push(where('role', '==', roleFilter));
       if (statusFilter !== 'all') extra.push(where('status', '==', statusFilter));
+      const activeCursor = direction === 'reset' ? null : cursorRef.current;
       const page = await fetchCursorPage<UserWithId>({
         ref: collection(db, 'users'),
         orderField: 'created_at',
         orderDirection: 'desc',
         pageSize: ADMIN_DEFAULT_PAGE_SIZE,
-        cursor: direction === 'reset' ? null : cursor,
+        cursor: activeCursor,
         direction: direction === 'reset' ? 'next' : direction,
         extra,
       });
-      const scopedItems = page.items.filter((u) => {
-        const docOrg = (u as any).organization_id || DEFAULT_ORGANIZATION_ID;
-        return docOrg === targetOrg;
-      });
-      setUsers(scopedItems.map((u) => ({ ...u, role: normalizeRole((u as any).role, 'admin.users.list') })) as UserWithId[]);
-      setCursor(direction === 'prev' ? page.prevCursor : page.nextCursor);
+      const scopedItems = page.items
+        .filter((u) => {
+          const docOrg = (u as any).organization_id || DEFAULT_ORGANIZATION_ID;
+          return docOrg === targetOrg;
+        })
+        .map((u) => ({ ...u, role: normalizeRole((u as any).role, 'admin.users.list') })) as UserWithId[];
+
+      if (direction === 'next') {
+        setUsers((prev) => {
+          const seen = new Set(prev.map((x) => x.id));
+          return [...prev, ...scopedItems.filter((x) => !seen.has(x.id))];
+        });
+      } else {
+        setUsers(scopedItems);
+      }
+      const nextCur = direction === 'prev' ? page.prevCursor : page.nextCursor;
+      cursorRef.current = nextCur || null;
+      setCursor(nextCur || null);
     } catch (error: unknown) {
       logFirestoreFailure({ collection: 'users', operation: 'get', query: `role == ${roleFilter}; status == ${statusFilter}; orderBy created_at desc limit ${ADMIN_DEFAULT_PAGE_SIZE}`, role: profile?.role, status: profile?.status }, error);
-      setUsers([]);
+      if (direction === 'reset') setUsers([]);
+    } finally {
+      setLoading(false);
+      setFetching(false);
+      fetchingRef.current = false;
     }
-    setLoading(false);
-    setFetching(false);
-  }, [fetching, roleFilter, statusFilter, cursor, profile?.role, profile?.status, activeOrgId, isDefaultOrg]);
+  }, [roleFilter, statusFilter, profile?.role, profile?.status, activeOrgId, isDefaultOrg]);
 
   const { refreshing, onRefresh } = usePullToRefresh(async () => {
     await fetchUsers('reset');
@@ -427,6 +445,43 @@ export default function AdminUsersScreen() {
     ]);
   };
 
+  const openFacultyProfileModal = async (u: UserWithId) => {
+    setLoadingTeacherProfileId(u.id);
+    try {
+      const targetOrg = (u as any).organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
+      let existingData: Partial<TeacherProfile> | null = null;
+      const directSnap = await withTimeout(getDoc(doc(db, 'teachers', u.id)), 6000).catch(() => null);
+      if (directSnap?.exists()) {
+        existingData = { id: directSnap.id, ...(directSnap.data() as any) };
+      } else {
+        const byUidSnap = await withTimeout(
+          getDocs(query(collection(db, 'teachers'), where('user_uid', '==', u.id))),
+          6000
+        ).catch(() => null);
+        const matchDoc = byUidSnap?.docs.find(
+          (d) => (d.data().organization_id || DEFAULT_ORGANIZATION_ID) === targetOrg
+        );
+        if (matchDoc) {
+          existingData = { id: matchDoc.id, ...(matchDoc.data() as any) };
+        }
+      }
+
+      setSelectedTeacherForEdit({
+        ...(existingData || {}),
+        id: existingData?.id || u.id,
+        user_uid: existingData?.user_uid || u.id,
+        name: existingData?.name || u.name,
+        email: existingData?.email || u.email,
+        phone: existingData?.phone || u.phone,
+        status: ((existingData?.status || u.status) as any) || 'approved',
+        photo_url: existingData?.photo_url || u.photo_url,
+      });
+      setShowTeacherProfileModal(true);
+    } finally {
+      setLoadingTeacherProfileId(null);
+    }
+  };
+
   const handleToggleRole = (u: UserWithId) => {
     const actorRole = normalizeRole(profile?.role, 'admin.users.actor');
     const currentRole = normalizeRole(u.role, 'admin.users.current');
@@ -545,7 +600,7 @@ export default function AdminUsersScreen() {
             </Text>
           </View>
           {item.role !== 'admin' && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionRow}>
+            <View style={styles.actionRow}>
               {item.status === 'pending' && (
                 <>
                   <TouchableOpacity style={styles.approveBtn} onPress={() => handleApprove(item)} testID={`approve-btn-${item.id}`}>
@@ -576,22 +631,18 @@ export default function AdminUsersScreen() {
               {item.role === 'teacher' && (
                 <TouchableOpacity
                   style={styles.courseAccessBtn}
-                  onPress={() => {
-                    setSelectedTeacherForEdit({
-                      id: item.id,
-                      user_uid: item.id,
-                      name: item.name,
-                      email: item.email,
-                      phone: item.phone,
-                      status: (item.status as any) || 'approved',
-                      photo_url: item.photo_url,
-                    });
-                    setShowTeacherProfileModal(true);
-                  }}
+                  onPress={() => void openFacultyProfileModal(item)}
+                  disabled={loadingTeacherProfileId === item.id}
                   testID={`edit-teacher-profile-btn-${item.id}`}
                 >
-                  <Ionicons name="ribbon-outline" size={14} color="#059669" />
-                  <Text style={styles.courseAccessBtnText}>Faculty Profile</Text>
+                  {loadingTeacherProfileId === item.id ? (
+                    <ActivityIndicator size="small" color="#059669" />
+                  ) : (
+                    <>
+                      <Ionicons name="ribbon-outline" size={14} color="#059669" />
+                      <Text style={styles.courseAccessBtnText}>Faculty Profile</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               )}
               <TouchableOpacity style={styles.roleBtn} onPress={() => handleToggleRole(item)} testID={`toggle-role-btn-${item.id}`}>
@@ -602,7 +653,7 @@ export default function AdminUsersScreen() {
               <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item)} testID={`delete-user-btn-${item.id}`}>
                 <Text style={styles.deleteBtnText}>Delete</Text>
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           )}
         </View>
       </View>
@@ -675,7 +726,7 @@ export default function AdminUsersScreen() {
                       {pendingUsers.length} Pending Registration{pendingUsers.length > 1 ? 's' : ''}
                     </Text>
                     <Text style={styles.pendingAlertSub}>
-                      Students awaiting madrasa access verification
+                      Pending registrations awaiting email verification or admin review
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -695,30 +746,47 @@ export default function AdminUsersScreen() {
                 value={search}
                 onChangeText={setSearch}
               />
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                <TouchableOpacity 
-                  style={[styles.roleBtn, { flex: 1, alignItems: 'center' }]} 
-                  onPress={() => {
-                    const roles: ('all' | AppRole)[] = ['all', 'student', 'teacher', 'admin'];
-                    const nextIndex = (roles.indexOf(roleFilter) + 1) % roles.length;
-                    setRoleFilter(roles[nextIndex]);
-                  }}
-                  testID="role-filter-btn"
-                >
-                  <Text style={styles.roleBtnText}>Role: {roleFilter}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={[styles.roleBtn, { flex: 1, alignItems: 'center' }]} 
-                  onPress={() => {
-                    const statuses: ('all' | UserWithId['status'])[] = ['all', 'pending', 'approved', 'deactivated', 'rejected'];
-                    const nextIndex = (statuses.indexOf(statusFilter) + 1) % statuses.length;
-                    setStatusFilter(statuses[nextIndex]);
-                  }}
-                  testID="status-filter-btn"
-                >
-                  <Text style={styles.roleBtnText}>Status: {statusFilter}</Text>
-                </TouchableOpacity>
-              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipsRow}>
+                {([
+                  { key: 'all', label: 'All Roles' },
+                  { key: 'student', label: 'Students' },
+                  { key: 'teacher', label: 'Teachers' },
+                  { key: 'admin', label: 'Admins' },
+                ] as const).map((rf) => {
+                  const active = roleFilter === rf.key;
+                  return (
+                    <TouchableOpacity
+                      key={rf.key}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setRoleFilter(rf.key as any)}
+                      testID={rf.key === 'all' ? 'role-filter-btn' : `role-chip-${rf.key}`}
+                    >
+                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{rf.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipsRow}>
+                {([
+                  { key: 'all', label: 'All Status' },
+                  { key: 'pending', label: 'Pending' },
+                  { key: 'approved', label: 'Approved' },
+                  { key: 'deactivated', label: 'Deactivated' },
+                  { key: 'rejected', label: 'Rejected' },
+                ] as const).map((sf) => {
+                  const active = statusFilter === sf.key;
+                  return (
+                    <TouchableOpacity
+                      key={sf.key}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setStatusFilter(sf.key as any)}
+                      testID={sf.key === 'all' ? 'status-filter-btn' : `status-chip-${sf.key}`}
+                    >
+                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{sf.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             </View>
           )}
           data={filteredUsers}
@@ -730,6 +798,21 @@ export default function AdminUsersScreen() {
           testID="users-list"
           ListEmptyComponent={
             <View style={styles.center}><Text style={styles.emptyText}>No users found</Text></View>
+          }
+          ListFooterComponent={
+            cursor ? (
+              <TouchableOpacity
+                style={styles.loadMoreBtn}
+                onPress={() => void fetchUsers('next')}
+                disabled={fetching}
+              >
+                {fetching ? (
+                  <ActivityIndicator size="small" color={COLORS.primary} />
+                ) : (
+                  <Text style={styles.loadMoreBtnText}>Load More Users</Text>
+                )}
+              </TouchableOpacity>
+            ) : null
           }
         />
       )}
@@ -844,7 +927,21 @@ const styles = StyleSheet.create({
   },
   roleBadgeText: { fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
   userBottom: { gap: SPACING.sm },
-  actionRow: { gap: 8, paddingRight: 8 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 },
+  filterChipsRow: { gap: 6, paddingVertical: 2 },
+  filterChip: {
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border,
+  },
+  filterChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  filterChipText: { fontSize: 12, fontWeight: '600', color: COLORS.textMuted },
+  filterChipTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  loadMoreBtn: {
+    marginTop: 8, marginBottom: 16, paddingVertical: 11, borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  loadMoreBtnText: { color: COLORS.primary, fontWeight: '700', fontSize: 13 },
   statusBadge: {
     paddingHorizontal: SPACING.md,
     paddingVertical: 4,
@@ -859,13 +956,13 @@ const styles = StyleSheet.create({
   pendingText: { color: '#92400E' },
   approvedText: { color: '#065F46' },
   deactivatedText: { color: COLORS.error },
-  approveBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: COLORS.success, paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.xxl, marginLeft: 'auto' },
+  approveBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: COLORS.success, paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.xxl },
   approveBtnText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  rejectBtn: { borderWidth: 1, borderColor: COLORS.error, paddingHorizontal: 14, paddingVertical: 7, borderRadius: RADIUS.xxl, marginLeft: 'auto' },
+  rejectBtn: { borderWidth: 1, borderColor: COLORS.error, paddingHorizontal: 14, paddingVertical: 7, borderRadius: RADIUS.xxl },
   rejectBtnText: { color: COLORS.error, fontSize: 13, fontWeight: '600' },
   deactivateBtn: { borderWidth: 1, borderColor: COLORS.error, paddingHorizontal: SPACING.md, paddingVertical: 7, borderRadius: RADIUS.xxl },
   deactivateBtnText: { color: COLORS.error, fontSize: 12, fontWeight: '600' },
-  reactivateBtn: { backgroundColor: '#E3F2FD', paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.xxl, marginLeft: 'auto' },
+  reactivateBtn: { backgroundColor: '#E3F2FD', paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.xxl },
   reactivateBtnText: { color: '#1565C0', fontSize: 13, fontWeight: '700' },
   roleBtn: { backgroundColor: '#EEF2FF', paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.xxl },
   roleBtnText: { color: '#3730A3', fontSize: 13, fontWeight: '700' },

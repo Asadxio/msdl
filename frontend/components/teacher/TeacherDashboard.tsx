@@ -209,21 +209,19 @@ export function TeacherDashboard({
     return () => unsub();
   }, [assignedCourseMeta, activeOrgId]);
 
-  // Real-time live classes listener (scoped to active madrasa)
+  // Real-time live classes listener (single-field teacher_id query passes rules & requires zero composite index)
   useEffect(() => {
+    if (!user?.uid) {
+      setLiveClasses([]);
+      setLoadingSchedule(false);
+      return;
+    }
     const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
-    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
-      ? query(
-          collection(db, 'live_classes'),
-          where('organization_id', '==', currentOrg),
-          where('status', 'in', ['live', 'scheduled']),
-          limit(20)
-        )
-      : query(
-          collection(db, 'live_classes'),
-          where('status', 'in', ['live', 'scheduled']),
-          limit(20)
-        );
+    const q = query(
+      collection(db, 'live_classes'),
+      where('teacher_id', '==', user.uid),
+      limit(50)
+    );
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -231,7 +229,8 @@ export function TeacherDashboard({
         snap.forEach((d) => {
           const data = d.data();
           if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
-          const isMySession = data.teacher_id === user?.uid;
+          if (data.status !== 'live' && data.status !== 'scheduled') return;
+          const isMySession = data.teacher_id === user.uid;
           const isAssignedCourse = data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase());
           if (isMySession || isAssignedCourse) {
             list.push({

@@ -1479,9 +1479,7 @@
   <footer>
     <div class="container">
       <div class="footer-links">
-        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" data-track="playstore_click">Get the Android app</a>
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
+        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener">Get the Android app</a>
         <a href="/madrasa-management-software">Madrasa Software</a>
         <a href="/online-madrasa-for-girls">Girls Madrasa</a>
         <a href="/hifz-tracking-app">Hifz Tracking</a>
@@ -1764,7 +1762,6 @@
     }
 
     function openDemoModal(preselectedPlan) {
-      trackSiteMetric('register_click');
       resetDemoForm();
       if (preselectedPlan) {
         const select = document.getElementById('reg-plan-select');
@@ -1843,7 +1840,6 @@
         '• Notes: ' + notes;
 
       const waUrl = 'https://wa.me/916366919122?text=' + encodeURIComponent(msg);
-      trackSiteMetric('form_submit');
       document.getElementById('reg-wa-fallback').href = waUrl;
       document.getElementById('madrasa-registration-form').style.display = 'none';
       document.getElementById('reg-success-msg').style.display = 'block';
@@ -1932,50 +1928,6 @@
         closeDemoModal();
         closeFeatureModal();
       }
-    });
-
-    // Privacy-friendly cookie-free aggregate counter analytics (no cookies, no IP, no PII)
-    const FB_WEB_KEY = 'AIzaSyDFk_Cc6yEIROJ60vq0VtyFx0qd4YUeqxQ';
-    const FB_PROJECT = 'madrasa-app-50d6c';
-    let memIdToken = null;
-    async function trackSiteMetric(metricId) {
-      if (!['register_click', 'form_submit', 'playstore_click'].includes(metricId)) return;
-      try {
-        if (!memIdToken) {
-          const authRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB_WEB_KEY, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ returnSecureToken: true })
-          });
-          if (!authRes.ok) return;
-          const authJson = await authRes.json();
-          memIdToken = authJson.idToken || null;
-          if (!memIdToken) return;
-        }
-        const docName = 'projects/' + FB_PROJECT + '/databases/(default)/documents/public_site_counters/' + metricId;
-        await fetch('https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents:commit', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + memIdToken
-          },
-          body: JSON.stringify({
-            writes: [{
-              transform: {
-                document: docName,
-                fieldTransforms: [
-                  { fieldPath: 'count', increment: { integerValue: '1' } },
-                  { fieldPath: 'updated_at', setToServerValue: 'REQUEST_TIME' }
-                ]
-              }
-            }]
-          })
-        });
-      } catch (_) {}
-    }
-
-    document.querySelectorAll('a[href*="play.google.com/store/apps/details"]').forEach((link) => {
-      link.addEventListener('click', () => trackSiteMetric('playstore_click'));
     });
   </script>
 </body>

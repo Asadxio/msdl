@@ -26,7 +26,7 @@ import { UniversalShareStudioModal } from '@/components/share/UniversalShareStud
 import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 import { QUIZ_PASS_THRESHOLD_PERCENT, resolveQuizCertificateFromSubmit, type QuizCertificateData } from '@/lib/quizCertificate';
 import { withTimeout } from '@/lib/errors';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 
 
@@ -326,8 +326,9 @@ export default function QuizScreen() {
     const studentName = profile?.name || user?.displayName || 'طالبہ';
     const categoryName = selectedCategory || 'دینی معلومات';
 
-    const institutionArabic = activeOrg?.name_arabic || activeOrg?.name || 'مدرسۃ السالکات للبنات';
-    const institutionEnglish = activeOrg?.name || 'Suffah Digital Madrasa';
+    const orgBranding = getOrgDisplayBranding(activeOrg, effectiveOrgId);
+    const institutionArabic = orgBranding.nameArabic || orgBranding.name;
+    const institutionEnglish = orgBranding.name;
 
     const text = 
       `🎓 *${institutionArabic} — کوئز رپورٹ*\n` +

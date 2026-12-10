@@ -34,6 +34,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { getTeacherAcademicScope } from '@/lib/teacherScoping';
+import { useActiveOrganization } from '@/lib/tenantContext';
 import {
   createTeacherAssignment,
   reviewTeacherSubmission,
@@ -81,6 +82,7 @@ export default function TeacherAssignmentsScreen() {
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const { courses, teachers } = useData();
+  const { activeOrgId } = useActiveOrganization();
   const { courseId: initialCourseId } = useLocalSearchParams<{ courseId?: string }>();
 
   // Teacher scope
@@ -316,6 +318,7 @@ export default function TeacherAssignmentsScreen() {
 
       const input: CreateAssignmentInput = {
         courseId: newCourseId,
+        organizationId: activeOrgId || undefined,
         title: newTitle.trim(),
         description: newDescription.trim(),
         subjectId: selectedSub?.id,

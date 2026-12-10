@@ -12,6 +12,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -536,7 +537,7 @@ export default function AttendanceScreen() {
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#FFFFFF')} />
 
       {/* ── Top Header ── */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>

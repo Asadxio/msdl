@@ -417,21 +417,11 @@ export const sendNotification = onCall(
     // Verify organization operational status
     await assertOrgOperational(targetOrg, false);
 
-    // Enforce Tenant Administration boundary:
-    // If not super_admin, caller must be an administrator belonging to targetOrg
+    // Enforce Tenant Administration boundary via direct membership doc lookup (zero composite index required)
     const isSuper = role === "super_admin" || isSuperAdminEmail(admin.email);
     const callerOrg = (userProfile.organization_id || "mslb-main").trim();
     if (!isSuper && targetOrg !== callerOrg) {
-      const memDoc = await db.collection("organization_memberships")
-        .where("organization_id", "==", targetOrg)
-        .where("user_id", "==", admin.uid)
-        .where("role", "in", ["admin", "super_admin"])
-        .where("status", "==", "active")
-        .limit(1)
-        .get();
-      if (memDoc.empty) {
-        throw permissionDeniedError(`You are not authorized to send broadcasts for organization ${targetOrg}.`);
-      }
+      await assertTenantMember(admin.uid, admin.email, targetOrg, ["admin", "super_admin"]);
     }
 
     // 2. Validate content

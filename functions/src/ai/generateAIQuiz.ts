@@ -108,7 +108,7 @@ export const generateAIQuiz = onCall(
         language === 'urdu'    ? 'Urdu only (اردو). No English.' :
                                  'Bilingual — each question and option in English / اردو format.';
 
-      const systemInstruction = `You are an expert Islamic studies teacher at Madrasatu-s-Salikat Lil Banat, an online madrasa for Muslim women.
+      const systemInstruction = `You are an expert Islamic studies teacher at Suffah Digital Madrasa, an online Islamic educational platform.
 Generate exactly ${count} multiple-choice quiz questions about the Islamic topic: "${category}".
 Rules:
 - Difficulty: ${difficulty}

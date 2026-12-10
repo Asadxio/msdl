@@ -87,13 +87,19 @@ export default function DarUlIftaaScreen() {
     return () => unsubPub();
   }, [selectedCategory, activeOrgId]);
 
+  const sortByCreatedDesc = (items: FatawaQuestion[]) =>
+    items.sort((a, b) => {
+      const dateA = a.created_at?.toDate ? a.created_at.toDate().getTime() : 0;
+      const dateB = b.created_at?.toDate ? b.created_at.toDate().getTime() : 0;
+      return dateB - dateA;
+    });
+
   const handleRefresh = useCallback(async () => {
     try {
       if (activeTab === 'my_questions' && user?.uid) {
         const q = query(
           collection(db, 'fatawa_questions'),
-          where('student_id', '==', user.uid),
-          orderBy('created_at', 'desc')
+          where('student_id', '==', user.uid)
         );
         const snap = await getDocs(q);
         const list: FatawaQuestion[] = [];
@@ -105,6 +111,7 @@ export default function DarUlIftaaScreen() {
           }
           list.push(item);
         });
+        sortByCreatedDesc(list);
         setMyQuestions(list);
       } else {
         const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
@@ -140,11 +147,7 @@ export default function DarUlIftaaScreen() {
         snap.forEach((docSnap) => {
           list.push(docSnap.data() as FatawaQuestion);
         });
-        list.sort((a, b) => {
-          const dateA = a.created_at?.toDate ? a.created_at.toDate().getTime() : 0;
-          const dateB = b.created_at?.toDate ? b.created_at.toDate().getTime() : 0;
-          return dateB - dateA;
-        });
+        sortByCreatedDesc(list);
         setPublicFatawa(list);
       }
     } catch (err) {

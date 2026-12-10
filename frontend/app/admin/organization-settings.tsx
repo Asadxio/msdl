@@ -30,7 +30,8 @@ export default function OrganizationSettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, user } = useAuth();
-  const isAdmin = isFounderEmail(user?.email || profile?.email || '') || profile?.role === 'super_admin' || profile?.role === 'admin';
+  const isSuperAdmin = isFounderEmail(user?.email || profile?.email || '') || profile?.role === 'super_admin';
+  const isAdmin = isSuperAdmin || profile?.role === 'admin';
   const { activeOrgId, activeOrg, loading: orgLoading } = useActiveOrganization();
 
   const [name, setName] = useState('');
@@ -54,6 +55,8 @@ export default function OrganizationSettingsScreen() {
   const [ifscCode, setIfscCode] = useState('');
   const [accountHolder, setAccountHolder] = useState('');
   const [feeInstructions, setFeeInstructions] = useState('');
+  const [standardFee, setStandardFee] = useState('');
+  const [donationContent, setDonationContent] = useState('');
   const [website, setWebsite] = useState('');
   const [whatsappChannel, setWhatsappChannel] = useState('');
   const [whatsappContact, setWhatsappContact] = useState('');
@@ -87,6 +90,9 @@ export default function OrganizationSettingsScreen() {
       setIfscCode(activeOrg.ifsc_code || '');
       setAccountHolder(activeOrg.account_holder || '');
       setFeeInstructions(activeOrg.fee_instructions || '');
+      const initialFee = activeOrg.standard_fee ?? activeOrg.monthly_fee;
+      setStandardFee(typeof initialFee === 'number' && Number.isFinite(initialFee) ? String(initialFee) : '');
+      setDonationContent(activeOrg.donation_content || '');
       setWebsite(activeOrg.website || '');
       setWhatsappChannel(activeOrg.whatsapp_channel || '');
       setWhatsappContact(activeOrg.whatsapp_contact || '');
@@ -118,6 +124,9 @@ export default function OrganizationSettingsScreen() {
     setIfscCode(org.ifsc_code || '');
     setAccountHolder(org.account_holder || '');
     setFeeInstructions(org.fee_instructions || '');
+    const initialFee = org.standard_fee ?? org.monthly_fee;
+    setStandardFee(typeof initialFee === 'number' && Number.isFinite(initialFee) ? String(initialFee) : '');
+    setDonationContent(org.donation_content || '');
     setWebsite(org.website || '');
     setWhatsappChannel(org.whatsapp_channel || '');
     setWhatsappContact(org.whatsapp_contact || '');
@@ -199,6 +208,13 @@ export default function OrganizationSettingsScreen() {
       ifsc_code: ifscCode.trim().toUpperCase(),
       account_holder: accountHolder.trim(),
       fee_instructions: feeInstructions.trim(),
+      ...(standardFee.trim() !== '' && Number.isFinite(Number(standardFee.trim())) && Number(standardFee.trim()) >= 0
+        ? {
+            standard_fee: Math.round(Number(standardFee.trim())),
+            monthly_fee: Math.round(Number(standardFee.trim())),
+          }
+        : {}),
+      donation_content: donationContent.trim(),
       website: website.trim(),
       whatsapp_channel: whatsappChannel.trim(),
       whatsapp_contact: whatsappContact.trim(),
@@ -207,6 +223,14 @@ export default function OrganizationSettingsScreen() {
       telegram_link: telegramLink.trim(),
       updated_at: serverTimestamp(),
     };
+
+    if (standardFee.trim() !== '') {
+      const parsedFee = Number(standardFee.trim());
+      if (!Number.isFinite(parsedFee) || parsedFee < 0 || parsedFee > 1000000) {
+        Alert.alert('Invalid Fee', 'Standard monthly fee must be a valid number between 0 and 10,00,000.');
+        return;
+      }
+    }
 
     try {
       setSaving(true);
@@ -218,8 +242,11 @@ export default function OrganizationSettingsScreen() {
           ...orgData,
         });
       } catch (fnErr) {
-        console.warn('[OrganizationSettings] Cloud Function failed, updating Firestore directly:', fnErr);
-        await setDoc(doc(db, 'organizations', targetOrgId), orgData, { merge: true });
+        if (!isSuperAdmin) {
+          throw fnErr;
+        }
+        console.warn('[OrganizationSettings] Cloud Function failed for super_admin, updating Firestore directly:', fnErr);
+        await setDoc(doc(db, 'organizations', targetOrgId), { ...orgData, updated_at: serverTimestamp() }, { merge: true });
       }
 
       Alert.alert('Settings Saved', 'Your madrasa settings have been updated.');
@@ -426,6 +453,49 @@ export default function OrganizationSettingsScreen() {
           </View>
 
           <Text style={styles.sectionTitle}>Branding Accents</Text>
+          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
+            Tap a color preset below or type a hex code.
+          </Text>
+
+          <View style={styles.swatchGroup}>
+            <Text style={styles.fieldLabel}>Primary Theme Color</Text>
+            <View style={styles.swatchRow}>
+              {['#005F46', '#047857', '#0F766E', '#1E3A8A', '#7C2D12', '#4C1D95'].map((hex) => (
+                <TouchableOpacity
+                  key={hex}
+                  style={[
+                    styles.swatchCircle,
+                    { backgroundColor: hex },
+                    primaryColor.toUpperCase() === hex && styles.swatchCircleSelected,
+                  ]}
+                  onPress={() => setPrimaryColor(hex)}
+                  accessibilityLabel={`Select primary color ${hex}`}
+                >
+                  {primaryColor.toUpperCase() === hex ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.swatchGroup}>
+            <Text style={styles.fieldLabel}>Secondary Accent Color</Text>
+            <View style={styles.swatchRow}>
+              {['#C8A84E', '#D97706', '#10B981', '#2563EB', '#B45309', '#64748B'].map((hex) => (
+                <TouchableOpacity
+                  key={hex}
+                  style={[
+                    styles.swatchCircle,
+                    { backgroundColor: hex },
+                    secondaryColor.toUpperCase() === hex && styles.swatchCircleSelected,
+                  ]}
+                  onPress={() => setSecondaryColor(hex)}
+                  accessibilityLabel={`Select secondary color ${hex}`}
+                >
+                  {secondaryColor.toUpperCase() === hex ? <Ionicons name="checkmark" size={14} color="#FFF" /> : null}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
 
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: 8 }}>
@@ -504,6 +574,24 @@ export default function OrganizationSettingsScreen() {
             placeholder="e.g. SBIN0001234 or HDFC0001234"
             autoCapitalize="characters"
             autoCorrect={false}
+          />
+
+          <Text style={styles.fieldLabel}>Standard Monthly Fee (₹)</Text>
+          <TextInput
+            style={styles.textInput}
+            value={standardFee}
+            onChangeText={(txt) => setStandardFee(txt.replace(/[^0-9]/g, ''))}
+            placeholder="e.g. 500 (0 for free)"
+            keyboardType="numeric"
+          />
+
+          <Text style={styles.fieldLabel}>Donation Appeal Note (Optional)</Text>
+          <TextInput
+            style={[styles.textInput, { height: 70, textAlignVertical: 'top' }]}
+            value={donationContent}
+            onChangeText={setDonationContent}
+            placeholder="Message shown to Sadaqah / Zakat contributors..."
+            multiline
           />
 
           <Text style={styles.fieldLabel}>Fee Payment Instructions / Notes</Text>
@@ -765,6 +853,29 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+  },
+  swatchGroup: {
+    marginBottom: 8,
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 4,
+  },
+  swatchCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    ...SHADOWS.card,
+  },
+  swatchCircleSelected: {
+    borderColor: '#0F172A',
+    transform: [{ scale: 1.08 }],
   },
   saveBtn: {
     backgroundColor: COLORS.primary,

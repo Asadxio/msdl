@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
-import { useActiveOrganization } from '@/lib/tenantContext';
+import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import type { QuizCertificateData } from '@/lib/quizCertificate';
 import {
   CERTIFICATE_THEMES,
@@ -49,6 +49,7 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
   if (!certificate) return null;
 
   const currentTheme = CERTIFICATE_THEMES[selectedTheme] || CERTIFICATE_THEMES.emerald;
+  const orgBranding = getOrgDisplayBranding(activeOrg);
 
   // 11.2 — Social Image Export (High-resolution PNG via HTML5 Canvas rasterizer)
   const handleShareImage = async () => {
@@ -56,9 +57,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
     try {
       const enrichedCert: QuizCertificateData = {
         ...certificate,
-        institutionName: certificate.institutionName || activeOrg?.name || 'Madrasatu-s-Salikat Lil Banat',
-        institutionArabic: certificate.institutionArabic || activeOrg?.name_arabic || 'مدرسۃ السالکات للبنات',
-        institutionSeal: certificate.institutionSeal || (activeOrg?.slug ? activeOrg.slug.toUpperCase() : 'MSLB'),
+        institutionName: certificate.institutionName || orgBranding.name,
+        institutionArabic: certificate.institutionArabic !== undefined ? certificate.institutionArabic : orgBranding.nameArabic,
+        institutionSeal: certificate.institutionSeal || orgBranding.seal,
       };
       const svg = generateCertificateSvg(enrichedCert, selectedTheme);
       setPngJob({
@@ -171,7 +172,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                   {activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH DIGITAL MADRASA'}
                 </Text>
                 <Text style={[styles.madrasaArabic, { color: currentTheme.secondaryColor }]}>
-                  {activeOrg?.name_arabic || (activeOrg?.slug === 'mslb' || !activeOrg ? 'مدرسۃ السالکات للبنات' : activeOrg.name)}
+                  {certificate.institutionArabic !== undefined
+                    ? (certificate.institutionArabic || orgBranding.name)
+                    : (orgBranding.nameArabic || orgBranding.name)}
                 </Text>
 
                 {/* Certificate Ribbon */}

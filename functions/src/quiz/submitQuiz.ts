@@ -24,6 +24,19 @@ interface SubmitQuizResponse {
   passed: boolean;
   resultId: string;
   certificateId?: string;
+  certificateData?: {
+    certificateId: string;
+    studentName: string;
+    quizCategory: string;
+    score: number;
+    totalQuestions: number;
+    percentage: number;
+    issueDateGregorian: string;
+    issueDateHijri: string;
+    gradeLabel: string;
+    institutionName: string;
+    institutionArabic: string;
+  };
   duplicate?: boolean;
   breakdown?: {
     id: string;
@@ -61,9 +74,12 @@ export const submitQuiz = onCall(
     }
 
     // Resolve Organization profile for multi-tenant isolation & branding
-    let orgSlug = 'MSLB';
-    let orgName = 'Madrasatu-s-Salikat Lil Banat';
-    let orgArabic = 'مدرسۃ السالکات للبنات';
+    const isDefaultOrg = targetOrg === 'mslb-main';
+    let orgSlug = isDefaultOrg
+      ? 'MSLB'
+      : (targetOrg.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'SUFFAH');
+    let orgName = isDefaultOrg ? 'Madrasatu-s-Salikat Lil Banat' : 'Digital Madrasa';
+    let orgArabic = isDefaultOrg ? 'مدرسۃ السالکات للبنات' : '';
     try {
       const orgDoc = await db.collection('organizations').doc(targetOrg).get();
       if (orgDoc.exists) {
@@ -225,6 +241,7 @@ export const submitQuiz = onCall(
 
     // If student passed with >= 60%, automatically persist verified certificate & public verification doc via Admin SDK
     let certificateId: string | undefined = undefined;
+    let certificateData: SubmitQuizResponse['certificateData'] = undefined;
     if (percentage >= QUIZ_PASS_THRESHOLD_PERCENT) {
       certificateId = `cert_quiz_${user.uid}_${category.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}`;
       const serialCat = category.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'GEN';
@@ -242,6 +259,19 @@ export const submitQuiz = onCall(
         : 'Pass (Maqbool - مقبول)';
       const completionDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
       const issuedAt = FieldValue.serverTimestamp();
+      certificateData = {
+        certificateId,
+        studentName,
+        quizCategory: category,
+        score,
+        totalQuestions: total,
+        percentage,
+        issueDateGregorian: completionDate,
+        issueDateHijri: '1447 AH',
+        gradeLabel,
+        institutionName: orgName,
+        institutionArabic: orgArabic,
+      };
 
       await Promise.all([
         collections.certificates().doc(certificateId).set({
@@ -282,6 +312,6 @@ export const submitQuiz = onCall(
     }
 
     // Return graded result with breakdown and explanations for revision mode
-    return { score, total, percentage, passed, resultId, certificateId, breakdown };
+    return { score, total, percentage, passed, resultId, certificateId, certificateData, breakdown };
   }
 );

@@ -31,6 +31,7 @@ import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { goBackOrReplace } from '@/lib/navigation';
 import { hasPermission } from '@/lib/rbac';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 
 function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Promise<T> {
@@ -52,8 +53,9 @@ export type PrivacyRequestState =
 export type PrivacyRequest = {
   id: string;
   user_id: string;
+  organization_id?: string;
   anonymous_requester_uid?: string;
-  source?: 'in_app' | 'public_web' | 'in_app_direct';
+  source?: 'in_app' | 'public_web' | 'in_app_direct' | 'web_password_auth';
   email?: string;
   type: 'deletion' | 'export';
   reason: string;
@@ -99,7 +101,8 @@ export default function AdminPrivacyRequestsScreen() {
   const { profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
-  const isAdmin = hasPermission(profile, 'admin.users.manage');
+  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email);
+  const isAdmin = isSuperAdmin || hasPermission(profile, 'admin.users.manage');
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -112,18 +115,21 @@ export default function AdminPrivacyRequestsScreen() {
       setError('');
     }
     try {
-      const qRef = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
-        ? query(collection(db, 'privacy_requests'), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
-        : query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'));
+      const qRef = isSuperAdmin
+        ? query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'))
+        : effectiveOrgId !== DEFAULT_ORGANIZATION_ID
+          ? query(collection(db, 'privacy_requests'), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
+          : query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'));
       const snap = await getDocs(qRef);
       setRequests(
         snap.docs
-          .filter((item) => ((item.data() as any).organization_id || DEFAULT_ORGANIZATION_ID) === effectiveOrgId)
+          .filter((item) => isSuperAdmin || ((item.data() as any).organization_id || DEFAULT_ORGANIZATION_ID) === effectiveOrgId)
           .map((item) => {
           const data = item.data() as any;
           return {
             id: item.id,
             user_id: String(data.user_id || ''),
+            organization_id: data.organization_id ? String(data.organization_id) : DEFAULT_ORGANIZATION_ID,
             anonymous_requester_uid: data.anonymous_requester_uid
               ? String(data.anonymous_requester_uid)
               : undefined,
@@ -164,7 +170,7 @@ export default function AdminPrivacyRequestsScreen() {
         setLoading(false);
       }
     }
-  }, [isAdmin, profile?.role, profile?.status, effectiveOrgId]);
+  }, [isAdmin, isSuperAdmin, profile?.role, profile?.status, effectiveOrgId]);
 
   const { refreshing, onRefresh } = usePullToRefresh(useCallback(() => loadRequests(false), [loadRequests]));
 
@@ -344,14 +350,14 @@ export default function AdminPrivacyRequestsScreen() {
                     {item.type === 'deletion' ? 'Account Deletion' : 'Data Export'}
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                    {item.source === 'public_web' ? (
+                    {item.source === 'public_web' || item.source === 'web_password_auth' ? (
                       <Text
                         style={[
                           styles.sourceBadge,
                           { backgroundColor: '#FEF3C7', color: '#92400E' },
                         ]}
                       >
-                        Public Web
+                        {item.source === 'web_password_auth' ? 'Web (Signed-In)' : 'Public Web'}
                       </Text>
                     ) : (
                       <Text
@@ -374,10 +380,19 @@ export default function AdminPrivacyRequestsScreen() {
                   </View>
                 </View>
 
+                {isSuperAdmin ? (
+                  <Text style={styles.metaText}>Organization: {item.organization_id || DEFAULT_ORGANIZATION_ID}</Text>
+                ) : null}
                 {item.email ? <Text style={styles.metaText}>Email: {item.email}</Text> : null}
 
                 {/* Public Verification State Badges */}
-                {item.source === 'public_web' ? (
+                {item.source === 'web_password_auth' ? (
+                  <View style={styles.verificationBadgeBox}>
+                    <Text style={[styles.metaText, { color: '#065F46', fontWeight: '700' }]}>
+                      ✓ Password Sign-In Verified (Linked UID: {item.target_uid || item.user_id})
+                    </Text>
+                  </View>
+                ) : item.source === 'public_web' ? (
                   <View style={styles.verificationBadgeBox}>
                     {item.verification_status === 'verified' ? (
                       <Text style={[styles.metaText, { color: '#065F46', fontWeight: '700' }]}>

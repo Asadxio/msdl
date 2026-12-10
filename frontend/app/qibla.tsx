@@ -23,6 +23,7 @@ import * as Location from 'expo-location';
 import { Magnetometer } from 'expo-sensors';
 import { WebView } from 'react-native-webview';
 import { goBackOrReplace } from '@/lib/navigation';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { withTimeout } from '@/lib/errors';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -563,7 +564,7 @@ export default function QiblaScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" backgroundColor={DARK_BG} />
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg(DARK_BG)} />
 
       {/* ENTRY MODAL */}
       <Modal visible={entryVisible} transparent animationType="fade" onRequestClose={() => setEntryVisible(false)}>

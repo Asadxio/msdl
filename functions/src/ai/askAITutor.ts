@@ -102,7 +102,7 @@ export const askAITutor = onCall(
         ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
       );
       let madrasaContext: MadrasaContext = {
-        name: 'Madrasatu-s-Salikat Lil Banat',
+        name: targetOrg === 'mslb-main' ? 'Madrasatu-s-Salikat Lil Banat' : 'Suffah Digital Madrasa',
       };
       try {
         const orgSnap = await db.collection('organizations').doc(targetOrg).get();

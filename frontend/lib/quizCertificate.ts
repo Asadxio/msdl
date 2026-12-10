@@ -95,9 +95,12 @@ export async function saveQuizCertificate(
   const issueDateGregorian = formatGregorianDate(now);
   const issueDateHijri = formatHijriDate(now);
   const gradeLabel = getGradeLabel(percentage);
-  const orgId = options?.organizationId || 'mslb-main';
-  const instName = options?.institutionName || 'Madrasatu-s-Salikat Lil Banat';
-  const instArabic = options?.institutionArabic || 'مدرسۃ السالکات للبنات';
+  const orgId = (options?.organizationId || 'mslb-main').trim() || 'mslb-main';
+  const isDefaultOrg = orgId === 'mslb-main';
+  const instName = options?.institutionName || (isDefaultOrg ? 'Madrasatu-s-Salikat Lil Banat' : 'Digital Madrasa');
+  const instArabic = options?.institutionArabic !== undefined
+    ? options.institutionArabic
+    : (isDefaultOrg ? 'مدرسۃ السالکات للبنات' : '');
 
   const certData: QuizCertificateData = {
     certificateId,
@@ -175,6 +178,9 @@ export async function resolveQuizCertificateFromSubmit(params: {
     return { cert: null };
   }
 
+  const orgId = (options?.organizationId || 'mslb-main').trim() || 'mslb-main';
+  const isDefaultOrg = orgId === 'mslb-main';
+
   if (serverResult.certificateId) {
     const srv = serverResult.certificateData || {};
     const now = new Date();
@@ -192,8 +198,12 @@ export async function resolveQuizCertificateFromSubmit(params: {
         issueDateHijri: srv.issueDateHijri || formatHijriDate(now),
         gradeLabel: srv.gradeLabel || getGradeLabel(percentage),
         createdAtMs: typeof srv.createdAtMs === 'number' ? srv.createdAtMs : now.getTime(),
-        institutionName: srv.institutionName || options?.institutionName || 'Madrasatu-s-Salikat Lil Banat',
-        institutionArabic: srv.institutionArabic || options?.institutionArabic || 'مدرسۃ السالکات للبنات',
+        institutionName: srv.institutionName || options?.institutionName || (isDefaultOrg ? 'Madrasatu-s-Salikat Lil Banat' : 'Digital Madrasa'),
+        institutionArabic: srv.institutionArabic !== undefined
+          ? srv.institutionArabic
+          : options?.institutionArabic !== undefined
+            ? options.institutionArabic
+            : (isDefaultOrg ? 'مدرسۃ السالکات للبنات' : ''),
       },
     };
   }

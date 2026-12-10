@@ -126,7 +126,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const nextBg = isDark ? DARK_COLORS.background : COLORS.background;
     if (Platform.OS !== 'web') {
       StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', !reduceMotion);
-      if (Platform.OS === 'android') {
+      if (Platform.OS === 'android' && Number(Platform.Version) < 35) {
         StatusBar.setBackgroundColor(nextBg, !reduceMotion);
       }
       try {

@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { androidStatusBarBg } from '@/lib/statusBar';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -209,7 +210,7 @@ export default function OnboardingEntryScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" translucent backgroundColor="transparent" />
+      <StatusBar style="dark" translucent backgroundColor={androidStatusBarBg('transparent')} />
       
       {/* Background Layer */}
       <Animated.View style={[StyleSheet.absoluteFill, backgroundStyle]}>

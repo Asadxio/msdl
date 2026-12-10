@@ -94,7 +94,7 @@ export const CurriculumTemplateModal: React.FC<CurriculumTemplateModalProps> = (
             {CURRICULUM_TEMPLATES.map((tmpl) => (
               <View key={tmpl.id} style={styles.templateCard}>
                 <View style={styles.badgeRow}>
-                  <span style={styles.badgeText}>{tmpl.badge}</span>
+                  <Text style={styles.badgeText}>{tmpl.badge}</Text>
                 </View>
 
                 <Text style={styles.tmplArabicTitle}>{tmpl.titleArabic}</Text>
@@ -210,6 +210,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   badgeText: {
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
     fontSize: 11,
     fontWeight: '800',
     color: '#92400E',
