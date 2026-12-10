@@ -66,6 +66,7 @@ export {
   onCertificateIssuedTrigger,
   onPaymentSubmittedNotifyAdminsTrigger,
   onPrivacyRequestCreatedAlertTrigger,
+  onPendingStudentSignupNotifyAdminsTrigger,
 } from "./notifications/notificationTriggers";
 
 // ─── Phase 79: User Data & Play Store Account Deletion Compliance ─────────────

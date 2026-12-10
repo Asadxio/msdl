@@ -24,7 +24,7 @@ import { resourceExhaustedError, invalidArgumentError } from '../shared/errors';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /** Primary and fallback Gemini models for MSLB AI features. Client cannot override. */
-const PRIMARY_MODEL = 'gemini-3.5-flash';
+const PRIMARY_MODEL = 'gemini-2.5-flash';
 const FALLBACK_MODEL = 'gemini-flash-latest';
 export const ALLOWED_MODEL = PRIMARY_MODEL;
 

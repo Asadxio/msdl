@@ -8,7 +8,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../config/admin";
 import { requireAdminUser, requireAuthenticatedUser } from "../auth/verifyAuth";
 import { assertTenantMember } from "../shared/tenantAuth";
-import { invalidArgumentError, permissionDeniedError, notFoundError } from "../shared/errors";
+import { invalidArgumentError, permissionDeniedError, notFoundError, resourceExhaustedError } from "../shared/errors";
+import { STARTER_ISLAMIC_QUIZZES } from "./starterQuizzes";
 
 export interface CreateOrganizationPayload {
   id?: string;
@@ -107,6 +108,25 @@ export const createOrganization = onCall(
     }
 
     const isSuperAdmin = caller.role === "super_admin";
+
+    // Anti-spam guard: cap non-super_admin accounts at 2 active/trial organizations
+    if (!isSuperAdmin) {
+      const existingOwnedSnap = await db
+        .collection("organizations")
+        .where("created_by", "==", caller.uid)
+        .limit(10)
+        .get();
+      const activeOwnedCount = existingOwnedSnap.docs.filter((docSnap) => {
+        const st = String(docSnap.data().status || "active").toLowerCase();
+        return st !== "archived" && st !== "deleted";
+      }).length;
+      if (activeOwnedCount >= 2) {
+        throw resourceExhaustedError(
+          "You can create up to 2 madrasa workspaces per account. Contact support@suffahportal.com if you need additional branches."
+        );
+      }
+    }
+
     const initialStatus = "active";
     const initialPaymentStatus = isSuperAdmin ? "received" : "pending";
 
@@ -227,8 +247,30 @@ export const createOrganization = onCall(
       createdCourseId = courseDoc.id;
     }
 
-    logger.info(`[createOrganization] Successfully created organization: ${orgId} with owner: ${caller.uid}`);
-    return { success: true, organization: newOrg, starter_course_id: createdCourseId };
+    // Seed Day-1 Starter Islamic Quiz Pack so new madrasas never open an empty Quizzes tab
+    let seededQuizCount = 0;
+    if (orgId !== "mslb-main") {
+      try {
+        const quizBatch = db.batch();
+        for (const seed of STARTER_ISLAMIC_QUIZZES) {
+          const quizRef = db.collection("quizzes").doc();
+          quizBatch.set(quizRef, {
+            ...seed,
+            organization_id: orgId,
+            is_starter: true,
+            created_by: caller.uid,
+            created_at: FieldValue.serverTimestamp(),
+          });
+        }
+        await quizBatch.commit();
+        seededQuizCount = STARTER_ISLAMIC_QUIZZES.length;
+      } catch (quizSeedErr) {
+        logger.warn(`[createOrganization] Starter quiz seeding warning for ${orgId}:`, quizSeedErr);
+      }
+    }
+
+    logger.info(`[createOrganization] Successfully created organization: ${orgId} with owner: ${caller.uid} (starterQuizzes=${seededQuizCount})`);
+    return { success: true, organization: newOrg, starter_course_id: createdCourseId, starter_quizzes_count: seededQuizCount };
   }
 );
 

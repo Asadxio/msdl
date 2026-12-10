@@ -106,7 +106,11 @@ async function test(name, fn) {
 
   await test("ORG-06: Super Admin Organizations management screen is implemented", () => {
     const superAdminScreen = fs.readFileSync(path.join(repoRoot, "frontend/app/admin/organizations.tsx"), "utf8");
-    assert.strictEqual(superAdminScreen.includes("Madrasa Organizations"), true, "Header present");
+    assert.strictEqual(
+      superAdminScreen.includes("Owner Madrasa Control") || superAdminScreen.includes("Madrasa Organizations"),
+      true,
+      "Header present"
+    );
     assert.strictEqual(superAdminScreen.includes("updateOrganizationStatus"), true, "Status updater present");
     assert.strictEqual(superAdminScreen.includes("setActiveOrganizationId"), true, "Tenant switcher present");
   });

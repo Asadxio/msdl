@@ -588,6 +588,117 @@ export const onCertificateIssuedTrigger = onDocumentWritten(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Shared Helper: Resolve Org Admins & Dispatch Push + In-App Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+async function resolveOrgAdminUids(orgId: string, includeSuperAdmins = true): Promise<string[]> {
+  const adminUidSet = new Set<string>();
+  const queries: Promise<FirebaseFirestore.QuerySnapshot>[] = [
+    collections.users().where("organization_id", "==", orgId).where("role", "in", ["admin", "super_admin"]).limit(100).get(),
+    db.collection("organization_memberships").where("organization_id", "==", orgId).where("status", "==", "active").limit(100).get(),
+  ];
+  if (includeSuperAdmins) {
+    queries.push(collections.users().where("role", "==", "super_admin").limit(25).get());
+  }
+
+  const [usersSnap, memSnap, superSnap] = await Promise.all(queries);
+
+  usersSnap.forEach((docSnap: QueryDocumentSnapshot) => {
+    const st = String(docSnap.data().status || "approved");
+    if (st === "approved" || st === "active") adminUidSet.add(docSnap.id);
+  });
+
+  memSnap.forEach((docSnap: QueryDocumentSnapshot) => {
+    const md = docSnap.data();
+    const mRole = String(md.role || "");
+    const mUid = String(md.user_id || "");
+    if (mUid && ["admin", "org_admin", "super_admin"].includes(mRole)) {
+      adminUidSet.add(mUid);
+    }
+  });
+
+  if (superSnap) {
+    superSnap.forEach((docSnap: QueryDocumentSnapshot) => {
+      const st = String(docSnap.data().status || "approved");
+      if (st === "approved" || st === "active") adminUidSet.add(docSnap.id);
+    });
+  }
+
+  return Array.from(adminUidSet);
+}
+
+async function notifyOrgAdmins(params: {
+  orgId: string;
+  includeSuperAdmins?: boolean;
+  actorUid: string;
+  title: string;
+  body: string;
+  event: string;
+  route: string;
+  dedupeId: string;
+  extraData?: Record<string, string>;
+  logTag: string;
+}): Promise<number> {
+  const {
+    orgId,
+    includeSuperAdmins = true,
+    actorUid,
+    title,
+    body,
+    event,
+    route,
+    dedupeId,
+    extraData = {},
+    logTag,
+  } = params;
+
+  const recipientUids = await resolveOrgAdminUids(orgId, includeSuperAdmins);
+  if (recipientUids.length === 0) {
+    logger.warn(`[${logTag}] No active admins resolved for org=${orgId}`);
+    return 0;
+  }
+
+  await deliverPushNotificationInternal({
+    recipientUids,
+    title,
+    body,
+    channelId: "default",
+    organizationId: orgId,
+    sentByUid: actorUid,
+    dedupeId,
+    data: {
+      type: event,
+      organization_id: orgId,
+      route,
+      ...extraData,
+    },
+  }).catch((err) => logger.warn(`[${logTag}] Push delivery warning:`, err));
+
+  await Promise.allSettled(
+    recipientUids.map((adminUid) =>
+      collections.notifications().add({
+        recipient_id: adminUid,
+        user_id: adminUid,
+        actor_id: actorUid,
+        channel: "admin",
+        event,
+        title,
+        body,
+        message: body,
+        route,
+        read: { [adminUid]: false },
+        data: { type: event, route, ...extraData },
+        dedupe_id: `${dedupeId}_${adminUid}`,
+        organization_id: orgId,
+        created_at: FieldValue.serverTimestamp(),
+        created_at_ms: Date.now(),
+      })
+    )
+  );
+
+  return recipientUids.length;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Trigger 7: Student Submitted Direct UPI UTR -> Instant Alert to Org Admins
 // ─────────────────────────────────────────────────────────────────────────────
 export const onPaymentSubmittedNotifyAdminsTrigger = onDocumentWritten(
@@ -615,83 +726,22 @@ export const onPaymentSubmittedNotifyAdminsTrigger = onDocumentWritten(
     const hasProof = typeof afterData.proof_url === "string" && afterData.proof_url.length > 0;
 
     try {
-      const adminUidSet = new Set<string>();
-
-      const [usersSnap, memSnap, superSnap] = await Promise.all([
-        collections.users().where("organization_id", "==", orgId).where("role", "in", ["admin", "super_admin"]).limit(100).get(),
-        db.collection("organization_memberships").where("organization_id", "==", orgId).where("status", "==", "active").limit(100).get(),
-        collections.users().where("role", "==", "super_admin").limit(25).get(),
-      ]);
-
-      usersSnap.forEach((docSnap: QueryDocumentSnapshot) => {
-        const st = String(docSnap.data().status || "approved");
-        if (st === "approved" || st === "active") adminUidSet.add(docSnap.id);
+      const notifiedCount = await notifyOrgAdmins({
+        orgId,
+        includeSuperAdmins: true,
+        actorUid: String(afterData.user_id || "system"),
+        title: `💳 New Fee UTR (${amountDisplay})`,
+        body: `${studentName} submitted UTR ${utr || "Ref"} for ${courseOrPurpose}.${hasProof ? " 📸 Screenshot attached." : ""} Tap to verify.`,
+        event: "payment_utr_submitted",
+        route: "/admin/payments",
+        dedupeId: `utr_submitted_${paymentId}`,
+        extraData: { payment_id: paymentId },
+        logTag: "onPaymentSubmittedNotifyAdminsTrigger",
       });
 
-      memSnap.forEach((docSnap: QueryDocumentSnapshot) => {
-        const md = docSnap.data();
-        const mRole = String(md.role || "");
-        const mUid = String(md.user_id || "");
-        if (mUid && ["admin", "org_admin", "super_admin"].includes(mRole)) {
-          adminUidSet.add(mUid);
-        }
-      });
-
-      superSnap.forEach((docSnap: QueryDocumentSnapshot) => {
-        const st = String(docSnap.data().status || "approved");
-        if (st === "approved" || st === "active") adminUidSet.add(docSnap.id);
-      });
-
-      const recipientUids = Array.from(adminUidSet);
-      if (recipientUids.length === 0) {
-        logger.warn(`[onPaymentSubmittedNotifyAdminsTrigger] No active admins resolved for org=${orgId}`);
-        return;
+      if (notifiedCount > 0) {
+        logger.info(`[onPaymentSubmittedNotifyAdminsTrigger] Notified ${notifiedCount} admin(s) for payment ${paymentId}`);
       }
-
-      const title = `💳 New Fee UTR (${amountDisplay})`;
-      const body = `${studentName} submitted UTR ${utr || "Ref"} for ${courseOrPurpose}.${hasProof ? " 📸 Screenshot attached." : ""} Tap to verify.`;
-      const route = "/admin/payments";
-      const dedupeId = `utr_submitted_${paymentId}`;
-
-      await deliverPushNotificationInternal({
-        recipientUids,
-        title,
-        body,
-        channelId: "default",
-        organizationId: orgId,
-        sentByUid: String(afterData.user_id || "system"),
-        dedupeId,
-        data: {
-          type: "payment_utr_submitted",
-          payment_id: paymentId,
-          organization_id: orgId,
-          route,
-        },
-      }).catch((err) => logger.warn(`[onPaymentSubmittedNotifyAdminsTrigger] Push delivery warning:`, err));
-
-      await Promise.allSettled(
-        recipientUids.map((adminUid) =>
-          collections.notifications().add({
-            recipient_id: adminUid,
-            user_id: adminUid,
-            actor_id: String(afterData.user_id || "system"),
-            channel: "admin",
-            event: "payment_utr_submitted",
-            title,
-            body,
-            message: body,
-            route,
-            read: { [adminUid]: false },
-            data: { type: "payment_utr_submitted", payment_id: paymentId, route },
-            dedupe_id: `${dedupeId}_${adminUid}`,
-            organization_id: orgId,
-            created_at: FieldValue.serverTimestamp(),
-            created_at_ms: Date.now(),
-          })
-        )
-      );
-
-      logger.info(`[onPaymentSubmittedNotifyAdminsTrigger] Notified ${recipientUids.length} admin(s) for payment ${paymentId}`);
     } catch (err) {
       logger.error(`[onPaymentSubmittedNotifyAdminsTrigger] Error notifying admins:`, err);
     }
@@ -755,6 +805,51 @@ export const onPrivacyRequestCreatedAlertTrigger = onDocumentCreated(
       );
     } catch (err) {
       logger.error(`[onPrivacyRequestCreatedAlertTrigger] Failed sending alert for requestId=${requestId}`, err);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Trigger 9: New Pending Student Signup -> Notify Campus Admins
+// ─────────────────────────────────────────────────────────────────────────────
+export const onPendingStudentSignupNotifyAdminsTrigger = onDocumentCreated(
+  {
+    document: "users/{userId}",
+    region: "us-central1",
+  },
+  async (event) => {
+    const userData = event.data?.data();
+    const userId = event.params.userId;
+    if (!userData) return;
+
+    const role = String(userData.role || "student").trim().toLowerCase();
+    const status = String(userData.status || "pending").trim().toLowerCase();
+    if (role === "admin" || role === "super_admin" || role === "org_admin") return;
+    if (status === "approved" || status === "active") return;
+
+    const orgId = String(userData.organization_id || "mslb-main").trim() || "mslb-main";
+    const rawName = String(userData.name || "").trim();
+    const displayName = rawName.length > 0 ? rawName : "A new student";
+
+    try {
+      const notifiedCount = await notifyOrgAdmins({
+        orgId,
+        includeSuperAdmins: orgId === "mslb-main",
+        actorUid: userId,
+        title: "🎓 New Student Registration",
+        body: `${displayName} signed up and is pending verification/approval. Tap to review.`,
+        event: "pending_student_signup",
+        route: "/admin/users",
+        dedupeId: `pending_signup_${userId}`,
+        extraData: { student_uid: userId },
+        logTag: "onPendingStudentSignupNotifyAdminsTrigger",
+      });
+
+      if (notifiedCount > 0) {
+        logger.info(`[onPendingStudentSignupNotifyAdminsTrigger] Notified ${notifiedCount} admin(s) for user ${userId} (org=${orgId})`);
+      }
+    } catch (err) {
+      logger.error(`[onPendingStudentSignupNotifyAdminsTrigger] Failed notifying admins for userId=${userId}`, err);
     }
   }
 );

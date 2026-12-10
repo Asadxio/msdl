@@ -37,7 +37,22 @@ async function runTests() {
   assert.ok(triggerExports.onCertificateIssuedTrigger, 'onCertificateIssuedTrigger should be exported in notificationTriggers');
   console.log('PASS: onCertificateIssuedTrigger export verified');
 
-  console.log('\nALL 6 Automated Notification Triggers verified and exported successfully!');
+  // Test 7: Payment Submitted Admin alert trigger is exported
+  assert.ok(indexExports.onPaymentSubmittedNotifyAdminsTrigger, 'onPaymentSubmittedNotifyAdminsTrigger should be exported in index');
+  assert.ok(triggerExports.onPaymentSubmittedNotifyAdminsTrigger, 'onPaymentSubmittedNotifyAdminsTrigger should be exported in notificationTriggers');
+  console.log('PASS: onPaymentSubmittedNotifyAdminsTrigger export verified');
+
+  // Test 8: Privacy Request Created alert trigger is exported
+  assert.ok(indexExports.onPrivacyRequestCreatedAlertTrigger, 'onPrivacyRequestCreatedAlertTrigger should be exported in index');
+  assert.ok(triggerExports.onPrivacyRequestCreatedAlertTrigger, 'onPrivacyRequestCreatedAlertTrigger should be exported in notificationTriggers');
+  console.log('PASS: onPrivacyRequestCreatedAlertTrigger export verified');
+
+  // Test 9: Pending Student Signup Admin alert trigger is exported
+  assert.ok(indexExports.onPendingStudentSignupNotifyAdminsTrigger, 'onPendingStudentSignupNotifyAdminsTrigger should be exported in index');
+  assert.ok(triggerExports.onPendingStudentSignupNotifyAdminsTrigger, 'onPendingStudentSignupNotifyAdminsTrigger should be exported in notificationTriggers');
+  console.log('PASS: onPendingStudentSignupNotifyAdminsTrigger export verified');
+
+  console.log('\nALL 9 Automated Notification Triggers verified and exported successfully!');
 }
 
 runTests().catch((err) => {
