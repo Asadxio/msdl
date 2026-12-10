@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { Ionicons } from '@expo/vector-icons';
-import { collection, deleteDoc, doc, getDocs, orderBy, query, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, updateDoc, where } from 'firebase/firestore';
 import { Audio, type AVPlaybackStatus } from 'expo-av';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
@@ -222,8 +222,8 @@ export default function RecordingsScreen() {
       // 1. Scoped Course Query
       const coursesRef = collection(db, 'courses');
       const coursesQuery = (!isDefaultOrg && activeOrgId)
-        ? query(coursesRef, where('organization_id', '==', currentOrg))
-        : query(coursesRef);
+        ? query(coursesRef, where('organization_id', '==', currentOrg), limit(300))
+        : query(coursesRef, limit(300));
 
       // 2. For Students: Academic Enrollment Check BEFORE querying recordings so Firestore `list` rules succeed
       const isStudentRole = profile?.role === 'student';
@@ -231,7 +231,7 @@ export default function RecordingsScreen() {
       if (isStudentRole && user?.uid) {
         const enrollmentsRef = collection(db, 'enrollments');
         const enrollSnap = await getDocs(
-          query(enrollmentsRef, where('user_id', '==', user.uid), where('status', '==', 'active'))
+          query(enrollmentsRef, where('user_id', '==', user.uid), where('status', '==', 'active'), limit(100))
         );
         enrolledCourseIds = new Set<string>();
         enrollSnap.forEach((d) => {
@@ -271,12 +271,12 @@ export default function RecordingsScreen() {
         });
       } else {
         const recordingsQuery = (!isDefaultOrg && activeOrgId)
-          ? query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'))
-          : query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'));
+          ? query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'), limit(200))
+          : query(recordingsRef, where('organization_id', '==', currentOrg), orderBy('created_at', 'desc'), limit(200));
 
         const [recordingSnap, courseSnap] = await Promise.all([
           getDocs(recordingsQuery).catch(() =>
-            getDocs(query(recordingsRef, where('organization_id', '==', currentOrg)))
+            getDocs(query(recordingsRef, where('organization_id', '==', currentOrg), limit(200)))
           ),
           getDocs(coursesQuery),
         ]);

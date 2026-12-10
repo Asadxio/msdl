@@ -27,6 +27,7 @@ import { StudentFeeDueCard } from "@/components/dashboard/StudentFeeDueCard";
 import type { FeeReceiptData } from "@/lib/receiptGenerator";
 import { extractUtrFromClipboardText, formatMonthlyDueDateLabel, isDonationPayment, normalizePaymentAmountInr } from "@/lib/paymentAmount";
 import { generateQrSvgDataUri } from "@/lib/qrGenerator";
+import { SUFFAH_SUPPORT_EMAIL } from "@/lib/links";
 import { triggerLightHaptic, triggerSuccessHaptic } from "@/lib/motion";
 
 type PaymentDomain = "academic_fee" | "donation";
@@ -508,7 +509,7 @@ export default function PaymentFlowScreen() {
         { collection: "admission_inquiries", operation: "add", query: "concession application", role: profile?.role, status: profile?.status },
         err
       );
-      const contactEmail = activeOrg?.email || (isMslbOrg ? "admissions@suffahmadrasa.org" : "support@suffahportal.com");
+      const contactEmail = activeOrg?.email || SUFFAH_SUPPORT_EMAIL;
       Alert.alert(
         "Submission Notice",
         activeOrg?.email
@@ -521,7 +522,7 @@ export default function PaymentFlowScreen() {
   };
 
   const handleContactAdmissions = () => {
-    const email = activeOrg?.email || (isMslbOrg ? "admissions@suffahmadrasa.org" : "support@suffahportal.com");
+    const email = activeOrg?.email || SUFFAH_SUPPORT_EMAIL;
     const subject = encodeURIComponent(`Admission & Course Fee Inquiry: ${selectedCourse?.name || "Academic Course"}`);
     const body = encodeURIComponent(
       `Assalamu Alaikum,\n\nI am inquiring regarding admission and tuition for ${selectedCourse?.name || "the course"}.\n\nStudent Name: ${profile?.name || user?.displayName || ""}\nStudent Email: ${user?.email || ""}`

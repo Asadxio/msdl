@@ -26,6 +26,7 @@ describe('email verification pending screen audit', () => {
     expect(source).toContain('await sendVerificationEmailWithFallback(currentUser, FIREBASE_AUTH_ACTION_TIMEOUT_MS);');
     expect(emailSettingsSource).toContain('await runWithTimeout(sendEmailVerification(user, VERIFICATION_ACTION_CODE_SETTINGS));');
     expect(emailSettingsSource).toContain('await runWithTimeout(sendEmailVerification(user));');
+    expect(emailSettingsSource).toContain('https://suffah.nooreharam.com/auth/verify-redirect');
     expect(source).toContain('Verification email sent');
     expect(source).toContain('Verification email resend failed');
     expect(source).toContain("Alert.alert('Email Sent'");

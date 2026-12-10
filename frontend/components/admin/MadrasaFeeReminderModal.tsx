@@ -106,7 +106,7 @@ export function MadrasaFeeReminderModal({
           <View style={styles.infoBox}>
             <Ionicons name="information-circle" size={18} color="#065F46" style={{ marginTop: 1 }} />
             <Text style={styles.infoBoxText}>
-              Fee payment complete karke Owner ko inform karein. Activation confirm hote hi ye reminder automatically hat jayega.
+              Admissions, live classes, aur direct UPI fee collection bina kisi rukawat ke chalte rahenge. Activation confirm hone ke baad ye reminder hat jayega — details ke liye WhatsApp par baat karein.
             </Text>
           </View>
 

@@ -57,6 +57,7 @@ export default function StartMadrasaScreen() {
   const [logoUrl, setLogoUrl] = useState('');
   const [principalName, setPrincipalName] = useState(profile?.name || '');
   const [tagline, setTagline] = useState('Nurturing Ilm & Tarbiyah');
+  const [upiId, setUpiId] = useState('');
 
   // Step 3: Academic Structure
   const [starterCourseName, setStarterCourseName] = useState('Awwaleen / Class 1');
@@ -133,6 +134,8 @@ export default function StartMadrasaScreen() {
         logo_url: logoUrl.trim() || undefined,
         starter_course_name: starterCourseName.trim() || undefined,
         principal_name: principalName.trim() || undefined,
+        upi_id: upiId.trim() || undefined,
+        upi_name: name.trim() || undefined,
       });
 
       const newOrg = orgResult.data.organization;
@@ -342,6 +345,16 @@ export default function StartMadrasaScreen() {
               autoCapitalize="none"
               value={logoUrl}
               onChangeText={setLogoUrl}
+            />
+
+            <Text style={styles.label}>Madrasa Fee UPI ID (Optional — ₹0 Commission)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. yourmadrasa@icici"
+              placeholderTextColor="#9CA3AF"
+              autoCapitalize="none"
+              value={upiId}
+              onChangeText={setUpiId}
             />
           </View>
         )}

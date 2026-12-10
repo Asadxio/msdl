@@ -179,10 +179,10 @@ export default function AdminUsersScreen() {
         try {
           const coursesRef = collection(db, 'courses');
           const snap = !isDefaultOrg
-            ? await getDocs(query(coursesRef, where('organization_id', '==', targetOrg)))
+            ? await getDocs(query(coursesRef, where('organization_id', '==', targetOrg), limit(300)))
             : (profile?.role === 'super_admin' || isFounderEmail(profile?.email))
-              ? await getDocs(coursesRef)
-              : await getDocs(query(coursesRef, where('organization_id', '==', DEFAULT_ORGANIZATION_ID)));
+              ? await getDocs(query(coursesRef, limit(300)))
+              : await getDocs(query(coursesRef, where('organization_id', '==', DEFAULT_ORGANIZATION_ID), limit(300)));
           const cList: Array<{ id: string; name: string }> = [];
           snap.forEach((d) => {
             const data = d.data();

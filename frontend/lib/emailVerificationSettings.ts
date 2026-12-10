@@ -7,7 +7,7 @@ import { sendEmailVerification, type ActionCodeSettings, type User } from 'fireb
  * in the verification email, with native Android app redirection and fallback.
  */
 export const VERIFICATION_ACTION_CODE_SETTINGS: ActionCodeSettings = {
-  url: 'https://madrasa-app-50d6c.firebaseapp.com/auth/verify-redirect',
+  url: 'https://suffah.nooreharam.com/auth/verify-redirect',
   handleCodeInApp: true,
   android: {
     packageName: 'com.madrasatussalikat.lilbanat',
@@ -22,7 +22,7 @@ export const VERIFICATION_ACTION_CODE_SETTINGS: ActionCodeSettings = {
  * Directs users back to the official application portal upon completing password reset.
  */
 export const PASSWORD_RESET_ACTION_CODE_SETTINGS: ActionCodeSettings = {
-  url: 'https://madrasa-app-50d6c.firebaseapp.com/auth/verify-redirect',
+  url: 'https://suffah.nooreharam.com/auth/verify-redirect',
   handleCodeInApp: true,
   android: {
     packageName: 'com.madrasatussalikat.lilbanat',

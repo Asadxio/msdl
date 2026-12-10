@@ -216,14 +216,14 @@ export default function CertificateScreen() {
     try {
       const currentOrg = activeOrg?.id || 'mslb-main';
 
-      const quizSnap = await getDocs(query(collection(db, 'quiz_results'), where('user_id', '==', user.uid)));
+      const quizSnap = await getDocs(query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), limit(300)));
       const orgAttempts = quizSnap.docs.filter((d) => {
         const dOrg = d.data().organization_id || 'mslb-main';
         return dOrg === currentOrg || profile?.role === 'super_admin';
       });
       setQuizAttempts(orgAttempts.length);
 
-      const attSnap = await getDocs(query(collection(db, 'attendance'), where('user_id', '==', user.uid)));
+      const attSnap = await getDocs(query(collection(db, 'attendance'), where('user_id', '==', user.uid), limit(500)));
       const rawRows = attSnap.docs
         .map((d) => ({ id: d.id, ...(d.data() as any) }))
         .filter((d) => {
@@ -234,7 +234,7 @@ export default function CertificateScreen() {
       const present = deduped.filter((d) => d.status === 'present').length;
       setAttendancePct(deduped.length ? Math.round((present / deduped.length) * 100) : 0);
 
-      const certSnap = await getDocs(query(collection(db, 'certificates'), where('user_id', '==', user.uid), orderBy('created_at', 'desc')));
+      const certSnap = await getDocs(query(collection(db, 'certificates'), where('user_id', '==', user.uid), orderBy('created_at', 'desc'), limit(200)));
       const arr: Certificate[] = [];
       certSnap.forEach((d) => {
         const data = d.data() as Partial<Certificate> & { organization_id?: string };
