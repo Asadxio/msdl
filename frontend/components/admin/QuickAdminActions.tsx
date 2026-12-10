@@ -5,7 +5,7 @@ import { useRouter, type Href } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { ROUTES } from '@/lib/routes';
 import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
-import { MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL } from '@/lib/links';
+import { MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL, buildCampusJoinUrl } from '@/lib/links';
 
 const THEME = COLORS;
 
@@ -84,18 +84,19 @@ export const QuickAdminActions = React.memo(function QuickAdminActions({ isSuper
   }, [router]);
 
   const handleShareMadrasaInvite = useCallback(() => {
+    const joinLink = buildCampusJoinUrl(activeOrg?.slug || activeOrg?.id);
     const inviteMessage =
       `Assalamu Alaikum!\n\n` +
       `🕌 Join *${orgBranding.name}* on the *Suffah Madrasa App*.\n` +
       `Live audio classrooms, courses, daily Hifz Sabaq Diary, Islamic Library, Quizzes & Digital Sanad.\n\n` +
+      `🔗 *Direct Campus Join Link:*\n${joinLink}\n\n` +
       `📲 Download Suffah on Google Play:\n${PLAY_STORE_WEB_URL}\n\n` +
-      `🌐 Portal: ${MADRASA_WEBSITE_URL}\n` +
-      `📌 Steps: Open Suffah → Select "${orgBranding.name}" → Create Account.`;
+      `📌 Steps: Tap the join link above (or search "${orgBranding.name}" in Suffah) → Create Student / Teacher Account.`;
     void Share.share({
       title: `Join ${orgBranding.name} on Suffah`,
       message: inviteMessage,
     }).catch(() => {});
-  }, [orgBranding.name]);
+  }, [orgBranding.name, activeOrg?.slug, activeOrg?.id]);
 
   return (
     <View style={styles.container}>

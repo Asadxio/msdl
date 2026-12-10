@@ -728,7 +728,7 @@ export default function QuranReaderScreen() {
   const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
 
   const handleShare = (ayat: QuranAyat) => {
-    const text = ayat.arabic + (showRoman && ayat.roman ? '\n\n' + ayat.roman : '') + '\n\n' + ayat.urduMeaning + '\n\n— ' + (surahMeta?.englishName || '') + ', Ayat ' + ayat.number + '\n\nSuffah Islamic App • https://suffahportal.com/';
+    const text = ayat.arabic + (showRoman && ayat.roman ? '\n\n' + ayat.roman : '') + '\n\n' + ayat.urduMeaning + '\n\n— ' + (surahMeta?.englishName || '') + ', Ayat ' + ayat.number + '\n\nSuffah Islamic App • https://suffah.nooreharam.com/';
     setSharePayload({
       contentType: 'quran',
       badgeText: `Al-Quran • Surah ${surahNum}`,

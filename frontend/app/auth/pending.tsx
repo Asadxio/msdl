@@ -596,7 +596,7 @@ export default function PendingScreen() {
             <View style={[styles.deliveryInfoBox, isDarkMode && styles.deliveryInfoBoxDark]} testID="verification-delivery-guidance">
               <Ionicons name="information-circle-outline" size={20} color={isDarkMode ? COLORS.secondary : COLORS.primary} />
               <Text style={[styles.deliveryInfoText, isDarkMode && styles.deliveryInfoTextDark]}>
-                Verification email may take a few minutes to arrive. Please check your Inbox, Spam/Junk, Promotions, and Updates folders.
+                Verification email may take a few minutes to arrive. Please check your Inbox, Spam/Junk, Promotions, and Updates folders.{'\n'}اگر ای میل انباکس میں نہ ملے تو اپنا Spam / Junk فولڈر ضرور چیک کریں۔
               </Text>
             </View>
             <Text style={[styles.resendHelperText, isDarkMode && styles.resendHelperTextDark]}>
@@ -693,6 +693,15 @@ export default function PendingScreen() {
             <Text style={styles.continueToAppBtnText}>Continue to Madrasa (داخل ہوں)</Text>
           </TouchableOpacity>
         )}
+
+        <TouchableOpacity
+          style={[styles.resendBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+          onPress={() => router.push('/guest-tools' as any)}
+          testID="pending-guest-tools-btn"
+        >
+          <Ionicons name="compass-outline" size={18} color={COLORS.primary} />
+          <Text style={[styles.resendBtnText, { color: COLORS.primary }]}>Explore Free Quran, Qibla & Prayer Tools</Text>
+        </TouchableOpacity>
 
         <TouchableOpacity style={[styles.checkBtn, busy && styles.disabledBtn]} onPress={handleCheck} disabled={busy} testID="check-status-btn">
           {checking ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}

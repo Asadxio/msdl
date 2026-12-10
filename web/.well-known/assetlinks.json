@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.madrasatussalikat.lilbanat",
+      "sha256_cert_fingerprints": [
+        "36:3F:6A:D0:CE:B5:A3:61:AC:38:BA:95:CF:DD:5F:10:A6:A5:D7:C0:C2:BD:7D:E3:62:E1:E0:A3:36:65:37:8B"
+      ]
+    }
+  }
+]

@@ -46,12 +46,20 @@ export function prepareExternalUrl(raw: string): string | null {
 }
 
 export const WHATSAPP_HELP_URL = 'https://wa.link/mrtyi1';
-export const SUFFAH_CUSTOM_DOMAIN = 'suffahportal.com';
-export const MADRASA_WEBSITE_URL = 'https://suffahportal.com/';
-export const MADRASA_WEBSITE_DISPLAY = 'suffahportal.com';
+export const SUFFAH_CUSTOM_DOMAIN = 'suffah.nooreharam.com';
+export const MADRASA_WEBSITE_URL = 'https://suffah.nooreharam.com/';
+export const MADRASA_WEBSITE_DISPLAY = 'suffah.nooreharam.com';
 export const SUFFAH_SUPPORT_EMAIL = 'support@suffahportal.com';
 export const SUFFAH_HOSTING_FALLBACK_URL = 'https://madrasa-app-50d6c.web.app/';
 export const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat';
+
+export function buildCampusJoinUrl(slugOrId?: string | null): string {
+  const clean = String(slugOrId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  if (!clean || clean === 'mslb-main' || clean === 'mslb') {
+    return `${MADRASA_WEBSITE_URL}join/mslb`;
+  }
+  return `${MADRASA_WEBSITE_URL}join/${clean}`;
+}
 
 export function normalizeWhatsAppUrl(raw: string): string | null {
   const value = String(raw || '').trim();

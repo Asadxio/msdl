@@ -25,16 +25,30 @@ export function evaluateRouteAuthorization(
   const isApproved = profile?.status === 'approved' || isFounder;
 
   // 1. Guest Routes — Allowed for non-authenticated users
+  const isUtilityRoute =
+    cleanPath === '/guest-tools' ||
+    cleanPath === '/quran-reader' ||
+    cleanPath === '/prayer-times' ||
+    cleanPath === '/qibla' ||
+    cleanPath === '/hadith' ||
+    cleanPath === '/duas' ||
+    cleanPath === '/tasbeeh' ||
+    cleanPath === '/six-kalmas' ||
+    cleanPath === '/asma-ul-husna';
+
   const isGuestRoute =
     cleanPath.startsWith('/auth') ||
     cleanPath === '/select-madrasa' ||
     cleanPath === '/register-madrasa' ||
+    cleanPath === '/join' ||
+    cleanPath.startsWith('/join/') ||
     cleanPath.startsWith('/onboarding') ||
     cleanPath === '/verify-sanad' ||
     cleanPath === '/terms' ||
     cleanPath === '/privacy' ||
     cleanPath === '/community-guidelines' ||
-    cleanPath === '/data-privacy';
+    cleanPath === '/data-privacy' ||
+    isUtilityRoute;
 
   if (!user) {
     if (isGuestRoute) return { allowed: true };
@@ -63,10 +77,13 @@ export function evaluateRouteAuthorization(
       cleanPath === '/auth/change-email' ||
       cleanPath === '/auth/verify-redirect' ||
       cleanPath === '/register-madrasa' ||
+      cleanPath === '/join' ||
+      cleanPath.startsWith('/join/') ||
       cleanPath === '/legal-gate' ||
       cleanPath === '/terms' ||
       cleanPath === '/privacy' ||
-      cleanPath === '/community-guidelines'
+      cleanPath === '/community-guidelines' ||
+      isUtilityRoute
     ) {
       return { allowed: true };
     }
@@ -74,7 +91,9 @@ export function evaluateRouteAuthorization(
   }
 
   if (profile?.status === 'pending' && !isFounder) {
-    if (cleanPath === '/auth/pending') return { allowed: true };
+    if (cleanPath === '/auth/pending' || cleanPath === '/join' || cleanPath.startsWith('/join/') || isUtilityRoute) {
+      return { allowed: true };
+    }
     return { allowed: false, redirectTo: '/auth/pending?state=pending', reason: 'approval-pending' };
   }
 

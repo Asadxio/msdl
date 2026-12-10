@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Join Madrasa on Suffah (صُفَّة)</title>
+  <meta name="description" content="Open this madrasa campus directly inside Suffah: Digital Madrasa Android app." />
+  <meta name="theme-color" content="#065F46" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="canonical" href="https://suffah.nooreharam.com/join" />
+  <style>
+    :root { --primary:#065F46; --primary-dark:#043927; --accent:#C8A84E; --bg:#FAF9F5; --card:#FFFFFF; --ink:#111827; --muted:#4B5563; --border:#E5E7EB; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { background: #FFF; border-bottom: 1px solid var(--border); padding: 14px 20px; }
+    .topbar-inner { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--primary-dark); font-weight: 800; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+    .card { width: min(520px, 100%); background: var(--card); border: 1.5px solid var(--accent); border-radius: 22px; padding: 28px 22px; text-align: center; box-shadow: 0 12px 32px rgba(6,95,70,0.1); }
+    .badge { display: inline-block; background: #ECFDF5; color: var(--primary-dark); border: 1px solid #A7F3D0; border-radius: 999px; padding: 4px 12px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 12px; }
+    h1 { font-size: 1.55rem; color: var(--primary-dark); font-weight: 800; margin-bottom: 8px; }
+    .meta { color: var(--muted); font-size: 0.94rem; margin-bottom: 18px; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px 18px; border-radius: 999px; font-weight: 800; font-size: 0.96rem; text-decoration: none; margin-bottom: 10px; }
+    .btn-primary { background: var(--primary-dark); color: #FFF; }
+    .btn-accent { background: var(--accent); color: #042F24; }
+    .steps { text-align: left; background: #F8FAFC; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-top: 14px; font-size: 0.88rem; color: var(--muted); }
+    .steps strong { color: var(--ink); }
+    .code-pill { display: inline-block; background: #EEF2FF; color: #3730A3; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand"><img src="/emblem_pure.png" alt="Suffah logo" /><span>Suffah Madrasa • صُفَّة</span></a>
+      <a href="/" style="font-size:0.9rem; font-weight:700; color:var(--primary-dark); text-decoration:none;">Home</a>
+    </div>
+  </header>
+  <main>
+    <div class="card">
+      <div class="badge">Direct Campus Invite</div>
+      <h1 id="campus-name">Join Campus on Suffah</h1>
+      <p class="meta" id="campus-meta">Tap below to open this madrasa directly inside the Suffah Android app.</p>
+      <a id="open-app-btn" href="madars-tus-salikat-lilbanat://select-madrasa" class="btn btn-accent">Open in Suffah App</a>
+      <a id="play-store-btn" href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-primary">Download on Google Play Store</a>
+      <div class="steps">
+        <strong>After installing the app:</strong>
+        <ol style="padding-left:18px; margin-top:6px;">
+          <li>Open Suffah → tap this invite link again, or search <span id="search-hint" class="code-pill">campus</span> on Select Madrasa.</li>
+          <li>Choose <strong>Create Student Account</strong> (or <strong>Join as Teacher</strong> with your Teacher Code).</li>
+        </ol>
+      </div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var parts = (window.location.pathname || '').split('/').filter(Boolean);
+      var slug = '';
+      if (parts.length >= 2 && parts[0].toLowerCase() === 'join') {
+        slug = decodeURIComponent(parts[1] || '').trim();
+      } else {
+        var qs = new URLSearchParams(window.location.search || '');
+        slug = (qs.get('org') || qs.get('slug') || '').trim();
+      }
+      var safeSlug = slug.replace(/[^a-zA-Z0-9_-]/g, '');
+      var displayFallback = safeSlug ? safeSlug.replace(/[-_]+/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : 'Your Madrasa';
+      document.getElementById('search-hint').textContent = safeSlug || 'your madrasa';
+      if (safeSlug) {
+        document.getElementById('open-app-btn').href = 'madars-tus-salikat-lilbanat://join/' + encodeURIComponent(safeSlug);
+        document.getElementById('play-store-btn').href = 'https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat&referrer=' + encodeURIComponent('org=' + safeSlug);
+      }
+      if (!safeSlug) return;
+      document.getElementById('campus-name').textContent = 'Join ' + displayFallback;
+
+      // Resolve live public campus info from Firestore REST API
+      var restUrl = 'https://firestore.googleapis.com/v1/projects/madrasa-app-50d6c/databases/(default)/documents:runQuery';
+      fetch(restUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: 'organizations' }],
+            where: {
+              fieldFilter: {
+                field: { fieldPath: 'slug' },
+                op: 'EQUAL',
+                value: { stringValue: safeSlug.toLowerCase() }
+              }
+            },
+            limit: 1
+          }
+        })
+      }).then(function (r) { return r.json(); }).then(function (rows) {
+        var doc = Array.isArray(rows) && rows[0] && rows[0].document;
+        if (!doc || !doc.fields) return;
+        var f = doc.fields;
+        var isDemo = f.is_demo && f.is_demo.booleanValue === true;
+        var st = (f.status && f.status.stringValue) || '';
+        if (isDemo || (st !== 'active' && st !== 'trial')) return;
+        var name = (f.name && f.name.stringValue) || displayFallback;
+        var city = [f.city && f.city.stringValue, f.country && f.country.stringValue].filter(Boolean).join(', ');
+        document.getElementById('campus-name').textContent = 'Join ' + name;
+        document.getElementById('search-hint').textContent = name;
+        if (city) {
+          document.getElementById('campus-meta').textContent = name + ' (' + city + ') • Tap below to enter this campus directly in Suffah.';
+        }
+      }).catch(function () {});
+    })();
+  </script>
+</body>
+</html>

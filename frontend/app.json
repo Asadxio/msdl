@@ -2,7 +2,7 @@
   "expo": {
     "name": "Suffah: Digital Madrasa - صُفَّة",
     "slug": "frontend",
-    "version": "1.0.22",
+    "version": "1.0.23",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "madars-tus-salikat-lilbanat",
@@ -54,7 +54,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.madrasatussalikat.lilbanat",
-      "versionCode": 62,
+      "versionCode": 63,
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyC4L8fnfXisqAzeEH0snYuxncP-gHMU6yA"
@@ -77,13 +77,18 @@
             },
             {
               "scheme": "https",
-              "host": "suffahportal.com",
+              "host": "suffah.nooreharam.com",
               "pathPrefix": "/auth"
             },
             {
               "scheme": "https",
-              "host": "suffahportal.com",
+              "host": "suffah.nooreharam.com",
               "pathPrefix": "/verify-sanad"
+            },
+            {
+              "scheme": "https",
+              "host": "suffah.nooreharam.com",
+              "pathPrefix": "/join"
             }
           ],
           "category": [

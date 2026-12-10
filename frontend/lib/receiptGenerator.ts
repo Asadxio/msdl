@@ -413,7 +413,7 @@ export function buildReceiptWhatsAppMessage(data: FeeReceiptData): string {
     lines.push('اللہ تعالیٰ آپ کے صدقہ و خیرات کو شرفِ قبولیت عطا فرمائے اور دارین میں برکت عطا فرمائے۔ آمین!');
     lines.push('');
     lines.push(`_شعبہ مالیات و فنڈز - ${instName}_`);
-    lines.push('🌐 Powered by Suffah • https://suffahportal.com/');
+    lines.push('🌐 Powered by Suffah • https://suffah.nooreharam.com/');
   } else {
     lines.push(`🕌 *${instName} - تعلیمی فیس وصولی رسید (Academic Fee Receipt)*`);
     lines.push('السلام علیکم ورحمۃ اللہ وبرکاتہ');
@@ -437,7 +437,7 @@ export function buildReceiptWhatsAppMessage(data: FeeReceiptData): string {
     lines.push('اللہ تعالیٰ طالبِ علم کے علم و عمل میں برکت عطا فرمائے اور نیک اعمال کی توفیق دے۔ آمین!');
     lines.push('');
     lines.push(`_شعبہ مالیات و تعلیمی فیس - ${instName}_`);
-    lines.push('🌐 Powered by Suffah • https://suffahportal.com/');
+    lines.push('🌐 Powered by Suffah • https://suffah.nooreharam.com/');
   }
 
   return lines.join('\n');

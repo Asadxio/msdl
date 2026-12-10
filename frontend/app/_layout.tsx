@@ -324,6 +324,19 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inPendingAuthRoute = segmentKey === 'auth/pending' || segmentKey === 'auth/change-email';
     const inOnboardingEntry = segments[0] === 'onboarding-entry';
     const inRegisterMadrasa = segmentKey === 'register-madrasa' || segments[0] === 'register-madrasa';
+    const inJoinRoute = String(segments[0] || '') === 'join';
+    const publicUtilitySegments = new Set([
+      'guest-tools',
+      'quran-reader',
+      'prayer-times',
+      'qibla',
+      'hadith',
+      'duas',
+      'tasbeeh',
+      'six-kalmas',
+      'asma-ul-husna',
+    ]);
+    const inPublicUtilityRoute = publicUtilitySegments.has(String(segments[0] || ''));
     const isFounder = isFounderEmail(profile?.email || user?.email);
     const isSuperAdminFounder = (profile?.role === 'super_admin' && profile?.founder === true) || isFounder;
     const isAdmin = isFounder || ((profile?.role === 'admin' || profile?.role === 'super_admin') && profile?.status === 'approved');
@@ -358,10 +371,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       } else {
         startupLog('Navigation complete', { route: segmentKey || 'auth', reason: 'no-user-allowed-route' });
       }
-    } else if (holdingSignupVerificationPrompt || inRegisterMadrasa) {
-      startupLog('Navigation complete', { route: segmentKey, reason: inRegisterMadrasa ? 'madrasa-registration-flow' : 'signup-verification-prompt' });
+    } else if (holdingSignupVerificationPrompt || inRegisterMadrasa || inJoinRoute) {
+      startupLog('Navigation complete', { route: segmentKey, reason: inRegisterMadrasa ? 'madrasa-registration-flow' : inJoinRoute ? 'campus-join-link' : 'signup-verification-prompt' });
     } else if (user && !emailVerified && !isFounder) {
-      if (!inPendingAuthRoute && !inLegalConsentRoute && segmentKey !== 'auth/verify-redirect') {
+      if (!inPendingAuthRoute && !inLegalConsentRoute && !inPublicUtilityRoute && segmentKey !== 'auth/verify-redirect') {
         startupLog('Navigation complete', { action: 'replace', route: '/auth/pending?state=verify-email', reason: 'email-verification-required' });
         performReplace('/auth/pending?state=verify-email');
       } else {
@@ -424,7 +437,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         startupLog('Navigation complete', { route: 'auth/pending', reason: 'missing-profile-document' });
       }
     } else if (profile?.status === 'pending' && !isFounder) {
-      if (segments.join('/') !== 'auth/pending') {
+      if (segments.join('/') !== 'auth/pending' && !inPublicUtilityRoute) {
         startupLog('Navigation complete', { action: 'replace', route: '/auth/pending?state=pending', reason: 'approval-pending' });
         performReplace('/auth/pending?state=pending');
       } else {

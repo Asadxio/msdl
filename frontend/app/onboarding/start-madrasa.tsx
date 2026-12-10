@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +21,7 @@ import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { setActiveOrganizationId } from '@/lib/tenantContext';
+import { buildCampusJoinUrl } from '@/lib/links';
 import { allocateNextTeacherId } from '@/lib/teacherIdCounter';
 import { parseCSVToStudentRows, validateStudentImportRows, type RawImportRow } from '@/lib/bulkStudentImport';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -182,10 +184,20 @@ export default function StartMadrasaScreen() {
         }
       }
 
+      const joinUrl = buildCampusJoinUrl(newOrg.slug || newOrg.id);
       Alert.alert(
         'Mabrook! 🎉',
-        `'${newOrg.name}' is live on SUFFAH with full access.${createdTeacherCode ? `\n\nHead Teacher Code: ${createdTeacherCode} (Share this with your teacher to claim their faculty account.)` : ''}`,
+        `'${newOrg.name}' is live on SUFFAH with full access.\n\nDirect Join Link:\n${joinUrl}${createdTeacherCode ? `\n\nHead Teacher Code: ${createdTeacherCode} (Share this with your teacher to claim their faculty account.)` : ''}`,
         [
+          {
+            text: 'Share Join Link',
+            onPress: () => {
+              void Share.share({
+                title: `Join ${newOrg.name} on Suffah`,
+                message: `Assalamu Alaikum! Join ${newOrg.name} directly on Suffah:\n${joinUrl}${createdTeacherCode ? `\n\nTeacher Access Code: ${createdTeacherCode}` : ''}`,
+              }).finally(() => router.replace('/'));
+            },
+          },
           {
             text: 'Go to Admin Dashboard',
             onPress: () => router.replace('/'),

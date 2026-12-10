@@ -2161,6 +2161,18 @@ service cloud.firestore {
       allow create, update, delete: if isSuperAdmin();
     }
 
+    // Suffah Portal Madrasa Onboarding Leads (created server-side via submitMadrasaLead)
+    match /madrasa_leads/{leadId} {
+      allow read: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'notes', 'updated_at'])
+        && (!('status' in resource.data) || reqStr(request.resource.data, 'status', 1, 32))
+        && optStr(request.resource.data, 'status', 32)
+        && optNullStr(request.resource.data, 'notes', 2000)
+        && optTs(request.resource.data, 'updated_at');
+      allow create, delete: if false;
+    }
+
     match /organization_memberships/{membershipId} {
       // Users can read their own memberships; Admins can read memberships in their own org; Super Admins read all
       allow read: if isSuperAdmin()

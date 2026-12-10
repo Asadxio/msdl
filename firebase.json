@@ -27,6 +27,14 @@
         }
       },
       {
+        "source": "/join/**",
+        "destination": "/join.html"
+      },
+      {
+        "source": "/join",
+        "destination": "/join.html"
+      },
+      {
         "source": "/auth/verify-redirect",
         "destination": "/verify-redirect.html"
       },

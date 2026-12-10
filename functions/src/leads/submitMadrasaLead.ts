@@ -4,11 +4,10 @@ import { FieldValue } from "firebase-admin/firestore";
 import { db, messaging } from "../config/admin";
 
 const ALLOWED_ORIGINS = new Set([
-  "https://suffahportal.com",
-  "https://www.suffahportal.com",
+  "https://suffah.nooreharam.com",
+  "https://www.suffah.nooreharam.com",
   "https://madrasa-app-50d6c.web.app",
   "https://madrasa-app-50d6c.firebaseapp.com",
-  "https://suffah.nooreharam.com",
 ]);
 
 function applyCors(req: any, res: any): void {
@@ -16,7 +15,7 @@ function applyCors(req: any, res: any): void {
   if (ALLOWED_ORIGINS.has(origin) || origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:")) {
     res.set("Access-Control-Allow-Origin", origin);
   } else {
-    res.set("Access-Control-Allow-Origin", "https://suffahportal.com");
+    res.set("Access-Control-Allow-Origin", "https://suffah.nooreharam.com");
   }
   res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.set("Access-Control-Allow-Headers", "Content-Type");
@@ -56,6 +55,9 @@ export const submitMadrasaLead = onRequest(
       const approxStudents = sanitizeText(body.approxStudents || "Not specified", 40);
       const notes = sanitizeText(body.notes || "", 500);
       const sourcePage = sanitizeText(body.sourcePage || "/", 120);
+      const utmSource = sanitizeText(body.utm_source || "", 80);
+      const utmMedium = sanitizeText(body.utm_medium || "", 80);
+      const utmCampaign = sanitizeText(body.utm_campaign || "", 80);
 
       const digits = whatsapp.replace(/\D/g, "");
       if (madrasaName.length < 2 || mudirName.length < 2 || digits.length < 7 || city.length < 2) {
@@ -98,6 +100,9 @@ export const submitMadrasaLead = onRequest(
         approx_students: approxStudents,
         notes,
         source_page: sourcePage,
+        ...(utmSource ? { utm_source: utmSource } : {}),
+        ...(utmMedium ? { utm_medium: utmMedium } : {}),
+        ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
         status: "new",
         created_at: FieldValue.serverTimestamp(),
         created_at_ms: Date.now(),

@@ -237,7 +237,7 @@ export async function ensureDefaultOrganization(): Promise<Organization> {
     slug: 'mslb',
     phone: '+91-9999999999',
     email: 'support@suffahportal.com',
-    website: 'https://suffahportal.com/',
+    website: 'https://suffah.nooreharam.com/',
     whatsapp_contact: 'https://wa.link/mrtyi1',
     status: 'active',
     plan_id: 'enterprise',

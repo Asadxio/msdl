@@ -16,7 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { collection, getDocs, query, orderBy, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, limit, query, orderBy, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
@@ -25,6 +25,23 @@ import { isFounderEmail } from '@/lib/founderPolicy';
 import { Organization, setActiveOrganizationId, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { goBackOrReplace } from '@/lib/navigation';
 
+interface MadrasaLead {
+  id: string;
+  madrasa_name: string;
+  contact_name: string;
+  whatsapp_number: string;
+  whatsapp_digits?: string;
+  city_country: string;
+  approx_students?: string;
+  notes?: string;
+  source_page?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  status?: 'new' | 'contacted' | 'converted';
+  created_at_ms?: number;
+}
+
 export default function SuperAdminOrganizationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -32,7 +49,9 @@ export default function SuperAdminOrganizationsScreen() {
 
   const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(user?.email || '');
 
+  const [activeTab, setActiveTab] = useState<'organizations' | 'leads'>('organizations');
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [leads, setLeads] = useState<MadrasaLead[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
@@ -56,12 +75,22 @@ export default function SuperAdminOrganizationsScreen() {
   const fetchOrganizations = useCallback(async () => {
     try {
       setLoading(true);
-      const orgsSnap = await getDocs(query(collection(db, 'organizations'), orderBy('created_at', 'desc')));
+      const [orgsSnap, leadsSnap] = await Promise.all([
+        getDocs(query(collection(db, 'organizations'), orderBy('created_at', 'desc'), limit(200))),
+        getDocs(query(collection(db, 'madrasa_leads'), orderBy('created_at_ms', 'desc'), limit(100))).catch(() => null),
+      ]);
       const list: Organization[] = [];
       orgsSnap.forEach((d) => {
         list.push({ id: d.id, ...d.data() } as Organization);
       });
       setOrganizations(list);
+      if (leadsSnap) {
+        const leadList: MadrasaLead[] = [];
+        leadsSnap.forEach((d) => {
+          leadList.push({ id: d.id, ...(d.data() as any) } as MadrasaLead);
+        });
+        setLeads(leadList);
+      }
     } catch (err: any) {
       console.error('[OrganizationsScreen] Fetch failed:', err);
       Alert.alert('Load Failed', 'Could not load institutions list.');
@@ -154,20 +183,38 @@ export default function SuperAdminOrganizationsScreen() {
     }
   };
 
+  const openWhatsAppMessage = async (rawPhone: string, msg: string) => {
+    const clean = (rawPhone || '').replace(/\D/g, '');
+    const digits = clean.length === 10 ? `91${clean}` : clean;
+    if (digits.length < 10) return false;
+    const webUrl = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+    await Linking.openURL(webUrl).catch(() => Alert.alert('WhatsApp Unavailable', `Call/WhatsApp: +${digits}`));
+    return true;
+  };
+
   const handleContactOrgAdmin = async (org: Organization) => {
-    const rawPhone = (org.whatsapp_contact || org.phone || '').replace(/\D/g, '');
-    const digits = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-    if (digits.length >= 10) {
-      const msg = `Assalamu Alaikum ${org.name} Admin,\n\nThis is the Suffah Platform Owner team following up on your Madrasa workspace (${org.id}) activation.`;
-      const webUrl = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
-      await Linking.openURL(webUrl).catch(() => Alert.alert('WhatsApp Unavailable', `Call/WhatsApp: +${digits}`));
-      return;
-    }
+    const sent = await openWhatsAppMessage(
+      org.whatsapp_contact || org.phone || '',
+      `Assalamu Alaikum ${org.name} Admin,\n\nThis is the Suffah Platform Owner team following up on your Madrasa workspace (${org.id}) activation.`
+    );
+    if (sent) return;
     if (org.email) {
       await Linking.openURL(`mailto:${org.email}?subject=${encodeURIComponent(`Suffah Madrasa Activation - ${org.name}`)}`).catch(() => {});
       return;
     }
     Alert.alert('No Contact Info', `${org.name} has not provided a phone number or email.`);
+  };
+
+  const handleUpdateLeadStatus = async (lead: MadrasaLead, nextStatus: 'contacted' | 'converted') => {
+    try {
+      await updateDoc(doc(db, 'madrasa_leads', lead.id), {
+        status: nextStatus,
+        updated_at: serverTimestamp(),
+      });
+      setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, status: nextStatus } : l)));
+    } catch (err: any) {
+      Alert.alert('Update Failed', err?.message || 'Could not update lead status.');
+    }
   };
 
   const handleSwitchTenant = async (org: Organization) => {
@@ -225,6 +272,42 @@ export default function SuperAdminOrganizationsScreen() {
         <Text style={styles.headerTitle}>Owner Madrasa Control</Text>
         <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh}>
           <Ionicons name="refresh" size={20} color={COLORS.primary} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Owner Section Tabs: Madrasas vs Website Leads */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
+        <TouchableOpacity
+          onPress={() => setActiveTab('organizations')}
+          style={{
+            flex: 1,
+            paddingVertical: 9,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: activeTab === 'organizations' ? COLORS.primary : '#FFFFFF',
+            borderWidth: 1,
+            borderColor: activeTab === 'organizations' ? COLORS.primary : '#E5E7EB',
+          }}
+        >
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: activeTab === 'organizations' ? '#FFFFFF' : '#334155' }}>
+            Madrasas ({organizations.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setActiveTab('leads')}
+          style={{
+            flex: 1,
+            paddingVertical: 9,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: activeTab === 'leads' ? COLORS.primary : '#FFFFFF',
+            borderWidth: 1,
+            borderColor: activeTab === 'leads' ? COLORS.primary : '#E5E7EB',
+          }}
+        >
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: activeTab === 'leads' ? '#FFFFFF' : '#334155' }}>
+            Website Leads ({leads.filter((l) => (l.status || 'new') === 'new').length} new)
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -288,6 +371,98 @@ export default function SuperAdminOrganizationsScreen() {
           <ActivityIndicator size="large" color={COLORS.primary} />
           <Text style={styles.loadingText}>Loading Madrasas...</Text>
         </View>
+      ) : activeTab === 'leads' ? (
+        <FlatList
+          data={leads.filter((l) => {
+            if (!search.trim()) return true;
+            const q = search.toLowerCase();
+            return (
+              (l.madrasa_name || '').toLowerCase().includes(q) ||
+              (l.contact_name || '').toLowerCase().includes(q) ||
+              (l.city_country || '').toLowerCase().includes(q) ||
+              (l.utm_source || '').toLowerCase().includes(q)
+            );
+          })}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <Ionicons name="megaphone-outline" size={48} color={COLORS.textMuted} />
+              <Text style={styles.emptyTitle}>No Website Leads Yet</Text>
+              <Text style={styles.emptySubtitle}>Inquiries submitted on suffah.nooreharam.com will appear here automatically.</Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const leadStatus = item.status || 'new';
+            return (
+              <View style={styles.orgCard}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.orgName}>{item.madrasa_name}</Text>
+                    <Text style={styles.orgSlug}>
+                      {item.contact_name} • {item.city_country}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      leadStatus === 'converted'
+                        ? styles.statusActive
+                        : leadStatus === 'contacted'
+                        ? { backgroundColor: '#EFF6FF' }
+                        : styles.statusSuspended,
+                    ]}
+                  >
+                    <Text style={styles.statusText}>{leadStatus.toUpperCase()}</Text>
+                  </View>
+                </View>
+
+                <View style={{ gap: 4, marginVertical: 6 }}>
+                  <Text style={styles.metricText}>WhatsApp: {item.whatsapp_number}</Text>
+                  {item.approx_students ? <Text style={styles.metricText}>Students: {item.approx_students}</Text> : null}
+                  {item.notes ? <Text style={styles.metricText}>Focus / Notes: {item.notes}</Text> : null}
+                  {(item.utm_source || item.source_page) ? (
+                    <Text style={[styles.metricText, { color: COLORS.primary, fontWeight: '700' }]}>
+                      Source: {item.utm_source || 'direct'} {item.utm_medium ? `(${item.utm_medium})` : ''} • Page: {item.source_page || '/'}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.cardActions}>
+                  <TouchableOpacity
+                    style={styles.switchTenantBtn}
+                    onPress={() =>
+                      void openWhatsAppMessage(
+                        item.whatsapp_digits || item.whatsapp_number,
+                        `Assalamu Alaikum ${item.contact_name},\n\nJazakAllahu Khair for registering *${item.madrasa_name}* on Suffah. Download Suffah from Google Play and tap "Start Your Madrasa" — let us know if you need help setting up your courses & teacher codes!`
+                      )
+                    }
+                  >
+                    <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
+                    <Text style={styles.switchTenantText}>WhatsApp</Text>
+                  </TouchableOpacity>
+                  {leadStatus !== 'contacted' && leadStatus !== 'converted' ? (
+                    <TouchableOpacity
+                      style={[styles.manageStatusBtn, { backgroundColor: '#EFF6FF', marginRight: 6 }]}
+                      onPress={() => void handleUpdateLeadStatus(item, 'contacted')}
+                    >
+                      <Text style={[styles.manageStatusText, { color: '#1D4ED8' }]}>Contacted</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {leadStatus !== 'converted' ? (
+                    <TouchableOpacity
+                      style={[styles.manageStatusBtn, { backgroundColor: '#ECFDF5' }]}
+                      onPress={() => void handleUpdateLeadStatus(item, 'converted')}
+                    >
+                      <Text style={[styles.manageStatusText, { color: '#059669' }]}>Converted</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+            );
+          }}
+        />
       ) : (
         <FlatList
           data={filteredOrgs}

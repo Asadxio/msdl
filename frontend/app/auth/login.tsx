@@ -480,14 +480,34 @@ export default function LoginScreen() {
               }
             }}
           >
-            <View style={styles.helpBtnInner}>
-              <Ionicons name="logo-whatsapp" size={17} color="#25D366" style={{ marginRight: 8 }} />
-              <Text style={[styles.helpBtnText, { color: isDarkMode ? '#34D399' : '#15803D' }]}>
-                Need Help? WhatsApp Support
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </ScrollView>
+              <View style={styles.helpBtnInner}>
+                <Ionicons name="logo-whatsapp" size={17} color="#25D366" style={{ marginRight: 8 }} />
+                <Text style={[styles.helpBtnText, { color: isDarkMode ? '#34D399' : '#15803D' }]}>
+                  Need Help? WhatsApp Support
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.helpBtn,
+                {
+                  marginTop: 8,
+                  backgroundColor: isDarkMode ? '#18241C' : '#FEF9E7',
+                  borderColor: isDarkMode ? '#374151' : '#FDE68A',
+                  borderWidth: 1,
+                },
+              ]}
+              onPress={() => router.push('/guest-tools' as any)}
+            >
+              <View style={styles.helpBtnInner}>
+                <Ionicons name="compass-outline" size={17} color="#B45309" style={{ marginRight: 8 }} />
+                <Text style={[styles.helpBtnText, { color: isDarkMode ? '#FDE68A' : '#92400E' }]}>
+                  Explore Free Quran, Qibla &amp; Prayer Tools
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

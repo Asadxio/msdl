@@ -28,6 +28,9 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
       expect(evaluateRouteAuthorization('/terms', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/privacy', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/onboarding-entry', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/join/noor-maktab', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/guest-tools', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/quran-reader', null, null)).toEqual({ allowed: true });
     });
 
     it('denies protected routes for unauthenticated users and redirects to login', () => {

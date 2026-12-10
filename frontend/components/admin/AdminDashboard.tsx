@@ -631,6 +631,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <Ionicons name="logo-whatsapp" size={16} color="#25D366" style={{ marginRight: 8 }} />
                 <Text style={{ fontSize: 13, fontWeight: '700', color: '#059669' }}>Need Help? WhatsApp Platform Support</Text>
               </TouchableOpacity>
+
+              <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#475569' }}>
+                  Tip: Share your Direct Join Link or generate single-use Teacher Access Codes from Courses &amp; Faculty → Teachers so staff join with zero manual approval.
+                </Text>
+              </View>
             </View>
           )
         )}

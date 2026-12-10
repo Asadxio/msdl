@@ -211,6 +211,51 @@ export default function SelectMadrasaScreen() {
 
       {/* Directory List */}
       <View style={styles.listWrapper}>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+          <TouchableOpacity
+            onPress={handleRegisterNewMadrasa}
+            activeOpacity={0.85}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: COLORS.primary,
+              paddingVertical: 10,
+              paddingHorizontal: 10,
+              borderRadius: 12,
+            }}
+          >
+            <Ionicons name="add-circle" size={16} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
+              Start New Madrasa
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push('/guest-tools' as any)}
+            activeOpacity={0.85}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: '#FEF9E7',
+              borderWidth: 1,
+              borderColor: COLORS.gold,
+              paddingVertical: 10,
+              paddingHorizontal: 10,
+              borderRadius: 12,
+            }}
+          >
+            <Ionicons name="compass-outline" size={16} color="#92400E" />
+            <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
+              Free Islamic Tools
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.listHeaderRow}>
           <Text style={styles.listCount}>
             {filteredOrgs.length} {filteredOrgs.length === 1 ? 'Madrasa' : 'Madrasas'} Available
