@@ -89,4 +89,10 @@ export {
   syncMyChatRtdbAccess,
 } from "./notifications/rtdbAccessSync";
 
+// ─── Batch 3: Server-Side Agora RTC Token Generator ──────────────────────────
+export { generateAgoraToken } from "./live/generateAgoraToken";
+
+// ─── Batch 5: Suffah Portal Lead Capture ─────────────────────────────────────
+export { submitMadrasaLead } from "./leads/submitMadrasaLead";
+
 

@@ -8,18 +8,29 @@
   <meta name="theme-color" content="#065F46" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="favicon.png" />
-  <link rel="canonical" href="https://suffah.nooreharam.com/online-madrasa-for-girls" />
+  <link rel="canonical" href="https://suffahportal.com/online-madrasa-for-girls" />
 
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Suffah Madrasa" />
   <meta property="og:title" content="Online Madrasa for Girls Without Camera | Suffah Purdah App" />
   <meta property="og:description" content="Audio-only live classes, zero camera permissions, private student profiles, teacher-moderated recitation queues and Banat Islamic learning tools." />
-  <meta property="og:url" content="https://suffah.nooreharam.com/online-madrasa-for-girls" />
-  <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta property="og:url" content="https://suffahportal.com/online-madrasa-for-girls" />
+  <meta property="og:image" content="https://suffahportal.com/og-preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Online Madrasa for Girls Without Camera | Suffah Purdah App" />
   <meta name="twitter:description" content="Audio-only live classes, zero camera permissions, private student profiles, teacher-moderated recitation queues and Banat Islamic learning tools." />
-  <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta name="twitter:image" content="https://suffahportal.com/og-preview.jpg" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Suffah Purdah App — Online Madrasa for Girls",
+    "operatingSystem": "Android",
+    "applicationCategory": "EducationalApplication",
+    "url": "https://suffahportal.com/online-madrasa-for-girls",
+    "downloadUrl": "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+  }
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,10 +245,15 @@
 
         <div class="final-cta">
           <h2>Launch your girls' madrasa safely online</h2>
-          <p>Run audio-only classes with zero camera permissions and full student privacy — free for up to 25 students.</p>
-          <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-            Register your madrasa free
-          </button>
+          <p>Run audio-only classes with zero camera permissions, full student privacy, and full campus features from day one.</p>
+          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px;">
+            <button type="button" onclick="openDemoModal()" class="btn btn-accent">
+              Open your madrasa now
+            </button>
+            <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-outline" style="color:#FFFFFF; border-color:rgba(255,255,255,0.45);">
+              Download on Google Play
+            </a>
+          </div>
         </div>
       </div>
     </article>
@@ -284,7 +300,7 @@
           <summary style="font-weight:700; font-size:0.88rem; cursor:pointer; color:var(--primary-dark);">Optional details (students, plan, notes)</summary>
           <div class="form-row-2" style="margin-top:10px;">
             <div class="form-field"><label for="reg-students">Approx. students (optional)</label><select id="reg-students"><option value="Not specified">Prefer not to say</option><option value="1-25">1 – 25 Students</option><option value="25-100">25 – 100 Students</option><option value="100-350">100 – 350 Students</option><option value="350+">350+ Students</option></select></div>
-            <div class="form-field"><label for="reg-plan-select">Plan (optional)</label><select id="reg-plan-select"><option value="Barakah Free (₹0)">Barakah Free (₹0)</option><option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option><option value="Jamiya Standard (₹1,999/mo)">Jamiya Standard (₹1,999/mo)</option><option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option></select></div>
+            <div class="form-field"><label for="reg-plan-select">Onboarding Focus (optional)</label><select id="reg-plan-select"><option value="Girls / Banat Purdah Madrasa">Girls / Banat Purdah Madrasa</option><option value="Full Access Campus Launch">Full Access Campus Launch</option><option value="Hifz & Sabaq Tracking">Hifz &amp; Sabaq Tracking</option><option value="Zero Commission Direct UPI">Zero Commission Direct UPI</option></select></div>
           </div>
           <div class="form-field" style="margin-bottom:0;"><label for="reg-notes">Courses / notes (optional)</label><textarea id="reg-notes" rows="2" placeholder="e.g. Banat Hifz, Alimah, Tajweed..."></textarea></div>
         </details>
@@ -335,7 +351,7 @@
     function closeDrawer() { mobileDrawer.classList.remove('open'); menuToggle.setAttribute('aria-expanded', 'false'); }
     function openDemoModal() { document.getElementById('madrasa-registration-form').style.display = 'block'; document.getElementById('reg-success-msg').style.display = 'none'; document.getElementById('reg-error').style.display = 'none'; document.body.classList.add('modal-open'); document.getElementById('demo-modal').classList.add('active'); }
     function closeDemoModal() { document.getElementById('demo-modal').classList.remove('active'); document.body.classList.remove('modal-open'); }
-    function submitMadrasaInquiry(e) {
+    async function submitMadrasaInquiry(e) {
       e.preventDefault();
       const madrasa = document.getElementById('reg-madrasa-name').value.trim();
       const name = document.getElementById('reg-mudir-name').value.trim();
@@ -348,7 +364,21 @@
         return;
       }
       errEl.style.display = 'none';
-      const msg = 'Assalamu Alaikum Suffah Team!\n\nI would like to register my Madrasa on Suffah:\n• Madrasa: ' + madrasa + '\n• Name: ' + name + '\n• WhatsApp: ' + wa + '\n• City & Country: ' + city + '\n• Students: ' + document.getElementById('reg-students').value + '\n• Plan: ' + document.getElementById('reg-plan-select').value + '\n• Notes: ' + (document.getElementById('reg-notes').value.trim() || 'None');
+      const students = document.getElementById('reg-students').value;
+      const focus = document.getElementById('reg-plan-select').value;
+      const notes = document.getElementById('reg-notes').value.trim() || 'None';
+      if (typeof window.persistSuffahLead === 'function') {
+        await window.persistSuffahLead({
+          madrasaName: madrasa,
+          mudirName: name,
+          whatsapp: wa,
+          city,
+          approxStudents: students,
+          notes: `${focus}${notes !== 'None' ? ' | ' + notes : ''}`,
+          sourcePage: window.location.pathname || '/online-madrasa-for-girls',
+        });
+      }
+      const msg = 'Assalamu Alaikum Suffah Team!\n\nI would like to register my Madrasa on Suffah:\n• Madrasa: ' + madrasa + '\n• Name: ' + name + '\n• WhatsApp: ' + wa + '\n• City & Country: ' + city + '\n• Students: ' + students + '\n• Focus: ' + focus + '\n• Notes: ' + notes;
       const waUrl = 'https://wa.me/916366919122?text=' + encodeURIComponent(msg);
       document.getElementById('reg-wa-fallback').href = waUrl;
       document.getElementById('madrasa-registration-form').style.display = 'none';
@@ -361,7 +391,7 @@
       e.preventDefault();
       const title = document.getElementById('feat-title').value.trim();
       const subject = encodeURIComponent(`[Suffah Feature Request]: ${title}`);
-      const body = encodeURIComponent(`From: ${document.getElementById('feat-name').value.trim()} (${document.getElementById('feat-email').value.trim()})\nDetails:\n${document.getElementById('feat-desc').value.trim()}\n\nSubmitted via suffah.nooreharam.com`);
+      const body = encodeURIComponent(`From: ${document.getElementById('feat-name').value.trim()} (${document.getElementById('feat-email').value.trim()})\nDetails:\n${document.getElementById('feat-desc').value.trim()}\n\nSubmitted via suffahportal.com`);
       document.getElementById('feature-request-web-form').style.display = 'none';
       document.getElementById('feat-success-msg').style.display = 'block';
       window.location.href = `mailto:support@suffahportal.com?subject=${subject}&body=${body}`;
@@ -369,5 +399,6 @@
     document.querySelectorAll('.modal-overlay').forEach((overlay) => { overlay.addEventListener('click', (event) => { if (event.target === overlay) { overlay.classList.remove('active'); document.body.classList.remove('modal-open'); } }); });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeDemoModal(); closeFeatureModal(); } });
   </script>
+  <script src="lead-submit.js"></script>
 </body>
 </html>

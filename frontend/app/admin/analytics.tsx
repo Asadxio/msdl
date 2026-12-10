@@ -19,6 +19,7 @@ import { isFounderEmail } from '@/lib/founderPolicy';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { exportAdminCsvAndShare, ExportType } from '@/lib/adminExportService';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { isDonationPayment, normalizePaymentAmountInr } from '@/lib/paymentAmount';
 
 type AnalyticsMetrics = {
   // Users
@@ -215,17 +216,26 @@ export default function AdminAnalyticsScreen() {
       let pendingPayments = 0;
 
       allPaymentsSnap.forEach((docSnap) => {
-        const d = docSnap.data() as { 
-            amount?: number, status?: string, state?: string, type?: string, created_at?: { toDate: () => Date } 
+        const d = docSnap.data() as {
+          amount?: number;
+          amount_rupees?: number;
+          amount_unit?: string;
+          source?: string;
+          payment_domain?: 'academic_fee' | 'donation';
+          status?: string;
+          state?: string;
+          type?: string;
+          payment_type?: string;
+          created_at?: { toDate: () => Date };
         };
-        const amt = Number(d.amount || 0);
+        const amt = normalizePaymentAmountInr(d);
         const status = d.status || d.state || 'pending';
-        const type = d.type || 'fees';
+        const isDonation = isDonationPayment(d);
         const created = d.created_at?.toDate ? d.created_at.toDate() : null;
 
         if (status === 'succeeded' || status === 'completed' || status === 'verified' || status === 'approved') {
           totalRevenue += amt;
-          if (type === 'donation' || ['sadqa', 'zakat', 'fitra', 'langar'].includes(type)) totalDonations += amt;
+          if (isDonation) totalDonations += amt;
           else totalFees += amt;
           if (created && created >= startOfMonth) monthlyRevenue += amt;
         } else if (status === 'failed' || status === 'rejected' || status === 'cancelled' || status === 'expired') {

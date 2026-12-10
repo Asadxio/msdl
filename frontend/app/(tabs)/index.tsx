@@ -12,6 +12,7 @@ import { useData } from '@/context/DataContext';
 import { MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { getStudentRoleTitle } from '@/lib/studentLabels';
 import { TeacherDashboard } from '@/components/teacher/TeacherDashboard';
 import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSwitcherSheet } from '@/components/LanguageSwitcherSheet';
@@ -287,7 +288,7 @@ export default function HomeScreen() {
             <View style={styles.greetingBox}>
               <Text style={styles.arabicGreeting}>السَّلَامُ عَلَيْكُمْ</Text>
               <Text style={styles.greetingTitle} numberOfLines={1}>
-                {profile?.name ? profile.name.split(' ')[0] : 'Taliba'} 👋
+                {profile?.name ? profile.name.split(' ')[0] : getStudentRoleTitle(profile?.gender, activeOrg?.id)} 👋
               </Text>
               <Text style={styles.greetingSubtitle}>
                 Ready for today&apos;s learning? • {hijriDate}

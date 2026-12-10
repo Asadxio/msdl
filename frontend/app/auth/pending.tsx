@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ActivityIndicator, Alert, useColorScheme, AppState, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { safeReplace } from '@/lib/navigation';
 import { sendEmailVerification } from 'firebase/auth';
@@ -137,6 +138,20 @@ export default function PendingScreen() {
       } catch (e) {
         console.warn('Auto-approval status update:', e);
       }
+    }
+
+    // Apply any Teacher Access Code entered during signup automatically after email verification
+    try {
+      const pendingCode = (await AsyncStorage.getItem('@suffah_pending_teacher_code_v1'))?.trim();
+      if (pendingCode) {
+        await AsyncStorage.removeItem('@suffah_pending_teacher_code_v1');
+        const { httpsCallable } = await import('firebase/functions');
+        const { functions } = await import('@/lib/firebase');
+        const claimCall = httpsCallable(functions, 'claimTeacherAccessCode');
+        await claimCall({ code: pendingCode });
+      }
+    } catch (claimErr: any) {
+      console.warn('[Pending] Auto-claim pending teacher code warning:', claimErr?.message || claimErr);
     }
 
     await refreshProfileRef.current().catch((err) => {
@@ -668,14 +683,16 @@ export default function PendingScreen() {
           </View>
         )}
 
-        <TouchableOpacity
-          style={styles.continueToAppBtn}
-          onPress={() => router.replace('/')}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="home-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.continueToAppBtnText}>Continue to Madrasa (داخل ہوں)</Text>
-        </TouchableOpacity>
+        {displayEmailVerified && (
+          <TouchableOpacity
+            style={styles.continueToAppBtn}
+            onPress={() => router.replace('/')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="home-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.continueToAppBtnText}>Continue to Madrasa (داخل ہوں)</Text>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity style={[styles.checkBtn, busy && styles.disabledBtn]} onPress={handleCheck} disabled={busy} testID="check-status-btn">
           {checking ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}

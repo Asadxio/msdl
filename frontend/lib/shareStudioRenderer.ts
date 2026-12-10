@@ -1,6 +1,7 @@
 import { Linking, Platform, Share } from 'react-native';
 import { MSLB_LOGO_BASE64 } from './mslbLogoBase64';
 import { sharePngBase64File } from './canvasPngExport';
+import { MADRASA_WEBSITE_DISPLAY, MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL } from './links';
 import { DEFAULT_ORGANIZATION_NAME } from './tenantContext';
 
 export type ShareContentType =
@@ -232,8 +233,8 @@ export function formatSharePlainText(
 
   if (includeAttribution) {
     const sourceLine = payload.attribution
-      ? `— ${payload.attribution}\n🕌 Shared via ${orgName} (SUFFAH)`
-      : `🕌 Shared via ${orgName} (SUFFAH)`;
+      ? `— ${payload.attribution}\n🕌 Shared via ${orgName} (SUFFAH)\n🌐 ${MADRASA_WEBSITE_URL}\n📲 App: ${PLAY_STORE_WEB_URL}`
+      : `🕌 Shared via ${orgName} (SUFFAH)\n🌐 ${MADRASA_WEBSITE_URL}\n📲 App: ${PLAY_STORE_WEB_URL}`;
     parts.push(`\n${sourceLine}`);
   }
 
@@ -308,7 +309,8 @@ export function buildShareStudioSvg(
   payload: ShareStudioPayload,
   config: ShareCustomization,
   orgName = DEFAULT_ORGANIZATION_NAME,
-  orgArabic = 'مدرسۃ السالکات للبنات'
+  orgArabic = 'صفّہ اسلامک ایپ',
+  options?: { isDefaultOrg?: boolean; logoUrl?: string }
 ): string {
   const preset = SHARE_TEMPLATES[config.templateId] || SHARE_TEMPLATES.warm_ivory;
   const bg = config.backgroundColor || preset.paperColor;
@@ -450,6 +452,17 @@ export function buildShareStudioSvg(
     });
   }
 
+  const isDefaultOrg = options?.isDefaultOrg ?? orgName === DEFAULT_ORGANIZATION_NAME;
+  const monogram = escapeSvgXml((orgName || 'S').trim().charAt(0).toUpperCase() || 'S');
+  const logoElement = isDefaultOrg
+    ? `<image href="${MSLB_LOGO_BASE64}" x="${logoX}" y="${logoY}" width="${logoSize}" height="${logoSize}" preserveAspectRatio="xMidYMid meet" />`
+    : options?.logoUrl && /^https?:\/\//i.test(options.logoUrl.trim())
+      ? `<image href="${escapeSvgXml(options.logoUrl.trim())}" x="${logoX}" y="${logoY}" width="${logoSize}" height="${logoSize}" preserveAspectRatio="xMidYMid slice" />`
+      : `<g>
+          <circle cx="${logoX + logoSize / 2}" cy="${logoY + logoSize / 2}" r="${logoSize / 2 - 2}" fill="${accent}" opacity="0.16" stroke="${accent}" stroke-width="3" />
+          <text x="${logoX + logoSize / 2}" y="${logoY + logoSize / 2 + 14}" text-anchor="middle" font-family="${fontStack}" font-size="42" font-weight="800" fill="${accent}">${monogram}</text>
+        </g>`;
+
   const footerY = config.logoPosition === 'bottom_center' ? height - 255 : height - 135;
   const attributionLayer = config.showAttribution
     ? `
@@ -463,7 +476,7 @@ export function buildShareStudioSvg(
       }
       <text x="${width / 2}" y="${footerY + 34}" text-anchor="middle" font-family="${fontStack}" font-size="20" font-weight="600" fill="${muted}">${escapeSvgXml(
         orgName
-      )} • ${escapeSvgXml(orgArabic)}</text>
+      )} • ${escapeSvgXml(orgArabic)} • ${MADRASA_WEBSITE_DISPLAY}</text>
     `
     : '';
 
@@ -472,7 +485,7 @@ export function buildShareStudioSvg(
     ${buildPatternDefsAndLayer(config.patternStyle, accent, config.backgroundImageTint)}
     ${bannerHeader}
     ${borderLayer}
-    <image href="${MSLB_LOGO_BASE64}" x="${logoX}" y="${logoY}" width="${logoSize}" height="${logoSize}" preserveAspectRatio="xMidYMid meet" />
+    ${logoElement}
     ${elements.join('\n')}
     ${attributionLayer}
   </svg>`;

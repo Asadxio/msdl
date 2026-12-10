@@ -25,6 +25,9 @@ interface GetQuizCategoryCountsResponse {
   fetchedAt: number;
 }
 
+const QUIZ_COUNTS_CACHE_TTL_MS = 60_000;
+const quizCountsInstanceCache = new Map<string, { counts: Record<string, number>; fetchedAt: number }>();
+
 export const getQuizCategoryCounts = onCall(
   {
     region: "us-central1",
@@ -41,6 +44,10 @@ export const getQuizCategoryCounts = onCall(
       targetOrg,
       ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
     );
+    const cached = quizCountsInstanceCache.get(targetOrg);
+    if (cached && Date.now() - cached.fetchedAt < QUIZ_COUNTS_CACHE_TTL_MS) {
+      return cached;
+    }
     logger.info(`[getQuizCategoryCounts] uid=${user.uid} targetOrg=${targetOrg}`);
 
     try {
@@ -50,11 +57,13 @@ export const getQuizCategoryCounts = onCall(
           .collection("quizzes")
           .where("organization_id", "==", targetOrg)
           .select("category")
+          .limit(5000)
           .get();
       } else {
         snapshot = await db
           .collection("quizzes")
           .select("category", "organization_id")
+          .limit(5000)
           .get();
       }
 
@@ -77,7 +86,9 @@ export const getQuizCategoryCounts = onCall(
         `[getQuizCategoryCounts] Aggregated org=${targetOrg} ${snapshot.size} docs → ${Object.keys(counts).length} categories`
       );
 
-      return { counts, fetchedAt: Date.now() };
+      const result = { counts, fetchedAt: Date.now() };
+      quizCountsInstanceCache.set(targetOrg, result);
+      return result;
     } catch (err) {
       logger.error("[getQuizCategoryCounts] Failed", err);
       throw internalError("Failed to load category counts.");

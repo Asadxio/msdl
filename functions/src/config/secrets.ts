@@ -100,6 +100,13 @@ export const SMTP_PASS = defineOptionalSecret('SMTP_PASS');
 export const SMTP_FROM = defineOptionalSecret('SMTP_FROM');
 
 /**
+ * Agora.io 7-Account App ID + App Certificate Pool JSON.
+ * Stored in Google Cloud Secret Manager (`AGORA_CREDENTIALS_JSON`), bound ONLY to generateAgoraToken.
+ * NEVER exposed to frontend, APK, or logs.
+ */
+export const AGORA_CREDENTIALS_JSON = defineSecret('AGORA_CREDENTIALS_JSON');
+
+/**
  * Server-side key for HMAC-SHA256 verification code hashing and email rate-limit identifier derivation.
  * Prevents offline rainbow-table / brute-force recovery of 6-digit codes and obfuscates rate-limit records.
  * Managed in Google Cloud Secret Manager:

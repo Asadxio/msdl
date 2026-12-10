@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
+  addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { db } from '@/lib/firebase';
@@ -274,11 +274,11 @@ export default function ChatsScreen() {
     setError('');
     try {
       const participantsQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-        ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
-        : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'));
+        ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(100))
+        : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'), limit(100));
       const broadcastQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-        ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
-        : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'));
+        ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(50))
+        : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'), limit(50));
       const [participantSnap, broadcastSnap] = await Promise.all([getDocs(participantsQ), getDocs(broadcastQ)]);
       const directAndGroups: ChatItem[] = [];
       participantSnap.forEach((d) => {
@@ -314,11 +314,11 @@ export default function ChatsScreen() {
     setChats([]);
 
     const participantsQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
-      : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'));
+      ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(100))
+      : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'), limit(100));
     const broadcastQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'))
-      : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'));
+      ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(50))
+      : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'), limit(50));
 
     const unsubA = subscribeDeduped(stableQueryKey(['chats_participants', user.uid, targetOrgId]), participantsQ as any, (snap) => {
       const arr: ChatItem[] = [];

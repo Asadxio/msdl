@@ -4,6 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { UserProfile } from '@/context/AuthContext';
+import { useActiveOrganization } from '@/lib/tenantContext';
+import {
+  getStudentRoleTitle,
+  getStudentRoleBadgeTag,
+  getTeacherRoleBadgeTag,
+} from '@/lib/studentLabels';
 
 interface ResumeLearningInfo {
   courseId: string;
@@ -38,14 +44,15 @@ export function StudentLearningCard({
   pulseAnim,
 }: StudentLearningCardProps) {
   const router = useRouter();
+  const { activeOrgId } = useActiveOrganization();
 
-  const studentName = profile?.name || 'Taliba';
+  const studentName = profile?.name || getStudentRoleTitle(profile?.gender, activeOrgId);
   const roleLabel =
     profile?.role === 'super_admin' || profile?.founder
       ? 'ADMINISTRATOR'
       : profile?.role === 'teacher' || profile?.role === 'assistant_teacher'
-      ? 'USTAADHA • FACULTY'
-      : 'TALIBA • STUDENT';
+      ? getTeacherRoleBadgeTag(profile?.gender, activeOrgId)
+      : getStudentRoleBadgeTag(profile?.gender, activeOrgId);
 
   const courseDisplay = resume?.courseName || resumeCourseName || (coursesCount > 0 ? 'Darse Nizami & Classical Studies' : 'Islamic Scholarship');
 
@@ -172,14 +179,14 @@ export function StudentLearningCard({
             </View>
             <View style={styles.courseTextCol}>
               <Text style={styles.courseTitle} numberOfLines={1}>
-                {courseDisplay}
+                {resumeCourseName || (coursesCount > 0 ? `${coursesCount} Courses Available` : 'Course Catalog')}
               </Text>
               <Text style={styles.courseSubtitle}>
-                {hasLessons ? `${totalLessons} Lessons Enrolled` : 'Enrolled Curriculum'}
+                {hasLessons ? `${totalLessons} Lessons Enrolled` : 'Browse catalog to enroll'}
               </Text>
             </View>
             <View style={styles.percentBadge}>
-              <Text style={styles.percentText}>{hasLessons ? `${safePercent}%` : 'Enrolled'}</Text>
+              <Text style={styles.percentText}>{hasLessons ? `${safePercent}%` : 'Catalog'}</Text>
             </View>
           </View>
 

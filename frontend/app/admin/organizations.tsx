@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,8 @@ import {
   TextInput,
   RefreshControl,
   Modal,
+  Linking,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +22,7 @@ import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
-import { Organization, setActiveOrganizationId } from '@/lib/tenantContext';
+import { Organization, setActiveOrganizationId, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { goBackOrReplace } from '@/lib/navigation';
 
 export default function SuperAdminOrganizationsScreen() {
@@ -34,7 +36,7 @@ export default function SuperAdminOrganizationsScreen() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'trial' | 'suspended' | 'archived'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending_fee' | 'active' | 'suspended' | 'archived'>('all');
 
   // Status Action Modal State
   const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
@@ -45,10 +47,10 @@ export default function SuperAdminOrganizationsScreen() {
   // Manual Payment & Quota Modal State
   const [paymentModalVisible, setPaymentModalVisible] = useState<boolean>(false);
   const [paymentReference, setPaymentReference] = useState<string>('');
-  const [paymentStatusChoice, setPaymentStatusChoice] = useState<'received' | 'waived' | 'not_required'>('received');
-  const [editStudentLimit, setEditStudentLimit] = useState<string>('200');
-  const [editTeacherLimit, setEditTeacherLimit] = useState<string>('20');
-  const [editPlanId, setEditPlanId] = useState<string>('starter');
+  const [paymentStatusChoice, setPaymentStatusChoice] = useState<'received' | 'waived' | 'not_required' | 'pending'>('received');
+  const [editStudentLimit, setEditStudentLimit] = useState<string>('10000');
+  const [editTeacherLimit, setEditTeacherLimit] = useState<string>('500');
+  const [editPlanId, setEditPlanId] = useState<string>('full');
   const [paymentActionLoading, setPaymentActionLoading] = useState<boolean>(false);
 
   const fetchOrganizations = useCallback(async () => {
@@ -112,33 +114,35 @@ export default function SuperAdminOrganizationsScreen() {
     setSelectedOrg(org);
     setPaymentReference(org.payment_reference || '');
     setPaymentStatusChoice((org.payment_status as any) || 'received');
-    setEditStudentLimit(String(org.student_limit || 200));
-    setEditTeacherLimit(String(org.teacher_limit || 20));
-    setEditPlanId(org.plan_id || 'starter');
+    setEditStudentLimit(String(org.student_limit || 10000));
+    setEditTeacherLimit(String(org.teacher_limit || 500));
+    setEditPlanId(org.plan_id || 'full');
     setPaymentModalVisible(true);
   };
 
   const handleRecordPayment = async () => {
     if (!selectedOrg) return;
-    if (!paymentReference.trim()) {
-      Alert.alert('Missing Reference', 'Please enter a manual payment reference (e.g. NEFT-8849201, Cheque-1022, Cash-45).');
-      return;
-    }
+    const finalRef = paymentReference.trim() || `OWNER-${paymentStatusChoice.toUpperCase()}-${new Date().toISOString().slice(0, 10)}`;
 
     try {
       setPaymentActionLoading(true);
       const recordCall = httpsCallable(functions, 'recordManualPayment');
       await recordCall({
         organization_id: selectedOrg.id,
-        payment_reference: paymentReference.trim(),
+        payment_reference: finalRef,
         payment_status: paymentStatusChoice,
-        plan_id: editPlanId.trim(),
-        student_limit: parseInt(editStudentLimit, 10) || 200,
-        teacher_limit: parseInt(editTeacherLimit, 10) || 20,
-        activate_now: true,
+        plan_id: editPlanId.trim() || 'full',
+        student_limit: parseInt(editStudentLimit, 10) || 10000,
+        teacher_limit: parseInt(editTeacherLimit, 10) || 500,
+        activate_now: paymentStatusChoice !== 'pending',
       });
 
-      Alert.alert('Payment Recorded', `'${selectedOrg.name}' payment recorded and institution activated.`);
+      Alert.alert(
+        paymentStatusChoice === 'pending' ? 'Marked Fee Pending' : 'Payment Recorded & Activated',
+        paymentStatusChoice === 'pending'
+          ? `'${selectedOrg.name}' will now see fee payment reminders.`
+          : `'${selectedOrg.name}' is marked paid (${paymentStatusChoice}) and activated cleanly.`
+      );
       setPaymentModalVisible(false);
       setSelectedOrg(null);
       await fetchOrganizations();
@@ -148,6 +152,22 @@ export default function SuperAdminOrganizationsScreen() {
     } finally {
       setPaymentActionLoading(false);
     }
+  };
+
+  const handleContactOrgAdmin = async (org: Organization) => {
+    const rawPhone = (org.whatsapp_contact || org.phone || '').replace(/\D/g, '');
+    const digits = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    if (digits.length >= 10) {
+      const msg = `Assalamu Alaikum ${org.name} Admin,\n\nThis is the Suffah Platform Owner team following up on your Madrasa workspace (${org.id}) activation.`;
+      const webUrl = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+      await Linking.openURL(webUrl).catch(() => Alert.alert('WhatsApp Unavailable', `Call/WhatsApp: +${digits}`));
+      return;
+    }
+    if (org.email) {
+      await Linking.openURL(`mailto:${org.email}?subject=${encodeURIComponent(`Suffah Madrasa Activation - ${org.name}`)}`).catch(() => {});
+      return;
+    }
+    Alert.alert('No Contact Info', `${org.name} has not provided a phone number or email.`);
   };
 
   const handleSwitchTenant = async (org: Organization) => {
@@ -164,13 +184,34 @@ export default function SuperAdminOrganizationsScreen() {
     );
   };
 
+  const isOrgPendingFee = (org: Organization) => {
+    if (org.id === DEFAULT_ORGANIZATION_ID) return false;
+    const pay = (org.payment_status || 'pending').toLowerCase();
+    return pay !== 'received' && pay !== 'waived' && pay !== 'not_required';
+  };
+
+  const summaryCounts = useMemo(() => {
+    const total = organizations.length;
+    const pendingFee = organizations.filter(isOrgPendingFee).length;
+    const paid = organizations.filter((o) => !isOrgPendingFee(o)).length;
+    const suspended = organizations.filter((o) => o.status === 'suspended').length;
+    return { total, pendingFee, paid, suspended };
+  }, [organizations]);
+
   const filteredOrgs = organizations.filter((org) => {
     const matchesSearch =
       (org.name || '').toLowerCase().includes(search.toLowerCase()) ||
       (org.slug || '').toLowerCase().includes(search.toLowerCase()) ||
-      (org.city || '').toLowerCase().includes(search.toLowerCase());
+      (org.city || '').toLowerCase().includes(search.toLowerCase()) ||
+      (org.phone || '').toLowerCase().includes(search.toLowerCase()) ||
+      (org.email || '').toLowerCase().includes(search.toLowerCase());
 
-    const matchesStatus = statusFilter === 'all' || org.status === statusFilter;
+    const matchesStatus =
+      statusFilter === 'all'
+        ? true
+        : statusFilter === 'pending_fee'
+        ? isOrgPendingFee(org)
+        : org.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -181,10 +222,30 @@ export default function SuperAdminOrganizationsScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')}>
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Madrasa Organizations</Text>
+        <Text style={styles.headerTitle}>Owner Madrasa Control</Text>
         <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh}>
           <Ionicons name="refresh" size={20} color={COLORS.primary} />
         </TouchableOpacity>
+      </View>
+
+      {/* Owner KPI Strip */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E5E7EB' }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>{summaryCounts.total}</Text>
+          <Text style={{ fontSize: 10.5, color: '#64748B', fontWeight: '600' }}>Total</Text>
+        </View>
+        <View style={{ flex: 1, backgroundColor: '#FEF3C7', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#92400E' }}>{summaryCounts.pendingFee}</Text>
+          <Text style={{ fontSize: 10.5, color: '#92400E', fontWeight: '700' }}>Fee Pending</Text>
+        </View>
+        <View style={{ flex: 1, backgroundColor: '#ECFDF5', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#A7F3D0' }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#065F46' }}>{summaryCounts.paid}</Text>
+          <Text style={{ fontSize: 10.5, color: '#065F46', fontWeight: '700' }}>Activated</Text>
+        </View>
+        <View style={{ flex: 1, backgroundColor: '#FEE2E2', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FECACA' }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#991B1B' }}>{summaryCounts.suspended}</Text>
+          <Text style={{ fontSize: 10.5, color: '#991B1B', fontWeight: '600' }}>Suspended</Text>
+        </View>
       </View>
 
       {/* Search & Filter Bar */}
@@ -193,7 +254,7 @@ export default function SuperAdminOrganizationsScreen() {
           <Ionicons name="search" size={18} color={COLORS.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by name, slug, or city..."
+            placeholder="Search by name, slug, city, phone, email..."
             placeholderTextColor="#9CA3AF"
             value={search}
             onChangeText={setSearch}
@@ -207,14 +268,14 @@ export default function SuperAdminOrganizationsScreen() {
 
         {/* Status Chips */}
         <View style={styles.chipsRow}>
-          {(['all', 'active', 'trial', 'suspended', 'archived'] as const).map((s) => (
+          {(['all', 'pending_fee', 'active', 'suspended', 'archived'] as const).map((s) => (
             <TouchableOpacity
               key={s}
               style={[styles.chip, statusFilter === s && styles.chipActive]}
               onPress={() => setStatusFilter(s)}
             >
               <Text style={[styles.chipText, statusFilter === s && styles.chipTextActive]}>
-                {s.toUpperCase()}
+                {s === 'pending_fee' ? 'FEE PENDING' : s.toUpperCase()}
               </Text>
             </TouchableOpacity>
           ))}
@@ -295,11 +356,20 @@ export default function SuperAdminOrganizationsScreen() {
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[styles.manageStatusBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+                    style={[styles.manageStatusBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', marginRight: 6 }]}
                     onPress={() => handleOpenPaymentModal(item)}
                   >
                     <Ionicons name="card-outline" size={16} color="#059669" />
-                    <Text style={[styles.manageStatusText, { color: '#059669' }]}>Payment</Text>
+                    <Text style={[styles.manageStatusText, { color: '#059669' }]}>
+                      {isOrgPendingFee(item) ? 'Activate' : 'Fee Paid'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.manageStatusBtn, { backgroundColor: '#F0FDF4', marginRight: 6 }]}
+                    onPress={() => void handleContactOrgAdmin(item)}
+                  >
+                    <Ionicons name="logo-whatsapp" size={16} color="#16A34A" />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -310,7 +380,6 @@ export default function SuperAdminOrganizationsScreen() {
                     }}
                   >
                     <Ionicons name="settings-outline" size={16} color={COLORS.textMain} />
-                    <Text style={styles.manageStatusText}>Status</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -379,14 +448,36 @@ export default function SuperAdminOrganizationsScreen() {
       <Modal visible={paymentModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Record Offline Payment & Quotas</Text>
+            <Text style={styles.modalTitle}>Owner Fee & Activation Control</Text>
             <Text style={styles.modalOrgName}>{selectedOrg?.name}</Text>
-            <Text style={styles.modalSubtitle}>Super Admin Manual Activation (NO online SaaS billing)</Text>
+            <Text style={styles.modalSubtitle}>Mark fee received to clear reminders & activate madrasa</Text>
 
-            <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Payment Reference / Receipt *</Text>
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
+              {(['received', 'waived', 'pending'] as const).map((choice) => (
+                <TouchableOpacity
+                  key={choice}
+                  onPress={() => setPaymentStatusChoice(choice)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: paymentStatusChoice === choice ? COLORS.primary : '#D1D5DB',
+                    backgroundColor: paymentStatusChoice === choice ? '#ECFDF5' : '#FFFFFF',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: paymentStatusChoice === choice ? '#065F46' : '#475569' }}>
+                    {choice === 'received' ? 'Fee Paid' : choice === 'waived' ? 'Waive Fee' : 'Set Pending'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.fieldLabel, { marginTop: 10 }]}>Payment Reference / Note (Optional)</Text>
             <TextInput
               style={styles.reasonInput}
-              placeholder="e.g. NEFT-8849201, Cheque-1022, Cash-45"
+              placeholder="e.g. UPI-8849201, Cash, or leave blank for 1-tap"
               placeholderTextColor="#9CA3AF"
               value={paymentReference}
               onChangeText={setPaymentReference}

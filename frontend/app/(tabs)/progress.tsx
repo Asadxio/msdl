@@ -12,7 +12,7 @@ import {
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { format } from 'date-fns';
@@ -91,8 +91,8 @@ export default function ProgressScreen() {
 
     // 1. Quizzes listener (scoped to active madrasa)
     const quizQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
-      : query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), orderBy('created_at', 'desc'));
+      ? query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'), limit(200))
+      : query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), orderBy('created_at', 'desc'), limit(200));
     const quizUnsub = onSnapshot(
       quizQ,
       (snap) => {
@@ -112,8 +112,8 @@ export default function ProgressScreen() {
 
     // 2. Attendance listener (scoped to active madrasa)
     const attQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'attendance'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId))
-      : query(collection(db, 'attendance'), where('user_id', '==', user.uid));
+      ? query(collection(db, 'attendance'), where('user_id', '==', user.uid), where('organization_id', '==', effectiveOrgId), limit(300))
+      : query(collection(db, 'attendance'), where('user_id', '==', user.uid), limit(300));
     const attUnsub = onSnapshot(
       attQ,
       (snap) => {
@@ -155,7 +155,7 @@ export default function ProgressScreen() {
       attUnsub();
       prayerUnsub();
     };
-  }, [user?.uid]);
+  }, [user?.uid, effectiveOrgId]);
 
   const handleRefresh = useCallback(async () => {
     if (!user?.uid) return;

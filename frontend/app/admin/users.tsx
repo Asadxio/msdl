@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
-import { collection, doc, getDoc, updateDoc, deleteDoc, where, setDoc, getDocs, serverTimestamp, query } from 'firebase/firestore';
+import { collection, doc, getDoc, updateDoc, deleteDoc, where, setDoc, getDocs, limit, serverTimestamp, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { UserProfile, useAuth } from '@/context/AuthContext';
@@ -46,6 +46,7 @@ export default function AdminUsersScreen() {
   const canBulk = isFounder || hasPermission(profile, 'admin.users.bulk') || profile?.role === 'super_admin' || profile?.role === 'admin';
   const { activeOrgId, isDefaultOrg } = useActiveOrganization();
   const [users, setUsers] = useState<UserWithId[]>([]);
+  const [searchPool, setSearchPool] = useState<UserWithId[] | null>(null);
   const [availableCourses, setAvailableCourses] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -68,6 +69,41 @@ export default function AdminUsersScreen() {
     const timer = setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 250);
     return () => clearTimeout(timer);
   }, [search]);
+
+  // Expand search scope across up to 250 org members when admin actively searches
+  useEffect(() => {
+    if (!isAdmin || debouncedSearch.length < 2) {
+      setSearchPool(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+        const constraints: any[] = [];
+        if (!isDefaultOrg && targetOrg) {
+          constraints.push(where('organization_id', '==', targetOrg));
+        } else if (isDefaultOrg && profile?.role !== 'super_admin' && !isFounderEmail(profile?.email)) {
+          constraints.push(where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
+        }
+        if (roleFilter !== 'all') constraints.push(where('role', '==', roleFilter));
+        if (statusFilter !== 'all') constraints.push(where('status', '==', statusFilter));
+        constraints.push(limit(250));
+        const snap = await getDocs(query(collection(db, 'users'), ...constraints));
+        if (cancelled) return;
+        const matched = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as any) }))
+          .filter((u) => (u.organization_id || DEFAULT_ORGANIZATION_ID) === targetOrg)
+          .map((u) => ({ ...u, role: normalizeRole(u.role, 'admin.users.search') })) as UserWithId[];
+        setSearchPool(matched);
+      } catch {
+        if (!cancelled) setSearchPool(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, debouncedSearch, activeOrgId, isDefaultOrg, roleFilter, statusFilter, profile?.role, profile?.email]);
 
   const fetchUsers = useCallback(async (direction: 'next' | 'prev' | 'reset' = 'reset') => {
     if (fetchingRef.current) return;
@@ -661,10 +697,11 @@ export default function AdminUsersScreen() {
   };
 
   if (profile && !isAdmin) return null;
-  const filteredUsers = users.filter((item) => (
+  const activeList = debouncedSearch.length >= 2 && searchPool ? searchPool : users;
+  const filteredUsers = activeList.filter((item) => (
     !debouncedSearch
-      || item.name.toLowerCase().includes(debouncedSearch)
-      || item.email.toLowerCase().includes(debouncedSearch)
+      || (item.name || '').toLowerCase().includes(debouncedSearch)
+      || (item.email || '').toLowerCase().includes(debouncedSearch)
   ));
 
   return (

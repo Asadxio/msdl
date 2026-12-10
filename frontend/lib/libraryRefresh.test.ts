@@ -15,7 +15,7 @@ describe('student library manual refresh', () => {
   });
 
   it('reuses library and category Firestore queries without adding duplicate listeners', () => {
-    expect(dataContextSource).toContain("getDocs(collection(db, 'library'))");
+    expect(dataContextSource).toContain("getDocs(query(collection(db, 'library'), where('organization_id', '==', targetOrgId), limit(500)))");
     expect(librarySource).toContain('const ok = await refetchBooks();');
     expect(librarySource).toContain("query(collection(db, 'categories'), orderBy('name'))");
     expect(librarySource).toContain('const snap = await getDocs(q);');

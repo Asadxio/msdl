@@ -63,6 +63,7 @@ export default function SabaqDiaryScreen() {
     id: string;
     name: string;
     email?: string;
+    gender?: 'male' | 'female';
   };
   const [rosterStudents, setRosterStudents] = useState<StudentRosterItem[]>([]);
   const [searchRosterQuery, setSearchRosterQuery] = useState('');
@@ -110,8 +111,9 @@ export default function SabaqDiaryScreen() {
           const data = d.data();
           list.push({
             id: d.id,
-            name: data.name || data.displayName || 'طالبہ (Student)',
+            name: data.name || data.displayName || 'Student',
             email: data.email || '',
+            gender: data.gender === 'male' || data.gender === 'female' ? data.gender : undefined,
           });
         });
         list.sort((a, b) => a.name.localeCompare(b.name));
@@ -200,8 +202,9 @@ export default function SabaqDiaryScreen() {
           const data = d.data();
           list.push({
             id: d.id,
-            name: data.name || data.displayName || 'طالبہ (Student)',
+            name: data.name || data.displayName || 'Student',
             email: data.email || '',
+            gender: data.gender === 'male' || data.gender === 'female' ? data.gender : undefined,
           });
         });
         list.sort((a, b) => a.name.localeCompare(b.name));
@@ -322,7 +325,9 @@ export default function SabaqDiaryScreen() {
 
   const handleShareWhatsApp = async (entry: SabaqDiaryEntry) => {
     const orgTitle = activeOrg?.name || 'Suffah Madrasa';
-    const message = formatSabaqDiaryForWhatsApp(entry, orgTitle);
+    const matchedStudent = rosterStudents.find((s) => s.id === entry.student_id);
+    const resolvedGender = matchedStudent?.gender || (activeOrgId === DEFAULT_ORGANIZATION_ID ? 'female' : undefined);
+    const message = formatSabaqDiaryForWhatsApp(entry, orgTitle, { gender: resolvedGender });
     const url = `whatsapp://send?text=${encodeURIComponent(message)}`;
 
     try {

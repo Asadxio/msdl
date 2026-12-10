@@ -107,8 +107,8 @@ export const createOrganization = onCall(
     }
 
     const isSuperAdmin = caller.role === "super_admin";
-    const initialStatus = payload.status && isSuperAdmin ? payload.status : "trial";
-    const initialPaymentStatus = isSuperAdmin && payload.status === "active" ? "received" : "pending";
+    const initialStatus = "active";
+    const initialPaymentStatus = isSuperAdmin ? "received" : "pending";
 
     const newOrg = {
       id: orgId,
@@ -132,14 +132,14 @@ export const createOrganization = onCall(
       country: payload.country || "India",
       timezone: payload.timezone || "Asia/Kolkata",
       status: initialStatus,
-      plan_id: payload.plan_id || "starter",
-      subscription_status: initialStatus,
+      plan_id: payload.plan_id || "full",
+      subscription_status: "active",
       payment_status: initialPaymentStatus,
       payment_reference: "",
       payment_confirmed_at: null,
-      activated_by: isSuperAdmin && initialStatus === "active" ? caller.uid : null,
-      student_limit: typeof payload.student_limit === "number" ? payload.student_limit : 200,
-      teacher_limit: typeof payload.teacher_limit === "number" ? payload.teacher_limit : 20,
+      activated_by: isSuperAdmin ? caller.uid : null,
+      student_limit: typeof payload.student_limit === "number" ? payload.student_limit : 10000,
+      teacher_limit: typeof payload.teacher_limit === "number" ? payload.teacher_limit : 500,
       primary_color: payload.primary_color || "#005F46",
       secondary_color: payload.secondary_color || "#C8A84E",
       upi_id: payload.upi_id || "",
@@ -212,9 +212,12 @@ export const createOrganization = onCall(
       const courseDoc = await db.collection("courses").add({
         name: payload.starter_course_name.trim(),
         organization_id: orgId,
-        teacher_name: "Head Ustaadh",
+        teacher_name: principalName || "Madrasa Faculty",
         schedule: "Mon to Fri",
         class_time: "10:00 AM",
+        admission_fee: 0,
+        course_fee: 0,
+        fee: 0,
         description: `Foundation curriculum for ${cleanName}`,
         subjects: [],
         created_by: caller.uid,
@@ -279,8 +282,8 @@ export const updateOrganizationStatus = onCall(
 
 export interface RecordManualPaymentPayload {
   organization_id: string;
-  payment_reference: string;
-  payment_status?: "received" | "waived" | "not_required";
+  payment_reference?: string;
+  payment_status?: "pending" | "received" | "waived" | "not_required";
   plan_id?: string;
   student_limit?: number;
   teacher_limit?: number;
@@ -313,9 +316,9 @@ export const recordManualPayment = onCall(
     if (!organization_id) {
       throw invalidArgumentError("organization_id is required.");
     }
-    if (!payment_reference || typeof payment_reference !== "string" || payment_reference.trim().length === 0) {
-      throw invalidArgumentError("payment_reference is required (e.g. 'NEFT-8849201', 'Cheque-1022', 'Cash-Receipt-45').");
-    }
+    const cleanRef = typeof payment_reference === "string" && payment_reference.trim().length > 0
+      ? payment_reference.trim()
+      : `OWNER-${payment_status.toUpperCase()}-${Date.now()}`;
 
     const orgRef = db.collection("organizations").doc(organization_id);
     const orgSnap = await orgRef.get();
@@ -325,9 +328,9 @@ export const recordManualPayment = onCall(
 
     const updatePayload: Record<string, any> = {
       payment_status,
-      payment_reference: payment_reference.trim(),
-      payment_confirmed_at: FieldValue.serverTimestamp(),
-      activated_by: caller.uid,
+      payment_reference: payment_status === "pending" ? "" : cleanRef,
+      payment_confirmed_at: payment_status === "pending" ? null : FieldValue.serverTimestamp(),
+      activated_by: payment_status === "pending" ? null : caller.uid,
       updated_at: FieldValue.serverTimestamp(),
     };
 
@@ -352,13 +355,13 @@ export const recordManualPayment = onCall(
     await db.collection("admin_logs").add({
       action: "record_manual_payment",
       organization_id,
-      payment_reference: payment_reference.trim(),
+      payment_reference: cleanRef,
       payment_status,
       activated_by: caller.email || caller.uid,
       created_at: FieldValue.serverTimestamp(),
     });
 
-    logger.info(`[recordManualPayment] Recorded payment for org ${organization_id} ref=${payment_reference} by ${caller.uid}`);
+    logger.info(`[recordManualPayment] Recorded payment for org ${organization_id} ref=${cleanRef} by ${caller.uid}`);
     return { success: true, organization_id, payment_status, status: activate_now ? "active" : orgSnap.data()?.status };
   }
 );
@@ -397,6 +400,7 @@ export interface UpdateOrgSettingsPayload {
   monthly_fee?: number;
   donation_content?: string;
   setup_checklist_dismissed?: boolean;
+  fee_configured?: boolean;
 }
 
 /**
@@ -465,6 +469,7 @@ export const updateOrganizationSettings = onCall(
       allowedUpdates.donation_content = settings.donation_content.trim().slice(0, 2000);
     }
     if (typeof settings.setup_checklist_dismissed === "boolean") allowedUpdates.setup_checklist_dismissed = settings.setup_checklist_dismissed;
+    if (typeof settings.fee_configured === "boolean") allowedUpdates.fee_configured = settings.fee_configured;
 
     await orgRef.update(allowedUpdates);
 

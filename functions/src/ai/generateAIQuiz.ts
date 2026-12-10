@@ -20,9 +20,11 @@ import { onCall, CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { GEMINI_API_KEY } from '../config/secrets';
 import { requireAuthenticatedUser } from '../auth/verifyAuth';
+import { assertOrgOperational, assertTenantMember } from '../shared/tenantAuth';
 import { internalError, permissionDeniedError, invalidArgumentError } from '../shared/errors';
 import {
   enforceRateLimit,
+  enforceOrgAiDailyLimit,
   validateTopic,
   validateCount,
   validateLanguage,
@@ -78,13 +80,17 @@ export const generateAIQuiz = onCall(
       uid = user.uid;
       logger.info(`[generateAIQuiz] uid=${uid} role=${user.role}`);
 
-      // 2. Role authorization — quiz generation is teacher/admin only
+      // 2. Role & tenant operational authorization
       if (!QUIZ_GEN_ALLOWED_ROLES.includes(user.role)) {
         throw permissionDeniedError('Quiz generation requires teacher or admin role.');
       }
+      const targetOrg = user.organization_id || 'mslb-main';
+      await assertOrgOperational(targetOrg);
+      await assertTenantMember(uid, user.email, targetOrg, ['admin', 'super_admin', 'moderator', 'teacher', 'assistant_teacher']);
 
-      // 3. Rate limiting
+      // 3. Rate limiting (per-UID + per-organization daily guard)
       await enforceRateLimit(uid, 'quiz');
+      await enforceOrgAiDailyLimit(targetOrg);
 
       // 4. Input validation
       const raw = request.data ?? {};

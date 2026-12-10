@@ -216,7 +216,7 @@ export default function AttendanceScreen() {
               orderBy('marked_at', 'desc'),
               limit(600)
             ))
-      : query(collection(db, 'attendance'), where('user_id', '==', user.uid));
+      : query(collection(db, 'attendance'), where('user_id', '==', user.uid), limit(250));
 
     const unsub = onSnapshot(
       attQuery,
@@ -262,13 +262,15 @@ export default function AttendanceScreen() {
       ? query(
           collection(db, 'users'),
           where('status', '==', 'approved'),
-          where('role', '==', 'student')
+          where('role', '==', 'student'),
+          limit(500)
         )
       : query(
           collection(db, 'users'),
           where('status', '==', 'approved'),
           where('role', '==', 'student'),
-          where('organization_id', '==', currentOrg)
+          where('organization_id', '==', currentOrg),
+          limit(500)
         );
 
     const unsub = onSnapshot(
@@ -663,7 +665,9 @@ export default function AttendanceScreen() {
             })}
 
             {availableCourses.length === 0 && (
-              <Text style={styles.noCoursesText}>No assigned classes found.</Text>
+              <Text style={styles.noCoursesText}>
+                No assigned classes found. Ask your Madrasa Admin to assign you to a course in Manage Academics.
+              </Text>
             )}
           </ScrollView>
         </View>

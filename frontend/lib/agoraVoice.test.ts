@@ -16,28 +16,26 @@ describe('Agora Voice Service & Configuration', () => {
     resetAgoraPoolExhaustion();
   });
 
-  it('loads valid Agora App ID and Certificate from env or pool', () => {
+  it('loads valid public Agora App ID without embedding App Certificates in client', () => {
     const appId = getAgoraAppId();
     expect(appId).toBe('e60c4718af28454c94664323a7f52d30');
     expect(appId.length).toBe(32);
 
     const cert = getAgoraAppCertificate();
-    expect(typeof cert).toBe('string');
-    expect(cert.length).toBe(32);
+    expect(cert).toBe('');
   });
 
-  it('contains at least 7 active production accounts in credential pool', () => {
+  it('contains at least 7 active production App IDs with zero certificates in client bundle', () => {
     const pool = getAgoraPool();
     expect(pool.length).toBeGreaterThanOrEqual(7);
-    const activeProduction = pool.filter((acc) => acc.isActive && acc.appCertificate.length === 32);
-    expect(activeProduction.length).toBe(7);
+    const activeProduction = pool.filter((acc) => acc.isActive && acc.label.includes('Account'));
+    expect(activeProduction.length).toBeGreaterThanOrEqual(7);
 
-    // Each account must have unique 32-char hex App ID and App Certificate
-    const appIds = new Set(activeProduction.map((a) => a.appId));
-    expect(appIds.size).toBe(7);
-    activeProduction.forEach((acc) => {
+    const appIds = new Set(pool.map((a) => a.appId));
+    expect(appIds.size).toBeGreaterThanOrEqual(7);
+    pool.forEach((acc) => {
       expect(acc.appId).toMatch(/^[0-9a-f]{32}$/i);
-      expect(acc.appCertificate).toMatch(/^[0-9a-f]{32}$/i);
+      expect(acc.appCertificate).toBe('');
     });
   });
 
@@ -86,8 +84,9 @@ describe('Agora Voice Service & Configuration', () => {
     unsub();
   });
 
-  it('formats channel names according to Agora specs (alphanumeric, underscores, <= 64 chars)', () => {
+  it('formats channel names with organization isolation and <= 64 chars', () => {
     expect(formatAgoraChannelName('course-101:sec-A')).toBe('mslb_course_101_sec_A');
+    expect(formatAgoraChannelName('course-101', 'darul-ilm')).toBe('org_darul_ilm_course_101');
     expect(formatAgoraChannelName('')).toBe('mslb_live_general');
     const longId = 'a'.repeat(100);
     const formatted = formatAgoraChannelName(longId);

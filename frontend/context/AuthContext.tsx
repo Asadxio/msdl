@@ -52,6 +52,7 @@ export type UserProfile = {
   referral_count?: number;
   founder?: boolean;
   organization_id?: string;
+  gender?: 'male' | 'female' | 'unspecified';
   name_updated_at?: any;
 };
 
@@ -84,6 +85,7 @@ type AuthContextType = {
       phone?: string;
       whatsapp_consent?: boolean;
       organization_id?: string;
+      gender?: 'male' | 'female';
     }
   ) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -650,6 +652,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       phone?: string;
       whatsapp_consent?: boolean;
       organization_id?: string;
+      gender?: 'male' | 'female';
     }
   ): Promise<string | null> => {
     // Role protection - only student or teacher allowed
@@ -707,6 +710,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             ...(complianceData?.guardian_name ? { guardian_name: complianceData.guardian_name } : {}),
             ...(complianceData?.guardian_phone ? { guardian_phone: complianceData.guardian_phone } : {}),
             ...(complianceData?.phone ? { phone: complianceData.phone } : {}),
+            ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
             whatsapp_consent: Boolean(complianceData?.whatsapp_consent ?? true),
             whatsapp_consent_at: serverTimestamp(),
           }),
@@ -726,6 +730,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           role: safeRole,
           status: 'pending',
           organization_id: targetOrgId,
+          ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
         };
         setProfile(initialProfile);
         setProfileOffline(false);
@@ -793,6 +798,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           role: safeRole,
           status: 'pending',
           organization_id: targetOrgId,
+          ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
           searchable: false,
           is_active: false,
           photo_url: '',

@@ -8,17 +8,17 @@
   <meta name="theme-color" content="#065F46" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="favicon.png" />
-  <link rel="canonical" href="https://suffah.nooreharam.com/verify-sanad.html" />
+  <link rel="canonical" href="https://suffahportal.com/verify-sanad.html" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Suffah Madrasa" />
   <meta property="og:title" content="Verify Sanad &amp; Certificate | Suffah Madrasa" />
   <meta property="og:description" content="Verify official digital Sanad certificates, course grades and Hijri completion dates issued by madrasas on Suffah." />
-  <meta property="og:url" content="https://suffah.nooreharam.com/verify-sanad.html" />
-  <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta property="og:url" content="https://suffahportal.com/verify-sanad.html" />
+  <meta property="og:image" content="https://suffahportal.com/og-preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Verify Sanad &amp; Certificate | Suffah Madrasa" />
   <meta name="twitter:description" content="Verify official digital Sanad certificates, course grades and Hijri completion dates issued by madrasas on Suffah." />
-  <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta name="twitter:image" content="https://suffahportal.com/og-preview.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
@@ -467,7 +467,7 @@
       <div class="bismillah" lang="ar" dir="rtl">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</div>
       <h1 class="portal-heading">Digital Sanad Verification</h1>
       <p class="portal-desc">
-        Enter the Sanad serial number printed on a certificate or scanned from its QR code to check its status in the issuing madrasa's registry. Tip: include <strong>DEMO</strong> in a test code to view a clearly labelled sample.
+        Enter the Sanad serial number printed on a certificate or scanned from its QR code to verify its authenticity in the issuing madrasa's cloud registry.
       </p>
 
       <form id="verify-form" class="search-box">
@@ -476,7 +476,7 @@
           id="cert-input"
           class="search-input"
           type="text"
-          placeholder="e.g. cert_... or DEMO-SANAD"
+          placeholder="e.g. SUF-2026-00142 or cert_..."
           required
           autocomplete="off"
           spellcheck="false"
@@ -600,21 +600,7 @@
           }
         }
 
-        // 3. Demo / Sample fallback for testing (clearly labelled as a Demo)
-        if (!record && certId.toUpperCase().includes('DEMO')) {
-          record = {
-            certificateId: certId.toUpperCase(),
-            studentName: 'Sample Student (DEMO)',
-            courseName: 'Sample Course: Fiqh & Tajweed',
-            institutionName: 'Sample Madrasa (Demo Record)',
-            completionDate: 'Demo Preview',
-            hijriDate: '1448 AH (Demo)',
-            gradeLabel: 'Mumtaz (Demo Sample)',
-            status: 'demo',
-            isDemo: true,
-          };
-        }
-
+        // Live registry verification only (no sample fallback records shown in production)
         if (record) {
           renderSuccessCard(record);
         } else {

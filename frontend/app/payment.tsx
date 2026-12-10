@@ -508,15 +508,20 @@ export default function PaymentFlowScreen() {
         { collection: "admission_inquiries", operation: "add", query: "concession application", role: profile?.role, status: profile?.status },
         err
       );
-      const contactEmail = activeOrg?.email || "admissions@suffahmadrasa.org";
-      Alert.alert("Submission Notice", `Please contact the Admissions Desk directly via ${contactEmail}.`);
+      const contactEmail = activeOrg?.email || (isMslbOrg ? "admissions@suffahmadrasa.org" : "support@suffahportal.com");
+      Alert.alert(
+        "Submission Notice",
+        activeOrg?.email
+          ? `Please contact the Admissions Desk directly via ${contactEmail}.`
+          : `Please contact ${activeOrg?.name || "your madrasa"} administration directly (Support: ${contactEmail}).`
+      );
     } finally {
       setConcessionLoading(false);
     }
   };
 
   const handleContactAdmissions = () => {
-    const email = activeOrg?.email || "admissions@suffahmadrasa.org";
+    const email = activeOrg?.email || (isMslbOrg ? "admissions@suffahmadrasa.org" : "support@suffahportal.com");
     const subject = encodeURIComponent(`Admission & Course Fee Inquiry: ${selectedCourse?.name || "Academic Course"}`);
     const body = encodeURIComponent(
       `Assalamu Alaikum,\n\nI am inquiring regarding admission and tuition for ${selectedCourse?.name || "the course"}.\n\nStudent Name: ${profile?.name || user?.displayName || ""}\nStudent Email: ${user?.email || ""}`

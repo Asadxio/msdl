@@ -1411,13 +1411,6 @@ service cloud.firestore {
             && request.resource.data.status == resource.data.status && request.resource.data.created_at == resource.data.created_at
             && request.resource.data.name_updated_at is timestamp && request.resource.data.updated_at is timestamp
             && (!('name_updated_at' in resource.data) || request.resource.data.name_updated_at >= resource.data.name_updated_at + duration.value(30, 'd')))
-          || (isMemberOfOrg(resourceOrgId())
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referral_count', 'updated_at'])
-            && request.resource.data.name == resource.data.name && request.resource.data.email == resource.data.email
-            && request.resource.data.role == resource.data.role && request.resource.data.status == resource.data.status && request.resource.data.created_at == resource.data.created_at
-            && (!('referral_code' in resource.data) || request.resource.data.referral_code == resource.data.referral_code)
-            && (!('referred_by' in resource.data) || request.resource.data.referred_by == resource.data.referred_by)
-            && request.resource.data.referral_count == resource.data.referral_count + 1 && optTs(request.resource.data, 'updated_at'))
           || (isSelf(uid) && resource.data.role == 'student' && resource.data.status == 'pending'
             && request.resource.data.role == 'student' && request.resource.data.status == 'pending'
             && request.resource.data.email == resource.data.email && request.resource.data.created_at is timestamp
@@ -2443,6 +2436,10 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && hasOnlyAllowedKeys(request.resource.data, ['id', 'fingerprint', 'severity', 'category', 'message', 'stack_snippet', 'screen_route', 'user_id', 'user_email', 'user_role', 'app_version', 'device_os', 'status', 'occurrence_count', 'organization_id', 'created_at', 'last_occurred_at'])
         && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.organization_id is string
+        && request.resource.data.organization_id.size() > 0
+        && request.resource.data.organization_id.size() <= 64
+        && isMemberOfOrg(requestOrgId())
         && request.resource.data.message is string && request.resource.data.message.size() <= 600
         && optStr(request.resource.data, 'stack_snippet', 500)
         && request.resource.data.created_at is timestamp;

@@ -62,7 +62,7 @@ jest.mock('firebase/firestore', () => {
 describe('Sanad Verification & QR Code Module', () => {
   it('generates accurate verification URLs', () => {
     const url = getSanadVerificationUrl('MSLB-CERT-786');
-    expect(url).toBe('https://suffah.nooreharam.com/verify-sanad.html?id=MSLB-CERT-786');
+    expect(url).toBe('https://suffahportal.com/verify-sanad.html?id=MSLB-CERT-786');
   });
 
   it('generates offline deterministic QR code SVG data URI with official styling', () => {

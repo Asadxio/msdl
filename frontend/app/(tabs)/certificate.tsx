@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, StatusBar, TouchableOpacity, ActivityIndicator, Share, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable, ScreenRefreshControl } from '@/components/ui';
 import { StickerPeelBadge } from '@/components/ui/StickerPeelBadge';
@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { IslamicCertificateModal } from '@/components/IslamicCertificateModal';
 import { AnnualResultSheetModal, type AnnualResultData } from '@/components/AnnualResultSheetModal';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME, getOrgDisplayBranding } from '@/lib/tenantContext';
+import { getCurrentHijriYearLabel } from '@/lib/studentLabels';
 import type { QuizCertificateData } from '@/lib/quizCertificate';
 import { generateCertificateSvg, shareCertificateImageFile, shareCertificateToWhatsApp } from '@/lib/certificateImageGenerator';
 import { deduplicateAttendanceRecords } from '@/lib/attendanceDeduplication';
@@ -102,7 +103,7 @@ export default function CertificateScreen() {
       studentName,
       rollNumber,
       academicYear: `${nowYear - 1} - ${nowYear}`,
-      hijriYear: '1447 AH',
+      hijriYear: getCurrentHijriYearLabel(),
       programName: progName,
       institutionName: branding.name,
       institutionNameArabic: branding.nameArabic,
@@ -123,7 +124,7 @@ export default function CertificateScreen() {
       if (ready.quiz && ready.attendance && ready.certs) setLoading(false);
     };
     const currentOrg = activeOrg?.id || 'mslb-main';
-    const quizUnsub = onSnapshot(query(collection(db, 'quiz_results'), where('user_id', '==', user.uid)), (snap) => {
+    const quizUnsub = onSnapshot(query(collection(db, 'quiz_results'), where('user_id', '==', user.uid), limit(300)), (snap) => {
       const orgAttempts = snap.docs.filter((d) => {
         const dOrg = d.data().organization_id || 'mslb-main';
         return dOrg === currentOrg || profile?.role === 'super_admin';
@@ -157,7 +158,7 @@ export default function CertificateScreen() {
       ready.quiz = true;
       finishLoading();
     });
-    const attendanceUnsub = onSnapshot(query(collection(db, 'attendance'), where('user_id', '==', user.uid)), (snap) => {
+    const attendanceUnsub = onSnapshot(query(collection(db, 'attendance'), where('user_id', '==', user.uid), limit(500)), (snap) => {
       const rawRows = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() as any) }))
         .filter((d) => {
@@ -173,7 +174,7 @@ export default function CertificateScreen() {
       ready.attendance = true;
       finishLoading();
     });
-    const certUnsub = onSnapshot(query(collection(db, 'certificates'), where('user_id', '==', user.uid), orderBy('created_at', 'desc')), (snap) => {
+    const certUnsub = onSnapshot(query(collection(db, 'certificates'), where('user_id', '==', user.uid), orderBy('created_at', 'desc'), limit(200)), (snap) => {
       const arr: Certificate[] = [];
       snap.forEach((d) => {
         const data = d.data() as Partial<Certificate> & { organization_id?: string };
@@ -276,7 +277,7 @@ export default function CertificateScreen() {
       totalQuestions: cert.total_questions ?? 0,
       percentage: cert.percentage ?? 0,
       issueDateGregorian: cert.completion_date || new Date().toLocaleDateString('en-GB'),
-      issueDateHijri: cert.hijri_date || '1447 AH',
+      issueDateHijri: cert.hijri_date || getCurrentHijriYearLabel(),
       gradeLabel: cert.grade_label || (cert.type === 'course_completion' ? 'Verified Course Completion' : 'Verified Assessment'),
       institutionName: branding.name,
       institutionArabic: branding.nameArabic,
@@ -338,7 +339,7 @@ export default function CertificateScreen() {
         totalQuestions: 0,
         percentage: 0,
         issueDateGregorian: new Date().toLocaleDateString('en-GB'),
-        issueDateHijri: '1447 AH',
+        issueDateHijri: getCurrentHijriYearLabel(),
         gradeLabel: 'Verified Course Completion',
         institutionName: branding.name,
         institutionArabic: branding.nameArabic,

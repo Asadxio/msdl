@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { UserProfile } from '@/context/AuthContext';
 import { useActiveOrganization, resolveOrgHelpline } from '@/lib/tenantContext';
+import { getStudentPortalTag, getStudentRoleUrdu } from '@/lib/studentLabels';
 
 export const OFFICIAL_SENDER_NUMBER = '+916366919122';
 export const OFFICIAL_HELPLINE_URL = 'https://wa.me/916366919122';
@@ -33,10 +34,12 @@ export function PremiumWelcomeCard({
 }: PremiumWelcomeCardProps) {
   const [dismissed, setDismissed] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(1));
-  const { activeOrg } = useActiveOrganization();
+  const { activeOrg, isDefaultOrg } = useActiveOrganization();
 
   const uid = profile?.uid || '';
-  const studentName = profile?.name?.trim() || 'طالبہ';
+  const studentName = profile?.name?.trim() || getStudentRoleUrdu(profile?.gender, activeOrg?.id);
+  const portalTag = getStudentPortalTag(profile?.gender, activeOrg?.id);
+  const isFemaleOrg = isDefaultOrg || profile?.gender === 'female';
   const isStudentVerified = profile?.status === 'approved';
   const storageKey = `@mslb_welcome_dismissed_${uid}`;
 
@@ -131,7 +134,7 @@ export function PremiumWelcomeCard({
           <View style={styles.bismillahBox}>
             <View style={styles.portalTagPill}>
               <Ionicons name="school-outline" size={12} color="#075B49" />
-              <Text style={styles.portalTagText}>TALIBAT LEARNING PORTAL</Text>
+              <Text style={styles.portalTagText}>{portalTag}</Text>
             </View>
             <Text style={styles.salamText}>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</Text>
           </View>
@@ -151,7 +154,7 @@ export function PremiumWelcomeCard({
         <View style={styles.greetingContainer}>
           <Text style={styles.welcomeEyebrow}>KHAIR MAQDAM • WELCOME TO {activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH'}</Text>
           <Text style={styles.studentNameTitle} numberOfLines={1}>
-            Welcome, {studentName} 🌸
+            Welcome, {studentName} {isFemaleOrg ? '🌸' : '✨'}
           </Text>
           <Text style={styles.introParagraph}>
             {activeOrg?.name || 'Madrasa'} mein aapka dilli khair-maqdam hai! {isStudentVerified ? 'Aapka dakhila mukammal aur tasdeeq shuda hai.' : 'Aapka admission registration kamyabi ke saath receive ho gaya hai.'}
@@ -172,7 +175,9 @@ export function PremiumWelcomeCard({
           </View>
           <Text style={styles.infoBoxBody}>
             {isStudentVerified
-              ? "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live interactive dars, audio library aur tamam talibat sahuliyat fa'al (active) hain."
+              ? isFemaleOrg
+                ? "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live interactive dars, audio library aur tamam talibat sahuliyat fa'al (active) hain."
+                : "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live classes, audio library aur tamam student sahuliyat fa'al (active) hain."
               : "Sharah aur Idara ke qawaid o zawabit ki tameel ke tehat intizamia aapki darkhwast ka jaiza le rahi hai. Verification ke baad aapke darjaat ke asbaaq aur live classes activate ho jayenge."}
           </Text>
         </View>
@@ -185,7 +190,9 @@ export function PremiumWelcomeCard({
             </View>
             <View style={styles.featureTextWrap}>
               <Text style={styles.featureHeading}>Live Interactive Classes</Text>
-              <Text style={styles.featureSub}>Muallimat ke saath parde ke ehtemam ke tehat dars</Text>
+              <Text style={styles.featureSub}>
+                {isFemaleOrg ? 'Muallimat ke saath parde ke ehtemam ke tehat dars' : 'Faculty ke saath live audio aur dars'}
+              </Text>
             </View>
           </View>
 
@@ -220,17 +227,19 @@ export function PremiumWelcomeCard({
           </View>
         </View>
 
-        {/* Academic Levels Badge Row */}
-        <View style={styles.levelsContainer}>
-          <Text style={styles.levelsEyebrow}>Academic Levels:</Text>
-          <View style={styles.levelsRow}>
-            {['Rabiya', 'Ula', 'Aaidadiya', 'Salisa', 'Qirat'].map((level) => (
-              <View key={level} style={styles.levelBadge}>
-                <Text style={styles.levelBadgeText}>{level}</Text>
-              </View>
-            ))}
+        {/* Academic Levels Badge Row (MSLB specific levels only on default org) */}
+        {isDefaultOrg && (
+          <View style={styles.levelsContainer}>
+            <Text style={styles.levelsEyebrow}>Academic Levels:</Text>
+            <View style={styles.levelsRow}>
+              {['Rabiya', 'Ula', 'Aaidadiya', 'Salisa', 'Qirat'].map((level) => (
+                <View key={level} style={styles.levelBadge}>
+                  <Text style={styles.levelBadgeText}>{level}</Text>
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Action Buttons (CTAs) */}
         <View style={styles.actionButtonsRow}>
@@ -263,7 +272,11 @@ export function PremiumWelcomeCard({
 
         {/* Disclaimer Note */}
         <Text style={styles.disclaimerText}>
-          Rabta: {activeOrg?.phone || OFFICIAL_SENDER_NUMBER} • {activeOrg?.name || 'Suffah Digital Madrasa'}
+          {activeOrg?.phone || activeOrg?.whatsapp_contact || isDefaultOrg
+            ? `Rabta: ${activeOrg?.whatsapp_contact || activeOrg?.phone || OFFICIAL_SENDER_NUMBER} • ${activeOrg?.name || 'Suffah Digital Madrasa'}`
+            : activeOrg?.email
+            ? `Rabta: ${activeOrg.email} • ${activeOrg?.name || 'Suffah Digital Madrasa'}`
+            : activeOrg?.name || 'Suffah Digital Madrasa'}
         </Text>
       </View>
     </Animated.View>

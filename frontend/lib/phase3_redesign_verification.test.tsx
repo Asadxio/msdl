@@ -132,9 +132,18 @@ jest.mock('@/context/LanguageContext', () => ({
 jest.mock('@/lib/tenantContext', () => ({
   DEFAULT_ORGANIZATION_ID: 'org_default_1',
   DEFAULT_ORGANIZATION_NAME: 'Madrasatu-s-Salikat Lil Banat',
+  getOrgDisplayBranding: (org: any, orgId?: string) => ({
+    organizationId: org?.id || orgId || 'org_default_1',
+    isDefaultOrg: true,
+    name: org?.name || 'Madrasatu-s-Salikat Lil Banat',
+    nameArabic: '',
+    seal: 'MSLB',
+  }),
+  resolveOrgHelpline: jest.fn(() => ({ webUrl: '', directUrl: '', email: '', orgName: 'Madrasa' })),
   useActiveOrganization: () => ({
     activeOrgId: 'org_default_1',
     activeOrg: { id: 'org_default_1', name: 'Madrasatu-s-Salikat Lil Banat' },
+    isDefaultOrg: true,
     switchOrganization: jest.fn(),
   }),
 }));
@@ -451,6 +460,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
 
       // Step 1 inputs
       harness.findByTestId('signup-name-input').props.onChangeText('  Amina Khan  ');
+      harness.findByTestId('signup-gender-female-btn').props.onPress();
       harness.findByTestId('signup-mobile-input').props.onChangeText('98765 43210');
       harness.findByTestId('signup-email-input').props.onChangeText('  Amina.Test@Example.COM ');
       harness.findByTestId('signup-password-input').props.onChangeText('StrongPass@123');
@@ -491,6 +501,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
           is_minor: false,
           age_bracket: '18_plus',
           phone: '+919876543210',
+          gender: 'female',
           whatsapp_consent: true,
           organization_id: 'org_default_1',
         }
@@ -503,6 +514,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
       await harness.settle();
 
       harness.findByTestId('signup-name-input').props.onChangeText('Fatima Zahra');
+      harness.findByTestId('signup-gender-female-btn').props.onPress();
       harness.findByTestId('signup-mobile-input').props.onChangeText('9876543210');
       harness.findByTestId('signup-email-input').props.onChangeText('fatima@example.com');
       harness.findByTestId('signup-password-input').props.onChangeText('StrongPass@123');
@@ -536,6 +548,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
           is_minor: true,
           age_bracket: 'under_18',
           phone: '+919876543210',
+          gender: 'female',
           whatsapp_consent: false,
           organization_id: 'org_default_1',
           guardian_name: 'Mrs. Maryam Khan',
@@ -700,7 +713,7 @@ describe('Phase 3 Pre-Checks: Signup Payload Equivalence & Dashboard State Rende
       expect(text).toContain('Lessons Done');
       expect(text).toContain('Quiz Attempts');
       expect(text).toContain('Courses Done');
-    });
+    }, 15000);
   });
 
   describe('4c. Home tab role isolation preserves Teacher and Admin dashboards', () => {

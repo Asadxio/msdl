@@ -113,8 +113,15 @@ export default function RegisterMadrasaScreen() {
           return;
         }
 
-        if (cleanPass.length < 6) {
-          setErrorMsg('Password must be at least 6 characters long.');
+        const hasStrongPass =
+          cleanPass.length >= 8 &&
+          /[A-Z]/.test(cleanPass) &&
+          /[a-z]/.test(cleanPass) &&
+          /[0-9]/.test(cleanPass) &&
+          /[^A-Za-z0-9]/.test(cleanPass);
+
+        if (!hasStrongPass) {
+          setErrorMsg('Password must be 8+ characters and include uppercase, lowercase, number, and symbol.');
           return;
         }
 

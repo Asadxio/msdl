@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
+import { useHiddenOwnerTrigger } from '@/lib/ownerGate';
 import { useTutorial } from '@/context/TutorialContext';
 import { useTheme } from '@/context/ThemeContext';
 import { LightSwitchCord } from '@/components/ui/LightSwitchCord';
@@ -69,7 +70,7 @@ import {
   savePrayerAlarmsConfig,
   scheduleOfflinePrayerAlarms,
 } from '@/lib/prayerAlarmService';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 
 const NOTIFICATION_PREF_KEY = 'settings_notifications_enabled';
 const LARGE_TEXT_PREF_KEY = 'settings_large_text';
@@ -125,7 +126,11 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, profile, signOut } = useAuth();
-  const { activeOrg } = useActiveOrganization();
+  const { activeOrg, activeOrgId } = useActiveOrganization();
+  const handleHiddenOwnerTap = useHiddenOwnerTrigger({
+    allowed: isFounderEmail(user?.email || profile?.email) || profile?.role === 'super_admin',
+    onUnlock: () => router.push('/admin/organizations'),
+  });
   const { setShowTutorial, setCurrentStep } = useTutorial();
   const { language, setLanguage, languageName } = useLanguage();
   const {
@@ -746,7 +751,7 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.facultyBannerTitle}>Enter Teacher Code / استاد کوڈ</Text>
               <Text style={styles.facultyBannerSub}>
-                Activate your Ustaadha account & access your assigned courses.
+                Activate your Ustaadh / Ustaadha account & access your assigned courses.
               </Text>
             </View>
           </View>
@@ -1302,7 +1307,19 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.linkRow}
                 onPress={() => {
-                  const targetUrl = (activeOrg?.whatsapp_contact ? normalizeWhatsAppUrl(activeOrg.whatsapp_contact) : null) || (activeOrg?.phone ? normalizeWhatsAppUrl(activeOrg.phone) : null) || WHATSAPP_HELP_URL;
+                  const targetUrl =
+                    (activeOrg?.whatsapp_contact ? normalizeWhatsAppUrl(activeOrg.whatsapp_contact) : null) ||
+                    (activeOrg?.phone ? normalizeWhatsAppUrl(activeOrg.phone) : null) ||
+                    (activeOrgId === DEFAULT_ORGANIZATION_ID ? WHATSAPP_HELP_URL : null);
+                  if (!targetUrl) {
+                    Alert.alert(
+                      'WhatsApp Support Not Set',
+                      activeOrg?.email
+                        ? `Your madrasa has not added a WhatsApp number yet. Please email ${activeOrg.email}.`
+                        : 'Your madrasa has not added a WhatsApp support number yet.'
+                    );
+                    return;
+                  }
                   Linking.openURL(targetUrl);
                 }}
               >
@@ -1472,14 +1489,18 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
           </TouchableOpacity>
 
-          <View style={styles.aboutCard}>
+          <TouchableOpacity
+            style={styles.aboutCard}
+            activeOpacity={1}
+            onPress={handleHiddenOwnerTap}
+          >
             <Text style={styles.aboutTitle}>Suffah: Digital Madrasa Portal</Text>
             <Text style={styles.aboutText}>App Version: {Constants.expoConfig?.version || '1.0.0'}</Text>
             <Text style={styles.aboutText}>Build Number: {Constants.expoConfig?.ios?.buildNumber || Constants.expoConfig?.android?.versionCode || '1'}</Text>
             <View style={styles.aboutDivider} />
             <Text style={styles.aboutSubText}>Developed with ❤️ for Islamic Education</Text>
             <Text style={styles.aboutSubText}>Open Source Licenses available internally.</Text>
-          </View>
+          </TouchableOpacity>
         </SettingsSection>
       </ScrollView>
       <Modal visible={diagLogsVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setDiagLogsVisible(false)}>

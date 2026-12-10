@@ -2,7 +2,7 @@
   "expo": {
     "name": "Suffah: Digital Madrasa - صُفَّة",
     "slug": "frontend",
-    "version": "1.0.21",
+    "version": "1.0.22",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "madars-tus-salikat-lilbanat",
@@ -54,7 +54,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.madrasatussalikat.lilbanat",
-      "versionCode": 61,
+      "versionCode": 62,
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyC4L8fnfXisqAzeEH0snYuxncP-gHMU6yA"
@@ -74,6 +74,16 @@
               "scheme": "https",
               "host": "madrasa-app-50d6c.firebaseapp.com",
               "pathPrefix": "/auth"
+            },
+            {
+              "scheme": "https",
+              "host": "suffahportal.com",
+              "pathPrefix": "/auth"
+            },
+            {
+              "scheme": "https",
+              "host": "suffahportal.com",
+              "pathPrefix": "/verify-sanad"
             }
           ],
           "category": [
@@ -89,6 +99,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withReleaseOptimization",
       "expo-router",
       "expo-updates",
       [

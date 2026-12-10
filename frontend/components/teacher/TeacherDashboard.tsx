@@ -116,17 +116,25 @@ export function TeacherDashboard({
     try {
       const primaryCourse = targetCourseId
         ? courses.find((c) => c.id === targetCourseId)
-        : (myAssignedCourses[0] || courses[0]);
+        : myAssignedCourses[0];
+      if (!primaryCourse && !targetCourseId) {
+        setStartingQuickClass(false);
+        Alert.alert(
+          'No Course Assigned',
+          'You do not have an assigned course yet. Please ask your Madrasa Admin to assign you to a course before starting a live class.'
+        );
+        return;
+      }
       const courseId = primaryCourse?.id || targetCourseId || 'general';
-      const courseName = primaryCourse?.name || targetCourseName || 'Live Tajweed & Dars';
+      const courseName = primaryCourse?.name || targetCourseName || 'Live Class';
       const orgId = activeOrgId || DEFAULT_ORGANIZATION_ID;
 
       const classId = await startLiveClass({
         courseId,
-        title: `${courseName} — Live Dars with ${profile?.name || 'Ustaadha'}`,
+        title: `${courseName} — Live Dars with ${profile?.name || 'Faculty'}`,
         teacherId: user.uid,
-        teacherName: profile?.name || 'Ustaadha',
-        meetUrl: 'https://meet.google.com/lookup/suffah-live',
+        teacherName: profile?.name || 'Faculty',
+        meetUrl: '',
         profile,
         purdahModeEnabled: true,
         organizationId: orgId,
@@ -409,7 +417,7 @@ export function TeacherDashboard({
     );
 
     return () => unsub();
-  }, [assignedCourseMeta]);
+  }, [assignedCourseMeta, activeOrgId]);
 
   // Handle saving teacher note/feedback on quiz result
   const handleSaveTeacherNote = async () => {
@@ -1472,7 +1480,7 @@ export function TeacherDashboard({
           <TouchableOpacity
             style={styles.portalLinkCard}
             activeOpacity={0.85}
-            onPress={() => Linking.openURL(MADRASA_WEBSITE_URL).catch(() => {})}
+            onPress={() => Linking.openURL(activeOrg?.website || MADRASA_WEBSITE_URL).catch(() => {})}
           >
             <View style={styles.portalLeft}>
               <View style={styles.portalIconBox}>
@@ -1480,7 +1488,9 @@ export function TeacherDashboard({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.portalTitle}>{activeOrg?.name ? `${activeOrg.name} Portal` : 'Official Madrasa Portal'}</Text>
-                <Text style={styles.portalSub}>Visit institutional portal: {MADRASA_WEBSITE_DISPLAY}</Text>
+                <Text style={styles.portalSub}>
+                  Visit institutional portal: {activeOrg?.website ? activeOrg.website.replace(/^https?:\/\//i, '').replace(/\/$/, '') : MADRASA_WEBSITE_DISPLAY}
+                </Text>
               </View>
             </View>
             <Ionicons name="open-outline" size={18} color={COLORS.secondary} />

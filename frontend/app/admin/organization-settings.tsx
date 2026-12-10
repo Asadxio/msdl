@@ -221,6 +221,10 @@ export default function OrganizationSettingsScreen() {
       instagram: instagram.trim(),
       youtube_link: youtubeLink.trim(),
       telegram_link: telegramLink.trim(),
+      fee_configured: Boolean(
+        upiId.trim() ||
+        (standardFee.trim() !== '' && Number.isFinite(Number(standardFee.trim())) && Number(standardFee.trim()) >= 0)
+      ),
       updated_at: serverTimestamp(),
     };
 
@@ -260,7 +264,7 @@ export default function OrganizationSettingsScreen() {
 
   const isSuspended = activeOrg?.status === 'suspended';
   const isTrial = activeOrg?.status === 'trial';
-  const paymentStatus = activeOrg?.payment_status || (activeOrg?.status === 'active' ? 'received' : 'pending');
+  const paymentStatus = activeOrg?.payment_status || (activeOrgId === DEFAULT_ORGANIZATION_ID ? 'received' : 'pending');
 
   if (!isAdmin && profile) {
     return (
@@ -321,11 +325,11 @@ export default function OrganizationSettingsScreen() {
           <View style={styles.quotasGrid}>
             <View style={styles.quotaItem}>
               <Text style={styles.quotaLabel}>Plan</Text>
-              <Text style={styles.quotaValue}>{(activeOrg?.plan_id || 'Starter').toUpperCase()}</Text>
+              <Text style={styles.quotaValue}>{(activeOrg?.plan_id || 'FULL').toUpperCase()}</Text>
             </View>
             <View style={styles.quotaItem}>
               <Text style={styles.quotaLabel}>Student Capacity</Text>
-              <Text style={styles.quotaValue}>{activeOrg?.student_limit || 200} Max</Text>
+              <Text style={styles.quotaValue}>{activeOrg?.student_limit || 10000} Max</Text>
             </View>
             <View style={styles.quotaItem}>
               <Text style={styles.quotaLabel}>Payment Status</Text>

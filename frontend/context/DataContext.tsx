@@ -70,8 +70,11 @@ export const OFFICIAL_COURSE_FEES: Record<string, number> = {
   'qirat course': 500,
 };
 
-export function resolveOfficialCourseFee(name: string, explicitFee?: number): number {
+export function resolveOfficialCourseFee(name: string, explicitFee?: number, organizationId?: string): number {
   if (typeof explicitFee === 'number') return explicitFee;
+  if (organizationId && organizationId !== DEFAULT_ORGANIZATION_ID) {
+    return 0;
+  }
   const key = String(name || '').trim().toLowerCase();
   if (OFFICIAL_COURSE_FEES[key] !== undefined) return OFFICIAL_COURSE_FEES[key];
   return 500;
@@ -392,7 +395,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       collection(db, 'enrollments'),
       where('user_id', '==', user.uid),
       where('status', '==', 'active'),
-      ...(effectiveOrgId !== DEFAULT_ORGANIZATION_ID ? [where('organization_id', '==', effectiveOrgId)] : []),
+      where('organization_id', '==', effectiveOrgId),
+      limit(200),
     );
     const unsub = onSnapshot(
       q,
@@ -530,9 +534,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     try {
       const targetOrgId = (orgId || effectiveOrgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
       const booksSnap = await withTimeout(
-        targetOrgId === DEFAULT_ORGANIZATION_ID
-          ? getDocs(collection(db, 'library'))
-          : getDocs(query(collection(db, 'library'), where('organization_id', '==', targetOrgId)))
+        getDocs(query(collection(db, 'library'), where('organization_id', '==', targetOrgId), limit(500)))
       );
       const booksData: Book[] = [];
       booksSnap.forEach((doc) => {
@@ -613,14 +615,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       const [coursesSnap, teachersSnap] = await Promise.all([
         withTimeout(
-          activeOrg === DEFAULT_ORGANIZATION_ID
-            ? getDocs(collection(db, 'courses'))
-            : getDocs(query(collection(db, 'courses'), where('organization_id', '==', activeOrg)))
+          getDocs(query(collection(db, 'courses'), where('organization_id', '==', activeOrg), limit(300)))
         ),
         withTimeout(
-          activeOrg === DEFAULT_ORGANIZATION_ID
-            ? getDocs(collection(db, 'teachers'))
-            : getDocs(query(collection(db, 'teachers'), where('organization_id', '==', activeOrg)))
+          getDocs(query(collection(db, 'teachers'), where('organization_id', '==', activeOrg), limit(300)))
         ),
       ]);
       const coursesData: Course[] = [];
@@ -630,10 +628,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         courseIdsSeen.add(doc.id);
         const data = doc.data();
         const rawSubjects = Array.isArray(data.subjects) ? data.subjects : undefined;
+        const courseOrgId = data.organization_id || 'mslb-main';
+        const isCourseDefaultOrg = courseOrgId === DEFAULT_ORGANIZATION_ID;
         coursesData.push({
           id: doc.id,
           name: data.name || '',
-          organization_id: data.organization_id || 'mslb-main',
+          organization_id: courseOrgId,
           teacher_name: data.teacherName || data.teacher_name || '',
           teacher_id: data.teacher_id ? String(data.teacher_id) : undefined,
           schedule: data.schedule || '',
@@ -643,9 +643,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           class_link: data.classLink || data.class_link || data.meet_link || '',
           meet_link: data.meet_link || data.class_link || data.classLink || '',
           subjects: rawSubjects,
-          admission_fee: typeof data.admission_fee === 'number' ? data.admission_fee : 100,
-          course_fee: resolveOfficialCourseFee(data.name, typeof data.course_fee === 'number' ? data.course_fee : (typeof data.fee === 'number' ? data.fee : undefined)),
-          fee: resolveOfficialCourseFee(data.name, typeof data.fee === 'number' ? data.fee : (typeof data.course_fee === 'number' ? data.course_fee : undefined)),
+          admission_fee: typeof data.admission_fee === 'number' ? data.admission_fee : (isCourseDefaultOrg ? 100 : 0),
+          course_fee: resolveOfficialCourseFee(data.name, typeof data.course_fee === 'number' ? data.course_fee : (typeof data.fee === 'number' ? data.fee : undefined), courseOrgId),
+          fee: resolveOfficialCourseFee(data.name, typeof data.fee === 'number' ? data.fee : (typeof data.course_fee === 'number' ? data.course_fee : undefined), courseOrgId),
           status: data.status || 'active',
           assigned_teachers: Array.isArray(data.assigned_teachers) ? data.assigned_teachers : undefined,
         });
@@ -976,17 +976,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const progressQuery = query(collection(db, 'lesson_progress'), where('user_id', '==', user.uid));
+      const progressQuery = query(collection(db, 'lesson_progress'), where('user_id', '==', user.uid), limit(500));
       const canReviewSubmissions =
         profile?.role === 'teacher' ||
         profile?.role === 'assistant_teacher' ||
         profile?.role === 'admin' ||
         profile?.role === 'super_admin';
       const submissionsQuery = canReviewSubmissions
-        ? (effectiveOrgId === DEFAULT_ORGANIZATION_ID
-            ? collection(db, 'submissions')
-            : query(collection(db, 'submissions'), where('organization_id', '==', effectiveOrgId)))
-        : query(collection(db, 'submissions'), where('user_id', '==', user.uid));
+        ? query(collection(db, 'submissions'), where('organization_id', '==', effectiveOrgId), limit(500))
+        : query(collection(db, 'submissions'), where('user_id', '==', user.uid), limit(200));
 
       const [progressSnap, submissionSnap, learningStateSnap] = await Promise.all([
         withTimeout(getDocs(progressQuery)),

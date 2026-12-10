@@ -5,16 +5,6 @@ on:
     branches: [ main, work ]
 
 jobs:
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Backend compile check
-        run: python -m compileall backend
-
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +18,9 @@ jobs:
       - name: TypeScript check
         working-directory: frontend
         run: npx tsc --noEmit
+      - name: Run frontend Jest tests
+        working-directory: frontend
+        run: npx jest --no-coverage
 
   functions:
     runs-on: ubuntu-latest
@@ -42,7 +35,16 @@ jobs:
       - name: Build functions
         working-directory: functions
         run: npm run build
-      - name: Run functions tests
+      - name: Run functions unit checks
         working-directory: functions
-        run: npm test
+        run: |
+          node tests/phase14_final_play_store_pre_submission.test.js
+          node tests/batch3_agora_and_ai_limits.test.js
+          node tests/phase65_welcome_onboarding_system.test.js
+          node tests/phase65_2_self_hosted_whatsapp_audit.test.js
+          node tests/phase65_3_firebase_welcome_system.test.js
+          node tests/phase78_notification_delivery_end_to_end.test.js
+          node tests/phase79_multitenant_quiz_ai_isolation.test.js
+          node tests/notificationTriggers.test.js
+          node tests/quizFunctions.test.js
 

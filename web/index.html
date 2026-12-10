@@ -4,27 +4,27 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Suffah Madrasa: Online Madrasa App Without Camera</title>
-  <meta name="description" content="Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students." />
+  <meta name="description" content="Audio-only live classes, daily Hifz Sabaq records, direct UPI fee tracking, and isolated campus workspaces for madrasas, maktabs, and Quran teachers." />
   <meta name="theme-color" content="#065F46" />
   <meta name="google-site-verification" content="M4oRZv-xIpbtOF2ljZ_id3zgZMfJuk9Yrakt2lxqq7Y" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="favicon.png" />
-  <link rel="canonical" href="https://suffah.nooreharam.com/" />
+  <link rel="canonical" href="https://suffahportal.com/" />
 
   <!-- Open Graph / Twitter -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Suffah Madrasa" />
   <meta property="og:title" content="Suffah Madrasa: Online Madrasa App Without Camera" />
-  <meta property="og:description" content="Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students." />
-  <meta property="og:url" content="https://suffah.nooreharam.com/" />
-  <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta property="og:description" content="Audio-only live classes, daily Hifz Sabaq records, direct UPI fee tracking, and isolated campus workspaces for madrasas, maktabs, and Quran teachers." />
+  <meta property="og:url" content="https://suffahportal.com/" />
+  <meta property="og:image" content="https://suffahportal.com/og-preview.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Suffah Madrasa: Online Madrasa App Without Camera" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Suffah Madrasa: Online Madrasa App Without Camera" />
-  <meta name="twitter:description" content="Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students." />
-  <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
+  <meta name="twitter:description" content="Audio-only live classes, daily Hifz Sabaq records, direct UPI fee tracking, and isolated campus workspaces for madrasas, maktabs, and Quran teachers." />
+  <meta name="twitter:image" content="https://suffahportal.com/og-preview.jpg" />
   <meta name="twitter:image:alt" content="Suffah Madrasa: Online Madrasa App Without Camera" />
 
   <!-- Structured Data (Organization & SoftwareApplication) -->
@@ -34,35 +34,33 @@
     "@graph": [
       {
         "@type": "Organization",
-        "@id": "https://suffah.nooreharam.com/#organization",
+        "@id": "https://suffahportal.com/#organization",
         "name": "Suffah Madrasa",
-        "url": "https://suffah.nooreharam.com/",
-        "logo": "https://suffah.nooreharam.com/emblem_pure.png",
+        "url": "https://suffahportal.com/",
+        "logo": "https://suffahportal.com/emblem_pure.png",
         "email": "support@suffahportal.com",
         "sameAs": [
-          "https://mslb.nooreharam.com/",
           "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
         ]
       },
       {
         "@type": "SoftwareApplication",
-        "@id": "https://suffah.nooreharam.com/#software",
+        "@id": "https://suffahportal.com/#software",
         "name": "Suffah Madrasa",
         "operatingSystem": "Android",
         "applicationCategory": "EducationalApplication",
-        "url": "https://suffah.nooreharam.com/",
+        "url": "https://suffahportal.com/",
         "downloadUrl": "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat",
-        "image": "https://suffah.nooreharam.com/og-preview.jpg",
-        "description": "Audio-only live classes, Hifz records and UPI fee tracking for madrasas, maktabs and Quran teachers. Free for up to 25 students.",
+        "image": "https://suffahportal.com/og-preview.jpg",
+        "description": "Audio-only live classes, daily Hifz Sabaq records, and direct UPI fee tracking for madrasas, maktabs, and Quran teachers.",
         "publisher": {
-          "@id": "https://suffah.nooreharam.com/#organization"
+          "@id": "https://suffahportal.com/#organization"
         },
         "offers": {
-          "@type": "AggregateOffer",
+          "@type": "Offer",
+          "price": "0",
           "priceCurrency": "INR",
-          "lowPrice": "0",
-          "highPrice": "3999",
-          "offerCount": "4"
+          "availability": "https://schema.org/InStock"
         }
       }
     ]
@@ -443,10 +441,10 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 24px;
-      max-width: 680px;
+      max-width: 980px;
       margin: 0 auto;
     }
-    @media (min-width: 600px) { .shots-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 720px) { .shots-grid { grid-template-columns: repeat(3, 1fr); } }
     .shot-card {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -970,7 +968,7 @@
       </ul>
 
       <button type="button" onclick="openDemoModal()" class="btn btn-accent nav-desktop-cta">
-        Register free
+        Open your madrasa
       </button>
 
       <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false">
@@ -986,8 +984,11 @@
       </div>
       <div class="mobile-drawer-actions">
         <button type="button" onclick="closeDrawer(); openDemoModal();" class="btn btn-accent" style="width:100%;">
-          Register free
+          Open your madrasa
         </button>
+        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-outline" style="width:100%; margin-top:8px;">
+          Get Android App (Play Store)
+        </a>
       </div>
     </nav>
   </header>
@@ -1005,10 +1006,10 @@
             </p>
             <div class="hero-actions">
               <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-                Register your madrasa free
+                Open your madrasa now
               </button>
               <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
-                <span>Get the Android app</span>
+                <span>Download on Google Play</span>
                 <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
               </a>
             </div>
@@ -1076,21 +1077,20 @@
 
         <div class="shots-grid">
           <figure class="shot-card">
+            <img src="screenshots/hero-services.webp" alt="Suffah Quick Access workspace featuring Courses, Audio Live Classes, Quran Karim, Dar-ul-Iftaa, Sanad, and Fee Payments" width="540" height="1200" loading="lazy" decoding="async" />
+            <figcaption class="shot-caption">1. All-in-One Madrasa Hub</figcaption>
+          </figure>
+
+          <figure class="shot-card">
             <img src="screenshots/quran-reader.webp" alt="Suffah Quran reader showing Arabic verses alongside Roman Urdu transliteration and Urdu translation" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">1. Quran Reader (Arabic, Roman Urdu &amp; Urdu)</figcaption>
+            <figcaption class="shot-caption">2. Quran Reader &amp; Offline Hifz Aid</figcaption>
           </figure>
 
           <figure class="shot-card">
             <img src="screenshots/quizzes.webp" alt="Suffah Quizzes screen displaying Islamic quiz categories and recent score trend" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">2. Course Quizzes &amp; Score Tracking</figcaption>
+            <figcaption class="shot-caption">3. Course Quizzes &amp; Progress</figcaption>
           </figure>
         </div>
-
-        <!-- Additional screenshots and 30-second demo video stay hidden until clean real media without PII is provided -->
-        <!--
-        <div class="shots-grid" hidden aria-hidden="true"></div>
-        <div class="video-placeholder-wrap" hidden aria-hidden="true"></div>
-        -->
       </div>
     </section>
 
@@ -1279,100 +1279,53 @@
       </div>
     </section>
 
-    <!-- 6. Pricing -->
+    <!-- 6. Access & Campus Launch -->
     <section id="pricing" class="pricing-section">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">Pricing</div>
-          <h2 class="section-title">Simple plans for every madrasa size</h2>
-          <p class="section-sub">Start free with up to 25 students or choose an annual plan with 2 months free.</p>
+          <div class="eyebrow">Campus Launch &amp; Plans</div>
+          <h2 class="section-title">Open your madrasa with full access from day one</h2>
+          <p class="section-sub">Launch inside the app in 2 minutes with zero locked features. Coordinate your campus activation plan directly with our founder team on WhatsApp.</p>
         </div>
 
-        <div class="billing-toggle">
-          <button type="button" id="btn-monthly" class="toggle-btn active" onclick="setBilling('monthly')">Monthly</button>
-          <button type="button" id="btn-annual" class="toggle-btn" onclick="setBilling('annual')">Annual</button>
-          <span class="promo-pill">2 months free</span>
-        </div>
-
-        <div class="pricing-grid">
+        <div class="grid-3">
           <article class="price-card">
-            <div class="price-name">Barakah Free</div>
-            <p class="price-desc">For small maktabs and independent Quran teachers.</p>
-            <div class="price-row">
-              <span class="price-amount">₹0</span>
-              <span class="price-cycle">/ forever</span>
-            </div>
-            <div class="price-note">No card required</div>
+            <div class="price-name">1. Create Campus in App</div>
+            <p class="price-desc">Download Suffah on Android, tap Start Your Madrasa, and set up courses, faculty codes, and student onboarding immediately.</p>
             <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 25 students</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>1 teacher</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Audio-only live classes</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Daily attendance tracking</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Direct UPI fees (no commission)</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Full access with no feature locks</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Audio-only Purdah live classes</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Gender-aware Talib &amp; Taliba profiles</span></li>
             </ul>
-            <button type="button" onclick="openDemoModal('Barakah Free (₹0)')" class="btn btn-outline" style="width:100%;">
-              Start free
-            </button>
-          </article>
-
-          <article class="price-card">
-            <div class="price-name">Maktab Starter</div>
-            <p class="price-desc">For growing maktabs and neighborhood academies.</p>
-            <div class="price-row">
-              <span class="price-amount" id="price-maktab">₹799</span>
-              <span class="price-cycle" id="cycle-maktab">/ month</span>
-            </div>
-            <div class="price-note" id="note-maktab">Monthly billing</div>
-            <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 100 students</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 5 teachers</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Sabaq, Sabqi &amp; Manzil register</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>WhatsApp fee reminders &amp; UTR review</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Quizzes &amp; audio lesson recordings</span></li>
-            </ul>
-            <button type="button" onclick="openDemoModal('Maktab Starter (₹799/mo)')" class="btn btn-primary" style="width:100%;">
-              Choose Maktab Starter
-            </button>
+            <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-outline" style="width:100%;">
+              Download Android App
+            </a>
           </article>
 
           <article class="price-card featured">
-            <span class="price-badge">Most Popular</span>
-            <div class="price-name">Jamiya Standard</div>
-            <p class="price-desc">For established seminaries and Banat madrasas.</p>
-            <div class="price-row">
-              <span class="price-amount" id="price-jamiya">₹1,999</span>
-              <span class="price-cycle" id="cycle-jamiya">/ month</span>
-            </div>
-            <div class="price-note" id="note-jamiya">Monthly billing</div>
+            <span class="price-badge">Founding Launch</span>
+            <div class="price-name">2. Flexible Madrasa Activation</div>
+            <p class="price-desc">Whether you run a neighborhood evening maktab or a multi-teacher Darul Uloom, our team tailors your plan on WhatsApp.</p>
             <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 350 students</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Up to 15 teachers</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>QR-verified digital Sanads</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Annual result cards</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Admin console &amp; teacher codes</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Sabaq, Sabqi &amp; Manzil Hifz diary</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>QR-verified Digital Sanads</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>1-on-1 WhatsApp onboarding help</span></li>
             </ul>
-            <button type="button" onclick="openDemoModal('Jamiya Standard (₹1,999/mo)')" class="btn btn-accent" style="width:100%;">
-              Choose Jamiya Standard
+            <button type="button" onclick="openDemoModal('Full Access Campus Launch')" class="btn btn-accent" style="width:100%;">
+              Register on WhatsApp
             </button>
           </article>
 
           <article class="price-card">
-            <div class="price-name">Darul Uloom Enterprise</div>
-            <p class="price-desc">For large seminaries and high-capacity institutions.</p>
-            <div class="price-row">
-              <span class="price-amount" id="price-enterprise">₹3,999</span>
-              <span class="price-cycle" id="cycle-enterprise">/ month</span>
-            </div>
-            <div class="price-note" id="note-enterprise">Monthly billing</div>
+            <div class="price-name">3. Zero Fee Commission</div>
+            <p class="price-desc">Your madrasa configures its own UPI ID and course tuition. Parents pay your institution directly with UTR receipts.</p>
             <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Unlimited students</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Unlimited teachers</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Bulk CSV student import</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Custom campus logo &amp; colors</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Direct UPI fees (no commission)</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>₹0 commission on student fees</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>100% isolated madrasa data space</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>WhatsApp fee receipts for parents</span></li>
             </ul>
-            <button type="button" onclick="openDemoModal('Darul Uloom Enterprise (₹3,999/mo)')" class="btn btn-outline" style="width:100%;">
-              Register Enterprise
+            <button type="button" onclick="openDemoModal('Zero Commission Direct UPI')" class="btn btn-outline" style="width:100%;">
+              Request Guided Setup
             </button>
           </article>
         </div>
@@ -1424,9 +1377,9 @@
 
         <div class="faq-list">
           <article class="faq-item">
-            <h3>1. How much does Suffah cost?</h3>
+            <h3>1. How does campus onboarding and pricing work?</h3>
             <p>
-              Small maktabs and independent teachers can use the Barakah Free plan forever at ₹0 for up to 25 students and 1 teacher. Paid plans begin at ₹799/month, and annual billing includes 2 months free.
+              Every new madrasa opens inside the Suffah Android app with full features unlocked immediately — courses, live audio classes, Hifz diary, and quizzes. Campus activation &amp; flexible institutional plans are coordinated directly on WhatsApp with our founder team.
             </p>
           </article>
 
@@ -1464,10 +1417,10 @@
           <p>Register your campus in seconds — our team will contact you on WhatsApp within 24 hours.</p>
           <div class="final-cta-actions">
             <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-              Register your madrasa free
+              Open your madrasa now
             </button>
             <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
-              Get the Android app
+              Download on Google Play
             </a>
           </div>
         </div>
@@ -1550,24 +1503,24 @@
               </select>
             </div>
             <div class="form-field">
-              <label for="reg-plan-select">Plan <span class="opt-label">(optional)</span></label>
+              <label for="reg-plan-select">Onboarding Focus <span class="opt-label">(optional)</span></label>
               <select id="reg-plan-select">
-                <option value="Barakah Free (₹0)">Barakah Free (₹0)</option>
-                <option value="Maktab Starter (₹799/mo)">Maktab Starter (₹799/mo)</option>
-                <option value="Jamiya Standard (₹1,999/mo)">Jamiya Standard (₹1,999/mo)</option>
-                <option value="Darul Uloom Enterprise (₹3,999/mo)">Darul Uloom Enterprise (₹3,999/mo)</option>
+                <option value="Full Access Campus Launch">Full Access Campus Launch</option>
+                <option value="Girls / Banat Purdah Madrasa">Girls / Banat Purdah Madrasa</option>
+                <option value="Hifz & Sabaq Tracking">Hifz &amp; Sabaq Tracking</option>
+                <option value="Zero Commission Direct UPI">Zero Commission Direct UPI</option>
               </select>
             </div>
           </div>
 
           <div class="form-field" style="margin-bottom:0;">
             <label for="reg-notes">Courses or notes <span class="opt-label">(optional)</span></label>
-            <textarea id="reg-notes" rows="2" placeholder="e.g. Hifz, Tajweed, Banat classes..."></textarea>
+            <textarea id="reg-notes" rows="2" placeholder="e.g. Hifz, Tajweed, Banat/Talib classes..."></textarea>
           </div>
         </details>
 
         <button type="submit" class="btn btn-accent" style="width:100%;">
-          Register your madrasa free
+          Submit &amp; Continue on WhatsApp
         </button>
       </form>
 
@@ -1707,27 +1660,8 @@
       });
     });
 
-    // Annual pricing: 10 months paid (2 months free)
-    // Maktab Starter: ₹799 x 10 = ₹7,990/yr (≈₹666/mo avg, save ₹1,598)
-    // Jamiya Standard: ₹1,999 x 10 = ₹19,990/yr (≈₹1,666/mo avg, save ₹3,998)
-    // Darul Uloom Enterprise: ₹3,999 x 10 = ₹39,990/yr (≈₹3,333/mo avg, save ₹7,998)
-    function setBilling(cycle) {
-      const isAnnual = cycle === 'annual';
-      document.getElementById('btn-monthly').classList.toggle('active', !isAnnual);
-      document.getElementById('btn-annual').classList.toggle('active', isAnnual);
-
-      document.getElementById('price-maktab').textContent = isAnnual ? '₹7,990' : '₹799';
-      document.getElementById('cycle-maktab').textContent = isAnnual ? '/ year' : '/ month';
-      document.getElementById('note-maktab').textContent = isAnnual ? '2 months free (≈₹666/mo, save ₹1,598)' : 'Monthly billing';
-
-      document.getElementById('price-jamiya').textContent = isAnnual ? '₹19,990' : '₹1,999';
-      document.getElementById('cycle-jamiya').textContent = isAnnual ? '/ year' : '/ month';
-      document.getElementById('note-jamiya').textContent = isAnnual ? '2 months free (≈₹1,666/mo, save ₹3,998)' : 'Monthly billing';
-
-      document.getElementById('price-enterprise').textContent = isAnnual ? '₹39,990' : '₹3,999';
-      document.getElementById('cycle-enterprise').textContent = isAnnual ? '/ year' : '/ month';
-      document.getElementById('note-enterprise').textContent = isAnnual ? '2 months free (≈₹3,333/mo, save ₹7,998)' : 'Monthly billing';
-    }
+    // Dynamic campus onboarding & lead capture
+    function setBilling() {}
 
     function clearFieldError(inputId, errId) {
       const input = document.getElementById(inputId);
@@ -1784,7 +1718,7 @@
       document.body.classList.remove('modal-open');
     }
 
-    function submitMadrasaInquiry(e) {
+    async function submitMadrasaInquiry(e) {
       e.preventDefault();
       clearFieldError('reg-madrasa-name', 'err-madrasa-name');
       clearFieldError('reg-mudir-name', 'err-mudir-name');
@@ -1828,6 +1762,18 @@
       const plan = document.getElementById('reg-plan-select').value;
       const notes = document.getElementById('reg-notes').value.trim() || 'None';
 
+      if (typeof window.persistSuffahLead === 'function') {
+        await window.persistSuffahLead({
+          madrasaName,
+          mudirName,
+          whatsapp,
+          city,
+          approxStudents: students,
+          notes: `${plan}${notes !== 'None' ? ' | ' + notes : ''}`,
+          sourcePage: window.location.pathname || '/',
+        });
+      }
+
       const msg =
         'Assalamu Alaikum Suffah Team!\n\n' +
         'I would like to register my Madrasa on Suffah:\n' +
@@ -1836,7 +1782,7 @@
         '• WhatsApp: ' + whatsapp + '\n' +
         '• City & Country: ' + city + '\n' +
         '• Approx. Students: ' + students + '\n' +
-        '• Plan: ' + plan + '\n' +
+        '• Onboarding Focus: ' + plan + '\n' +
         '• Notes: ' + notes;
 
       const waUrl = 'https://wa.me/916366919122?text=' + encodeURIComponent(msg);
@@ -1907,7 +1853,7 @@
         `Role: ${role}\n` +
         `Madrasa: ${madrasa}\n\n` +
         `Details:\n${desc}\n\n` +
-        `---\nSubmitted via suffah.nooreharam.com`
+        `---\nSubmitted via suffahportal.com`
       );
 
       document.getElementById('feature-request-web-form').style.display = 'none';
@@ -1930,5 +1876,6 @@
       }
     });
   </script>
+  <script src="lead-submit.js"></script>
 </body>
 </html>

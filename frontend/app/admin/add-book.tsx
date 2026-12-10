@@ -358,7 +358,7 @@ export default function AddBookScreen() {
               <Ionicons name="cloud-download-outline" size={20} color={COLORS.secondary} />
             )}
             <Text style={styles.seedBtnText}>
-              {seeding ? 'Adding books...' : 'Load Initial Books (4 books)'}
+              {seeding ? 'Adding books...' : 'Load Sample Islamic Books (4 PDFs)'}
             </Text>
           </TouchableOpacity>
 

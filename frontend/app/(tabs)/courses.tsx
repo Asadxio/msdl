@@ -12,6 +12,7 @@ import { useData, Course } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { EmptyState, FadeInView, ScalePressable } from '@/components/ui';
+import { getStudentRoleTitle } from '@/lib/studentLabels';
 import { PerforatedPassModal } from '@/components/ui/PerforatedPassModal';
 import { getPerformanceState, registerPerformanceSurface, trackPerformanceMetric } from '@/lib/performanceEngine';
 
@@ -171,6 +172,7 @@ export default function CoursesScreen() {
 
   const safeCourses = useMemo(() => (Array.isArray(courses) ? courses : []), [courses]);
   const [academicTab, setAcademicTab] = useState<'enrolled' | 'catalog'>('enrolled');
+  const autoSwitchedCatalogRef = useRef(false);
   const [search, setSearch] = useState('');
   const [teacherFilter, setTeacherFilter] = useState('all');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -180,6 +182,14 @@ export default function CoursesScreen() {
   
   const isStudent = profile?.role === 'student';
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || Boolean(profile?.founder);
+
+  React.useEffect(() => {
+    if (!loading && isStudent && !autoSwitchedCatalogRef.current && enrolledCourses.length === 0) {
+      autoSwitchedCatalogRef.current = true;
+      setAcademicTab('catalog');
+    }
+  }, [loading, isStudent, enrolledCourses.length]);
 
   const baseCourses = useMemo(() => {
     const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
@@ -382,9 +392,31 @@ export default function CoursesScreen() {
       ) : filteredCourses.length === 0 ? (
         <EmptyState 
           icon={isStudent && academicTab === 'enrolled' ? "school-outline" : "search-outline"} 
-          title={isStudent && academicTab === 'enrolled' ? "No Enrolled Classes" : (safeCourses.length === 0 ? "Curriculum Empty" : "No Matching Courses")} 
-          message={isStudent && academicTab === 'enrolled' ? "You are not enrolled in any classes yet. Browse our Madrasa catalog or contact Administration to get enrolled." : "We couldn't find any courses matching your search keyword or selected filter."}
-          action={isStudent && academicTab === 'enrolled' ? { label: "Browse Course Catalog", onPress: () => setAcademicTab('catalog') } : (safeCourses.length > 0 ? { label: "Reset Filters", onPress: handleResetFilters } : undefined)}
+          title={
+            isStudent && academicTab === 'enrolled'
+              ? "No Enrolled Classes"
+              : safeCourses.length === 0
+              ? "No Courses Published Yet"
+              : "No Matching Courses"
+          } 
+          message={
+            isStudent && academicTab === 'enrolled'
+              ? "You are not enrolled in any classes yet. Browse our Madrasa catalog or contact Administration to get enrolled."
+              : safeCourses.length === 0
+              ? isAdmin
+                ? "Create your first course and assign subjects & faculty from Manage Academics."
+                : "Your Madrasa has not published courses yet. Please check back soon or contact your Administration."
+              : "We couldn't find any courses matching your search keyword or selected filter."
+          }
+          action={
+            isStudent && academicTab === 'enrolled'
+              ? { label: "Browse Course Catalog", onPress: () => setAcademicTab('catalog') }
+              : safeCourses.length === 0 && isAdmin
+              ? { label: "Create Course", onPress: () => router.push('/admin/manage-academics') }
+              : safeCourses.length > 0
+              ? { label: "Reset Filters", onPress: handleResetFilters }
+              : undefined
+          }
         />
       ) : (
         <FlatList
@@ -419,8 +451,8 @@ export default function CoursesScreen() {
           selectedPassCourse
             ? {
                 title: selectedPassCourse.name,
-                teacherName: selectedPassCourse.teacher_name || 'Ustaadha',
-                studentName: profile?.name || 'Talibah',
+                teacherName: selectedPassCourse.teacher_name || 'Madrasa Faculty',
+                studentName: profile?.name || getStudentRoleTitle(profile?.gender, activeOrgId),
                 badgeText: 'VERIFIED SABAQ ENTRY PASS',
                 statusLabel: 'Active Enrolled Access',
               }

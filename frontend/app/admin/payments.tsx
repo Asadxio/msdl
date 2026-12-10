@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { Ionicons } from '@expo/vector-icons';
-import { collection, where, doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, where, doc, getDoc, getDocs, limit, query, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -84,6 +84,7 @@ export default function AdminPaymentsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<PaymentItem[]>([]);
+  const [summaryPayments, setSummaryPayments] = useState<PaymentItem[] | null>(null);
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [adminNote, setAdminNote] = useState('');
@@ -151,6 +152,14 @@ export default function AdminPaymentsScreen() {
         cursorRef.current = nextCur || null;
         setCursor(nextCur || null);
       }
+      if (direction === 'reset') {
+        void getDocs(query(collection(db, 'payments'), ...tenantExtra, limit(500)))
+          .then((summarySnap) => {
+            const items = summarySnap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as PaymentItem[];
+            setSummaryPayments(items);
+          })
+          .catch(() => {});
+      }
       setError('');
     } catch (err) {
       logFirestoreFailure({ collection: 'payments', operation: 'get', query: 'loadPayments', role: profile?.role, status: profile?.status }, err);
@@ -192,7 +201,8 @@ export default function AdminPaymentsScreen() {
 
     let refundedTotal = 0;
 
-    payments.forEach((p) => {
+    const metricsSource = summaryPayments && summaryPayments.length >= payments.length ? summaryPayments : payments;
+    metricsSource.forEach((p) => {
       const state = paymentState(p);
       const isSucceeded = ['succeeded', 'approved', 'verified'].includes(state);
       const isRefund = state === 'refunded';
@@ -240,7 +250,7 @@ export default function AdminPaymentsScreen() {
       donationCount,
       refundedTotal,
     };
-  }, [payments]);
+  }, [payments, summaryPayments]);
 
   // Filtered Payments List
   const filteredPayments = useMemo(() => {
@@ -528,7 +538,11 @@ export default function AdminPaymentsScreen() {
             <Text style={styles.metricLabel}>Total Collection</Text>
             <Text style={styles.metricValue}>₹{accounting.combinedTotal.toLocaleString()}</Text>
             <Text style={styles.metricSub}>
-              {cursor ? `Loaded (${payments.length}) Succeeded` : 'All Succeeded Payments'}
+              {summaryPayments
+                ? `Org Totals (${summaryPayments.length} records)`
+                : cursor
+                  ? `Loaded (${payments.length}) Succeeded`
+                  : 'All Succeeded Payments'}
             </Text>
           </View>
 

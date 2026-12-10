@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OffscreenPngRasterizer, type PngRasterJob } from '@/components/OffscreenPngRasterizer';
+import { MADRASA_WEBSITE_DISPLAY } from '@/lib/links';
 import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import {
   buildShareStudioSvg,
@@ -57,7 +58,7 @@ export function UniversalShareStudioModal({
   onClose,
 }: UniversalShareStudioModalProps) {
   const insets = useSafeAreaInsets();
-  const { activeOrg } = useActiveOrganization();
+  const { activeOrg, isDefaultOrg } = useActiveOrganization();
   const orgBranding = getOrgDisplayBranding(activeOrg);
   const orgName = orgBranding.name;
   const orgArabic = orgBranding.nameArabic || orgBranding.name;
@@ -116,7 +117,10 @@ export function UniversalShareStudioModal({
   const handleSharePng = () => {
     if (exportingImage) return;
     setExportingImage(true);
-    const svg = buildShareStudioSvg(payload, config, orgName, orgArabic);
+    const svg = buildShareStudioSvg(payload, config, orgName, orgArabic, {
+      isDefaultOrg,
+      logoUrl: activeOrg?.logo_url,
+    });
     setPngJob({
       id: `studio_${Date.now()}`,
       svg,
@@ -139,13 +143,45 @@ export function UniversalShareStudioModal({
     }
   };
 
-  const renderLogoBlock = () => (
-    <Image
-      source={require('@/assets/images/mslb_logo.png')}
-      style={styles.previewLogo}
-      resizeMode="contain"
-    />
-  );
+  const renderLogoBlock = () => {
+    if (isDefaultOrg) {
+      return (
+        <Image
+          source={require('@/assets/images/mslb_logo.png')}
+          style={styles.previewLogo}
+          resizeMode="contain"
+        />
+      );
+    }
+    if (activeOrg?.logo_url && /^https?:\/\//i.test(activeOrg.logo_url.trim())) {
+      return (
+        <Image
+          source={{ uri: activeOrg.logo_url.trim() }}
+          style={[styles.previewLogo, { borderRadius: 24 }]}
+          resizeMode="cover"
+        />
+      );
+    }
+    return (
+      <View
+        style={[
+          styles.previewLogo,
+          {
+            borderRadius: 24,
+            backgroundColor: activePreset.accentColor + '22',
+            borderWidth: 1.5,
+            borderColor: activePreset.accentColor,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        ]}
+      >
+        <Text style={{ fontSize: 18, fontWeight: '800', color: activePreset.accentColor }}>
+          {(orgName || 'S').trim().charAt(0).toUpperCase() || 'S'}
+        </Text>
+      </View>
+    );
+  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
@@ -308,7 +344,7 @@ export function UniversalShareStudioModal({
                   </Text>
                 ) : null}
                 <Text style={[styles.previewOrgFooter, { color: mutedFg }]}>
-                  {orgName} • Official SUFFAH Studio
+                  {orgName} • Suffah ({MADRASA_WEBSITE_DISPLAY})
                 </Text>
               </View>
             )}

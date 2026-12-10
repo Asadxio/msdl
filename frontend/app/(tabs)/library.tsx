@@ -28,6 +28,7 @@ import {
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useData, Book } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
+import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -190,8 +191,8 @@ export default function LibraryScreen() {
   const router = useRouter();
   const { books, booksLoading, deleteBook, refetchBooks, error } = useData();
   const { profile } = useAuth();
-  const { activeOrgId, activeOrg } = useActiveOrganization();
-  const isAdmin = profile?.role === 'admin';
+  const { activeOrgId, activeOrg, isDefaultOrg } = useActiveOrganization();
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || isFounderEmail(profile?.email);
 
   useEffect(() => {
     if (refetchBooks && activeOrgId) {
@@ -256,12 +257,13 @@ export default function LibraryScreen() {
   }, [popularBookIds]);
 
   const teacherRecommendedBooks = useMemo(() => {
+    if (!isDefaultOrg) return [];
     return books.filter((b) =>
       TEACHER_RECOMMENDED_TITLES.some(
         (rec) => b.title.toLowerCase().includes(rec.toLowerCase())
       )
     );
-  }, [books]);
+  }, [books, isDefaultOrg]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim().toLowerCase()), 250);

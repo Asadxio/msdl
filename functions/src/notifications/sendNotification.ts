@@ -62,95 +62,117 @@ export interface DeliverPushResult {
 export async function getTokensForUids(uids: string[]): Promise<{ uid: string; token: string }[]> {
   const results: { uid: string; token: string }[] = [];
   const seen = new Set<string>();
+  const CONCURRENCY_CHUNK = 100;
 
-  await Promise.allSettled(
-    uids.map(async (uid) => {
-      let chosenToken = "";
+  for (let i = 0; i < uids.length; i += CONCURRENCY_CHUNK) {
+    const chunk = uids.slice(i, i + CONCURRENCY_CHUNK);
+    await Promise.allSettled(
+      chunk.map(async (uid) => {
+        let chosenToken = "";
 
-      // 1. Check user_tokens collection doc
-      const snap = await collections.userTokens().doc(uid).get();
-      if (snap.exists) {
-        const d = snap.data()!;
-        const fcmCandidate = (typeof d.fcmToken === "string" && d.fcmToken.trim()) ? d.fcmToken.trim() : "";
-        const tokenCandidate = (typeof d.token === "string" && d.token.trim()) ? d.token.trim() : "";
-        const expoCandidate = (typeof d.expoPushToken === "string" && d.expoPushToken.trim()) ? d.expoPushToken.trim() : "";
+        // 1. Check user_tokens collection doc
+        const snap = await collections.userTokens().doc(uid).get();
+        if (snap.exists) {
+          const d = snap.data()!;
+          const fcmCandidate = (typeof d.fcmToken === "string" && d.fcmToken.trim()) ? d.fcmToken.trim() : "";
+          const tokenCandidate = (typeof d.token === "string" && d.token.trim()) ? d.token.trim() : "";
+          const expoCandidate = (typeof d.expoPushToken === "string" && d.expoPushToken.trim()) ? d.expoPushToken.trim() : "";
 
-        // If fcmToken is a native token (not ExponentPushToken), prioritize it for direct FCM delivery
-        if (fcmCandidate && !fcmCandidate.startsWith("ExponentPushToken[") && !fcmCandidate.startsWith("ExpoPushToken[")) {
-          chosenToken = fcmCandidate;
-        } else if (tokenCandidate && !tokenCandidate.startsWith("ExponentPushToken[") && !tokenCandidate.startsWith("ExpoPushToken[")) {
-          chosenToken = tokenCandidate;
-        } else if (expoCandidate) {
-          chosenToken = expoCandidate;
-        } else if (tokenCandidate) {
-          chosenToken = tokenCandidate;
-        }
-      }
-
-      // 2. Fallback: check users collection doc (fcm_tokens / expo_push_tokens)
-      if (!chosenToken || chosenToken.startsWith("ExponentPushToken[") || chosenToken.startsWith("ExpoPushToken[")) {
-        const userDoc = await collections.users().doc(uid).get();
-        if (userDoc.exists) {
-          const uData = userDoc.data()!;
-          const fcmList: string[] = Array.isArray(uData.fcm_tokens) ? uData.fcm_tokens : [];
-          const expoList: string[] = Array.isArray(uData.expo_push_tokens) ? uData.expo_push_tokens : [];
-
-          // Look for any native FCM token first
-          const nativeFcm = fcmList.find((t) => typeof t === "string" && t.trim() && !t.startsWith("ExponentPushToken[") && !t.startsWith("ExpoPushToken["));
-          if (nativeFcm) {
-            chosenToken = nativeFcm.trim();
-          } else if (!chosenToken) {
-            const anyToken = [...expoList, ...fcmList].find((t) => typeof t === "string" && t.trim());
-            if (anyToken) chosenToken = anyToken.trim();
+          // If fcmToken is a native token (not ExponentPushToken), prioritize it for direct FCM delivery
+          if (fcmCandidate && !fcmCandidate.startsWith("ExponentPushToken[") && !fcmCandidate.startsWith("ExpoPushToken[")) {
+            chosenToken = fcmCandidate;
+          } else if (tokenCandidate && !tokenCandidate.startsWith("ExponentPushToken[") && !tokenCandidate.startsWith("ExpoPushToken[")) {
+            chosenToken = tokenCandidate;
+          } else if (expoCandidate) {
+            chosenToken = expoCandidate;
+          } else if (tokenCandidate) {
+            chosenToken = tokenCandidate;
           }
         }
-      }
 
-      if (chosenToken && !seen.has(chosenToken)) {
-        seen.add(chosenToken);
-        results.push({ uid, token: chosenToken });
-      }
-    })
-  );
+        // 2. Fallback: check users collection doc (fcm_tokens / expo_push_tokens)
+        if (!chosenToken || chosenToken.startsWith("ExponentPushToken[") || chosenToken.startsWith("ExpoPushToken[")) {
+          const userDoc = await collections.users().doc(uid).get();
+          if (userDoc.exists) {
+            const uData = userDoc.data()!;
+            const fcmList: string[] = Array.isArray(uData.fcm_tokens) ? uData.fcm_tokens : [];
+            const expoList: string[] = Array.isArray(uData.expo_push_tokens) ? uData.expo_push_tokens : [];
+
+            // Look for any native FCM token first
+            const nativeFcm = fcmList.find((t) => typeof t === "string" && t.trim() && !t.startsWith("ExponentPushToken[") && !t.startsWith("ExpoPushToken["));
+            if (nativeFcm) {
+              chosenToken = nativeFcm.trim();
+            } else if (!chosenToken) {
+              const anyToken = [...expoList, ...fcmList].find((t) => typeof t === "string" && t.trim());
+              if (anyToken) chosenToken = anyToken.trim();
+            }
+          }
+        }
+
+        if (chosenToken && !seen.has(chosenToken)) {
+          seen.add(chosenToken);
+          results.push({ uid, token: chosenToken });
+        }
+      })
+    );
+  }
   return results;
+}
+
+async function fetchDocsPaginated(
+  baseQuery: FirebaseFirestore.Query,
+  pageSize = 500,
+  maxDocs = 5000
+): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+  const allDocs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+  let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+
+  while (allDocs.length < maxDocs) {
+    let q = baseQuery.limit(Math.min(pageSize, maxDocs - allDocs.length));
+    if (lastDoc) q = q.startAfter(lastDoc);
+    const snap = await q.get();
+    if (snap.empty) break;
+    allDocs.push(...snap.docs);
+    if (snap.docs.length < pageSize) break;
+    lastDoc = snap.docs[snap.docs.length - 1];
+  }
+
+  return allDocs;
 }
 
 export async function getUidsForRole(role: string, organizationId: string): Promise<string[]> {
   const targetOrg = (organizationId || "mslb-main").trim();
   const uidSet = new Set<string>();
 
-  // 1. Tenant-scoped users collection lookup
+  // 1. Tenant-scoped users collection lookup (paginated beyond 500)
   if (targetOrg === "mslb-main") {
-    const allRoleSnap = await db.collection("users")
-      .where("role", "==", role)
-      .where("status", "in", ["approved", "active"])
-      .limit(500)
-      .get();
-    allRoleSnap.docs.forEach((d) => {
-      const data = d.data();
-      const userOrg = data.organization_id;
+    const docs = await fetchDocsPaginated(
+      db.collection("users").where("role", "==", role).where("status", "in", ["approved", "active"])
+    );
+    docs.forEach((d) => {
+      const userOrg = d.data().organization_id;
       if (!userOrg || userOrg === "mslb-main") {
         uidSet.add(d.id);
       }
     });
   } else {
-    const userSnap = await db.collection("users")
-      .where("role", "==", role)
-      .where("organization_id", "==", targetOrg)
-      .where("status", "in", ["approved", "active"])
-      .limit(500)
-      .get();
-    userSnap.docs.forEach((d) => uidSet.add(d.id));
+    const docs = await fetchDocsPaginated(
+      db.collection("users")
+        .where("role", "==", role)
+        .where("organization_id", "==", targetOrg)
+        .where("status", "in", ["approved", "active"])
+    );
+    docs.forEach((d) => uidSet.add(d.id));
   }
 
   // 2. Tenant-scoped organization_memberships lookup
-  const memSnap = await db.collection("organization_memberships")
-    .where("organization_id", "==", targetOrg)
-    .where("role", "==", role)
-    .where("status", "==", "active")
-    .limit(500)
-    .get();
-  memSnap.docs.forEach((d) => {
+  const memDocs = await fetchDocsPaginated(
+    db.collection("organization_memberships")
+      .where("organization_id", "==", targetOrg)
+      .where("role", "==", role)
+      .where("status", "==", "active")
+  );
+  memDocs.forEach((d) => {
     const uid = d.data().user_id;
     if (uid && typeof uid === "string") {
       uidSet.add(uid);
@@ -164,35 +186,39 @@ export async function getAllApprovedUids(organizationId: string): Promise<string
   const targetOrg = (organizationId || "mslb-main").trim();
   const uidSet = new Set<string>();
 
-  // 1. Tenant-scoped users collection lookup
+  // 1. Tenant-scoped users collection lookup (paginated beyond 1,000)
   if (targetOrg === "mslb-main") {
-    const allApprovedSnap = await db.collection("users")
-      .where("status", "in", ["approved", "active"])
-      .limit(1000)
-      .get();
-    allApprovedSnap.docs.forEach((d) => {
-      const data = d.data();
-      const userOrg = data.organization_id;
+    const docs = await fetchDocsPaginated(
+      db.collection("users").where("status", "in", ["approved", "active"]),
+      500,
+      5000
+    );
+    docs.forEach((d) => {
+      const userOrg = d.data().organization_id;
       if (!userOrg || userOrg === "mslb-main") {
         uidSet.add(d.id);
       }
     });
   } else {
-    const userSnap = await db.collection("users")
-      .where("organization_id", "==", targetOrg)
-      .where("status", "in", ["approved", "active"])
-      .limit(1000)
-      .get();
-    userSnap.docs.forEach((d) => uidSet.add(d.id));
+    const docs = await fetchDocsPaginated(
+      db.collection("users")
+        .where("organization_id", "==", targetOrg)
+        .where("status", "in", ["approved", "active"]),
+      500,
+      5000
+    );
+    docs.forEach((d) => uidSet.add(d.id));
   }
 
   // 2. Tenant-scoped organization_memberships lookup (union for multi-tenant members)
-  const memSnap = await db.collection("organization_memberships")
-    .where("organization_id", "==", targetOrg)
-    .where("status", "==", "active")
-    .limit(1000)
-    .get();
-  memSnap.docs.forEach((d) => {
+  const memDocs = await fetchDocsPaginated(
+    db.collection("organization_memberships")
+      .where("organization_id", "==", targetOrg)
+      .where("status", "==", "active"),
+    500,
+    5000
+  );
+  memDocs.forEach((d) => {
     const uid = d.data().user_id;
     if (uid && typeof uid === "string") {
       uidSet.add(uid);

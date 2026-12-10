@@ -1,9 +1,11 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Share, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { ROUTES } from '@/lib/routes';
+import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
+import { MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL } from '@/lib/links';
 
 const THEME = COLORS;
 
@@ -62,6 +64,8 @@ const ACTION_CATEGORIES: ActionCategory[] = [
 
 export const QuickAdminActions = React.memo(function QuickAdminActions({ isSuperAdmin = false }: { isSuperAdmin?: boolean }) {
   const router = useRouter();
+  const { activeOrg } = useActiveOrganization();
+  const orgBranding = getOrgDisplayBranding(activeOrg);
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 768;
   const numCols = isTablet ? 3 : 2;
@@ -79,6 +83,20 @@ export const QuickAdminActions = React.memo(function QuickAdminActions({ isSuper
     }
   }, [router]);
 
+  const handleShareMadrasaInvite = useCallback(() => {
+    const inviteMessage =
+      `Assalamu Alaikum!\n\n` +
+      `🕌 Join *${orgBranding.name}* on the *Suffah Madrasa App*.\n` +
+      `Live audio classrooms, courses, daily Hifz Sabaq Diary, Islamic Library, Quizzes & Digital Sanad.\n\n` +
+      `📲 Download Suffah on Google Play:\n${PLAY_STORE_WEB_URL}\n\n` +
+      `🌐 Portal: ${MADRASA_WEBSITE_URL}\n` +
+      `📌 Steps: Open Suffah → Select "${orgBranding.name}" → Create Account.`;
+    void Share.share({
+      title: `Join ${orgBranding.name} on Suffah`,
+      message: inviteMessage,
+    }).catch(() => {});
+  }, [orgBranding.name]);
+
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
@@ -88,6 +106,41 @@ export const QuickAdminActions = React.memo(function QuickAdminActions({ isSuper
         </View>
         <Text style={styles.subtitle}>{isSuperAdmin ? 'Platform Admin' : 'Madrasa Workspace'}</Text>
       </View>
+
+      <TouchableOpacity
+        onPress={handleShareMadrasaInvite}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="Share Madrasa Student Invite"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#ECFDF5',
+          borderColor: '#A7F3D0',
+          borderWidth: 1,
+          borderRadius: RADIUS.md,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          marginTop: 8,
+          marginBottom: 4,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <View style={[styles.iconBox, { backgroundColor: '#10B98122' }]}>
+            <Ionicons name="share-social" size={18} color="#047857" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
+              Share Madrasa Invite
+            </Text>
+            <Text style={{ fontSize: 11, color: '#047857' }} numberOfLines={1}>
+              1-tap WhatsApp / App Store link for students & parents
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="logo-whatsapp" size={18} color="#16A34A" />
+      </TouchableOpacity>
 
       {ACTION_CATEGORIES.filter((cat) => isSuperAdmin || cat.title !== 'Governance & Security').map((category) => (
         <View key={category.title} style={styles.categorySection}>

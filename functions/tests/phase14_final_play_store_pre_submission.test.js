@@ -62,12 +62,14 @@ test('P14-04: In-app Privacy Policy, Terms of Service, and Community Guidelines 
 test('P14-05: All Android permissions are explicitly documented and verified under Purdah mode', () => {
   const appJson = JSON.parse(fs.readFileSync(path.join(repoRoot, 'frontend/app.json'), 'utf8'));
   const perms = appJson.expo.android.permissions;
-  assert.strictEqual(perms.length, 13, 'Exactly 13 permissions declared in app.json');
+  const blocked = appJson.expo.android.blockedPermissions || [];
+  assert.strictEqual(perms.length, 12, 'Exactly 12 Play-compliant permissions declared in app.json');
+  assert.ok(blocked.includes('android.permission.READ_MEDIA_IMAGES'), 'READ_MEDIA_IMAGES must remain blocked for Play Store compliance');
+  assert.ok(blocked.includes('android.permission.READ_MEDIA_VIDEO'), 'READ_MEDIA_VIDEO must remain blocked for Play Store compliance');
   
   const required = [
     'android.permission.INTERNET',
     'android.permission.POST_NOTIFICATIONS',
-    'android.permission.READ_MEDIA_IMAGES',
     'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.ACCESS_FINE_LOCATION',

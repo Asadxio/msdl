@@ -96,9 +96,12 @@ export const syncMyChatRtdbAccess = https.onCall(
 
     const chatData = chatSnap.data()!;
     const participants: string[] = Array.isArray(chatData.participants) ? chatData.participants : [];
-    const isAdminOrSuper = caller.role === "admin" || caller.role === "super_admin";
-    if (!participants.includes(caller.uid) && !isAdminOrSuper) {
-      throw permissionDeniedError("Not a participant in this chat.");
+    const chatOrg = String(chatData.organization_id || "mslb-main").trim() || "mslb-main";
+    const callerOrg = String(caller.organization_id || "mslb-main").trim() || "mslb-main";
+    const isSameOrgAdmin = caller.role === "admin" && chatOrg === callerOrg;
+    const isSuperAdmin = caller.role === "super_admin";
+    if (!participants.includes(caller.uid) && !isSameOrgAdmin && !isSuperAdmin) {
+      throw permissionDeniedError("Not authorized to sync RTDB access for this chat.");
     }
 
     await Promise.all([

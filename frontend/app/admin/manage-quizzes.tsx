@@ -184,11 +184,14 @@ export default function AdminManageQuizzesScreen() {
           onPress: async () => {
             try {
               setLoading(true);
-              const batch = writeBatch(db);
-              questions.forEach((q) => {
-                batch.delete(doc(db, 'quizzes', q.id));
-              });
-              await batch.commit();
+              const CHUNK = 450;
+              for (let i = 0; i < questions.length; i += CHUNK) {
+                const batch = writeBatch(db);
+                questions.slice(i, i + CHUNK).forEach((q) => {
+                  batch.delete(doc(db, 'quizzes', q.id));
+                });
+                await batch.commit();
+              }
               await clearQuizCounts(activeOrgId).catch(() => {});
               setQuestions([]);
               Alert.alert('Deleted!', `All questions under "${selectedCategory}" have been deleted.`);

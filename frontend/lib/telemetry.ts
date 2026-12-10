@@ -16,6 +16,7 @@ import {
 import Constants from 'expo-constants';
 import { db } from '@/lib/firebase';
 import { withTimeout } from '@/lib/errors';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export type TelemetrySeverity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -37,6 +38,7 @@ export interface TelemetryErrorDoc {
   message: string;
   stack_snippet?: string;
   screen_route: string;
+  organization_id?: string;
   user_id: string;
   user_email?: string;
   user_role?: string;
@@ -123,6 +125,7 @@ export async function reportTelemetryError(params: {
     message: rawMsg.slice(0, 500),
     ...(params.stack ? { stack_snippet: params.stack.slice(0, 400) } : {}),
     screen_route: route,
+    organization_id: getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID,
     user_id: params.userId || 'anonymous',
     ...(params.userEmail ? { user_email: params.userEmail } : {}),
     user_role: params.userRole || 'student',

@@ -5,10 +5,11 @@
  * to all students enrolled in a specific course batch.
  */
 
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { Linking } from 'react-native';
 import { db } from '@/lib/firebase';
-import { MADRASA_WEBSITE_URL } from '@/lib/links';
+import { MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL } from '@/lib/links';
+import { DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 
 export type EnrolledStudentContact = {
   uid: string;
@@ -29,7 +30,8 @@ export async function fetchCourseEnrolledContacts(courseId: string): Promise<Enr
     const enrollmentsQ = query(
       collection(db, 'enrollments'),
       where('course_id', '==', safeCourseId),
-      where('status', '==', 'active')
+      where('status', '==', 'active'),
+      limit(500)
     );
     const snap = await getDocs(enrollmentsQ);
     const userIds = Array.from(new Set(snap.docs.map((d) => d.data().user_id).filter(Boolean)));
@@ -76,22 +78,28 @@ export function buildCourseWhatsAppMessage(params: {
   meetUrl?: string;
   classTime?: string;
   customNote?: string;
+  organizationName?: string;
+  organizationId?: string;
 }): string {
   const courseTitle = params.courseName.trim() || 'کورس';
-  const ustaadha = (params.teacherName || '').trim();
+  const teacher = (params.teacherName || '').trim();
   const link = (params.meetUrl || '').trim() || MADRASA_WEBSITE_URL;
   const time = (params.classTime || '').trim();
   const note = (params.customNote || '').trim();
+  const orgName = (params.organizationName || '').trim() || DEFAULT_ORGANIZATION_NAME;
+  const isDefault = (params.organizationId || '') === DEFAULT_ORGANIZATION_ID || orgName === DEFAULT_ORGANIZATION_NAME;
 
   const lines: string[] = [
-    '🌸 *مدرسۃ السالکات للبنات - باضابطہ اطلاع*',
+    `🕌 *${orgName} — باضابطہ اطلاع*`,
     'السلام علیکم ورحمۃ اللہ وبرکاتہ',
     '',
-    `محترم طالبات! آپ کے کورس *"${courseTitle}"* کا تعلیمی پیغام درج ذیل ہے:`,
+    isDefault
+      ? `محترم طالبات! آپ کے کورس *"${courseTitle}"* کا تعلیمی پیغام درج ذیل ہے:`
+      : `عزیز طلبہ و طالبات! آپ کے کورس *"${courseTitle}"* کا تعلیمی پیغام درج ذیل ہے:`,
   ];
 
-  if (ustaadha) {
-    lines.push(`👩‍🏫 *استادہ:* ${ustaadha}`);
+  if (teacher) {
+    lines.push(`${isDefault ? '👩‍🏫 *استاذہ:*' : '👨‍🏫 *معلم:*'} ${teacher}`);
   }
   if (time) {
     lines.push(`⏰ *وقت:* ${time}`);
@@ -106,7 +114,7 @@ export function buildCourseWhatsAppMessage(params: {
   lines.push('');
   lines.push('برائے مہربانی وقت کی پابندی فرمائیں اور سبق میں لازماً شریک ہوں۔');
   lines.push('جزاکم اللہ خیرًا');
-  lines.push('_مدرسۃ السالکات Lil Banat_');
+  lines.push(`_${orgName} • Suffah (${PLAY_STORE_WEB_URL})_`);
 
   return lines.join('\n');
 }

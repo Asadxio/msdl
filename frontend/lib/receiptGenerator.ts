@@ -388,14 +388,15 @@ export function buildReceiptWhatsAppMessage(data: FeeReceiptData): string {
   const isDonation = data.paymentDomain === 'donation' || DONATION_CATS.includes(String(data.category || '').toLowerCase());
   const categoryTitle = formatCategoryLabel(data.category);
   const payerName = isDonation ? (data.donorName || data.studentName) : data.studentName;
+  const instName = (data.institutionName || '').trim() || 'Madrasatu-s-Salikat Lil Banat';
 
   const lines: string[] = [];
 
   if (isDonation) {
-    lines.push('🌸 *مدرسۃ السالکات للبنات - رسیدِ عطیہ و صدقات (Donation Receipt)*');
+    lines.push(`🕌 *${instName} - رسیدِ عطیہ و صدقات (Donation Receipt)*`);
     lines.push('السلام علیکم ورحمۃ اللہ وبرکاتہ');
     lines.push('');
-    lines.push('محترم معاون / ڈونر صاحب! آپ کا عطیہ باضابطہ موصول اور تصدیق ہو چکا ہے:');
+    lines.push('محترم معاون / ڈونر! آپ کا عطیہ باضابطہ موصول اور تصدیق ہو چکا ہے:');
     lines.push('');
     lines.push(`🧾 *رسید نمبر (Receipt No):* ${data.receiptId}`);
     lines.push(`👤 *نام معاون (Donor):* ${payerName}`);
@@ -411,15 +412,16 @@ export function buildReceiptWhatsAppMessage(data: FeeReceiptData): string {
     lines.push('جَزَاكُمُ اللَّهُ خَيْرًا وَأَحْسَنَ الْجَزَاء');
     lines.push('اللہ تعالیٰ آپ کے صدقہ و خیرات کو شرفِ قبولیت عطا فرمائے اور دارین میں برکت عطا فرمائے۔ آمین!');
     lines.push('');
-    lines.push('_شعبہ مالیات و فنڈز - مدرسۃ السالکات للبنات_');
+    lines.push(`_شعبہ مالیات و فنڈز - ${instName}_`);
+    lines.push('🌐 Powered by Suffah • https://suffahportal.com/');
   } else {
-    lines.push('🌸 *مدرسۃ السالکات للبنات - تعلیمی فیس وصولی رسید (Academic Fee Receipt)*');
+    lines.push(`🕌 *${instName} - تعلیمی فیس وصولی رسید (Academic Fee Receipt)*`);
     lines.push('السلام علیکم ورحمۃ اللہ وبرکاتہ');
     lines.push('');
-    lines.push('محترم والدین / طالبہ! آپ کی تعلیمی فیس باضابطہ موصول اور تصدیق (Approved) ہو چکی ہے:');
+    lines.push('محترم والدین / طالبِ علم! آپ کی تعلیمی فیس باضابطہ موصول اور تصدیق (Approved) ہو چکی ہے:');
     lines.push('');
     lines.push(`🧾 *رسید نمبر (Receipt No):* ${data.receiptId}`);
-    lines.push(`👧 *طالبہ کا نام (Student):* ${data.studentName}`);
+    lines.push(`🎓 *نام (Student):* ${data.studentName}`);
     if (data.courseName) {
       lines.push(`📚 *کورس / کلاس (Course):* ${data.courseName}`);
     }
@@ -432,9 +434,10 @@ export function buildReceiptWhatsAppMessage(data: FeeReceiptData): string {
       lines.push(`🔢 *ٹرانزیکشن آئی ڈی:* ${data.transactionId}`);
     }
     lines.push('');
-    lines.push('اللہ تعالیٰ طالبہ کے علم و عمل میں برکت عطا فرمائے اور نیک اعمال کی توفیق دے۔ آمین!');
+    lines.push('اللہ تعالیٰ طالبِ علم کے علم و عمل میں برکت عطا فرمائے اور نیک اعمال کی توفیق دے۔ آمین!');
     lines.push('');
-    lines.push('_شعبہ مالیات و تعلیمی فیس - مدرسۃ السالکات للبنات_');
+    lines.push(`_شعبہ مالیات و تعلیمی فیس - ${instName}_`);
+    lines.push('🌐 Powered by Suffah • https://suffahportal.com/');
   }
 
   return lines.join('\n');

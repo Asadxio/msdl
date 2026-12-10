@@ -63,7 +63,8 @@ describe('Sadqah-e-Jariyah & Dawat Referral Module', () => {
     const msg = getReferralShareMessage('MSLB-AYESH-999', 'Ayesha');
     expect(msg).toContain('MSLB-AYESH-999');
     expect(msg).toContain('مَنْ دَلَّ عَلَى خَيْرٍ فَلَهُ مِثْلُ أَجْرِ فَاعِلِهِ');
-    expect(msg).toContain('مدرسۃ السالکات للبنات');
+    expect(msg).toContain('Madrasatu-s-Salikat Lil Banat');
+    expect(msg).toContain('https://suffahportal.com/');
   });
 
   it('records referral signup and links to referrer', async () => {

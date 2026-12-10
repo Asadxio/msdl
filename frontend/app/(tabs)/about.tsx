@@ -44,7 +44,8 @@ import {
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME, getOrgDisplayBranding } from '@/lib/tenantContext';
+import { getRenameProfileTitle } from '@/lib/studentLabels';
 // Canonical fallback: Madrasatu-s-Salikat Lil Banat
 // Unified destinations: /payment (Pay Fees) & /settings (Settings)
 export const CANONICAL_INSTITUTION_NAME = 'Madrasatu-s-Salikat Lil Banat';
@@ -112,7 +113,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   instagram: '',
   youtube_link: '',
   telegram_link: '',
-  donation_content: 'Your sadaqah, zakat, fitrah and langar support help students access Islamic education with dignity and consistency.',
+  donation_content: 'Your sadaqah, zakat, fitrah and charity support help students access Islamic education with dignity and consistency.',
   about_madrasa: '',
 };
 
@@ -577,7 +578,12 @@ export default function AboutScreen() {
     if (!isAdmin) return;
     setExportingCollection(collectionName);
     try {
-      const snap = await getDocs(collection(db, collectionName));
+      const targetOrg = effectiveOrgId || DEFAULT_ORGANIZATION_ID;
+      const canExportAll = isDefaultOrg && profile?.role === 'super_admin';
+      const q = canExportAll
+        ? query(collection(db, collectionName), limit(1000))
+        : query(collection(db, collectionName), where('organization_id', '==', targetOrg), limit(1000));
+      const snap = await getDocs(q);
       const data = snap.docs.map((d) => ({ id: d.id, ...serialize(d.data()) }));
       await Share.share({
         message: JSON.stringify(
@@ -694,18 +700,32 @@ export default function AboutScreen() {
 
   useEffect(() => {
     if (!user) return;
-    const q = query(
-      collection(db, 'payments'),
-      where('user_id', '==', user.uid),
-      orderBy('created_at', 'desc')
-    );
+    const targetOrg = effectiveOrgId || DEFAULT_ORGANIZATION_ID;
+    const q = isDefaultOrg
+      ? query(
+          collection(db, 'payments'),
+          where('user_id', '==', user.uid),
+          orderBy('created_at', 'desc'),
+          limit(50)
+        )
+      : query(
+          collection(db, 'payments'),
+          where('user_id', '==', user.uid),
+          where('organization_id', '==', targetOrg),
+          orderBy('created_at', 'desc'),
+          limit(50)
+        );
     const unsub = onSnapshot(q, (snap) => {
       const arr: PaymentItem[] = [];
-      snap.forEach((d) => arr.push({ id: d.id, ...(d.data() as any) }));
+      snap.forEach((d) => {
+        const data = d.data() as any;
+        if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== targetOrg) return;
+        arr.push({ id: d.id, ...data });
+      });
       setMyPayments(arr);
     });
     return unsub;
-  }, [user, user?.uid]);
+  }, [user, user?.uid, effectiveOrgId, isDefaultOrg]);
 
   const saveSettings = async () => {
     if (!isAdmin) return;
@@ -878,20 +898,27 @@ export default function AboutScreen() {
   };
 
   const openHelp = async () => {
-    const rawTarget = settings.whatsapp_contact || activeOrg?.whatsapp_contact || WHATSAPP_HELP_URL;
+    const rawTarget = settings.whatsapp_contact || activeOrg?.whatsapp_contact || activeOrg?.phone || (isDefaultOrg ? WHATSAPP_HELP_URL : '');
     const url = normalizeWhatsAppUrl(rawTarget);
     if (!url) {
-      Alert.alert('Unavailable', 'WhatsApp support is not configured yet.');
+      Alert.alert(
+        'Madrasa Support',
+        activeOrg?.email
+          ? `WhatsApp support is not added yet. Please contact your madrasa at ${activeOrg.email}.`
+          : 'Your madrasa has not added a WhatsApp support number yet.'
+      );
       return;
     }
     try {
       await Linking.openURL(url);
     } catch {
-      try {
-        await Linking.openURL(WHATSAPP_HELP_URL);
-      } catch {
-        Alert.alert('Unavailable', 'Could not open WhatsApp right now.');
+      if (isDefaultOrg) {
+        try {
+          await Linking.openURL(WHATSAPP_HELP_URL);
+          return;
+        } catch {}
       }
+      Alert.alert('Unavailable', 'Could not open WhatsApp right now.');
     }
   };
 
@@ -914,11 +941,12 @@ export default function AboutScreen() {
   };
 
   const shareApp = async () => {
+    const portalUrl = activeOrg?.website || MADRASA_WEBSITE_URL;
     await Share.share({
       message:
-        `Join ${activeOrg?.name || 'Suffah'} on the official Suffah Digital Madrasa app for live Purdah classes, Quran, courses & Sanad certificates:\n` +
+        `Join ${getOrgDisplayBranding(activeOrg, activeOrgId).name} on the official Suffah Digital Madrasa app for live classes, Quran, courses & Sanad certificates:\n` +
         `📲 Google Play: ${PLAY_STORE_WEB_URL}\n` +
-        `🌐 Website: ${MADRASA_WEBSITE_URL}`,
+        `🌐 Website: ${portalUrl}`,
     });
   };
 
@@ -1721,7 +1749,7 @@ export default function AboutScreen() {
               </View>
               <View style={styles.scoreStatRow}>
                 <Ionicons name="shield-checkmark-outline" size={15} color="#D97706" />
-                <Text style={styles.scoreStatText}>Madrasa Isolated</Text>
+                <Text style={styles.scoreStatText}>Verified Campus Community</Text>
               </View>
             </View>
           </View>
@@ -2023,7 +2051,7 @@ export default function AboutScreen() {
         {/* ─── 8. About Madrasa Section ─── */}
         <AboutMadrasaSection
           aboutMadrasa={activeOrg?.about_madrasa ?? settings.about_madrasa ?? ''}
-          madrasaName={activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
+          madrasaName={getOrgDisplayBranding(activeOrg, activeOrgId).name}
           madrasaWebsite={activeOrg?.website}
           activeOrgId={activeOrgId}
           isAdmin={isAdmin}
@@ -2288,7 +2316,7 @@ export default function AboutScreen() {
                 </View>
                 <View>
                   <Text style={styles.modalTitle}>Edit Profile Name</Text>
-                  <Text style={styles.modalSubtitle}>طالبہ کا نام تبدیل کریں</Text>
+                  <Text style={styles.modalSubtitle}>{getRenameProfileTitle(profile?.gender, activeOrgId)}</Text>
                 </View>
               </View>
               <TouchableOpacity

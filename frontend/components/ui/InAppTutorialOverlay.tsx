@@ -30,7 +30,7 @@ const TUTORIAL_SLIDES: TutorialSlide[] = [
     title: 'Welcome to Suffah: Digital Madrasa',
     titleUrdu: 'صفہ ڈیجیٹل مدرسہ میں خوش آمدید',
     description:
-      'Your daily Islamic companion and learning center — built for women with privacy and authentic knowledge.',
+      'Your daily Islamic companion and learning center — designed for Madrasas, Teachers, Students & Parents with privacy and authentic knowledge.',
     highlights: [
       'Tauqeet Prayer Times + Lock-Screen Live Countdown',
       'Holy Quran (Roman Urdu & Audio) & Qibla Compass',

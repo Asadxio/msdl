@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
-import { collection, getDocs, query, where, addDoc, serverTimestamp, writeBatch, doc, updateDoc, increment } from 'firebase/firestore';
+import { collection, getDocs, limit, query, where, addDoc, serverTimestamp, writeBatch, doc, updateDoc, increment } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
@@ -284,6 +284,7 @@ export default function LiveClassroomScreen() {
         setVoiceStatus('connecting');
         const joined = await agoraVoice.joinVoiceRoom({
           classId: classId as string,
+          organizationId: liveClass?.organization_id || activeOrgId,
           uid: numericUid,
           isTeacher,
           initialMuted: isTeacher ? false : true,
@@ -626,18 +627,27 @@ export default function LiveClassroomScreen() {
       const loadScopedStudentDocs = () =>
         getDocs(
           isDefaultLiveOrg
-            ? query(collection(db, 'users'), where('role', '==', 'student'))
-            : query(collection(db, 'users'), where('organization_id', '==', targetOrg))
+            ? query(collection(db, 'users'), where('role', '==', 'student'), limit(500))
+            : query(collection(db, 'users'), where('organization_id', '==', targetOrg), limit(500))
         );
 
       // Try fetching enrolled students for this course
       if (liveClass.course_id) {
         const enrollmentsSnap = await getDocs(
-          query(
-            collection(db, 'enrollments'),
-            where('course_id', '==', liveClass.course_id),
-            where('status', '==', 'active')
-          )
+          isDefaultLiveOrg
+            ? query(
+                collection(db, 'enrollments'),
+                where('course_id', '==', liveClass.course_id),
+                where('status', '==', 'active'),
+                limit(500)
+              )
+            : query(
+                collection(db, 'enrollments'),
+                where('organization_id', '==', targetOrg),
+                where('course_id', '==', liveClass.course_id),
+                where('status', '==', 'active'),
+                limit(500)
+              )
         );
         const userIds = enrollmentsSnap.docs.map((d) => d.data().user_id).filter(Boolean);
         if (userIds.length > 0) {
@@ -756,23 +766,32 @@ export default function LiveClassroomScreen() {
     setNotifyingStudents(true);
     try {
       let recipientUids: string[] = [];
+      const targetOrg = (liveClass.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+      const isDefaultLiveOrg = targetOrg === DEFAULT_ORGANIZATION_ID;
       if (liveClass.course_id) {
         const enrollSnap = await getDocs(
-          query(
-            collection(db, 'enrollments'),
-            where('course_id', '==', liveClass.course_id),
-            where('status', '==', 'active')
-          )
+          isDefaultLiveOrg
+            ? query(
+                collection(db, 'enrollments'),
+                where('course_id', '==', liveClass.course_id),
+                where('status', '==', 'active'),
+                limit(500)
+              )
+            : query(
+                collection(db, 'enrollments'),
+                where('organization_id', '==', targetOrg),
+                where('course_id', '==', liveClass.course_id),
+                where('status', '==', 'active'),
+                limit(500)
+              )
         );
         recipientUids = enrollSnap.docs.map((d) => d.data().user_id).filter(Boolean);
       }
-      const targetOrg = (liveClass.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
-      const isDefaultLiveOrg = targetOrg === DEFAULT_ORGANIZATION_ID;
       if (recipientUids.length === 0) {
         const usersSnap = await getDocs(
           isDefaultLiveOrg
-            ? query(collection(db, 'users'), where('role', '==', 'student'), where('status', '==', 'approved'))
-            : query(collection(db, 'users'), where('organization_id', '==', targetOrg))
+            ? query(collection(db, 'users'), where('role', '==', 'student'), where('status', '==', 'approved'), limit(500))
+            : query(collection(db, 'users'), where('organization_id', '==', targetOrg), limit(500))
         );
         recipientUids = usersSnap.docs
           .filter((d) => {
@@ -814,6 +833,7 @@ export default function LiveClassroomScreen() {
       Alert.alert('Loopback Test Stopped', 'Reconnecting to class audio...');
       agoraVoice.joinVoiceRoom({
         classId: classId as string,
+        organizationId: liveClass?.organization_id || activeOrgId,
         isTeacher,
         initialMuted: micMuted,
       });
@@ -834,6 +854,7 @@ export default function LiveClassroomScreen() {
                   setIsEchoTesting(false);
                   agoraVoice.joinVoiceRoom({
                     classId: classId as string,
+                    organizationId: liveClass?.organization_id || activeOrgId,
                     isTeacher,
                     initialMuted: micMuted,
                   });

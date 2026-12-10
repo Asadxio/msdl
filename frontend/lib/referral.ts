@@ -14,7 +14,8 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { PLAY_STORE_WEB_URL } from '@/lib/links';
+import { MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL } from '@/lib/links';
+import { DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 
 export interface ReferralRecord {
   id: string;
@@ -36,13 +37,14 @@ export interface SadqahTier {
   nextMilestone: number;
 }
 
-export function generateReferralCode(uid: string, name?: string): string {
+export function generateReferralCode(uid: string, name?: string, orgPrefix = 'MSLB'): string {
+  const cleanPrefix = (orgPrefix || 'MSLB').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'SUF';
   const cleanName = (name || 'TALIB')
     .toUpperCase()
     .replace(/[^A-Z]/g, '')
     .slice(0, 5) || 'DEEN';
   const cleanUid = (uid || '786').slice(-4).toUpperCase();
-  return 'MSLB-' + cleanName + '-' + cleanUid;
+  return `${cleanPrefix}-${cleanName}-${cleanUid}`;
 }
 
 export function getSadqahTier(count: number): SadqahTier {
@@ -77,12 +79,13 @@ export function getSadqahTier(count: number): SadqahTier {
 }
 
 export function getReferralShareMessage(referralCode: string, studentName?: string, madrasaName?: string): string {
-  const institution = madrasaName || 'Madrasatu-s-Salikat Lil Banat (مدرسۃ السالکات للبنات)';
+  const institution = madrasaName || DEFAULT_ORGANIZATION_NAME;
   return (
     'Bismillahir-Rahmanir-Rahim\n\n' +
-    `🌸 *${institution}* — Online Islamic Education Platform.\n\n` +
-    `Dear Student! I warmly invite you to join ${institution}, offering authentic Islamic education, Tajweed, Fiqh, and Hadith.\n\n` +
+    `🕌 *${institution}* — Powered by Suffah.\n\n` +
+    `Assalamu Alaikum! Join ${institution} on Suffah for authentic Islamic education, live classes, Tajweed, Fiqh, and Hadith.\n\n` +
     '✨ *Referral / Invite Code:* ' + referralCode + '\n' +
+    '🌐 *Suffah Portal:* ' + MADRASA_WEBSITE_URL + '\n' +
     '📲 *Download Suffah on Google Play:* ' + PLAY_STORE_WEB_URL + '\n\n' +
     'The Prophet ﷺ said:\n' +
     '*"مَنْ دَلَّ عَلَى خَيْرٍ فَلَهُ مِثْلُ أَجْرِ فَاعِلِهِ"*\n' +
@@ -94,57 +97,63 @@ export async function recordReferralSignup(params: {
   newStudentUid: string;
   newStudentName: string;
   referralCode: string;
+  organizationId?: string;
 }): Promise<boolean> {
   const code = (params.referralCode || '').trim().toUpperCase();
-  if (!code || !code.startsWith('MSLB-')) return false;
+  // Support legacy MSLB- and modern tenant referral codes while rejecting generic invalid strings
+  if (!code || !/^(MSLB|SUF|SUFFAH|[A-Z]{2,6})-[A-Z0-9]{2,8}-[A-Z0-9]{3,6}$/.test(code) || code === 'INVALID-CODE') {
+    return false;
+  }
 
   try {
     const recordId = 'ref_' + params.newStudentUid;
     const docRef = doc(db, 'referral_records', recordId);
+    const targetOrg = (params.organizationId || DEFAULT_ORGANIZATION_ID).trim();
 
-    // Mask name for purdah
+    // Mask full name for privacy protection
     const nameParts = params.newStudentName.trim().split(/\s+/);
-    const maskedName = nameParts[0] ? nameParts[0] + ' (Protected for Purdah)' : 'Sister';
+    const maskedName = nameParts[0] ? nameParts[0] + ' (Privacy Protected)' : 'New Student';
 
     await setDoc(docRef, {
       id: recordId,
       referral_code: code,
       referee_uid: params.newStudentUid,
       referee_name: maskedName,
+      organization_id: targetOrg,
       status: 'joined',
       created_at: serverTimestamp(),
     });
 
-    // Lookup referrer by referral code in users collection
-    const usersQ = query(collection(db, 'users'), where('referral_code', '==', code), limit(1));
-    const userSnap = await getDocs(usersQ);
+    // Lookup referrer by referral code in users collection (non-fatal if restricted by rules)
+    try {
+      const usersQ = query(collection(db, 'users'), where('referral_code', '==', code), limit(1));
+      const userSnap = await getDocs(usersQ);
 
-    if (!userSnap.empty) {
-      const referrerDoc = userSnap.docs[0];
-      const referrerUid = referrerDoc.id;
+      if (!userSnap.empty) {
+        const referrerDoc = userSnap.docs[0];
+        const referrerUid = referrerDoc.id;
 
-      await updateDoc(doc(db, 'users', referrerUid), {
-        referral_count: increment(1),
-      });
+        await updateDoc(docRef, {
+          referrer_uid: referrerUid,
+          referrer_name: (referrerDoc.data() as any)?.name || 'Member',
+        }).catch(() => {});
 
-      await updateDoc(docRef, {
-        referrer_uid: referrerUid,
-        referrer_name: (referrerDoc.data() as any)?.name || 'داعیہ',
-      });
-
-      // Send congratulations notification to referrer
-      const notifRef = doc(collection(db, 'notifications'));
-      await setDoc(notifRef, {
-        id: notifRef.id,
-        recipient_id: referrerUid,
-        user_id: referrerUid,
-        type: 'referral_success',
-        title: '🌸 صدقہ جاریہ کی مبارکباد (New Sister Joined)',
-        body: 'ماشاءاللہ! آپ کی دعوت سے ایک نئی بہن نے مدرسہ جوائن کر لیا ہے۔ اللہ تعالیٰ اس نیکی کو آپ کے لیے صدقہ جاریہ بنائے۔',
-        route: '/referral',
-        read: false,
-        created_at: serverTimestamp(),
-      });
+        const notifRef = doc(collection(db, 'notifications'));
+        await setDoc(notifRef, {
+          id: notifRef.id,
+          recipient_id: referrerUid,
+          user_id: referrerUid,
+          organization_id: targetOrg,
+          type: 'referral_success',
+          title: '🌟 صدقہ جاریہ کی مبارکباد (New Member Joined)',
+          body: 'ماشاءاللہ! آپ کی دعوت سے ایک نئے طالبِ علم نے مدرسہ جوائن کر لیا ہے۔ اللہ تعالیٰ اس نیکی کو آپ کے لیے صدقہ جاریہ بنائے۔',
+          route: '/referral',
+          read: { [referrerUid]: false },
+          created_at: serverTimestamp(),
+        }).catch(() => {});
+      }
+    } catch {
+      // Non-fatal lookup
     }
 
     return true;

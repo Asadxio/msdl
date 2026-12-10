@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Image,
+  Modal,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -24,18 +25,21 @@ import {
   FLAGSHIP_ORGANIZATION,
 } from '@/lib/organizationDirectory';
 import { setActiveOrganizationId, getActiveOrganizationIdSync } from '@/lib/tenantContext';
+import { useAuth } from '@/context/AuthContext';
 import { COLORS } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
 
 export default function SelectMadrasaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
 
   const [organizations, setOrganizations] = useState<OrganizationSummary[]>([FLAGSHIP_ORGANIZATION]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedOrgId, setSelectedOrgId] = useState<string>(getActiveOrganizationIdSync());
+  const [chosenOrgModal, setChosenOrgModal] = useState<OrganizationSummary | null>(null);
 
   const loadOrganizations = useCallback(async () => {
     try {
@@ -68,13 +72,13 @@ export default function SelectMadrasaScreen() {
       setSelectedOrgId(org.id);
       await setActiveOrganizationId(org.id);
 
-      // Navigate to login/signup with chosen organization
-      router.push({
-        pathname: '/auth/login',
-        params: { orgId: org.id, orgName: org.name },
-      });
+      if (user) {
+        goBackOrReplace(router, '/(tabs)');
+        return;
+      }
+      setChosenOrgModal(org);
     },
-    [router]
+    [router, user]
   );
 
   const handleRegisterNewMadrasa = useCallback(() => {
@@ -261,6 +265,77 @@ export default function SelectMadrasaScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Campus Action Choice Modal (Logged Out Onboarding) */}
+      <Modal
+        transparent
+        visible={Boolean(chosenOrgModal)}
+        animationType="fade"
+        onRequestClose={() => setChosenOrgModal(null)}
+      >
+        <View style={styles.choiceBackdrop}>
+          <View style={styles.choiceCard}>
+            <Text style={styles.choiceTitle} numberOfLines={2}>
+              {chosenOrgModal?.name || 'Madrasa Selected'}
+            </Text>
+            <Text style={styles.choiceSubtitle}>
+              How would you like to continue?
+            </Text>
+
+            <TouchableOpacity
+              style={styles.choicePrimaryBtn}
+              onPress={() => {
+                const org = chosenOrgModal;
+                setChosenOrgModal(null);
+                if (!org) return;
+                router.push({
+                  pathname: '/auth/signup',
+                  params: { orgId: org.id, orgName: org.name },
+                });
+              }}
+            >
+              <Ionicons name="person-add" size={18} color="#FFFFFF" />
+              <Text style={styles.choicePrimaryText}>Create Student Account (Talib / Taliba)</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.choiceTeacherBtn}
+              onPress={() => {
+                const org = chosenOrgModal;
+                setChosenOrgModal(null);
+                if (!org) return;
+                router.push({
+                  pathname: '/auth/signup',
+                  params: { orgId: org.id, orgName: org.name, mode: 'teacher' },
+                });
+              }}
+            >
+              <Ionicons name="key" size={18} color="#92400E" />
+              <Text style={styles.choiceTeacherText}>Join as Teacher (Teacher Code)</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.choiceLoginBtn}
+              onPress={() => {
+                const org = chosenOrgModal;
+                setChosenOrgModal(null);
+                if (!org) return;
+                router.push({
+                  pathname: '/auth/login',
+                  params: { orgId: org.id, orgName: org.name },
+                });
+              }}
+            >
+              <Ionicons name="log-in-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.choiceLoginText}>Sign In (Already Have an Account)</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.choiceCancelBtn} onPress={() => setChosenOrgModal(null)}>
+              <Text style={styles.choiceCancelText}>Choose Another Madrasa</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -528,5 +603,88 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
+  },
+  choiceBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  choiceCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    gap: 10,
+  },
+  choiceTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textMain,
+  },
+  choiceSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  choicePrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+  },
+  choicePrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  choiceTeacherBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+  },
+  choiceTeacherText: {
+    color: '#92400E',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  choiceLoginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+  },
+  choiceLoginText: {
+    color: COLORS.primary,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  choiceCancelBtn: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  choiceCancelText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
   },
 });

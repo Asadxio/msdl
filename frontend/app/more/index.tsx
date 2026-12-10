@@ -1,7 +1,7 @@
 import { ScreenRefreshControl, ScalePressable } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { COLORS, SHADOWS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants/theme'
 import { androidStatusBarBg } from '@/lib/statusBar';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
+import { useHiddenOwnerTrigger } from '@/lib/ownerGate';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { useData } from '@/context/DataContext';
 import { DAILY_WISDOM, MASNOON_DUAS, HADITHS } from '@/constants/wisdomData';
@@ -198,6 +199,10 @@ export default function MoreLandingScreen() {
   const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email || user?.email);
   const isAdmin = isSuperAdmin || profile?.role === 'admin';
   const [teacherCodeModalVisible, setTeacherCodeModalVisible] = useState(false);
+  const handleHiddenOwnerTap = useHiddenOwnerTrigger({
+    allowed: isFounderEmail(user?.email || profile?.email) || profile?.role === 'super_admin',
+    onUnlock: () => router.push('/admin/organizations'),
+  });
 
   const { refreshing, onRefresh } = usePullToRefresh(async () => {
     await new Promise(r => setTimeout(r, 500));
@@ -397,11 +402,11 @@ export default function MoreLandingScreen() {
       ))}
 
       {/* ─── Footer ─── */}
-      <View style={styles.footer}>
+      <Pressable style={styles.footer} onPress={handleHiddenOwnerTap}>
         <Text style={styles.footerHeart}>Made with ❤️ for Islamic Education</Text>
         <Text style={styles.footerTitle}>{activeOrg?.name ? `${activeOrg.name} • Suffah` : 'Suffah: Digital Madrasa Portal'}</Text>
         {appVersion && <Text style={styles.footerVersion}>Version {appVersion}</Text>}
-      </View>
+      </Pressable>
 
       <TeacherAccessCodeModal
         visible={teacherCodeModalVisible}

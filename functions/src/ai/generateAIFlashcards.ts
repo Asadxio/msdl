@@ -22,9 +22,11 @@ import { onCall, CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { GEMINI_API_KEY } from '../config/secrets';
 import { requireAuthenticatedUser } from '../auth/verifyAuth';
+import { assertOrgOperational, assertTenantMember } from '../shared/tenantAuth';
 import { internalError } from '../shared/errors';
 import {
   enforceRateLimit,
+  enforceOrgAiDailyLimit,
   validateTopic,
   validateCount,
   callGemini,
@@ -73,8 +75,12 @@ export const generateAIFlashcards = onCall(
       uid = user.uid;
       logger.info(`[generateAIFlashcards] uid=${uid} role=${user.role}`);
 
-      // 2. Rate limiting
+      // 2. Tenant operational & membership guard + rate limiting
+      const targetOrg = user.organization_id || 'mslb-main';
+      await assertOrgOperational(targetOrg);
+      await assertTenantMember(uid, user.email, targetOrg, ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']);
       await enforceRateLimit(uid, 'flashcards');
+      await enforceOrgAiDailyLimit(targetOrg);
 
       // 3. Input validation
       const raw = request.data ?? {};
@@ -90,7 +96,7 @@ export const generateAIFlashcards = onCall(
       // 5. Build prompt (no client-controlled system instructions)
       const systemInstruction = `You are an Islamic education expert at Suffah Digital Madrasa, an online Islamic educational platform.
 Create exactly ${cardCount} Islamic flashcards about: "${topic}".
-All content must be authentic, scholarly, appropriate for Muslim women students.
+All content must be authentic, scholarly, appropriate for Madrasa students and Islamic learners.
 Fiqh school: Hanafi where applicable.
 IMPORTANT: Respond ONLY with a valid JSON array. No extra text, no markdown fences.
 Each card must follow this exact JSON shape:

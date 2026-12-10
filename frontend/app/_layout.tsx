@@ -31,8 +31,10 @@ import { validateConfig, getMissingConfigVars } from '@/lib/config';
 import { dedupeNotificationEvent, resolveRouteFromNotificationData } from '@/lib/notificationCenter';
 import { markNotificationDelivered, markNotificationOpened } from '@/lib/notificationTelemetryWriter';
 import { getConsentStatus, LEGAL_DOCS } from '@/lib/legal';
-import { doc, onSnapshot, collection, query, where, limit, orderBy } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { buildScopedNotificationQueries } from '@/lib/notificationQueries';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { reportError } from '@/lib/errorReporter';
 import { getReleaseDiagnostics } from '@/lib/releaseDiagnostics';
 import { FullScreenLoader } from '@/components/ui';
@@ -346,7 +348,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         startupLog('Navigation complete', { route: 'onboarding-entry', reason: 'onboarding-required' });
       }
     } else if (inOnboardingEntry) {
-      const route = user ? '/' : '/auth/login';
+      const route = user ? '/' : '/select-madrasa';
       startupLog('Navigation complete', { action: 'replace', route, reason: 'onboarding-complete' });
       performReplace(route);
     } else if (!user) {
@@ -585,62 +587,39 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }).catch(() => {});
     }
 
-    function makeDocListener(q: ReturnType<typeof query>) {
-      return onSnapshot(q, (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === 'added') {
-            fireLocalBanner(change.doc.data() as Record<string, unknown>, change.doc.id);
-          }
-        });
-      }, (err) => {
-        console.log('[Notifications] realtime listener error:', err);
-      });
-    }
+    const activeOrg = (profile?.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
 
     try {
-      // Query 1: direct + broadcast (user_id IN [uid, 'all'])
-      const q1 = query(
-        collection(db, 'notifications'),
-        where('user_id', 'in', [user.uid, 'all']),
-        orderBy('created_at', 'desc'),
-        limit(20)
-      );
-      const unsub1 = makeDocListener(q1);
+      const queries = buildScopedNotificationQueries({
+        uid: user.uid,
+        role: profile?.role,
+        organizationId: activeOrg,
+        limitCount: 20,
+      });
 
-      // Query 2: role_targeted (needs role from profile, safe to skip if no profile yet)
-      const role = profile?.role;
-      const unsub2 = role
-        ? makeDocListener(
-            query(
-              collection(db, 'notifications'),
-              where('user_id', '==', 'role_targeted'),
-              where('target_roles', 'array-contains', role),
-              orderBy('created_at', 'desc'),
-              limit(10)
-            )
-          )
-        : null;
-
-      // Query 3: role_targeted by explicit user ID list
-      const unsub3 = makeDocListener(
-        query(
-          collection(db, 'notifications'),
-          where('user_id', '==', 'role_targeted'),
-          where('target_user_ids', 'array-contains', user.uid),
-          orderBy('created_at', 'desc'),
-          limit(10)
+      const unsubs = queries.map((entry) =>
+        onSnapshot(
+          entry.ref,
+          (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+              if (change.type === 'added') {
+                fireLocalBanner(change.doc.data() as Record<string, unknown>, change.doc.id);
+              }
+            });
+          },
+          (err) => {
+            console.log(`[Notifications] realtime listener error (${entry.key}):`, err);
+          }
         )
       );
 
       return () => {
-        unsub1();
-        unsub2?.();
-        unsub3();
+        unsubs.forEach((unsub) => unsub());
       };
     } catch {
       return () => {};
     }
-  }, [user?.uid, profile?.role]);
+  }, [user?.uid, profile?.role, profile?.organization_id]);
 
 
 

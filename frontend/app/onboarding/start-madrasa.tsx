@@ -54,7 +54,7 @@ export default function StartMadrasaScreen() {
   // Step 2: Branding & Leadership
   const [logoUrl, setLogoUrl] = useState('');
   const [principalName, setPrincipalName] = useState(profile?.name || '');
-  const [tagline, setTagline] = useState('Nurturing Ilm, Haya & Tarbiyah');
+  const [tagline, setTagline] = useState('Nurturing Ilm & Tarbiyah');
 
   // Step 3: Academic Structure
   const [starterCourseName, setStarterCourseName] = useState('Awwaleen / Class 1');
@@ -127,6 +127,7 @@ export default function StartMadrasaScreen() {
         address: address.trim(),
         city: city.trim(),
         state: stateName.trim(),
+        tagline: tagline.trim(),
         logo_url: logoUrl.trim() || undefined,
         starter_course_name: starterCourseName.trim() || undefined,
         principal_name: principalName.trim() || undefined,
@@ -142,13 +143,15 @@ export default function StartMadrasaScreen() {
       await refreshProfile().catch(() => {});
 
       // Save optional Head Teacher profile from Step 4 if provided
+      let createdTeacherCode: string | null = null;
       if (headTeacherName.trim()) {
         try {
           const nextTeacherId = await allocateNextTeacherId(newOrg.id).catch(() => 'TCH-0001');
+          createdTeacherCode = nextTeacherId;
           await addDoc(collection(db, 'teachers'), {
             name: headTeacherName.trim(),
             phone: headTeacherPhone.trim(),
-            title: 'Head Teacher / Ustaadha',
+            title: 'Head Teacher',
             teacher_id: nextTeacherId,
             organization_id: newOrg.id,
             status: 'approved',
@@ -181,11 +184,11 @@ export default function StartMadrasaScreen() {
 
       Alert.alert(
         'Mabrook! 🎉',
-        `'${newOrg.name}' has been successfully established on the SUFFAH Platform. You are now the Head Administrator.`,
+        `'${newOrg.name}' is live on SUFFAH with full access.${createdTeacherCode ? `\n\nHead Teacher Code: ${createdTeacherCode} (Share this with your teacher to claim their faculty account.)` : ''}`,
         [
           {
-            text: 'Go to Admin Workspace',
-            onPress: () => router.replace('/admin/manage-academics'),
+            text: 'Go to Admin Dashboard',
+            onPress: () => router.replace('/'),
           },
         ]
       );
@@ -365,12 +368,12 @@ export default function StartMadrasaScreen() {
               <Ionicons name="people-outline" size={28} color="#059669" />
             </View>
             <Text style={styles.title}>Faculty Setup</Text>
-            <Text style={styles.subtitle}>Optionally assign your first head ustaadha or teacher.</Text>
+            <Text style={styles.subtitle}>Optionally assign your first head teacher (Ustaadh / Ustaadha).</Text>
 
             <Text style={styles.label}>Teacher Name (Optional)</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. Ustaadha Fatma"
+              placeholder="e.g. Maulana Ahmad / Ustaadha Fatma"
               placeholderTextColor="#9CA3AF"
               value={headTeacherName}
               onChangeText={setHeadTeacherName}

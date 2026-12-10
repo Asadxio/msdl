@@ -14,9 +14,18 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "*.apk",
+      "*.mp4"
     ],
     "rewrites": [
+      {
+        "source": "/api/madrasa-lead",
+        "function": {
+          "functionId": "submitMadrasaLead",
+          "region": "us-central1"
+        }
+      },
       {
         "source": "/auth/verify-redirect",
         "destination": "/verify-redirect.html"

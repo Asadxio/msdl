@@ -323,7 +323,7 @@ export default function OnboardingEntryScreen() {
                   ]}
                 >
                   <View style={styles.swipeGlow} />
-                  <Text style={[styles.swipeArabic, isCompactHeight && { fontSize: 15 }]}>ابدئي رحلتكِ</Text>
+                  <Text style={[styles.swipeArabic, isCompactHeight && { fontSize: 15 }]}>ابدأ رحلتك في طلب العلم</Text>
                   <View style={styles.swipeEnglishRow}>
                     <Ionicons name="sparkles" size={12} color="#D4AF37" style={{ marginRight: 6 }} />
                     <Text style={[styles.swipeEnglish, isCompactHeight && { fontSize: 10 }]}>BEGIN YOUR JOURNEY</Text>

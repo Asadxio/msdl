@@ -10,7 +10,8 @@
  * 5. Loopback Echo Test: Allows single-device microphone & speaker verification.
  */
 
-import { generateAgoraRtcToken } from './agoraTokenGenerator';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from './firebase';
 import {
   showLiveClassOngoingNotification,
   dismissLiveClassNotification,
@@ -87,49 +88,50 @@ export interface AgoraAccountCredential {
 }
 
 /**
- * 7-Account High-Availability Production Agora Pool
- * 7 accounts x 10,000 mins = 70,000 free minutes per month (~1,166 hours of voice dars)
+ * 7-Account High-Availability Production Agora Pool (Public App IDs ONLY).
+ * App Certificates are stored exclusively server-side in Google Cloud Secret Manager
+ * and tokens are minted securely by the `generateAgoraToken` Cloud Function.
  */
 export const AGORA_CREDENTIAL_POOL: AgoraAccountCredential[] = [
   {
     appId: 'e60c4718af28454c94664323a7f52d30',
-    appCertificate: 'aee6d77cbac54be1afb18d3017f32175',
+    appCertificate: '',
     label: 'Primary Account 1',
     isActive: true,
   },
   {
     appId: 'b18d896b556f43c1a6e8e25070ec481e',
-    appCertificate: '99fd27b6b4ed41378974d103f2df657d',
+    appCertificate: '',
     label: 'Pool Account 2',
     isActive: true,
   },
   {
     appId: 'a5a30d682ff74f3bbf20b4c8b1edfcd3',
-    appCertificate: '563fae87513f4222ba7377b13b40d9c2',
+    appCertificate: '',
     label: 'Pool Account 3',
     isActive: true,
   },
   {
     appId: '1ea7bce71b0348dc9ed39283ea80b013',
-    appCertificate: '8dd520088240425f870ebb22d4f4efc4',
+    appCertificate: '',
     label: 'Pool Account 4',
     isActive: true,
   },
   {
     appId: '07073a016e52454e8369974463487d1b',
-    appCertificate: '54972faaadec43cc81ff60f1706cf693',
+    appCertificate: '',
     label: 'Pool Account 5',
     isActive: true,
   },
   {
     appId: '7beb566b6c9548b0a25063911fdb1d41',
-    appCertificate: 'd7b302ab23954b04bbb4b51f9d1b54f8',
+    appCertificate: '',
     label: 'Pool Account 6',
     isActive: true,
   },
   {
     appId: '40eb3f537eea456998d75eeed1ddfb89',
-    appCertificate: 'd1f6bfd298204c5181882e4cd4221cb3',
+    appCertificate: '',
     label: 'Pool Account 7',
     isActive: true,
   },
@@ -142,7 +144,7 @@ export const AGORA_CREDENTIAL_POOL: AgoraAccountCredential[] = [
 ];
 
 export const AGORA_DEFAULT_APP_ID = AGORA_CREDENTIAL_POOL[0].appId;
-export const AGORA_DEFAULT_APP_CERTIFICATE = AGORA_CREDENTIAL_POOL[0].appCertificate;
+export const AGORA_DEFAULT_APP_CERTIFICATE = '';
 
 let dynamicRemotePool: AgoraAccountCredential[] | null = null;
 let currentPoolIndex = 0;
@@ -168,13 +170,12 @@ export function getActiveAgoraAccount(preferredAppId?: string): AgoraAccountCred
   }
 
   const envId = process.env.EXPO_PUBLIC_AGORA_APP_ID?.trim();
-  const envCert = process.env.EXPO_PUBLIC_AGORA_APP_CERTIFICATE?.trim();
   if (envId && envId.length === 32 && !preferredAppId) {
     const envMatch = pool.find((acc) => acc.appId.toLowerCase() === envId.toLowerCase());
     if (envMatch) return envMatch;
     return {
       appId: envId,
-      appCertificate: envCert || '',
+      appCertificate: '',
       label: 'Environment Custom Account',
       isActive: true,
     };
@@ -240,10 +241,14 @@ export function resetAgoraPoolExhaustion(): void {
   currentPoolIndex = 0;
 }
 
-export function formatAgoraChannelName(classId: string): string {
+export function formatAgoraChannelName(classId: string, organizationId?: string): string {
   if (!classId) return 'mslb_live_general';
   const clean = classId.replace(/[^a-zA-Z0-9_]/g, '_');
-  return `mslb_${clean}`.slice(0, 64);
+  if (!organizationId || organizationId === 'mslb-main') {
+    return `mslb_${clean}`.slice(0, 64);
+  }
+  const orgClean = organizationId.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 18);
+  return `org_${orgClean}_${clean}`.slice(0, 64);
 }
 
 class AgoraVoiceService {
@@ -640,6 +645,7 @@ class AgoraVoiceService {
 
   public async joinVoiceRoom(params: {
     classId: string;
+    organizationId?: string;
     uid?: number;
     isTeacher?: boolean;
     initialMuted?: boolean;
@@ -647,7 +653,7 @@ class AgoraVoiceService {
     teacherName?: string;
     preferredAppId?: string;
   }): Promise<boolean> {
-    const channelName = formatAgoraChannelName(params.classId);
+    const channelName = formatAgoraChannelName(params.classId, params.organizationId);
     const targetAccount = getActiveAgoraAccount(params.preferredAppId || this.activeAppId);
 
     // Fast-path re-entrancy: if already in this room and using target appId, preserve active connection & update metadata
@@ -707,29 +713,37 @@ class AgoraVoiceService {
     }
 
     try {
-      // Generate RTC AccessToken2 if App Certificate is configured
+      // Request RTC AccessToken2 securely from Cloud Function (certificates never live in APK)
       const activeAccount = this.getActiveAccountInfo();
-      const appId = activeAccount.appId;
-      const appCert = activeAccount.appCertificate;
+      let appId = activeAccount.appId;
+      let resolvedChannel = channelName;
       let rtcToken = '';
-      if (appId && appCert) {
-        try {
-          rtcToken = generateAgoraRtcToken({
-            appId,
-            appCertificate: appCert,
-            channelName,
-            uid: userUid,
-          });
-          console.log(`[AgoraVoice] Token generated for uid=${userUid} on ${activeAccount.label} (${appId.slice(0, 8)}...): length=${rtcToken.length}`);
-        } catch (tokenErr) {
-          console.warn('[AgoraVoice] Token generation failed:', tokenErr);
+      try {
+        const generateCall = httpsCallable<
+          { classId: string; organizationId?: string; uid: number; preferredAppId?: string },
+          { appId: string; token: string; channelName: string; uid: number }
+        >(functions, 'generateAgoraToken');
+        const res = await generateCall({
+          classId: params.classId,
+          organizationId: params.organizationId,
+          uid: userUid,
+          preferredAppId: params.preferredAppId || this.activeAppId || appId,
+        });
+        if (res.data?.token) {
+          rtcToken = res.data.token;
+          appId = res.data.appId || appId;
+          resolvedChannel = res.data.channelName || channelName;
+          if (appId !== this.activeAppId) {
+            this.activeAppId = appId;
+            await this.initEngine(appId);
+          }
+          console.log(`[AgoraVoice] Server RTC token fetched for uid=${userUid} channel=${resolvedChannel}`);
         }
+      } catch (tokenErr) {
+        console.warn('[AgoraVoice] Server token fetch warning:', tokenErr);
       }
 
-      if (!rtcToken) {
-        console.log(`[AgoraVoice] Connecting in Direct App-ID Mode on ${activeAccount.label} (${appId.slice(0, 8)}...)`);
-      }
-
+      this.currentChannel = resolvedChannel;
       this.currentUid = userUid;
       this.cachedRtcToken = rtcToken;
       this.lastTokenUsed = rtcToken;
@@ -750,7 +764,7 @@ class AgoraVoiceService {
       };
       this.currentMediaOptions = mediaOptions;
 
-      const joinCode = this.engine.joinChannel(rtcToken, channelName, userUid, mediaOptions);
+      const joinCode = this.engine.joinChannel(rtcToken, resolvedChannel, userUid, mediaOptions);
 
       if (joinCode < 0) {
         this.lastErrorMessage = `joinChannel returned failure code: ${joinCode}`;

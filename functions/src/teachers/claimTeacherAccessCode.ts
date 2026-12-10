@@ -100,8 +100,10 @@ export const claimTeacherAccessCode = onCall(
     }
 
     if (!targetDoc) {
-      logger.warn(`[claimTeacherAccessCode] Invalid code attempted: "${rawCode}" by uid=${user.uid}`);
-      throw notFoundError("Invalid Teacher Code. Please check the code provided by the administrator.");
+      logger.warn(`[claimTeacherAccessCode] Invalid code attempted: "${rawCode}" by uid=${user.uid} org=${callerOrg}`);
+      throw notFoundError(
+        `Invalid Teacher Code for your selected campus (${callerOrg}). If your code is for another Madrasa, switch campus from Select Madrasa first or confirm the code with your Administrator.`
+      );
     }
 
     const teacherDocId = targetDoc.id;

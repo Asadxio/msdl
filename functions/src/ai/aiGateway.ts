@@ -90,6 +90,39 @@ export async function enforceRateLimit(uid: string, feature: AiFeature): Promise
   });
 }
 
+/**
+ * Enforces an organization-wide daily AI budget to protect against coordinated quota drain.
+ */
+export async function enforceOrgAiDailyLimit(
+  organizationId: string,
+  dailyLimit = 2000
+): Promise<void> {
+  const orgId = (organizationId || 'mslb-main').trim() || 'mslb-main';
+  const utcDayKey = new Date().toISOString().slice(0, 10);
+  const orgLimitRef = db.collection('ai_rate_limits').doc(`org_${orgId}_${utcDayKey}`);
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orgLimitRef);
+    const data = snap.exists ? snap.data()! : {};
+    const dayCount: number = data.dayKey === utcDayKey ? Number(data.dayCount || 0) : 0;
+    if (dayCount >= dailyLimit) {
+      throw resourceExhaustedError(
+        `Daily institutional AI budget reached (${dailyLimit}/day). Please try again tomorrow.`
+      );
+    }
+    tx.set(
+      orgLimitRef,
+      {
+        organization_id: orgId,
+        dayKey: utcDayKey,
+        dayCount: dayCount + 1,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  });
+}
+
 // ─── Input Validators ─────────────────────────────────────────────────────────
 
 export function validateQuestion(question: unknown, fieldName = 'question'): string {

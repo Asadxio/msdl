@@ -16,6 +16,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '@/lib/firebase';
 import { withTimeout } from '@/lib/errors';
+import { MADRASA_WEBSITE_URL, PLAY_STORE_WEB_URL } from '@/lib/links';
 import { getAttendanceDocId } from '@/lib/attendanceId';
 import {
   DEFAULT_ORGANIZATION_ID,
@@ -403,11 +404,19 @@ export function subscribeToClassSabaqDiary(
  */
 export function formatSabaqDiaryForWhatsApp(
   entry: SabaqDiaryEntry,
-  madrasaName: string
+  madrasaName: string,
+  options?: { gender?: 'male' | 'female' | null; portalUrl?: string }
 ): string {
   const sabaqCfg = SABAQ_GRADE_CONFIG[entry.sabaq.grade] || SABAQ_GRADE_CONFIG.Jayyid;
   const sabqiCfg = SABAQ_GRADE_CONFIG[entry.sabqi.grade] || SABAQ_GRADE_CONFIG.Jayyid;
   const manzilCfg = SABAQ_GRADE_CONFIG[entry.manzil.grade] || SABAQ_GRADE_CONFIG.Jayyid;
+
+  const isFemale = options?.gender === 'female';
+  const isMale = options?.gender === 'male';
+  const childPhrase = isFemale ? 'آپ کی صاحبزادی' : isMale ? 'آپ کے فرزند' : 'آپ کے طالبِ علم';
+  const studentLabel = isFemale ? 'طالبہ کا نام' : 'طالبِ علم کا نام';
+  const teacherLabel = isFemale ? 'استاذہ' : isMale ? 'استاد' : 'معلم';
+  const portal = options?.portalUrl || MADRASA_WEBSITE_URL;
 
   const statusText =
     entry.status === 'present'
@@ -419,8 +428,8 @@ export function formatSabaqDiaryForWhatsApp(
   return (
     `*السلام علیکم ورحمۃ اللہ وبرکاتہ*\n\n` +
     `محترم والدین!\n` +
-    `*${madrasaName}* کی جانب سے آپ کی صاحبزادی کی یومیہ رپورٹ:\n\n` +
-    `📋 *طالبہ کا نام (Student):* ${entry.student_name}\n` +
+    `*${madrasaName}* کی جانب سے ${childPhrase} کی یومیہ رپورٹ:\n\n` +
+    `📋 *${studentLabel} (Student):* ${entry.student_name}\n` +
     `📅 *تاریخ (Date):* ${entry.date}\n` +
     `📍 *حاضری (Attendance):* ${statusText}\n\n` +
     `───────────────\n` +
@@ -440,9 +449,11 @@ export function formatSabaqDiaryForWhatsApp(
     `\nدرجہ: *${manzilCfg.arabic} — ${entry.manzil.grade}*\n` +
     (entry.manzil.mistakes !== undefined ? `غلطیاں/اٹکن: ${entry.manzil.mistakes}\n` : '') +
     `───────────────\n` +
-    (entry.teacher_notes ? `✍️ *استاذہ کا تبصرہ:* ${entry.teacher_notes}\n\n` : '') +
-    `استاذہ: ${entry.teacher_name}\n` +
+    (entry.teacher_notes ? `✍️ *${teacherLabel} کا تبصرہ:* ${entry.teacher_notes}\n\n` : '') +
+    `${teacherLabel}: ${entry.teacher_name}\n` +
     `والسلام,\n` +
-    `*${madrasaName}*`
+    `*${madrasaName}*\n` +
+    `🌐 ${portal}\n` +
+    `📲 Suffah App: ${PLAY_STORE_WEB_URL}`
   );
 }

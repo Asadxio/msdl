@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { SUFFAH_SUPPORT_EMAIL } from '@/lib/links';
 
 interface CustomerSupportModalProps {
   visible: boolean;
@@ -45,7 +46,7 @@ export function CustomerSupportModal({ visible, onClose }: CustomerSupportModalP
   };
 
   const handleEmailSupport = async () => {
-    const email = 'sumraftm@gmail.com';
+    const email = SUFFAH_SUPPORT_EMAIL;
     const subject = `Madrasa Support Request: ${orgName}`;
     const body = `Assalamu Alaikum Support Team,\n\nMadrasa: ${orgName}\nWorkspace ID: ${activeOrg?.id || 'N/A'}\n\nPlease help us with: `;
     const mailtoUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -92,7 +93,7 @@ export function CustomerSupportModal({ visible, onClose }: CustomerSupportModalP
               <Ionicons name="mail-outline" size={22} color={COLORS.primary} style={{ marginRight: 10 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.emailBtnText}>Send Official Email</Text>
-                <Text style={styles.emailSubtext}>sumraftm@gmail.com</Text>
+                <Text style={styles.emailSubtext}>{SUFFAH_SUPPORT_EMAIL}</Text>
               </View>
               <Ionicons name="arrow-forward" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>

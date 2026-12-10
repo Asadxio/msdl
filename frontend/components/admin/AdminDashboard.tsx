@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,12 +9,14 @@ import {
   Platform,
   Dimensions,
   TextInput,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { collection, getCountFromServer, query, where, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useData } from '@/context/DataContext';
 import type { UserProfile } from '@/context/AuthContext';
@@ -22,7 +24,8 @@ import { cacheGet, cacheSet } from '@/lib/cacheManager';
 import { QuickAdminActions } from '@/components/admin/QuickAdminActions';
 import { AdminPendingTasks, type PendingTasksCounts } from '@/components/admin/AdminPendingTasks';
 import { AdminActivityCenter } from '@/components/admin/AdminActivityCenter';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { MadrasaFeeReminderModal, isOrgFeePending } from '@/components/admin/MadrasaFeeReminderModal';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { ROUTES } from '@/lib/routes';
@@ -96,7 +99,22 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [supportModalVisible, setSupportModalVisible] = useState(false);
-  const [checklistDismissed, setChecklistDismissed] = useState(false);
+  const [checklistDismissed, setChecklistDismissed] = useState(Boolean(activeOrg?.setup_checklist_dismissed));
+
+  useEffect(() => {
+    if (activeOrg?.setup_checklist_dismissed !== undefined) {
+      setChecklistDismissed(Boolean(activeOrg.setup_checklist_dismissed));
+    }
+  }, [activeOrg?.setup_checklist_dismissed]);
+
+  const handleDismissChecklist = useCallback(() => {
+    setChecklistDismissed(true);
+    if (!activeOrgId || activeOrgId === DEFAULT_ORGANIZATION_ID) return;
+    const updateCall = httpsCallable(functions, 'updateOrganizationSettings');
+    void updateCall({ organization_id: activeOrgId, setup_checklist_dismissed: true }).catch(() => {});
+  }, [activeOrgId]);
+  const [feeReminderVisible, setFeeReminderVisible] = useState(false);
+  const lastFeeReminderDismissedAtRef = useRef<number>(0);
   const [kpi, setKpi] = useState<AdminKpiSummary>({
     totalStudents: 0,
     pendingApprovals: 0,
@@ -110,6 +128,27 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   const [loadingKpi, setLoadingKpi] = useState<boolean>(true);
 
   const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email);
+  const orgFeePending = useMemo(
+    () => !isSuperAdmin && profile?.role === 'admin' && isOrgFeePending(activeOrg, activeOrgId),
+    [isSuperAdmin, profile?.role, activeOrg, activeOrgId]
+  );
+
+  useEffect(() => {
+    if (!orgFeePending) {
+      setFeeReminderVisible(false);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastFeeReminderDismissedAtRef.current > 5 * 60 * 1000) {
+      setFeeReminderVisible(true);
+    }
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - lastFeeReminderDismissedAtRef.current > 5 * 60 * 1000) {
+        setFeeReminderVisible(true);
+      }
+    });
+    return () => sub.remove();
+  }, [orgFeePending]);
 
   const fetchKpiSummary = useCallback(async (force = false) => {
     const tenantId = activeOrgId || DEFAULT_ORGANIZATION_ID;
@@ -302,25 +341,32 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   const isProfileDone = useMemo(() => {
     if (!activeOrg) return false;
     return Boolean(
-      (activeOrg.name && (activeOrg.phone || activeOrg.email || activeOrg.address || activeOrg.tagline || activeOrg.city)) ||
+      activeOrg.about_madrasa?.trim() ||
+      activeOrg.tagline?.trim() ||
+      activeOrg.logo_url?.trim() ||
+      activeOrg.whatsapp_contact?.trim() ||
       (activeOrg as any)?.profile_completed ||
       (activeOrg as any)?.setup_completed
     );
   }, [activeOrg]);
 
-  const isClassDone = useMemo(() => scopedCourses.length > 0, [scopedCourses.length]);
+  const isClassDone = useMemo(
+    () =>
+      scopedCourses.length > 1 ||
+      scopedCourses.some((c) => Array.isArray(c.subjects) && c.subjects.length > 0),
+    [scopedCourses]
+  );
 
   const isFacultyDone = useMemo(() => scopedTeachers.length > 0, [scopedTeachers.length]);
 
   const isFeesDone = useMemo(() => {
     return Boolean(
-      activeOrg?.payment_status === 'received' ||
-      activeOrg?.payment_reference ||
-      kpi.pendingPayments > 0 ||
+      activeOrg?.upi_id?.trim() ||
+      Number(activeOrg?.standard_fee || 0) > 0 ||
       (activeOrg as any)?.fee_configured ||
       isDefaultOrg
     );
-  }, [activeOrg, kpi.pendingPayments, isDefaultOrg]);
+  }, [activeOrg, isDefaultOrg]);
 
   const allChecklistDone = isProfileDone && isClassDone && isFacultyDone && isFeesDone;
 
@@ -426,7 +472,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
             <View style={[styles.adminBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
               <Ionicons name="business" size={13} color="#059669" />
               <Text style={[styles.adminBadgeText, { color: '#059669' }]}>
-                {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
+                {getOrgDisplayBranding(activeOrg, activeOrgId).name}
               </Text>
             </View>
             <TouchableOpacity onPress={() => safePush(ROUTES.admin.organizationSettings)} style={{ marginLeft: 8 }}>
@@ -439,7 +485,48 @@ export const AdminDashboard = React.memo(function AdminDashboard({
             <View style={styles.healthStatusDot} />
             <Text style={styles.healthStatusText}>System Status: Verified Operational • DB & Auth Synchronized</Text>
           </View>
+
+          {orgFeePending && (
+            <TouchableOpacity
+              onPress={() => setFeeReminderVisible(true)}
+              activeOpacity={0.85}
+              style={{
+                marginTop: 10,
+                backgroundColor: '#FEF3C7',
+                borderWidth: 1,
+                borderColor: '#F59E0B',
+                borderRadius: RADIUS.md,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}
+              testID="admin-fee-pending-banner"
+            >
+              <Ionicons name="alert-circle" size={18} color="#B45309" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#92400E' }}>
+                  Platform Fee Payment Pending
+                </Text>
+                <Text style={{ fontSize: 11, color: '#78350F' }}>
+                  Tap here to pay fee and activate your madrasa permanently.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#B45309" />
+            </TouchableOpacity>
+          )}
         </View>
+
+        <MadrasaFeeReminderModal
+          visible={feeReminderVisible}
+          organization={activeOrg}
+          adminEmail={user?.email || profile?.email}
+          onDismiss={() => {
+            lastFeeReminderDismissedAtRef.current = Date.now();
+            setFeeReminderVisible(false);
+          }}
+        />
 
         {/* ─── Customer Setup Checklist (Real Data Driven) ─── */}
         {!isDefaultOrg && !checklistDismissed && (
@@ -463,7 +550,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                   <Text style={{ fontSize: 11, color: '#047857' }}>All foundational academic and institutional steps are active.</Text>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => setChecklistDismissed(true)} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
+              <TouchableOpacity onPress={handleDismissChecklist} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
                 <Ionicons name="close-circle-outline" size={18} color="#047857" />
               </TouchableOpacity>
             </View>
@@ -483,7 +570,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                   <Ionicons name="compass-outline" size={20} color={THEME.primary} style={{ marginRight: 8 }} />
                   <Text style={{ fontSize: 16, fontWeight: '700', color: THEME.textMain }}>Madrasa Setup Guide</Text>
                 </View>
-                <TouchableOpacity onPress={() => setChecklistDismissed(true)} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
+                <TouchableOpacity onPress={handleDismissChecklist} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
                   <Ionicons name="close-circle-outline" size={20} color={THEME.textMuted} />
                 </TouchableOpacity>
               </View>
@@ -527,11 +614,11 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
                 <TouchableOpacity
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
-                  onPress={() => safePush(ROUTES.admin.payments)}
+                  onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
                   <Ionicons name={isFeesDone ? "checkmark-circle" : "card-outline"} size={18} color={isFeesDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
                   <Text style={{ flex: 1, fontSize: 13, color: THEME.textMain, fontWeight: '500', textDecorationLine: isFeesDone ? 'line-through' : 'none' }}>
-                    4. Configure Fees & Review Payments
+                    4. Configure UPI & Fee Settings
                   </Text>
                   <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
                 </TouchableOpacity>

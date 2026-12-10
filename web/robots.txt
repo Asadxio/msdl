@@ -3,4 +3,4 @@ Allow: /
 Disallow: /auth/
 Disallow: /verify-redirect.html
 
-Sitemap: https://suffah.nooreharam.com/sitemap.xml
+Sitemap: https://suffahportal.com/sitemap.xml

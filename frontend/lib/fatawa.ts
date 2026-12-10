@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   setDoc,
   updateDoc,
   query,
@@ -190,7 +191,8 @@ export function subscribeToMyQuestions(
   const q = query(
     collection(db, 'fatawa_questions'),
     where('student_id', '==', userId),
-    orderBy('created_at', 'desc')
+    orderBy('created_at', 'desc'),
+    limit(100)
   );
 
   return onSnapshot(
@@ -226,27 +228,31 @@ export function subscribeToPublicFatawa(
         ? query(
             collection(db, 'fatawa_questions'),
             where('is_public', '==', true),
-            where('status', '==', 'answered')
+            where('status', '==', 'answered'),
+            limit(150)
           )
         : query(
             collection(db, 'fatawa_questions'),
             where('is_public', '==', true),
             where('status', '==', 'answered'),
-            where('category', '==', categoryFilter)
+            where('category', '==', categoryFilter),
+            limit(150)
           ))
     : (categoryFilter === 'all'
         ? query(
             collection(db, 'fatawa_questions'),
             where('is_public', '==', true),
             where('status', '==', 'answered'),
-            where('organization_id', '==', targetOrg)
+            where('organization_id', '==', targetOrg),
+            limit(150)
           )
         : query(
             collection(db, 'fatawa_questions'),
             where('is_public', '==', true),
             where('status', '==', 'answered'),
             where('organization_id', '==', targetOrg),
-            where('category', '==', categoryFilter)
+            where('category', '==', categoryFilter),
+            limit(150)
           ));
 
   return onSnapshot(

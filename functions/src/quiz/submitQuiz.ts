@@ -109,13 +109,16 @@ export const submitQuiz = onCall(
       };
     }
 
-    // Load quiz questions WITH correct answers server-side (Admin SDK reads all fields)
+    // Load quiz questions WITH correct answers server-side (Admin SDK reads only needed fields)
     let quizQuery: FirebaseFirestore.Query = db.collection('quizzes')
       .where('category', '==', category.trim());
     if (targetOrg !== 'mslb-main') {
       quizQuery = quizQuery.where('organization_id', '==', targetOrg);
     }
-    const snapshot = await quizQuery.get();
+    const snapshot = await quizQuery
+      .select('correctAnswer', 'correct_answer', 'explanation', 'wazahat', 'notes', 'daleel', 'organization_id')
+      .limit(500)
+      .get();
 
     const validDocs = snapshot.docs.filter((doc) => {
       if (targetOrg === 'mslb-main') {
@@ -258,6 +261,15 @@ export const submitQuiz = onCall(
         ? 'Very Good (Jayyid - جيد)'
         : 'Pass (Maqbool - مقبول)';
       const completionDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      const currentHijriYear = (() => {
+        try {
+          const y = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric' })
+            .formatToParts(new Date())
+            .find((p) => p.type === 'year')?.value;
+          if (y && /^\d{4}$/.test(y)) return `${y} AH`;
+        } catch {}
+        return `${Math.round(((new Date().getFullYear() - 622) * 33) / 32)} AH`;
+      })();
       const issuedAt = FieldValue.serverTimestamp();
       certificateData = {
         certificateId,
@@ -267,7 +279,7 @@ export const submitQuiz = onCall(
         totalQuestions: total,
         percentage,
         issueDateGregorian: completionDate,
-        issueDateHijri: '1447 AH',
+        issueDateHijri: currentHijriYear,
         gradeLabel,
         institutionName: orgName,
         institutionArabic: orgArabic,

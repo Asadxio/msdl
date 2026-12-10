@@ -17,6 +17,39 @@ import { db } from "../config/admin";
 import { collections } from "../shared/firestore";
 import { deliverPushNotificationInternal } from "./sendNotification";
 
+async function getActiveEnrolledUidsForCourse(courseId: string, organizationId?: string, maxDocs = 5000): Promise<string[]> {
+  const uidSet = new Set<string>();
+  const pageSize = 500;
+  let lastDoc: QueryDocumentSnapshot | null = null;
+  let fetched = 0;
+
+  while (fetched < maxDocs) {
+    let q = collections.enrollments()
+      .where("course_id", "==", courseId)
+      .where("status", "==", "active")
+      .limit(pageSize);
+    if (organizationId && organizationId !== "mslb-main") {
+      q = collections.enrollments()
+        .where("organization_id", "==", organizationId)
+        .where("course_id", "==", courseId)
+        .where("status", "==", "active")
+        .limit(pageSize);
+    }
+    if (lastDoc) q = q.startAfter(lastDoc);
+    const snap = await q.get();
+    if (snap.empty) break;
+    snap.docs.forEach((d) => {
+      const uid = d.data()?.user_id;
+      if (typeof uid === "string" && uid) uidSet.add(uid);
+    });
+    fetched += snap.docs.length;
+    if (snap.docs.length < pageSize) break;
+    lastDoc = snap.docs[snap.docs.length - 1];
+  }
+
+  return Array.from(uidSet);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Trigger 1: User Approval Trigger
 // ─────────────────────────────────────────────────────────────────────────────
@@ -268,19 +301,12 @@ export const onLiveClassWrittenTrigger = onDocumentWritten(
       if (!courseId) return;
 
       try {
-        // Query active enrollments for this course
-        const enrollmentsSnap = await collections.enrollments()
-          .where("course_id", "==", courseId)
-          .where("status", "==", "active")
-          .limit(500)
-          .get();
-
-        const studentUids = enrollmentsSnap.docs.map((d) => d.data().user_id).filter(Boolean);
+        const studentUids = await getActiveEnrolledUidsForCourse(courseId, afterData.organization_id);
         if (studentUids.length === 0) return;
 
         const classTitle = afterData.title || "Live Dars";
         const title = `🔴 لائیو کلاس شروع ہو چکی ہے (Class is LIVE!)`;
-        const body = `"${classTitle}" has started! Tap to join your Ustadha in the classroom now.`;
+        const body = `"${classTitle}" has started! Tap to join your class now.`;
         const route = `/live-class/${classId}`;
         const dedupeId = `live_start_${classId}_${Date.now().toString().slice(0, 8)}`;
 
@@ -360,16 +386,8 @@ export const onLessonWrittenTrigger = onDocumentWritten(
       const courseData = courseSnap.exists ? courseSnap.data()! : {};
       const courseTitle = courseData.name || courseData.title || "Course";
 
-      // 2. Query active enrollments for this course
-      const enrollmentsSnap = await collections.enrollments()
-        .where("course_id", "==", courseId)
-        .where("status", "==", "active")
-        .limit(500)
-        .get();
-
-      const studentUids = Array.from(
-        new Set(enrollmentsSnap.docs.map((d) => d.data().user_id).filter(Boolean))
-      );
+      // 2. Query active enrollments for this course (paginated)
+      const studentUids = await getActiveEnrolledUidsForCourse(courseId, courseData.organization_id);
 
       if (studentUids.length === 0) {
         logger.info(`[onLessonWrittenTrigger] No active students found for course ${courseId}`);
@@ -449,16 +467,8 @@ export const onAssignmentCreatedTrigger = onDocumentWritten(
       const courseData = courseSnap.exists ? courseSnap.data()! : {};
       const courseTitle = courseData.name || courseData.title || "Course";
 
-      // 2. Query active enrollments for this course
-      const enrollmentsSnap = await collections.enrollments()
-        .where("course_id", "==", courseId)
-        .where("status", "==", "active")
-        .limit(500)
-        .get();
-
-      const studentUids = Array.from(
-        new Set(enrollmentsSnap.docs.map((d) => d.data().user_id).filter(Boolean))
-      );
+      // 2. Query active enrollments for this course (paginated)
+      const studentUids = await getActiveEnrolledUidsForCourse(courseId, courseData.organization_id);
 
       if (studentUids.length === 0) return;
 
@@ -608,9 +618,9 @@ export const onPaymentSubmittedNotifyAdminsTrigger = onDocumentWritten(
       const adminUidSet = new Set<string>();
 
       const [usersSnap, memSnap, superSnap] = await Promise.all([
-        collections.users().where("organization_id", "==", orgId).where("role", "in", ["admin", "super_admin"]).get(),
-        db.collection("organization_memberships").where("organization_id", "==", orgId).where("status", "==", "active").get(),
-        collections.users().where("role", "==", "super_admin").get(),
+        collections.users().where("organization_id", "==", orgId).where("role", "in", ["admin", "super_admin"]).limit(100).get(),
+        db.collection("organization_memberships").where("organization_id", "==", orgId).where("status", "==", "active").limit(100).get(),
+        collections.users().where("role", "==", "super_admin").limit(25).get(),
       ]);
 
       usersSnap.forEach((docSnap: QueryDocumentSnapshot) => {

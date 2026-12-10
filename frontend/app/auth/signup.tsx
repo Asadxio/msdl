@@ -20,8 +20,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME, resolveOrgHelpline } from '@/lib/tenantContext';
+import { useActiveOrganization, getOrgDisplayBranding, resolveOrgHelpline } from '@/lib/tenantContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, TYPOGRAPHY, getThemeColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -178,10 +179,25 @@ const PremiumInput = React.forwardRef<TextInput, PremiumInputProps>(function Pre
 });
 
 
+const COUNTRY_DIAL_CODES = [
+  { flag: '🇮🇳', code: '+91', label: 'India (+91)', minDigits: 10, maxDigits: 10 },
+  { flag: '🇦🇪', code: '+971', label: 'UAE (+971)', minDigits: 7, maxDigits: 12 },
+  { flag: '🇸🇦', code: '+966', label: 'Saudi Arabia (+966)', minDigits: 7, maxDigits: 12 },
+  { flag: '🇬🇧', code: '+44', label: 'UK (+44)', minDigits: 7, maxDigits: 13 },
+  { flag: '🇺🇸', code: '+1', label: 'USA / Canada (+1)', minDigits: 10, maxDigits: 10 },
+  { flag: '🇵🇰', code: '+92', label: 'Pakistan (+92)', minDigits: 7, maxDigits: 12 },
+  { flag: '🇧🇩', code: '+880', label: 'Bangladesh (+880)', minDigits: 7, maxDigits: 12 },
+  { flag: '🇲🇾', code: '+60', label: 'Malaysia (+60)', minDigits: 7, maxDigits: 12 },
+  { flag: '🇿🇦', code: '+27', label: 'South Africa (+27)', minDigits: 7, maxDigits: 12 },
+  { flag: '🌍', code: '+', label: 'Other (+Intl)', minDigits: 7, maxDigits: 15 },
+] as const;
+
+const PENDING_TEACHER_CODE_KEY = '@suffah_pending_teacher_code_v1';
+
 export default function SignupScreen() {
   const router = useRouter();
-  const searchParams = useLocalSearchParams<{ orgId?: string; orgName?: string }>();
-  const { activeOrg, switchOrganization } = useActiveOrganization();
+  const searchParams = useLocalSearchParams<{ orgId?: string; orgName?: string; mode?: string }>();
+  const { activeOrg, activeOrgId, isDefaultOrg, switchOrganization } = useActiveOrganization();
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === 'dark';
@@ -198,10 +214,15 @@ export default function SignupScreen() {
 
   // Form State
   const [name, setName] = useState('');
+  const [gender, setGender] = useState<'male' | 'female' | ''>('');
+  const [selectedCountry, setSelectedCountry] = useState<(typeof COUNTRY_DIAL_CODES)[number]>(COUNTRY_DIAL_CODES[0]);
+  const [countryModalVisible, setCountryModalVisible] = useState(false);
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [joiningAsTeacher, setJoiningAsTeacher] = useState(searchParams.mode === 'teacher');
+  const [teacherCode, setTeacherCode] = useState('');
   const role: OnboardingRole = 'student';
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [whatsappConsent, setWhatsappConsent] = useState(true);
@@ -229,13 +250,26 @@ export default function SignupScreen() {
     return '';
   }, [submitted, name]);
 
+  const isValidDialDigits = useCallback(
+    (rawDigits: string) => {
+      if (!/^\d+$/.test(rawDigits)) return false;
+      return rawDigits.length >= selectedCountry.minDigits && rawDigits.length <= selectedCountry.maxDigits;
+    },
+    [selectedCountry]
+  );
+
   // Mobile Validation derived cleanly
   const mobileError = useMemo(() => {
-    if (!submitted || mobile.length === 0) return '';
-    if (!/^\d*$/.test(mobile)) return 'Mobile number must contain digits only';
-    if (mobile.length !== 10) return 'Mobile number must be exactly 10 digits';
+    const cleaned = mobile.replace(/\s+/g, '');
+    if (!submitted || cleaned.length === 0) return '';
+    if (!/^\d*$/.test(cleaned)) return 'Mobile number must contain digits only';
+    if (!isValidDialDigits(cleaned)) {
+      return selectedCountry.code === '+91'
+        ? 'Mobile number must be exactly 10 digits'
+        : `Enter ${selectedCountry.minDigits}-${selectedCountry.maxDigits} digits (${selectedCountry.code})`;
+    }
     return '';
-  }, [submitted, mobile]);
+  }, [submitted, mobile, isValidDialDigits, selectedCountry]);
 
   // Guardian Validations (for minors)
   const guardianNameError = useMemo(() => {
@@ -248,11 +282,16 @@ export default function SignupScreen() {
 
   const guardianPhoneError = useMemo(() => {
     if (ageCategory !== 'minor') return '';
-    if (!submitted || guardianPhone.length === 0) return '';
-    if (!/^\d*$/.test(guardianPhone)) return 'Guardian mobile number must contain digits only';
-    if (guardianPhone.length !== 10) return 'Guardian mobile number must be exactly 10 digits';
+    const cleaned = guardianPhone.replace(/\s+/g, '');
+    if (!submitted || cleaned.length === 0) return '';
+    if (!/^\d*$/.test(cleaned)) return 'Guardian mobile number must contain digits only';
+    if (!isValidDialDigits(cleaned)) {
+      return selectedCountry.code === '+91'
+        ? 'Guardian mobile number must be exactly 10 digits'
+        : `Enter ${selectedCountry.minDigits}-${selectedCountry.maxDigits} digits`;
+    }
     return '';
-  }, [submitted, ageCategory, guardianPhone]);
+  }, [submitted, ageCategory, guardianPhone, isValidDialDigits, selectedCountry]);
 
   // Email Validation derived cleanly
   const emailValid = useMemo(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()), [email]);
@@ -296,13 +335,14 @@ export default function SignupScreen() {
     return (
       name.trim().length >= 3 &&
       !/\d/.test(name) &&
-      /^\d{10}$/.test(cleanedMobile) &&
+      (gender === 'male' || gender === 'female') &&
+      isValidDialDigits(cleanedMobile) &&
       emailValid &&
       passwordValidation.isValid &&
       confirmPassword === password &&
       !loading
     );
-  }, [name, mobile, emailValid, passwordValidation.isValid, confirmPassword, password, loading]);
+  }, [name, gender, mobile, isValidDialDigits, emailValid, passwordValidation.isValid, confirmPassword, password, loading]);
 
   const handleNextStep = () => {
     Keyboard.dismiss();
@@ -313,8 +353,17 @@ export default function SignupScreen() {
       scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
-    if (!/^\d{10}$/.test(cleanedMobile)) {
-      setError('Please enter a valid 10-digit mobile number.');
+    if (gender !== 'male' && gender !== 'female') {
+      setError('Please select Talib (Male) or Taliba (Female).');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    if (!isValidDialDigits(cleanedMobile)) {
+      setError(
+        selectedCountry.code === '+91'
+          ? 'Please enter a valid 10-digit mobile number.'
+          : `Please enter a valid mobile number (${selectedCountry.minDigits}-${selectedCountry.maxDigits} digits).`
+      );
       scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
@@ -345,7 +394,8 @@ export default function SignupScreen() {
     const basicValid =
       name.trim().length >= 3 &&
       !/\d/.test(name) &&
-      /^\d{10}$/.test(cleanedMobile) &&
+      (gender === 'male' || gender === 'female') &&
+      isValidDialDigits(cleanedMobile) &&
       emailValid &&
       passwordValidation.isValid &&
       confirmPassword === password &&
@@ -359,7 +409,7 @@ export default function SignupScreen() {
       return (
         guardianName.trim().length >= 3 &&
         !/\d/.test(guardianName) &&
-        /^\d{10}$/.test(cleanedGuardianPhone) &&
+        isValidDialDigits(cleanedGuardianPhone) &&
         guardianConsent
       );
     }
@@ -367,7 +417,9 @@ export default function SignupScreen() {
     return true;
   }, [
     name,
+    gender,
     mobile,
+    isValidDialDigits,
     emailValid,
     passwordValidation.isValid,
     confirmPassword,
@@ -408,10 +460,16 @@ export default function SignupScreen() {
       const cleanedMobile = mobile.replace(/\s+/g, '');
       if (name.trim().length < 3 || /\d/.test(name)) {
         setError('Please enter a valid full name (letters only, at least 3 characters).');
+      } else if (gender !== 'male' && gender !== 'female') {
+        setError('Please select Talib (Male) or Taliba (Female).');
       } else if (!emailValid) {
         setError('Please enter a valid email address.');
-      } else if (!/^\d{10}$/.test(cleanedMobile)) {
-        setError('Please enter a valid 10-digit mobile number.');
+      } else if (!isValidDialDigits(cleanedMobile)) {
+        setError(
+          selectedCountry.code === '+91'
+            ? 'Please enter a valid 10-digit mobile number.'
+            : `Please enter a valid mobile number (${selectedCountry.minDigits}-${selectedCountry.maxDigits} digits).`
+        );
       } else if (!passwordValidation.isValid) {
         setError('Password does not meet the security requirements.');
       } else if (password !== confirmPassword) {
@@ -422,8 +480,8 @@ export default function SignupScreen() {
         const cleanedGuardianPhone = guardianPhone.replace(/\s+/g, '');
         if (guardianName.trim().length < 3 || /\d/.test(guardianName)) {
           setError('Please enter a valid guardian name.');
-        } else if (!/^\d{10}$/.test(cleanedGuardianPhone)) {
-          setError('Please enter a valid 10-digit guardian mobile number.');
+        } else if (!isValidDialDigits(cleanedGuardianPhone)) {
+          setError('Please enter a valid guardian mobile number.');
         } else if (!guardianConsent) {
           setError('Parent/guardian consent is required for students under 18.');
         } else {
@@ -441,24 +499,34 @@ export default function SignupScreen() {
     setLoading(true);
     setError('');
 
-    // Future-ready Phone architecture trigger hook
+    // Format international phone number cleanly
     const cleanedMobile = mobile.replace(/\s+/g, '');
     const cleanedGuardianPhone = guardianPhone.replace(/\s+/g, '');
+    const fullPhone = cleanedMobile ? `${selectedCountry.code}${cleanedMobile}` : '';
+    const fullGuardianPhone = cleanedGuardianPhone ? `${selectedCountry.code}${cleanedGuardianPhone}` : '';
     if (FUTURE_CHANNELS_CONFIG.persistence.phonePersistenceEnabled) {
-      console.log('[FUTURE_ARCHITECTURE] Phone capability trigger placeholder. Value:', `+91${cleanedMobile}`);
+      console.log('[FUTURE_ARCHITECTURE] Phone capability trigger placeholder. Value:', fullPhone);
     }
 
     try {
+      const cleanPendingCode = joiningAsTeacher ? teacherCode.trim() : '';
+      if (cleanPendingCode) {
+        await AsyncStorage.setItem(PENDING_TEACHER_CODE_KEY, cleanPendingCode).catch(() => {});
+      } else {
+        await AsyncStorage.removeItem(PENDING_TEACHER_CODE_KEY).catch(() => {});
+      }
+
       const complianceData = {
         is_minor: ageCategory === 'minor',
         age_bracket: ageCategory === 'minor' ? 'under_18' : '18_plus',
-        phone: cleanedMobile ? `+91${cleanedMobile}` : '',
+        phone: fullPhone,
+        gender: gender as 'male' | 'female',
         whatsapp_consent: Boolean(whatsappConsent),
-        organization_id: activeOrg?.id,
+        organization_id: searchParams.orgId || activeOrg?.id,
         ...(ageCategory === 'minor'
           ? {
               guardian_name: guardianName.trim(),
-              guardian_phone: cleanedGuardianPhone ? `+91${cleanedGuardianPhone}` : '',
+              guardian_phone: fullGuardianPhone,
             }
           : {}),
       };
@@ -485,12 +553,20 @@ export default function SignupScreen() {
   };
 
   const phonePrefix = useMemo(() => (
-    <View style={styles.countrySelector}>
-      <Text style={styles.flagText}>🇮🇳</Text>
-      <Text style={[styles.codeText, { color: colors.text }]}>+91</Text>
+    <TouchableOpacity
+      style={styles.countrySelector}
+      onPress={() => setCountryModalVisible(true)}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel={`Country code ${selectedCountry.code}, tap to change`}
+      testID="signup-country-code-btn"
+    >
+      <Text style={styles.flagText}>{selectedCountry.flag}</Text>
+      <Text style={[styles.codeText, { color: colors.text }]}>{selectedCountry.code}</Text>
+      <Ionicons name="chevron-down" size={12} color={colors.textMuted} style={{ marginLeft: 2 }} />
       <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-    </View>
-  ), [colors]);
+    </TouchableOpacity>
+  ), [colors, selectedCountry, loading]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'right', 'bottom', 'left']}>
@@ -550,7 +626,7 @@ export default function SignupScreen() {
                     Enrolling for Madrasa Campus:
                   </Text>
                   <Text style={[styles.campusName, { color: colors.text }]} numberOfLines={1}>
-                    {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
+                    {searchParams.orgName || getOrgDisplayBranding(activeOrg, searchParams.orgId || activeOrgId).name}
                   </Text>
                 </View>
                 <View style={styles.campusChangePill}>
@@ -612,12 +688,72 @@ export default function SignupScreen() {
                     testID="signup-name-input"
                   />
 
+                  {/* 1B. Gender Selection (Talib / Taliba) */}
+                  <View style={styles.ageSection}>
+                    <Text style={[styles.inputLabel, { color: colors.textMuted }]}>
+                      Gender / صنف (Talib / Taliba)
+                    </Text>
+                    <View style={styles.ageToggleRow}>
+                      <TouchableOpacity
+                        style={[
+                          styles.ageToggleBtn,
+                          gender === 'male' && styles.ageToggleBtnActive,
+                          {
+                            borderColor: gender === 'male' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                            backgroundColor: gender === 'male' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
+                          },
+                        ]}
+                        onPress={() => {
+                          try { void Haptics.selectionAsync(); } catch {}
+                          setGender('male');
+                        }}
+                        disabled={loading}
+                        testID="signup-gender-male-btn"
+                      >
+                        <Ionicons
+                          name="man"
+                          size={16}
+                          color={gender === 'male' ? '#FFFFFF' : colors.textMuted}
+                        />
+                        <Text style={[styles.ageToggleText, { color: gender === 'male' ? '#FFFFFF' : colors.text }]}>
+                          Talib (Male)
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.ageToggleBtn,
+                          gender === 'female' && styles.ageToggleBtnActive,
+                          {
+                            borderColor: gender === 'female' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                            backgroundColor: gender === 'female' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
+                          },
+                        ]}
+                        onPress={() => {
+                          try { void Haptics.selectionAsync(); } catch {}
+                          setGender('female');
+                        }}
+                        disabled={loading}
+                        testID="signup-gender-female-btn"
+                      >
+                        <Ionicons
+                          name="woman"
+                          size={16}
+                          color={gender === 'female' ? '#FFFFFF' : colors.textMuted}
+                        />
+                        <Text style={[styles.ageToggleText, { color: gender === 'female' ? '#FFFFFF' : colors.text }]}>
+                          Taliba (Female)
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
                   {/* 2. Mobile Number */}
                   <PremiumInput
                     ref={mobileRef}
                     label="Mobile Number"
                     leftIcon="phone-portrait-outline"
-                    placeholder="00000 00000"
+                    placeholder={selectedCountry.code === '+91' ? '00000 00000' : 'Mobile number'}
                     value={mobile}
                     onChangeText={setMobile}
                     prefix={phonePrefix}
@@ -625,7 +761,7 @@ export default function SignupScreen() {
                     autoComplete="tel"
                     textContentType="telephoneNumber"
                     error={mobileError}
-                    success={mobile.length === 10 && !mobileError}
+                    success={isValidDialDigits(mobile.replace(/\s+/g, '')) && !mobileError}
                     disabled={loading}
                     returnKeyType="next"
                     blurOnSubmit={false}
@@ -932,13 +1068,13 @@ export default function SignupScreen() {
                           <PremiumInput
                             label="Parent / Guardian Mobile Number"
                             leftIcon="call-outline"
-                            placeholder="10-digit mobile number"
+                            placeholder={selectedCountry.code === '+91' ? '10-digit mobile number' : 'Mobile number'}
                             value={guardianPhone}
                             onChangeText={setGuardianPhone}
                             prefix={phonePrefix}
                             keyboardType="numeric"
                             error={guardianPhoneError}
-                            success={guardianPhone.length === 10 && !guardianPhoneError}
+                            success={isValidDialDigits(guardianPhone.replace(/\s+/g, '')) && !guardianPhoneError}
                             disabled={loading}
                             testID="signup-guardian-phone-input"
                           />
@@ -960,13 +1096,49 @@ export default function SignupScreen() {
                               />
                             </Pressable>
                             <Text style={[styles.consentLabel, { color: colors.textMain }]}>
-                              I am the parent/guardian or have parental consent for this student to enroll at {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}.
+                              I am the parent/guardian or have parental consent for this student to enroll at {searchParams.orgName || getOrgDisplayBranding(activeOrg, searchParams.orgId || activeOrgId).name}.
                             </Text>
                           </View>
                         </View>
                       )}
                     </View>
                   )}
+
+                  {/* Optional Teacher Code for Faculty Onboarding */}
+                  <View style={styles.ageSection}>
+                    <TouchableOpacity
+                      style={[
+                        styles.teacherTogglePill,
+                        {
+                          backgroundColor: isDarkMode ? '#132C23' : '#FFFBEB',
+                          borderColor: joiningAsTeacher ? '#D97706' : (isDarkMode ? '#2E5043' : '#FDE68A'),
+                        },
+                      ]}
+                      onPress={() => setJoiningAsTeacher((v) => !v)}
+                      disabled={loading}
+                      testID="signup-teacher-code-toggle"
+                    >
+                      <Ionicons name="key-outline" size={16} color="#D97706" />
+                      <Text style={[styles.teacherToggleText, { color: isDarkMode ? '#FCD34D' : '#92400E' }]}>
+                        {joiningAsTeacher ? 'Hide Teacher Code' : 'Joining as a Teacher? Enter Access Code'}
+                      </Text>
+                      <Ionicons name={joiningAsTeacher ? 'chevron-up' : 'chevron-down'} size={16} color="#D97706" />
+                    </TouchableOpacity>
+                    {joiningAsTeacher && (
+                      <View style={{ marginTop: 8 }}>
+                        <PremiumInput
+                          label="Teacher Access Code (Optional)"
+                          leftIcon="ribbon-outline"
+                          placeholder="e.g. TCH-0001 (applied after email verify)"
+                          value={teacherCode}
+                          onChangeText={setTeacherCode}
+                          autoCapitalize="characters"
+                          disabled={loading}
+                          testID="signup-teacher-code-input"
+                        />
+                      </View>
+                    )}
+                  </View>
 
                   {/* Required Consent checkbox */}
                   <View style={styles.consentRow}>
@@ -1015,7 +1187,9 @@ export default function SignupScreen() {
                       />
                     </Pressable>
                     <Text style={[styles.consentLabel, { color: colors.textMain }]}>
-                      I agree to receive admission & Madrasa updates on WhatsApp (+91 63669 19122).
+                      {isDefaultOrg && !searchParams.orgId
+                        ? 'I agree to receive admission & Madrasa updates on WhatsApp (+91 63669 19122).'
+                        : `I agree to receive admission & Madrasa updates from ${searchParams.orgName || getOrgDisplayBranding(activeOrg, searchParams.orgId || activeOrgId).name} on WhatsApp.`}
                     </Text>
                   </View>
 
@@ -1110,7 +1284,7 @@ export default function SignupScreen() {
             ]}
             onPress={async () => {
               try { void Haptics.selectionAsync(); } catch {}
-              const orgName = activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
+              const orgName = searchParams.orgName || getOrgDisplayBranding(activeOrg, searchParams.orgId || activeOrgId).name;
               const text = `Salam. I need assistance with registration for ${orgName} on Suffah.`;
               const helpline = resolveOrgHelpline(activeOrg, text);
               if (!helpline.webUrl) {
@@ -1161,14 +1335,55 @@ export default function SignupScreen() {
             </Text>
             
             <View style={[styles.modalBulletBox, { backgroundColor: isDarkMode ? '#132C23' : '#F8FAFC', borderColor: colors.border }]}>
-              <Text style={[styles.modalBulletText, { color: colors.text }]}>• Please verify your email.</Text>
-              <Text style={[styles.modalBulletText, { color: colors.text }]}>• Your account will be reviewed by the Administrator.</Text>
-              <Text style={[styles.modalBulletText, { color: colors.text }]}>• You&apos;ll receive access after approval.</Text>
+              <Text style={[styles.modalBulletText, { color: colors.text }]}>• Please verify your email using the link sent to your inbox.</Text>
+              <Text style={[styles.modalBulletText, { color: colors.text }]}>• Once verified, your Madrasa account activates automatically.</Text>
             </View>
 
             <ScalePressable style={[styles.modalButton, { backgroundColor: isDarkMode ? '#10B981' : '#0F7660' }]} onPress={handleContinueToVerification} testID="signup-verification-continue-btn">
               <Text style={styles.modalButtonText}>Continue</Text>
             </ScalePressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Country Code Picker Modal */}
+      <Modal
+        transparent
+        visible={countryModalVisible}
+        animationType="fade"
+        onRequestClose={() => setCountryModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: isDarkMode ? '#102820' : '#FFFFFF', borderColor: colors.border, maxHeight: '75%' }]}>
+            <Text style={[styles.modalTitle, { color: colors.text, marginBottom: 8 }]}>Select Country Dial Code</Text>
+            <ScrollView style={{ width: '100%' }}>
+              {COUNTRY_DIAL_CODES.map((c) => {
+                const selected = c.code === selectedCountry.code && c.label === selectedCountry.label;
+                return (
+                  <TouchableOpacity
+                    key={c.label}
+                    style={[
+                      styles.countryOptionRow,
+                      selected && { backgroundColor: isDarkMode ? '#132C23' : '#ECFDF5', borderColor: '#10B981' },
+                    ]}
+                    onPress={() => {
+                      setSelectedCountry(c);
+                      setCountryModalVisible(false);
+                    }}
+                  >
+                    <Text style={{ fontSize: 18 }}>{c.flag}</Text>
+                    <Text style={[styles.countryOptionLabel, { color: colors.text }]}>{c.label}</Text>
+                    {selected && <Ionicons name="checkmark-circle" size={18} color="#10B981" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity
+              style={[styles.modalButton, { backgroundColor: '#64748B', marginTop: 10 }]}
+              onPress={() => setCountryModalVisible(false)}
+            >
+              <Text style={styles.modalButtonText}>Close</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1731,5 +1946,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginBottom: 4,
+  },
+  teacherTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  teacherToggleText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  countryOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    marginBottom: 4,
+  },
+  countryOptionLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

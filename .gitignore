@@ -81,16 +81,7 @@ agenthub/agents/youtube/db
 memory/test_credentials.md
 
 # Mobile development
-android-sdk/-e 
-# Environment and credential files
-.env
-.env.*
-*.env
-credentials.json
-*.pem
-*.key
-.credentials
--e 
+android-sdk/
 # Environment and credential files
 .env
 .env.*
@@ -100,9 +91,6 @@ credentials.json
 *.key
 .credentials
 serviceAccountKey.json
-*serviceAccountKey.json
-
-*serviceAccountKey.json
 *serviceAccountKey*
 
 # Android / APK Binaries

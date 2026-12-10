@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   arrayUnion, collection, doc, limit, query, updateDoc, where,
-  deleteDoc,
+  deleteDoc, writeBatch,
 } from 'firebase/firestore';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { db } from '@/lib/firebase';
@@ -331,9 +331,16 @@ export default function NotificationsScreen() {
     }
     setMarkingAllRead(true);
     try {
-      await Promise.all(unread.map(item => updateDoc(doc(db, 'notifications', item.id), {
-        [`read.${user.uid}`]: true,
-      })));
+      const CHUNK = 450;
+      for (let i = 0; i < unread.length; i += CHUNK) {
+        const batch = writeBatch(db);
+        unread.slice(i, i + CHUNK).forEach((item) => {
+          batch.update(doc(db, 'notifications', item.id), {
+            [`read.${user.uid}`]: true,
+          });
+        });
+        await batch.commit();
+      }
       setFeedback({ type: 'success', text: `سب پڑھ لیا گیا (${unread.length} notifications marked as read).` });
     } catch (err: unknown) {
       logFirestoreFailure({ collection: 'notifications', operation: 'update', query: `batch mark read` }, err);
