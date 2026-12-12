@@ -22,6 +22,7 @@ import { StudentTodayHeroCard } from '@/components/dashboard/StudentTodayHeroCar
 import { LivePrayerSection } from '@/components/dashboard/LivePrayerSection';
 import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
 import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
+import { ROUTES } from '@/lib/routes';
 import { formatHijri, formatTime } from '@/lib/hijriFormat';
 import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 
@@ -364,6 +365,28 @@ export default function HomeScreen() {
             </Text>
             <Text style={styles.progressLinkSub}>
               View checklist, streak, attendance &amp; stats
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+        </TouchableOpacity>
+
+        {/* Section 8b: Weekly Madrasa Timetable & Holidays */}
+        <TouchableOpacity
+          style={styles.progressLinkCard}
+          onPress={() => router.push(ROUTES.timetable)}
+          accessibilityRole="button"
+          accessibilityLabel="Open Weekly Madrasa Timetable and Holidays"
+          activeOpacity={0.75}
+        >
+          <View style={[styles.progressLinkIcon, { backgroundColor: '#ECFDF5' }]}>
+            <Ionicons name="calendar-clear-outline" size={16} color="#047857" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.progressLinkTitle}>
+              Weekly Timetable &amp; Holidays (نظام الاوقات)
+            </Text>
+            <Text style={styles.progressLinkSub}>
+              View daily class timings, teachers &amp; campus holidays
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />

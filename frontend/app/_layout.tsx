@@ -732,6 +732,7 @@ export default function RootLayout() {
               <Stack.Screen name="call/[id]" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="live-class/[id]" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="recordings" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="timetable" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="privacy" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="terms" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="community-guidelines" options={{ animation: 'slide_from_right' }} />

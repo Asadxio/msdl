@@ -36,6 +36,8 @@ export const ROUTES = {
   recordings: '/recordings' as Href,
   referral: '/referral' as Href,
   status: '/status' as Href,
+  sabaqDiary: '/sabaq-diary' as Href,
+  timetable: '/timetable' as Href,
   verifySanad: '/verify-sanad' as Href,
 
   // Islamic Utilities
@@ -76,6 +78,7 @@ export const ROUTES = {
     organizations: '/admin/organizations' as Href, // Super admin only
     organizationSettings: '/admin/organization-settings' as Href, // Institution admin / Super admin
     academics: '/admin/manage-academics' as Href, // Institution admin / Super admin
+    timetable: '/timetable' as Href, // Institution admin / Super admin
     users: '/admin/users' as Href, // Institution admin / Super admin
     payments: '/admin/payments' as Href, // Institution admin / Super admin
     security: '/admin/security' as Href, // Analytics/Audit permission

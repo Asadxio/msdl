@@ -100,6 +100,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   const [searchQuery, setSearchQuery] = useState('');
   const [supportModalVisible, setSupportModalVisible] = useState(false);
   const [checklistDismissed, setChecklistDismissed] = useState(Boolean(activeOrg?.setup_checklist_dismissed));
+  const [quickGuideOpen, setQuickGuideOpen] = useState(true);
 
   useEffect(() => {
     if (activeOrg?.setup_checklist_dismissed !== undefined) {
@@ -362,6 +363,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   const isFeesDone = useMemo(() => {
     return Boolean(
       activeOrg?.upi_id?.trim() ||
+      activeOrg?.account_number?.trim() ||
       Number(activeOrg?.standard_fee || 0) > 0 ||
       (activeOrg as any)?.fee_configured ||
       isDefaultOrg
@@ -528,7 +530,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
           }}
         />
 
-        {/* ─── Customer Setup Checklist (Real Data Driven) ─── */}
+        {/* ─── Customer Setup Checklist + 30-Second Urdu/Hindi Guide ─── */}
         {!isDefaultOrg && !checklistDismissed && (
           allChecklistDone ? (
             <View style={{
@@ -547,7 +549,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <Ionicons name="checkmark-done-circle" size={20} color="#059669" style={{ marginRight: 8 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: '#065F46' }}>Madrasa Setup Complete (4/4)</Text>
-                  <Text style={{ fontSize: 11, color: '#047857' }}>All foundational academic and institutional steps are active.</Text>
+                  <Text style={{ fontSize: 11, color: '#047857' }}>Sabhi zaroori settings active hain. Timetable &amp; Join Link share karein.</Text>
                 </View>
               </View>
               <TouchableOpacity onPress={handleDismissChecklist} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
@@ -568,14 +570,14 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Ionicons name="compass-outline" size={20} color={THEME.primary} style={{ marginRight: 8 }} />
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: THEME.textMain }}>Madrasa Setup Guide</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: THEME.textMain }}>Madrasa Setup Guide (30s اردو/हिन्दी)</Text>
                 </View>
                 <TouchableOpacity onPress={handleDismissChecklist} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
                   <Ionicons name="close-circle-outline" size={20} color={THEME.textMuted} />
                 </TouchableOpacity>
               </View>
               <Text style={{ fontSize: 13, color: THEME.textMuted, marginBottom: 12 }}>
-                Quick onboarding steps to start operating your madrasa workspace:
+                Apne madrasa ko 2 minute me shuru karne ke aasan qadam (tap karke kholein):
               </Text>
 
               <View style={{ gap: 8, marginBottom: 14 }}>
@@ -584,9 +586,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                   onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
                   <Ionicons name={isProfileDone ? "checkmark-circle" : "ellipse-outline"} size={18} color={isProfileDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
-                  <Text style={{ flex: 1, fontSize: 13, color: THEME.textMain, fontWeight: '500', textDecorationLine: isProfileDone ? 'line-through' : 'none' }}>
-                    1. Set Madrasa Profile & Contacts
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, color: THEME.textMain, fontWeight: '600', textDecorationLine: isProfileDone ? 'line-through' : 'none' }}>
+                      1. Madrasa Name, Phone &amp; Address
+                    </Text>
+                    <Text style={{ fontSize: 11, color: THEME.textMuted }}>Madrasa ki pehchan aur WhatsApp helpline number add karein</Text>
+                  </View>
                   <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
                 </TouchableOpacity>
 
@@ -595,9 +600,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                   onPress={() => safePush(ROUTES.admin.academics)}
                 >
                   <Ionicons name={isClassDone ? "checkmark-circle" : "school-outline"} size={18} color={isClassDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
-                  <Text style={{ flex: 1, fontSize: 13, color: THEME.textMain, fontWeight: '500', textDecorationLine: isClassDone ? 'line-through' : 'none' }}>
-                    2. Create Academic Classes & Subjects
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, color: THEME.textMain, fontWeight: '600', textDecorationLine: isClassDone ? 'line-through' : 'none' }}>
+                      2. Courses / Classes Banayein
+                    </Text>
+                    <Text style={{ fontSize: 11, color: THEME.textMuted }}>Nazira, Hifz ya Dars-e-Nizami ki classes aur monthly fee set karein</Text>
+                  </View>
                   <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
                 </TouchableOpacity>
 
@@ -606,9 +614,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                   onPress={() => safePush('/admin/manage-academics?tab=teachers' as Href)}
                 >
                   <Ionicons name={isFacultyDone ? "checkmark-circle" : "people-outline"} size={18} color={isFacultyDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
-                  <Text style={{ flex: 1, fontSize: 13, color: THEME.textMain, fontWeight: '500', textDecorationLine: isFacultyDone ? 'line-through' : 'none' }}>
-                    3. Add Faculty & Assign Subjects
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, color: THEME.textMain, fontWeight: '600', textDecorationLine: isFacultyDone ? 'line-through' : 'none' }}>
+                      3. Ustad / Teachers Add Karein
+                    </Text>
+                    <Text style={{ fontSize: 11, color: THEME.textMuted }}>Teacher ka naam dalein — 1-tap code WhatsApp karke unhe jodein</Text>
+                  </View>
                   <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
                 </TouchableOpacity>
 
@@ -617,9 +628,26 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                   onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
                   <Ionicons name={isFeesDone ? "checkmark-circle" : "card-outline"} size={18} color={isFeesDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
-                  <Text style={{ flex: 1, fontSize: 13, color: THEME.textMain, fontWeight: '500', textDecorationLine: isFeesDone ? 'line-through' : 'none' }}>
-                    4. Configure UPI & Fee Settings
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, color: THEME.textMain, fontWeight: '600', textDecorationLine: isFeesDone ? 'line-through' : 'none' }}>
+                      4. UPI ID ya Bank Account Dalein (₹0 Commission)
+                    </Text>
+                    <Text style={{ fontSize: 11, color: THEME.textMuted }}>Students seedha aapke UPI ya Bank (NEFT/IMPS) me fees bhejenge</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
+                  onPress={() => safePush(ROUTES.admin.timetable)}
+                >
+                  <Ionicons name="calendar-clear-outline" size={18} color={THEME.primary} style={{ marginRight: 10 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, color: THEME.textMain, fontWeight: '600' }}>
+                      5. Weekly Timetable &amp; Holidays Set Karein
+                    </Text>
+                    <Text style={{ fontSize: 11, color: THEME.textMuted }}>Har class ka rozana waqt aur Eid/Ramazan ki chhuttiyan publish karein</Text>
+                  </View>
                   <Ionicons name="chevron-forward" size={16} color={THEME.textMuted} />
                 </TouchableOpacity>
               </View>
@@ -629,16 +657,57 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 onPress={() => setSupportModalVisible(true)}
               >
                 <Ionicons name="logo-whatsapp" size={16} color="#25D366" style={{ marginRight: 8 }} />
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#059669' }}>Need Help? WhatsApp Platform Support</Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#059669' }}>Madad Chahiye? WhatsApp Support</Text>
               </TouchableOpacity>
 
               <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
                 <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#475569' }}>
-                  Tip: Share your Direct Join Link or generate single-use Teacher Access Codes from Courses &amp; Faculty → Teachers so staff join with zero manual approval.
+                  Tip: Niche "Share Campus Join Link" button se apne madrasa ka invite link WhatsApp group me bhejein — bacche seedha aapke campus me join honge.
                 </Text>
               </View>
             </View>
           )
+        )}
+
+        {/* ─── Always-Accessible 30s Hinglish/Urdu Tips Accordion (Even after setup) ─── */}
+        {profile?.role === 'admin' && (
+          <View style={{
+            marginHorizontal: SPACING.lg,
+            marginTop: SPACING.sm,
+            backgroundColor: '#FFFBEB',
+            borderRadius: RADIUS.md,
+            borderWidth: 1,
+            borderColor: '#FDE68A',
+            padding: 12,
+          }}>
+            <TouchableOpacity
+              onPress={() => setQuickGuideOpen((prev) => !prev)}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+              accessibilityRole="button"
+              accessibilityLabel="Toggle 30-second Admin Urdu Hindi Guide"
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Ionicons name="bulb-outline" size={18} color="#B45309" />
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
+                  30-Second Admin Guide (اردو / हिन्दी Tips)
+                </Text>
+              </View>
+              <Ionicons name={quickGuideOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#B45309" />
+            </TouchableOpacity>
+            {quickGuideOpen && (
+              <View style={{ marginTop: 10, gap: 6 }}>
+                <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 17 }}>
+                  • <Text style={{ fontWeight: '700' }}>Classes &amp; Timetable:</Text> Pehle Course banayein, phir "Timetable &amp; Holidays" me rozana class time dalein taaki sab bacche apna time table dekh sakein.
+                </Text>
+                <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 17 }}>
+                  • <Text style={{ fontWeight: '700' }}>Fees (UPI + Bank):</Text> Agar UPI ID na ho to Madrasa Settings me Bank Account + IFSC daal dein — students Bank Transfer karke UTR/Screenshot bhej sakte hain.
+                </Text>
+                <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 17 }}>
+                  • <Text style={{ fontWeight: '700' }}>Fast Onboarding:</Text> "Share Madrasa Join Link" WhatsApp group me dalein; students auto-select ho kar signup karenge.
+                </Text>
+              </View>
+            )}
+          </View>
         )}
 
         {/* ─── Platform Metrics (8 Authoritative Cards - 2x4 Grid) ─── */}

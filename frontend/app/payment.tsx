@@ -139,6 +139,10 @@ export default function PaymentFlowScreen() {
   const [directUpiPurposeOverride, setDirectUpiPurposeOverride] = useState<string | null>(null);
 
   const hasUpiConfigured = isOrgLoaded && directUpiVpa.trim().length > 0;
+  const hasBankConfigured = isOrgLoaded && Boolean(
+    activeOrg?.account_number?.trim() && (activeOrg?.bank_name?.trim() || activeOrg?.ifsc_code?.trim())
+  );
+  const hasManualPayMethod = hasUpiConfigured || hasBankConfigured;
 
   useEffect(() => {
     setDirectUpiVpa(resolvedOrgUpi);
@@ -213,10 +217,10 @@ export default function PaymentFlowScreen() {
       Alert.alert("Please Wait", "Loading your madrasa payment details...");
       return;
     }
-    if (!hasUpiConfigured) {
-      const msg = "Your madrasa has not added a UPI ID yet";
+    if (!hasManualPayMethod) {
+      const msg = "Your madrasa has not added a UPI ID or Bank details yet";
       setError(msg);
-      Alert.alert("UPI Not Configured", msg);
+      Alert.alert("Payment Not Configured", msg);
       return;
     }
     const orgSlug = (activeOrg?.slug || 'CAMPUS').toUpperCase().slice(0, 6);
@@ -230,6 +234,10 @@ export default function PaymentFlowScreen() {
     setDirectUpiPasted(false);
     setUpiCopied(false);
     setDirectUpiModalVisible(true);
+
+    if (!hasUpiConfigured) {
+      return;
+    }
 
     // Try auto-triggering the native Android UPI intent chooser immediately
     const orgName = activeOrg?.upi_name || activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
@@ -258,10 +266,10 @@ export default function PaymentFlowScreen() {
       Alert.alert("Please Wait", "Loading your madrasa payment details...");
       return;
     }
-    if (!hasUpiConfigured) {
-      const msg = "Your madrasa has not added a UPI ID yet";
+    if (!hasManualPayMethod) {
+      const msg = "Your madrasa has not added a UPI ID or Bank details yet";
       setError(msg);
-      Alert.alert("UPI Not Configured", msg);
+      Alert.alert("Payment Not Configured", msg);
       return;
     }
     const orgName = activeOrg?.upi_name || activeOrg?.name || DEFAULT_ORGANIZATION_NAME;
@@ -366,7 +374,7 @@ export default function PaymentFlowScreen() {
     }
     const trimmedUtr = directUpiUtr.trim();
     if (!trimmedUtr || trimmedUtr.length < 6) {
-      Alert.alert("Invalid Reference", "Please enter a valid 12-digit UPI Reference Number / UTR from your UPI payment receipt.");
+      Alert.alert("Invalid Reference", "Please enter a valid 6+ digit UPI UTR / Bank IMPS-NEFT Reference Number from your receipt.");
       return;
     }
 
@@ -413,7 +421,7 @@ export default function PaymentFlowScreen() {
           course_name: directUpiPurposeOverride || courseName,
           organization_id: orgId,
           review_mode: "manual",
-          source: "direct_upi_intent",
+          source: hasUpiConfigured ? "direct_upi_intent" : "direct_bank_transfer",
           created_at: serverTimestamp(),
           submitted_at: serverTimestamp(),
           created_at_ms: Date.now(),
@@ -437,7 +445,7 @@ export default function PaymentFlowScreen() {
           course_name: directUpiPurposeOverride || courseName,
           organization_id: orgId,
           review_mode: "manual",
-          source: "direct_upi_intent",
+          source: hasUpiConfigured ? "direct_upi_intent" : "direct_bank_transfer",
           created_at: serverTimestamp(),
           created_at_ms: Date.now(),
         });
@@ -688,8 +696,8 @@ export default function PaymentFlowScreen() {
         setError("Loading your madrasa payment settings...");
         return;
       }
-      if (!hasUpiConfigured && !isMslbOrg) {
-        setError("Your madrasa has not added a UPI ID yet");
+      if (!hasManualPayMethod && !isMslbOrg) {
+        setError("Your madrasa has not added a UPI ID or Bank details yet");
         return;
       }
       if (payableAcademicAmount <= 0) {
@@ -701,8 +709,8 @@ export default function PaymentFlowScreen() {
         setError("Loading your madrasa payment settings...");
         return;
       }
-      if (!hasUpiConfigured) {
-        setError("Your madrasa has not added a UPI ID yet");
+      if (!hasManualPayMethod) {
+        setError("Your madrasa has not added a UPI ID or Bank details yet");
         return;
       }
       if (payableDonationAmount < 10) {
@@ -961,6 +969,7 @@ export default function PaymentFlowScreen() {
                       organizationName={activeOrg?.name}
                       monthlyFee={monthlyFeeVal}
                       upiConfigured={hasUpiConfigured}
+                      bankConfigured={hasBankConfigured}
                     />
                   ) : null}
 
@@ -978,12 +987,12 @@ export default function PaymentFlowScreen() {
                         </Text>
                       </View>
                     </View>
-                  ) : !hasUpiConfigured ? (
+                  ) : !hasManualPayMethod ? (
                     <View style={styles.donationNoticeBox}>
                       <Ionicons name="alert-circle" size={20} color="#B45309" />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
-                          Your madrasa has not added a UPI ID yet
+                          Your madrasa has not added a UPI ID or Bank details yet
                         </Text>
                       </View>
                     </View>
@@ -1057,16 +1066,18 @@ export default function PaymentFlowScreen() {
                     </View>
 
                     <TouchableOpacity
-                      style={[styles.instantPayNowBtn, !hasUpiConfigured && styles.primaryBtnDisabled]}
+                      style={[styles.instantPayNowBtn, !hasManualPayMethod && styles.primaryBtnDisabled]}
                       onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
-                      disabled={!hasUpiConfigured}
+                      disabled={!hasManualPayMethod}
                       activeOpacity={0.85}
                     >
-                      <Ionicons name="flash" size={18} color="#FFFFFF" />
+                      <Ionicons name={hasUpiConfigured ? "flash" : "business"} size={18} color="#FFFFFF" />
                       <Text style={styles.instantPayNowBtnText}>
                         {hasUpiConfigured
                           ? `1-Tap Pay ₹${monthlyFeeVal} via UPI (فوری فیس ادا کریں)`
-                          : "Your madrasa has not added a UPI ID yet"}
+                          : hasBankConfigured
+                            ? `Pay ₹${monthlyFeeVal} via Bank Transfer (NEFT / IMPS)`
+                            : "Your madrasa has not added a UPI ID or Bank details yet"}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1162,15 +1173,15 @@ export default function PaymentFlowScreen() {
                       </View>
 
                       <TouchableOpacity
-                        style={[styles.primaryBtn, (!hasUpiConfigured && !isMslbOrg) && styles.primaryBtnDisabled]}
+                        style={[styles.primaryBtn, (!hasManualPayMethod && !isMslbOrg) && styles.primaryBtnDisabled]}
                         onPress={onContinueToReview}
-                        disabled={!hasUpiConfigured && !isMslbOrg}
+                        disabled={!hasManualPayMethod && !isMslbOrg}
                       >
                         <Text style={styles.primaryBtnText}>
                           {upiLoading
                             ? "Loading payment settings..."
-                            : (!hasUpiConfigured && !isMslbOrg)
-                              ? "Your madrasa has not added a UPI ID yet"
+                            : (!hasManualPayMethod && !isMslbOrg)
+                              ? "Your madrasa has not added a UPI ID or Bank details yet"
                               : `Continue to Review (₹${payableAcademicAmount})`}
                         </Text>
                       </TouchableOpacity>
@@ -1261,28 +1272,28 @@ export default function PaymentFlowScreen() {
                         </Text>
                       </View>
                     </View>
-                  ) : !hasUpiConfigured ? (
+                  ) : !hasManualPayMethod ? (
                     <View style={styles.donationNoticeBox}>
                       <Ionicons name="alert-circle" size={20} color="#B45309" />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
-                          Your madrasa has not added a UPI ID yet
+                          Your madrasa has not added a UPI ID or Bank details yet
                         </Text>
                       </View>
                     </View>
                   ) : null}
 
                   <TouchableOpacity
-                    style={[styles.primaryBtn, !hasUpiConfigured && styles.primaryBtnDisabled]}
+                    style={[styles.primaryBtn, !hasManualPayMethod && styles.primaryBtnDisabled]}
                     onPress={onContinueToReview}
-                    disabled={!hasUpiConfigured}
+                    disabled={!hasManualPayMethod}
                   >
                     <Text style={styles.primaryBtnText}>
                       {upiLoading
                         ? "Loading payment settings..."
-                        : hasUpiConfigured
+                        : hasManualPayMethod
                           ? `Continue to Donate (₹${payableDonationAmount.toLocaleString()})`
-                          : "Your madrasa has not added a UPI ID yet"}
+                          : "Your madrasa has not added a UPI ID or Bank details yet"}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -1363,55 +1374,65 @@ export default function PaymentFlowScreen() {
                       </Text>
                     </View>
                   </View>
-                ) : !hasUpiConfigured ? (
+                ) : !hasManualPayMethod ? (
                   <View style={styles.donationNoticeBox}>
                     <Ionicons name="alert-circle" size={20} color="#B45309" />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
-                        Your madrasa has not added a UPI ID yet
+                        Your madrasa has not added a UPI ID or Bank details yet
                       </Text>
                     </View>
                   </View>
                 ) : null}
 
                 <TouchableOpacity
-                  style={[styles.directUpiCard, !hasUpiConfigured && styles.primaryBtnDisabled]}
+                  style={[styles.directUpiCard, !hasManualPayMethod && styles.primaryBtnDisabled]}
                   onPress={() => { void handleOpenDirectUpiModal(); }}
-                  disabled={!hasUpiConfigured}
+                  disabled={!hasManualPayMethod}
                   activeOpacity={0.88}
                 >
                   <View style={styles.directUpiHeaderRow}>
                     <View style={styles.upiBadgeRow}>
                       <View style={styles.directUpiIconWrap}>
-                        <Ionicons name="flash" size={18} color="#FFFFFF" />
+                        <Ionicons name={hasUpiConfigured ? "flash" : "business"} size={18} color="#FFFFFF" />
                       </View>
                       <View>
-                        <Text style={styles.directUpiCardTitle}>1-Tap Direct UPI Apps</Text>
-                        <Text style={styles.directUpiCardSubtitle}>Google Pay • PhonePe • Paytm • BHIM • Cred</Text>
+                        <Text style={styles.directUpiCardTitle}>
+                          {hasUpiConfigured ? "1-Tap Direct UPI Apps" : "Direct Bank Transfer (NEFT / IMPS)"}
+                        </Text>
+                        <Text style={styles.directUpiCardSubtitle}>
+                          {hasUpiConfigured
+                            ? `Google Pay • PhonePe • Paytm • BHIM${hasBankConfigured ? " • Bank Transfer" : ""}`
+                            : `${activeOrg?.bank_name || "Official Madrasa Bank"} • Account & IFSC + Screenshot`}
+                        </Text>
                       </View>
                     </View>
                     <Ionicons name="chevron-forward" size={18} color="#059669" />
                   </View>
 
-                  <View style={styles.upiAppsPillsRow}>
-                    <View style={[styles.upiAppPill, { borderColor: "#5F259F" }]}>
-                      <Text style={[styles.upiAppPillText, { color: "#5F259F" }]}>PhonePe</Text>
+                  {hasUpiConfigured ? (
+                    <View style={styles.upiAppsPillsRow}>
+                      <View style={[styles.upiAppPill, { borderColor: "#5F259F" }]}>
+                        <Text style={[styles.upiAppPillText, { color: "#5F259F" }]}>PhonePe</Text>
+                      </View>
+                      <View style={[styles.upiAppPill, { borderColor: "#1A73E8" }]}>
+                        <Text style={[styles.upiAppPillText, { color: "#1A73E8" }]}>Google Pay</Text>
+                      </View>
+                      <View style={[styles.upiAppPill, { borderColor: "#00B9F5" }]}>
+                        <Text style={[styles.upiAppPillText, { color: "#00B9F5" }]}>Paytm</Text>
+                      </View>
+                      <View style={[styles.upiAppPill, { borderColor: "#E05E2B" }]}>
+                        <Text style={[styles.upiAppPillText, { color: "#E05E2B" }]}>BHIM UPI</Text>
+                      </View>
                     </View>
-                    <View style={[styles.upiAppPill, { borderColor: "#1A73E8" }]}>
-                      <Text style={[styles.upiAppPillText, { color: "#1A73E8" }]}>Google Pay</Text>
-                    </View>
-                    <View style={[styles.upiAppPill, { borderColor: "#00B9F5" }]}>
-                      <Text style={[styles.upiAppPillText, { color: "#00B9F5" }]}>Paytm</Text>
-                    </View>
-                    <View style={[styles.upiAppPill, { borderColor: "#E05E2B" }]}>
-                      <Text style={[styles.upiAppPillText, { color: "#E05E2B" }]}>BHIM UPI</Text>
-                    </View>
-                  </View>
+                  ) : null}
 
                   <View style={styles.directUpiBtn}>
-                    <Ionicons name="phone-portrait-outline" size={16} color="#FFFFFF" />
+                    <Ionicons name={hasUpiConfigured ? "phone-portrait-outline" : "business-outline"} size={16} color="#FFFFFF" />
                     <Text style={styles.directUpiBtnText}>
-                      Pay ₹{currentTotalAmount.toLocaleString()} via UPI Apps
+                      {hasUpiConfigured
+                        ? `Pay ₹${currentTotalAmount.toLocaleString()} via UPI Apps`
+                        : `Pay ₹${currentTotalAmount.toLocaleString()} via Bank Transfer`}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -1878,8 +1899,12 @@ export default function PaymentFlowScreen() {
                   <Ionicons name="flash" size={18} color="#FFFFFF" />
                 </View>
                 <View>
-                  <Text style={styles.directUpiSheetTitle}>Direct UPI Payment</Text>
-                  <Text style={styles.directUpiSheetSubtitle}>براہ راست یو پی آئی ادائیگی</Text>
+                  <Text style={styles.directUpiSheetTitle}>
+                    {hasUpiConfigured ? "Direct UPI Payment" : "Direct Bank Transfer (NEFT / IMPS)"}
+                  </Text>
+                  <Text style={styles.directUpiSheetSubtitle}>
+                    {hasUpiConfigured ? "براہ راست یو پی آئی ادائیگی" : "براہ راست بینک ٹرانسفر"}
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -1903,8 +1928,10 @@ export default function PaymentFlowScreen() {
                 </Text>
               </View>
 
-              {/* STEP 1: LAUNCH INSTALLED UPI APPS */}
-              <Text style={styles.directUpiSectionTitle}>1. Tap to Pay via Installed App</Text>
+              {/* STEP 1 & 2: LAUNCH INSTALLED UPI APPS / COPY UPI ID OR SCAN QR (ONLY WHEN UPI CONFIGURED) */}
+              {hasUpiConfigured ? (
+                <>
+                  <Text style={styles.directUpiSectionTitle}>1. Tap to Pay via Installed App</Text>
               <Text style={styles.directUpiSectionDesc}>
                 Tap your preferred app to open and complete payment directly:
               </Text>
@@ -2000,6 +2027,8 @@ export default function PaymentFlowScreen() {
                   Scan using Google Pay, PhonePe, Paytm, or BHIM from any mobile
                 </Text>
               </View>
+                </>
+              ) : null}
 
               {/* OFFICIAL MADRASA BANK ACCOUNT (NEFT / IMPS / NETBANKING) */}
               {(Boolean(activeOrg?.account_number) || Boolean(activeOrg?.bank_name)) && (
@@ -2085,19 +2114,21 @@ export default function PaymentFlowScreen() {
 
               {/* STEP 3: SUBMIT UTR / REFERENCE + OPTIONAL SCREENSHOT PROOF */}
               <View style={styles.utrSubmissionBox}>
-                <Text style={styles.utrHeading}>3. Enter 12-Digit Reference / UTR Number</Text>
+                <Text style={styles.utrHeading}>
+                  {hasUpiConfigured ? "3. Enter Reference / UTR Number" : "2. Enter Bank Transfer / IMPS / NEFT UTR"}
+                </Text>
                 <Text style={styles.utrSubtext}>
-                  After completing the payment in your UPI app or NetBanking, paste or enter the 12-digit UTR / Transaction ID and optionally attach your screenshot:
+                  After completing the payment in your UPI app or NetBanking, paste or enter the UTR / Bank Transaction Reference ID and optionally attach your screenshot:
                 </Text>
                 <View style={styles.utrInputRow}>
                   <TextInput
                     style={[styles.utrInput, { flex: 1 }]}
-                    placeholder="e.g. 412345678901"
+                    placeholder="e.g. 412345678901 or SBINR..."
                     placeholderTextColor={COLORS.textMuted}
                     value={directUpiUtr}
                     onChangeText={setDirectUpiUtr}
-                    keyboardType="numeric"
-                    maxLength={30}
+                    keyboardType="default"
+                    maxLength={36}
                     autoCapitalize="characters"
                   />
                   <TouchableOpacity

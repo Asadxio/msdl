@@ -14,6 +14,7 @@ interface StudentFeeDueCardProps {
   organizationName?: string;
   monthlyFee?: number;
   upiConfigured: boolean;
+  bankConfigured?: boolean;
 }
 
 export function StudentFeeDueCard({
@@ -21,7 +22,9 @@ export function StudentFeeDueCard({
   organizationName,
   monthlyFee = 500,
   upiConfigured,
+  bankConfigured = false,
 }: StudentFeeDueCardProps) {
+  const manualPayConfigured = upiConfigured || bankConfigured;
   const router = useRouter();
   const { user, profile } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -158,32 +161,40 @@ export function StudentFeeDueCard({
           <Text style={styles.amountText}>₹{monthlyFee} <Text style={styles.amountSub}>/ Month · Due {formatMonthlyDueDateLabel(now)}</Text></Text>
           <Text style={styles.dueTitle}>Academic Fee • {madrasaName}</Text>
           <Text style={styles.dueDescription}>
-            Support your madrasa education. Pay securely in 1-tap using Google Pay, PhonePe, Paytm, or BHIM UPI.
+            {upiConfigured
+              ? 'Support your madrasa education. Pay securely in 1-tap using Google Pay, PhonePe, Paytm, or BHIM UPI.'
+              : bankConfigured
+                ? 'Support your madrasa education. Transfer fees directly via Bank Account (NEFT / IMPS) and upload your reference.'
+                : 'Support your madrasa education. Ask your madrasa admin to add a UPI ID or Bank account in Settings.'}
           </Text>
         </View>
       </View>
 
       {/* Action Buttons */}
-      {!upiConfigured ? (
+      {!manualPayConfigured ? (
         <View style={{ backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 10, padding: 10, marginTop: 10 }}>
           <Text style={{ color: '#991B1B', fontSize: 13, fontWeight: '700' }}>
-            Your madrasa has not added a UPI ID yet
+            Your madrasa has not added a UPI ID or Bank details yet
           </Text>
         </View>
       ) : null}
 
       <View style={styles.btnRow}>
         <TouchableOpacity
-          style={[styles.payNowBtn, !upiConfigured && { opacity: 0.45 }]}
+          style={[styles.payNowBtn, !manualPayConfigured && { opacity: 0.45 }]}
           onPress={() => router.push('/payment')}
-          disabled={!upiConfigured}
+          disabled={!manualPayConfigured}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Pay Monthly Fee via Direct UPI"
+          accessibilityLabel={upiConfigured ? 'Pay Monthly Fee via Direct UPI' : 'Pay Monthly Fee via Bank Transfer'}
         >
-          <Ionicons name="flash" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+          <Ionicons name={upiConfigured ? 'flash' : 'business'} size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
           <Text style={styles.payNowBtnText}>
-            {upiConfigured ? 'Pay via Direct UPI (GPay/PhonePe)' : 'UPI Not Configured'}
+            {upiConfigured
+              ? 'Pay via Direct UPI (GPay/PhonePe)'
+              : bankConfigured
+                ? 'Pay via Bank Transfer (NEFT/IMPS)'
+                : 'Payment Not Configured'}
           </Text>
         </TouchableOpacity>
 

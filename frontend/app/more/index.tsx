@@ -73,6 +73,7 @@ const MENU_SECTIONS: MenuSection[] = [
     colorIcon: '#4F46E5',
     items: [
       { label: 'My Courses', subtitle: 'Your enrolled courses & syllabus', icon: 'school-outline', route: '/(tabs)/courses', colorBg: '#ECFDF5', colorIcon: '#059669' },
+      { label: 'Timetable & Holidays', subtitle: 'Weekly class timings & campus holidays', icon: 'calendar-clear-outline', route: '/timetable', colorBg: '#ECFDF5', colorIcon: '#047857' },
       { label: 'Live Classes', subtitle: 'Join live & upcoming Dars', icon: 'videocam-outline', route: '/live-class', colorBg: '#FEF2F2', colorIcon: '#DC2626' },
       { label: 'Quiz', subtitle: 'Test & revise interactive quizzes', icon: 'help-circle-outline', route: '/(tabs)/quiz', colorBg: '#FEF3C7', colorIcon: '#D97706' },
       { label: 'Library', subtitle: 'Islamic books & digital kutubkhana', icon: 'library-outline', route: '/(tabs)/library', colorBg: '#F0FDF4', colorIcon: '#16A34A' },

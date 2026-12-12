@@ -10,7 +10,7 @@ rules_version = '2';
 // - Users: /users/{uid} with name, email, role in ['student','teacher','assistant_teacher','moderator','admin','super_admin'], status in ['pending','approved','active','deactivated','rejected','suspended'], optional organization_id, founder (bool).
 // - Public Profiles: /public_profiles/{uid} mirroring user name/role/status/organization_id for same-org searchable directory.
 // - Academics & Content: /courses, /teachers, /categories, /quizzes, /quiz_results (server-create only), /certificates (server-create only),
-//   /enrollments (doc ID = '{uid}:{courseId}'), /modules, /lessons, /assignments, /submissions, /lesson_progress, /audio_lessons, /recordings, /live_classes (+ subcollections), /sabaq_records, /fatawa_questions, /library.
+//   /enrollments (doc ID = '{uid}:{courseId}'), /modules, /lessons, /assignments, /submissions, /lesson_progress, /audio_lessons, /recordings, /live_classes (+ subcollections), /sabaq_records, /fatawa_questions, /library, /madrasa_timetables, /madrasa_holidays.
 // - Communication & Community: /chats (+ global/broadcast strictly scoped by organization_id), /messages, /chat_messages, /calls (+ /participants), /status_updates (+ /comments, /reactions, /views), /notifications (+ dedupe/delivery_logs).
 // - Governance, Moderation, Commerce & Operations: /payments (+ gateway/audit/queue server-written), /attendance, /feedback, /app_settings (incl. per-org teacher_id_counter / teacher_id_counter_<orgId>), /privacy_requests, /legal_audit_events, /moderation_*, /security_events_immutable (server-only create), /admin_logs (server-only create), /role_transition_audit_logs, /bug_reports, /feature_suggestions, /telemetry_errors, /referral_records, /admission_inquiries, /onboarding_communications.
 
@@ -606,6 +606,44 @@ service cloud.firestore {
             && optStr(d, 'reviewer_id', 128) && optStr(d, 'reviewed_by', 160)
             && optTs(d, 'reviewed_at') && optTs(d, 'updated_at'))
         );
+    }
+
+    function isValidMadrasaTimetableWrite() {
+      let d = request.resource.data;
+      return hasOnlyAllowedKeys(d, [
+          'organization_id', 'day_of_week', 'start_time', 'end_time',
+          'subject_name', 'teacher_name', 'course_id', 'mode', 'notes',
+          'created_by', 'created_at', 'updated_at'
+        ])
+        && reqStr(d, 'organization_id', 1, 64)
+        && reqStr(d, 'day_of_week', 1, 24)
+        && reqStr(d, 'start_time', 1, 32)
+        && optStr(d, 'end_time', 32)
+        && reqStr(d, 'subject_name', 1, 120)
+        && optStr(d, 'teacher_name', 120)
+        && optNullStr(d, 'course_id', 128)
+        && optStr(d, 'mode', 40)
+        && optNullStr(d, 'notes', 500)
+        && optNullStr(d, 'created_by', 128)
+        && optTs(d, 'created_at')
+        && optTs(d, 'updated_at');
+    }
+
+    function isValidMadrasaHolidayWrite() {
+      let d = request.resource.data;
+      return hasOnlyAllowedKeys(d, [
+          'organization_id', 'title', 'start_date', 'end_date',
+          'type', 'notes', 'created_by', 'created_at', 'updated_at'
+        ])
+        && reqStr(d, 'organization_id', 1, 64)
+        && reqStr(d, 'title', 1, 140)
+        && reqStr(d, 'start_date', 4, 32)
+        && optNullStr(d, 'end_date', 32)
+        && optStr(d, 'type', 40)
+        && optNullStr(d, 'notes', 500)
+        && optNullStr(d, 'created_by', 128)
+        && optTs(d, 'created_at')
+        && optTs(d, 'updated_at');
     }
 
     // =========================================================================
@@ -2492,6 +2530,36 @@ service cloud.firestore {
     match /onboarding_communications/{userId} {
       allow read: if isSignedIn() && (isSelf(userId) || isAdmin()) && (isSelf(userId) || isTenantAdmin(userOrgId(userId)));
       allow write: if false; // Server-only via Firebase Admin SDK
+    }
+
+    match /madrasa_timetables/{slotId} {
+      allow read: if isSuperAdmin()
+        || (isApprovedVerifiedUser() && isMemberOfOrg(resourceOrgId()));
+      allow create: if isValidMadrasaTimetableWrite()
+        && (isSuperAdmin() || isTenantAdmin(request.resource.data.organization_id));
+      allow update: if isValidMadrasaTimetableWrite()
+        && ('organization_id' in resource.data)
+        && request.resource.data.organization_id == resource.data.organization_id
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at)
+        && (!('created_by' in resource.data) || request.resource.data.created_by == resource.data.created_by)
+        && (isSuperAdmin() || isTenantAdmin(request.resource.data.organization_id));
+      allow delete: if isSuperAdmin()
+        || (('organization_id' in resource.data) && isTenantAdmin(resource.data.organization_id));
+    }
+
+    match /madrasa_holidays/{holidayId} {
+      allow read: if isSuperAdmin()
+        || (isApprovedVerifiedUser() && isMemberOfOrg(resourceOrgId()));
+      allow create: if isValidMadrasaHolidayWrite()
+        && (isSuperAdmin() || isTenantAdmin(request.resource.data.organization_id));
+      allow update: if isValidMadrasaHolidayWrite()
+        && ('organization_id' in resource.data)
+        && request.resource.data.organization_id == resource.data.organization_id
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at)
+        && (!('created_by' in resource.data) || request.resource.data.created_by == resource.data.created_by)
+        && (isSuperAdmin() || isTenantAdmin(request.resource.data.organization_id));
+      allow delete: if isSuperAdmin()
+        || (('organization_id' in resource.data) && isTenantAdmin(resource.data.organization_id));
     }
 
     // Deny all other document access by default.
