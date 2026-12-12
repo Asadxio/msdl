@@ -13,6 +13,14 @@ export function goBackOrReplace(router: BackCapableRouter, fallback: Href = HOME
     router.back();
     return;
   }
+  try {
+    const { auth } = require('./firebase') as { auth?: { currentUser?: unknown } };
+    if (!auth?.currentUser && (fallback === '/more' || fallback === HOME_ROUTE || fallback === '/')) {
+      fallback = '/guest-tools' as Href;
+    }
+  } catch {
+    // Keep caller fallback if auth runtime is unavailable in isolated tests
+  }
   router.replace(fallback);
 }
 

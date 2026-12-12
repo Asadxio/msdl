@@ -106,4 +106,9 @@ describe('navigation history preservation audit', () => {
     expect(navigation).toContain('delete g[STARTUP_NAVIGATION_LOCK_KEY]');
   });
 
+  it('routes unauthenticated empty-stack /more fallbacks safely to /guest-tools', () => {
+    const navigation = fs.readFileSync(path.join(__dirname, 'navigation.ts'), 'utf8');
+    expect(navigation).toContain("fallback = '/guest-tools' as Href");
+  });
+
 });

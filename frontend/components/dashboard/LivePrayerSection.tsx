@@ -7,6 +7,7 @@ import { savePrayerHeroTheme, type PrayerHeroThemeId } from '@/lib/prayerStorage
 interface LivePrayerSectionProps {
   /** Called only when schedule readiness flips between false <-> true */
   onScheduleReadyChange?: (ready: boolean) => void;
+  noHorizontalMargin?: boolean;
 }
 
 /**
@@ -16,6 +17,7 @@ interface LivePrayerSectionProps {
  */
 export const LivePrayerSection = React.memo(function LivePrayerSection({
   onScheduleReadyChange,
+  noHorizontalMargin,
 }: LivePrayerSectionProps) {
   const {
     prayerSettings,
@@ -52,6 +54,7 @@ export const LivePrayerSection = React.memo(function LivePrayerSection({
       formatTime={formatTime}
       themeId={prayerSettings?.heroTheme}
       onSelectTheme={handleSelectTheme}
+      noHorizontalMargin={noHorizontalMargin}
     />
   );
 });

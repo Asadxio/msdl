@@ -1,142 +1,122 @@
-<!doctype html>
-<html lang="en" dir="ltr">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Suffah Madrasa: Online Madrasa App Without Camera</title>
-  <meta name="description" content="Audio-only live classes, daily Hifz Sabaq records, direct UPI fee tracking, and isolated campus workspaces for madrasas, maktabs, and Quran teachers." />
-  <meta name="theme-color" content="#065F46" />
-  <meta name="google-site-verification" content="M4oRZv-xIpbtOF2ljZ_id3zgZMfJuk9Yrakt2lxqq7Y" />
-  <link rel="icon" type="image/png" href="favicon.png" />
-  <link rel="apple-touch-icon" href="favicon.png" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suffah • صُفَّة — Daily Deen Companion &amp; Digital Madrasa Platform for India</title>
+  <meta
+    name="description"
+    content="Free Daily Deen App for every Indian Muslim (Live Namaz Times, Quran, Qibla, 6 Hadith Kutub, Zakat — zero login needed) plus Complete Purdah-Safe Online Madrasa Software with ₹0 UPI fee commission."
+  />
   <link rel="canonical" href="https://suffah.nooreharam.com/" />
+  <link rel="icon" type="image/png" href="favicon.png" />
 
-  <!-- Open Graph / Twitter -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Suffah Madrasa" />
-  <meta property="og:title" content="Suffah Madrasa: Online Madrasa App Without Camera" />
-  <meta property="og:description" content="Audio-only live classes, daily Hifz Sabaq records, direct UPI fee tracking, and isolated campus workspaces for madrasas, maktabs, and Quran teachers." />
   <meta property="og:url" content="https://suffah.nooreharam.com/" />
+  <meta property="og:title" content="Suffah • صُفَّة — Daily Deen Companion &amp; Digital Madrasa Platform" />
+  <meta
+    property="og:description"
+    content="Use 23+ free Daily Deen tools without logging in, or launch your private online Madrasa in India with audio-only Purdah classes, Hifz diary &amp; ₹0 UPI commission."
+  />
   <meta property="og:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Suffah Madrasa: Online Madrasa App Without Camera" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Suffah Madrasa: Online Madrasa App Without Camera" />
-  <meta name="twitter:description" content="Audio-only live classes, daily Hifz Sabaq records, direct UPI fee tracking, and isolated campus workspaces for madrasas, maktabs, and Quran teachers." />
-  <meta name="twitter:image" content="https://suffah.nooreharam.com/og-preview.jpg" />
-  <meta name="twitter:image:alt" content="Suffah Madrasa: Online Madrasa App Without Camera" />
+  <meta name="theme-color" content="#043927" />
 
-  <!-- Structured Data (Organization & SoftwareApplication) -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Organization",
-        "@id": "https://suffah.nooreharam.com/#organization",
-        "name": "Suffah Madrasa",
-        "url": "https://suffah.nooreharam.com/",
-        "logo": "https://suffah.nooreharam.com/emblem_pure.png",
-        "email": "support@suffahportal.com",
-        "sameAs": [
-          "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
-        ]
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Suffah • Daily Deen & Madrasa Portal",
+      "operatingSystem": "Android",
+      "applicationCategory": "EducationalApplication",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "INR"
       },
-      {
-        "@type": "SoftwareApplication",
-        "@id": "https://suffah.nooreharam.com/#software",
-        "name": "Suffah Madrasa",
-        "operatingSystem": "Android",
-        "applicationCategory": "EducationalApplication",
-        "url": "https://suffah.nooreharam.com/",
-        "downloadUrl": "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat",
-        "image": "https://suffah.nooreharam.com/og-preview.jpg",
-        "description": "Audio-only live classes, daily Hifz Sabaq records, and direct UPI fee tracking for madrasas, maktabs, and Quran teachers.",
-        "publisher": {
-          "@id": "https://suffah.nooreharam.com/#organization"
-        },
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "INR",
-          "availability": "https://schema.org/InStock"
-        }
-      }
-    ]
-  }
+      "publisher": {
+        "@type": "Organization",
+        "name": "Suffah Madrasa Portal",
+        "url": "https://suffah.nooreharam.com"
+      },
+      "downloadUrl": "https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+    }
   </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
 
   <style>
     :root {
-      --primary: #065F46;
-      --primary-dark: #043927;
-      --primary-soft: #ECFDF5;
-      --accent: #C8A84E;
-      --accent-soft: #FEF9E7;
-      --accent-ink: #042F24;
-      --bg: #FAF9F5;
+      --bg: #FBF9F4;
+      --bg-warm: #F4EFE3;
       --surface: #FFFFFF;
-      --ink: #111827;
-      --muted: #374151;
-      --border: #E5E7EB;
+      --primary: #065F46;
+      --primary-dark: #032B1E;
+      --primary-deep: #043927;
+      --primary-soft: #ECFDF5;
+      --accent: #D4AF37;
+      --accent-bright: #FDE68A;
+      --accent-soft: #FEF9E7;
+      --accent-ink: #2E1F05;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #E5E0D3;
       --error: #B91C1C;
       --error-bg: #FEF2F2;
       --radius: 16px;
-      --shadow: 0 4px 18px rgba(6, 95, 70, 0.06);
+      --radius-lg: 24px;
+      --shadow-sm: 0 4px 16px rgba(4, 57, 39, 0.06);
+      --shadow: 0 14px 36px rgba(3, 43, 30, 0.09);
+      --shadow-lg: 0 24px 60px rgba(3, 43, 30, 0.22);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; font-size: 16px; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      font-size: 1rem;
       background: var(--bg);
       color: var(--ink);
-      line-height: 1.65;
+      line-height: 1.6;
+      font-size: 16px;
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
-    a { color: inherit; }
-    a:focus-visible,
-    button:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    textarea:focus-visible,
-    summary:focus-visible {
+
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 2px;
     }
 
     .icon {
-      width: 22px;
-      height: 22px;
-      stroke: currentColor;
+      width: 20px;
+      height: 20px;
       fill: none;
-      stroke-width: 2;
+      stroke: currentColor;
+      stroke-width: 2.1;
       stroke-linecap: round;
       stroke-linejoin: round;
       flex-shrink: 0;
     }
-    .icon-sm { width: 18px; height: 18px; }
+    .icon-sm { width: 17px; height: 17px; }
 
     .container {
-      width: min(1080px, calc(100% - 32px));
+      width: min(1140px, calc(100% - 32px));
       margin: 0 auto;
     }
 
-    /* ── Header (Logo, Features, Pricing, FAQ, Register free) ── */
+    /* ── Navbar ── */
     .navbar {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: rgba(255, 255, 255, 0.97);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(251, 249, 244, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
@@ -144,26 +124,27 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      min-height: 68px;
+      min-height: 70px;
     }
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       text-decoration: none;
       flex-shrink: 0;
     }
     .brand-mark {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: var(--surface);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--primary-deep);
       border: 1.5px solid var(--accent);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      padding: 3px;
+      padding: 4px;
+      box-shadow: 0 4px 12px rgba(4, 57, 39, 0.16);
     }
     .brand-mark img {
       width: 100%;
@@ -171,35 +152,50 @@
       object-fit: contain;
       display: block;
     }
+    .brand-text-wrap {
+      display: flex;
+      flex-direction: column;
+    }
     .brand-name {
-      font-size: 1.08rem;
+      font-size: 1.06rem;
       font-weight: 800;
       color: var(--primary-dark);
+      line-height: 1.15;
       white-space: nowrap;
-      line-height: 1.2;
+    }
+    .brand-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: 0.03em;
     }
     .brand-ar {
       font-family: 'Amiri', serif;
       color: var(--primary);
-      font-size: 1.25rem;
+      font-size: 1.2rem;
     }
 
     .nav-links {
       display: none;
       list-style: none;
       align-items: center;
-      gap: 28px;
+      gap: 24px;
     }
     .nav-links a {
       text-decoration: none;
-      font-size: 1rem;
-      font-weight: 600;
+      font-size: 0.95rem;
+      font-weight: 700;
       color: var(--muted);
       white-space: nowrap;
+      transition: color 0.15s ease;
     }
     .nav-links a:hover { color: var(--primary-dark); }
 
-    .btn.nav-desktop-cta { display: none; }
+    .nav-actions {
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
 
     .menu-btn {
       display: inline-flex;
@@ -207,7 +203,7 @@
       justify-content: center;
       width: 44px;
       height: 44px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--primary-dark);
@@ -228,19 +224,22 @@
     }
     .mobile-drawer-list a {
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 700;
       font-size: 1rem;
       padding: 12px 4px;
-      border-bottom: 1px solid #F3F4F6;
+      border-bottom: 1px solid #F3EFE4;
       color: var(--ink);
     }
     .mobile-drawer-actions {
       margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    @media (min-width: 820px) {
+    @media (min-width: 900px) {
       .nav-links { display: flex; }
-      .btn.nav-desktop-cta { display: inline-flex; }
+      .nav-actions { display: inline-flex; }
       .menu-btn { display: none; }
       .mobile-drawer.open { display: none; }
     }
@@ -252,271 +251,265 @@
       justify-content: center;
       gap: 8px;
       min-height: 46px;
-      padding: 12px 22px;
+      padding: 11px 22px;
       border-radius: 999px;
       font-family: inherit;
-      font-size: 1rem;
+      font-size: 0.96rem;
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
       border: 1.5px solid transparent;
-      transition: background-color 0.15s ease, transform 0.15s ease;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
     }
     .btn:active { transform: scale(0.98); }
+    .btn-sm { min-height: 39px; padding: 8px 16px; font-size: 0.88rem; }
     .btn-primary {
       background: var(--primary);
       color: #FFFFFF;
+      box-shadow: 0 8px 22px rgba(6, 95, 70, 0.24);
     }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-accent {
-      background: var(--accent);
+      background: linear-gradient(135deg, #FDE68A 0%, #D4AF37 100%);
       color: var(--accent-ink);
       font-weight: 800;
+      box-shadow: 0 10px 24px rgba(212, 175, 55, 0.28);
     }
-    .btn-accent:hover { filter: brightness(0.96); }
+    .btn-accent:hover { filter: brightness(1.03); transform: translateY(-1px); }
+    .btn-ghost-light {
+      background: rgba(255, 255, 255, 0.10);
+      border-color: rgba(253, 230, 138, 0.45);
+      color: #FFFFFF;
+      backdrop-filter: blur(8px);
+    }
+    .btn-ghost-light:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: var(--accent-bright);
+    }
     .btn-outline {
-      background: transparent;
+      background: var(--surface);
       border-color: var(--border);
-      color: var(--ink);
+      color: var(--primary-dark);
     }
     .btn-outline:hover {
       border-color: var(--primary);
       color: var(--primary);
     }
 
-    /* ── Sections Shared ── */
-    section { padding: 60px 0; }
-    .section-head {
-      max-width: 680px;
-      margin: 0 auto 32px;
-      text-align: center;
-    }
-    .eyebrow {
-      font-size: 0.82rem;
-      font-weight: 800;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--primary);
-      margin-bottom: 6px;
-    }
-    .section-title {
-      font-size: clamp(1.55rem, 4vw, 2.15rem);
-      font-weight: 800;
-      color: var(--primary-dark);
-      line-height: 1.25;
-      margin-bottom: 10px;
-    }
-    .section-sub {
-      color: var(--muted);
-      font-size: 1rem;
-    }
-
-    /* ── 1. Hero (Copy + App Screenshot Beside It) ── */
-    .hero {
-      background: linear-gradient(155deg, var(--primary-dark) 0%, var(--primary) 100%);
+    /* ── Flagship Hero ── */
+    .hero-wrap {
+      position: relative;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(212, 175, 55, 0.16), transparent 44%),
+        radial-gradient(circle at 86% 24%, rgba(16, 185, 129, 0.22), transparent 46%),
+        linear-gradient(160deg, #022017 0%, #043927 52%, #064E3B 100%);
       color: #FFFFFF;
-      padding: 52px 0 64px;
-      border-bottom: 4px solid var(--accent);
+      overflow: hidden;
+      padding: 46px 0 64px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .hero-pattern {
+      position: absolute;
+      inset: 0;
+      background-image: url('islamic_geometric_pattern.svg');
+      background-size: 300px 300px;
+      opacity: 0.06;
+      pointer-events: none;
     }
     .hero-grid {
+      position: relative;
+      z-index: 2;
       display: grid;
       grid-template-columns: 1fr;
-      gap: 32px;
+      gap: 36px;
       align-items: center;
     }
-    @media (min-width: 860px) {
-      .hero-grid {
-        grid-template-columns: 1.15fr 0.85fr;
-        gap: 44px;
-      }
+    @media (min-width: 940px) {
+      .hero-wrap { padding: 62px 0 74px; }
+      .hero-grid { grid-template-columns: 1.12fr 0.88fr; gap: 44px; }
     }
-    .hero-copy { text-align: center; }
-    @media (min-width: 860px) { .hero-copy { text-align: left; } }
-    .hero-bismillah {
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(253, 230, 138, 0.42);
+      color: var(--accent-bright);
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    .hero-ar {
       font-family: 'Amiri', serif;
-      font-size: clamp(1.3rem, 3.5vw, 1.7rem);
-      color: var(--accent);
+      font-size: clamp(1.35rem, 3vw, 1.85rem);
+      color: var(--accent-bright);
       margin-bottom: 10px;
+      line-height: 1.5;
     }
-    .hero h1 {
-      font-size: clamp(2rem, 5vw, 3rem);
+    .hero-title {
+      font-size: clamp(2rem, 4.4vw, 3.1rem);
       font-weight: 800;
-      line-height: 1.16;
-      letter-spacing: -0.02em;
-      margin-bottom: 14px;
+      line-height: 1.13;
+      letter-spacing: -0.025em;
+      color: #FFFFFF;
+      margin-bottom: 16px;
+    }
+    .hero-title span {
+      color: var(--accent-bright);
     }
     .hero-sub {
-      font-size: clamp(1.02rem, 2.4vw, 1.15rem);
-      color: #F3F4F6;
-      max-width: 560px;
-      margin: 0 auto 26px;
+      font-size: 1.04rem;
+      color: #D1FAE5;
+      line-height: 1.7;
+      margin-bottom: 24px;
+      max-width: 590px;
     }
-    @media (min-width: 860px) { .hero-sub { margin: 0 0 28px; } }
+    .hero-dual-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 26px;
+    }
+    .hero-badge-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(2, 32, 23, 0.52);
+      border: 1px solid rgba(167, 243, 208, 0.25);
+      color: #ECFDF5;
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
     .hero-actions {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 12px;
       align-items: center;
-      gap: 14px;
+      margin-bottom: 16px;
     }
-    @media (min-width: 600px) {
-      .hero-actions {
-        flex-direction: row;
-        justify-content: center;
-        gap: 20px;
+    .hero-micro-note {
+      font-size: 0.84rem;
+      color: #A7F3D0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    .hero-micro-note a {
+      color: var(--accent-bright);
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    /* ── Hero Device Stage ── */
+    .hero-stage {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px 0;
+    }
+    .phone-stack {
+      position: relative;
+      width: min(360px, 100%);
+      margin: 0 auto;
+    }
+    .phone-frame {
+      background: #0F172A;
+      border-radius: 32px;
+      padding: 10px;
+      border: 2px solid rgba(253, 230, 138, 0.5);
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      z-index: 2;
+    }
+    .phone-screen {
+      border-radius: 23px;
+      overflow: hidden;
+      background: #043927;
+      aspect-ratio: 9 / 17.5;
+    }
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+    .phone-peek-left, .phone-peek-right {
+      display: none;
+    }
+    @media (min-width: 520px) {
+      .phone-stack { width: 280px; }
+      .phone-peek-left, .phone-peek-right {
+        display: block;
+        position: absolute;
+        top: 38px;
+        width: 175px;
+        background: #0F172A;
+        border-radius: 24px;
+        padding: 7px;
+        border: 1.5px solid rgba(212, 175, 55, 0.36);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+        opacity: 0.92;
+      }
+      .phone-peek-left { left: -115px; transform: rotate(-6deg); z-index: 1; }
+      .phone-peek-right { right: -115px; transform: rotate(6deg); z-index: 1; }
+      .phone-peek-left img, .phone-peek-right img {
+        width: 100%;
+        border-radius: 17px;
+        display: block;
       }
     }
-    @media (min-width: 860px) { .hero-actions { justify-content: flex-start; } }
-    .hero-app-link {
-      color: #FDE68A;
-      font-weight: 700;
-      font-size: 1rem;
-      text-decoration: underline;
-      text-underline-offset: 4px;
+    .stage-pill {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 4;
+      background: rgba(255, 255, 255, 0.97);
+      color: var(--primary-dark);
+      border: 1.5px solid var(--accent);
+      border-radius: 999px;
+      padding: 7px 15px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
-    .hero-app-link:hover { color: #FFFFFF; }
 
-    .hero-media {
-      display: flex;
-      justify-content: center;
-    }
-    .hero-phone-frame {
-      width: min(275px, 100%);
-      border-radius: 26px;
-      border: 3px solid var(--accent);
-      background: #FFFFFF;
-      padding: 6px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
-      overflow: hidden;
-    }
-    .hero-phone-frame img {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: 20px;
-    }
-
-    /* ── 2. Three Benefits ── */
-    .grid-3 {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 20px;
-    }
-    @media (min-width: 768px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
-    .card {
+    /* ── Proof Bar ── */
+    .proof-bar {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 26px 24px;
-      box-shadow: var(--shadow);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 0;
     }
-    .benefit-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      background: var(--primary-soft);
-      color: var(--primary);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 14px;
-      border: 1px solid rgba(6, 95, 70, 0.16);
-    }
-    .card h3 {
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--primary-dark);
-      margin-bottom: 8px;
-    }
-    .card p {
-      font-size: 1rem;
-      color: var(--muted);
-    }
-
-    /* ── 3. See the App ── */
-    .shots-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .shots-grid {
+    .proof-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 24px;
-      max-width: 980px;
-      margin: 0 auto;
-    }
-    @media (min-width: 720px) { .shots-grid { grid-template-columns: repeat(3, 1fr); } }
-    .shot-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .shot-card img {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-    }
-    .shot-caption {
-      font-size: 0.96rem;
-      font-weight: 700;
-      color: var(--primary-dark);
-      text-align: center;
-    }
-
-    /* ── 4. Role Features Tabs (Mudir, Teacher, Student) ── */
-    .role-tabs {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 24px;
-    }
-    .role-tab {
-      min-height: 44px;
-      padding: 10px 22px;
-      border-radius: 999px;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      font-family: inherit;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--muted);
-      cursor: pointer;
-    }
-    .role-tab[aria-selected="true"] {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #FFFFFF;
-    }
-    .role-panel {
-      max-width: 860px;
-      margin: 0 auto;
-    }
-    .role-panel[hidden] { display: none; }
-    .role-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-    @media (min-width: 640px) { .role-grid { grid-template-columns: repeat(2, 1fr); } }
-    .role-point {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-      box-shadow: var(--shadow);
-      display: flex;
-      align-items: flex-start;
+      grid-template-columns: repeat(2, 1fr);
       gap: 14px;
     }
-    .role-point-icon {
-      width: 36px;
-      height: 36px;
+    @media (min-width: 820px) { .proof-grid { grid-template-columns: repeat(4, 1fr); } }
+    .proof-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid #EFECE2;
+    }
+    .proof-icon {
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       background: var(--primary-soft);
       color: var(--primary);
@@ -525,94 +518,287 @@
       justify-content: center;
       flex-shrink: 0;
     }
-    .role-point h3 {
-      font-size: 1.06rem;
+    .proof-title {
+      font-size: 0.94rem;
       font-weight: 800;
       color: var(--primary-dark);
-      margin-bottom: 4px;
+      line-height: 1.2;
     }
-    .role-point p {
-      font-size: 1rem;
+    .proof-sub {
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
-    /* ── 5. Start in 3 Steps ── */
-    .step-num {
-      width: 36px;
-      height: 36px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: var(--accent-ink);
+    /* ── Shared Sections ── */
+    section { padding: 68px 0; }
+    .section-soft { background: var(--bg-warm); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .section-white { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .section-head {
+      max-width: 720px;
+      margin: 0 auto 36px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.78rem;
       font-weight: 800;
-      font-size: 1rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 14px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid #A7F3D0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: clamp(1.6rem, 3.6vw, 2.3rem);
+      font-weight: 800;
+      color: var(--primary-dark);
+      line-height: 1.2;
+      margin-bottom: 10px;
+      letter-spacing: -0.02em;
+    }
+    .section-sub {
+      color: var(--muted);
+      font-size: 1.02rem;
     }
 
-    /* ── 6. Pricing ── */
-    .pricing-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .billing-toggle {
+    /* ── Dual Platform Cards ── */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 860px) { .split-grid { grid-template-columns: 1fr 1fr; } }
+    .pillar-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .pillar-card.highlight {
+      background: linear-gradient(180deg, #043927 0%, #032B1E 100%);
+      color: #FFFFFF;
+      border-color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+    .pillar-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 5px 11px;
+      border-radius: 999px;
+      align-self: flex-start;
+      margin-bottom: 12px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+    .pillar-card.highlight .pillar-tag {
+      background: rgba(253, 230, 138, 0.16);
+      color: var(--accent-bright);
+      border: 1px solid rgba(253, 230, 138, 0.35);
+    }
+    .pillar-card h3 {
+      font-size: 1.42rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--primary-dark);
+    }
+    .pillar-card.highlight h3 { color: #FFFFFF; }
+    .pillar-desc {
+      color: var(--muted);
+      font-size: 0.98rem;
+      margin-bottom: 18px;
+    }
+    .pillar-card.highlight .pillar-desc { color: #D1FAE5; }
+    .mini-chip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .mini-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+    .mini-chip span {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .pillar-card.highlight .mini-chip {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.15);
+      color: var(--accent-bright);
+    }
+    .pillar-card.highlight .mini-chip span {
+      color: #E2E8F0;
+    }
+
+    /* ── Screenshot Gallery ── */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 18px;
+    }
+    .shot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px 14px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .shot-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+    .shot-device {
+      background: #0F172A;
+      border-radius: 16px;
+      padding: 6px;
+      margin-bottom: 12px;
+      border: 1px solid #334155;
+    }
+    .shot-device img {
+      width: 100%;
+      aspect-ratio: 9 / 17.5;
+      object-fit: cover;
+      object-position: top center;
+      border-radius: 11px;
+      display: block;
+    }
+    .shot-cap {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 2px;
+    }
+    .shot-sub {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* ── Role Switcher ── */
+    .role-tabs {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: center;
       gap: 10px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
-    .toggle-btn {
-      min-height: 42px;
-      padding: 8px 18px;
+    .role-tab {
+      min-height: 44px;
+      padding: 10px 20px;
       border-radius: 999px;
       border: 1.5px solid var(--border);
       background: var(--surface);
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       font-weight: 700;
       color: var(--muted);
       cursor: pointer;
+      transition: all 0.16s ease;
     }
-    .toggle-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #FFFFFF;
+    .role-tab[aria-selected="true"] {
+      background: var(--primary-deep);
+      border-color: var(--accent);
+      color: var(--accent-bright);
+      box-shadow: var(--shadow-sm);
     }
-    .promo-pill {
-      background: var(--accent-soft);
-      color: var(--accent-ink);
-      border: 1px solid var(--accent);
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-size: 0.85rem;
+    .role-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .role-panel[hidden] { display: none; }
+    .role-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .role-panel-head h3 {
+      font-size: 1.32rem;
       font-weight: 800;
+      color: var(--primary-dark);
     }
-    .pricing-grid {
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 760px) { .role-grid { grid-template-columns: repeat(3, 1fr); } }
+    .role-feat {
+      background: var(--bg);
+      border: 1px solid #EBE6D9;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .role-feat h4 {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .role-feat p {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* ── Pricing / Launch ── */
+    .grid-3 {
       display: grid;
       grid-template-columns: 1fr;
       gap: 18px;
     }
-    @media (min-width: 640px) { .pricing-grid { grid-template-columns: repeat(2, 1fr); } }
-    @media (min-width: 1024px) { .pricing-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 820px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
     .price-card {
-      background: var(--bg);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px 20px;
+      border-radius: var(--radius-lg);
+      padding: 26px 22px;
       display: flex;
       flex-direction: column;
+      box-shadow: var(--shadow-sm);
     }
     .price-card.featured {
-      background: var(--surface);
       border: 2px solid var(--accent);
       box-shadow: var(--shadow);
+      position: relative;
     }
     .price-badge {
       display: inline-block;
       align-self: flex-start;
-      background: var(--accent);
+      background: var(--accent-soft);
       color: var(--accent-ink);
-      font-size: 0.78rem;
+      border: 1px solid var(--accent);
+      font-size: 0.76rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -621,47 +807,23 @@
       margin-bottom: 10px;
     }
     .price-name {
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       font-weight: 800;
       color: var(--primary-dark);
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .price-desc {
-      font-size: 0.96rem;
-      color: var(--muted);
-      margin-bottom: 16px;
-    }
-    .price-row {
-      display: flex;
-      align-items: baseline;
-      gap: 4px;
-      margin-bottom: 4px;
-    }
-    .price-amount {
-      font-size: 1.9rem;
-      font-weight: 800;
-      color: var(--primary-dark);
-      line-height: 1.1;
-    }
-    .price-cycle {
       font-size: 0.94rem;
       color: var(--muted);
-      font-weight: 600;
-    }
-    .price-note {
-      font-size: 0.88rem;
-      color: var(--primary);
-      font-weight: 700;
-      min-height: 22px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
     .price-list {
       list-style: none;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      font-size: 0.95rem;
-      margin-bottom: 20px;
+      font-size: 0.94rem;
+      margin-bottom: 22px;
       flex: 1;
     }
     .price-list li {
@@ -670,44 +832,50 @@
       gap: 8px;
       color: var(--ink);
     }
-    .price-list svg {
-      color: var(--primary);
-      margin-top: 3px;
-    }
+    .price-list svg { color: var(--primary); margin-top: 3px; }
 
-    /* ── 7. Founding Campus ── */
+    /* ── Founding Campus ── */
     .founding-card {
       background: var(--surface);
       border: 1.5px solid var(--border);
-      border-left: 5px solid var(--accent);
-      border-radius: var(--radius);
-      padding: 28px 24px;
+      border-left: 6px solid var(--accent);
+      border-radius: var(--radius-lg);
+      padding: 30px 26px;
       box-shadow: var(--shadow);
-      max-width: 820px;
+      max-width: 880px;
       margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: center;
     }
+    @media (min-width: 720px) { .founding-card { grid-template-columns: 1fr auto; } }
     .founding-ar {
       font-family: 'Amiri', serif;
-      font-size: 1.65rem;
+      font-size: 1.6rem;
       color: var(--primary);
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
     .founding-card h2 {
       font-size: 1.5rem;
       font-weight: 800;
       color: var(--primary-dark);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .founding-card p {
       color: var(--muted);
-      margin-bottom: 18px;
-      font-size: 1rem;
+      font-size: 0.98rem;
+    }
+    .founding-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    /* ── 8. FAQ & Final CTA ── */
+    /* ── Interactive FAQ Accordion ── */
     .faq-list {
-      max-width: 780px;
-      margin: 0 auto 40px;
+      max-width: 820px;
+      margin: 0 auto 44px;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -716,58 +884,69 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px 22px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
     }
-    .faq-item h3 {
-      font-size: 1.06rem;
+    .faq-item summary {
+      list-style: none;
+      padding: 18px 22px;
+      font-size: 1.03rem;
       font-weight: 800;
       color: var(--primary-dark);
-      margin-bottom: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
-    .faq-item p {
-      font-size: 1rem;
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item[open] summary {
+      background: var(--primary-soft);
+      border-bottom: 1px solid var(--border);
+    }
+    .faq-body {
+      padding: 16px 22px 20px;
+      font-size: 0.96rem;
       color: var(--muted);
     }
-    .faq-item a {
-      color: var(--primary);
-      font-weight: 700;
-    }
+    .faq-body a { color: var(--primary); font-weight: 700; }
 
     .final-cta {
-      background: var(--primary-dark);
+      background: linear-gradient(135deg, #032B1E 0%, #043927 100%);
       color: #FFFFFF;
-      border-radius: var(--radius);
-      border: 1.5px solid var(--accent);
-      padding: 36px 24px;
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--accent);
+      padding: 40px 24px;
       text-align: center;
-      max-width: 780px;
+      max-width: 860px;
       margin: 0 auto;
+      box-shadow: var(--shadow-lg);
     }
     .final-cta h3 {
-      font-size: clamp(1.35rem, 3.5vw, 1.8rem);
+      font-size: clamp(1.45rem, 3.5vw, 2rem);
       font-weight: 800;
       margin-bottom: 8px;
     }
     .final-cta p {
       color: #D1FAE5;
-      font-size: 1rem;
-      margin-bottom: 20px;
+      font-size: 1.02rem;
+      margin-bottom: 22px;
     }
     .final-cta-actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
 
     /* ── Footer ── */
     footer {
       background: var(--surface);
       border-top: 1px solid var(--border);
-      padding: 36px 0 92px;
+      padding: 40px 0 92px;
       text-align: center;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       color: var(--muted);
     }
     .footer-links {
@@ -780,7 +959,7 @@
     .footer-links a,
     .footer-links .footer-link-btn {
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--primary-dark);
       background: none;
       border: none;
@@ -791,22 +970,22 @@
     .footer-links a:hover,
     .footer-links .footer-link-btn:hover { text-decoration: underline; }
 
-    /* ── Floating WhatsApp Chat Button (hidden when modal open; bottom padding on footer prevents overlap) ── */
+    /* ── Floating WhatsApp ── */
     .wa-float {
       position: fixed;
-      right: 14px;
-      bottom: 14px;
+      right: 16px;
+      bottom: 16px;
       z-index: 90;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      min-height: 46px;
-      padding: 10px 14px;
+      min-height: 48px;
+      padding: 10px 16px;
       border-radius: 999px;
-      background: var(--primary-dark);
+      background: var(--primary-deep);
       color: #FFFFFF;
       border: 2px solid var(--accent);
-      box-shadow: 0 8px 24px rgba(4, 57, 39, 0.28);
+      box-shadow: 0 10px 28px rgba(3, 43, 30, 0.34);
       text-decoration: none;
       font-weight: 700;
       font-size: 0.92rem;
@@ -820,7 +999,7 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(4, 57, 39, 0.72);
+      background: rgba(3, 43, 30, 0.76);
       z-index: 200;
       display: none;
       align-items: center;
@@ -830,13 +1009,14 @@
     .modal-overlay.active { display: flex; }
     .modal-box {
       background: var(--surface);
-      width: min(520px, 100%);
+      width: min(540px, 100%);
       max-height: 92vh;
       overflow-y: auto;
-      border-radius: var(--radius);
+      border-radius: var(--radius-lg);
       border: 1.5px solid var(--accent);
-      padding: 24px 20px;
+      padding: 26px 22px;
       position: relative;
+      box-shadow: var(--shadow-lg);
     }
     .modal-close {
       position: absolute;
@@ -847,23 +1027,23 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: transparent;
-      border: none;
+      background: var(--bg);
+      border: 1px solid var(--border);
       color: var(--muted);
       cursor: pointer;
-      border-radius: 8px;
+      border-radius: 10px;
     }
     .modal-title {
-      font-size: 1.25rem;
+      font-size: 1.28rem;
       font-weight: 800;
       color: var(--primary-dark);
       margin-bottom: 4px;
-      padding-right: 36px;
+      padding-right: 40px;
     }
     .modal-sub {
-      font-size: 0.96rem;
+      font-size: 0.95rem;
       color: var(--muted);
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
     .form-row-2 {
       display: grid;
@@ -874,12 +1054,12 @@
     .form-field { margin-bottom: 14px; }
     .form-field label {
       display: block;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       font-weight: 700;
       margin-bottom: 6px;
       color: var(--ink);
     }
-    .opt-label { font-weight: 500; color: var(--muted); font-size: 0.86rem; }
+    .opt-label { font-weight: 500; color: var(--muted); font-size: 0.84rem; }
     .form-field input,
     .form-field select,
     .form-field textarea {
@@ -900,7 +1080,7 @@
     .field-error {
       display: none;
       color: var(--error);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
       margin-top: 4px;
     }
@@ -912,7 +1092,7 @@
       border: 1px solid #FECACA;
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       font-weight: 600;
       margin-bottom: 14px;
     }
@@ -926,7 +1106,7 @@
     }
     .optional-details summary {
       font-weight: 700;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       color: var(--primary-dark);
       cursor: pointer;
     }
@@ -934,7 +1114,7 @@
     .success-card {
       display: none;
       text-align: center;
-      padding: 12px 0;
+      padding: 14px 0;
     }
     .success-badge {
       width: 48px;
@@ -949,382 +1129,470 @@
     }
   </style>
 </head>
-<body>
+<body id="top">
 
-  <!-- Header: Logo, Features, Pricing, FAQ, Register free -->
   <header class="navbar">
     <div class="container nav-inner">
       <a href="#top" class="brand">
         <span class="brand-mark">
-          <img src="emblem_pure.png" alt="Suffah Madrasa emblem" width="34" height="34" decoding="async" />
+          <img src="emblem_pure.png" alt="Suffah emblem" width="34" height="34" decoding="async" />
         </span>
-        <span class="brand-name">Suffah Madrasa • <span class="brand-ar" lang="ar" dir="rtl">صُفَّة</span></span>
+        <span class="brand-text-wrap">
+          <span class="brand-name">Suffah • <span class="brand-ar" lang="ar" dir="rtl">صُفَّة</span></span>
+          <span class="brand-tag">Daily Deen &amp; Digital Madrasa • India</span>
+        </span>
       </a>
 
       <ul class="nav-links">
-        <li><a href="#features">Features</a></li>
-        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#daily-and-campus">Daily Deen</a></li>
+        <li><a href="#screens">App Screens</a></li>
+        <li><a href="#features">By Role</a></li>
+        <li><a href="#pricing">Madrasa Launch</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
 
-      <button type="button" onclick="openDemoModal()" class="btn btn-accent nav-desktop-cta">
-        Open your madrasa
-      </button>
+      <div class="nav-actions">
+        <a
+          href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+          target="_blank"
+          rel="noopener"
+          class="btn btn-outline btn-sm"
+        >
+          Free Android App
+        </a>
+        <button type="button" onclick="openDemoModal()" class="btn btn-accent btn-sm">
+          Open Your Madrasa
+        </button>
+      </div>
 
-      <button type="button" id="menu-toggle" class="menu-btn" aria-label="Toggle menu" aria-expanded="false">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" /></svg>
+      <button
+        type="button"
+        id="menu-toggle"
+        class="menu-btn"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
       </button>
     </div>
 
-    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile navigation">
-      <div class="mobile-drawer-list">
-        <a href="#features" onclick="closeDrawer()">Features</a>
-        <a href="#pricing" onclick="closeDrawer()">Pricing</a>
+    <div id="mobile-drawer" class="mobile-drawer">
+      <nav class="mobile-drawer-list" aria-label="Mobile Navigation">
+        <a href="#daily-and-campus" onclick="closeDrawer()">Free Daily Deen Tools</a>
+        <a href="#screens" onclick="closeDrawer()">App Screens</a>
+        <a href="#features" onclick="closeDrawer()">For Mudirs, Teachers &amp; Students</a>
+        <a href="#pricing" onclick="closeDrawer()">Madrasa Launch &amp; Direct UPI</a>
+        <a href="verify-sanad.html" onclick="closeDrawer()">Verify QR Sanad</a>
         <a href="#faq" onclick="closeDrawer()">FAQ</a>
-      </div>
+      </nav>
       <div class="mobile-drawer-actions">
-        <button type="button" onclick="closeDrawer(); openDemoModal();" class="btn btn-accent" style="width:100%;">
-          Open your madrasa
+        <button type="button" onclick="closeDrawer(); openDemoModal()" class="btn btn-accent" style="width:100%;">
+          Register Your Madrasa
         </button>
-        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-outline" style="width:100%; margin-top:8px;">
-          Get Android App (Play Store)
+        <a
+          href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+          target="_blank"
+          rel="noopener"
+          class="btn btn-outline"
+          style="width:100%;"
+        >
+          Download App on Google Play
         </a>
       </div>
-    </nav>
+    </div>
   </header>
 
-  <main id="top">
-    <!-- 1. Hero -->
-    <section class="hero">
-      <div class="container">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <div class="hero-bismillah" lang="ar" dir="rtl">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</div>
-            <h1>Daily Quran, Ibadat &amp; Purdah Online Madrasa</h1>
-            <p class="hero-sub">
-              Use free Quran, India Prayer Times, Qibla, Hadith, Zakat &amp; Salah Guides anytime with no login &mdash; or join live audio classes, Hifz Sabaq tracking, and run your own Madrasa campus.
-            </p>
-            <div class="hero-actions">
-              <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-                Open your madrasa now
-              </button>
-              <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
-                <span>Download on Google Play</span>
-                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
-              </a>
-            </div>
+  <main>
+    <!-- Hero -->
+    <section class="hero-wrap">
+      <div class="hero-pattern" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-pill">
+            <span>Built for Bharat • Free Daily Tools + Private Digital Campus</span>
+          </div>
+          <p class="hero-ar" lang="ar" dir="rtl">خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ</p>
+          <h1 class="hero-title">
+            Har Musalman ka <span>Daily Deen Companion</span> &mdash; aur Madaris ka Purdah-Safe Campus
+          </h1>
+          <p class="hero-sub">
+            Open Suffah and immediately use <strong>23+ free Islamic tools</strong> &mdash; live Namaz countdown, Offline Quran &amp; Tafsir, Qibla, 6 Hadith Kutub &amp; Zakat calculator &mdash; with <strong>zero login needed</strong>. Or launch your own isolated Maktab/Madrasa with Audio-Only Purdah classes, Timetable &amp; <strong>₹0 fee commission Direct UPI</strong>.
+          </p>
+
+          <div class="hero-dual-badges">
+            <span class="hero-badge-chip">23 Free Tools • No Login Required</span>
+            <span class="hero-badge-chip">100% Audio-Only Purdah Classes</span>
+            <span class="hero-badge-chip">Direct UPI &amp; Bank Transfer (₹0 Cut)</span>
           </div>
 
-          <div class="hero-media">
-            <div class="hero-phone-frame">
-              <img src="screenshots/hero-services.webp" alt="Suffah Madrasa Quick Access app screen showing My Courses, Live Classes, Dars Audio, Quiz, Quran Karim, Dar-ul-Iftaa, Sanad and Pay Fees" width="540" height="1200" fetchpriority="high" decoding="async" />
+          <div class="hero-actions">
+            <a
+              href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-accent"
+            >
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              <span>Download Free on Google Play</span>
+            </a>
+            <button type="button" onclick="openDemoModal()" class="btn btn-ghost-light">
+              <span>Launch Your Madrasa</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="hero-micro-note">
+            <span>Android app available across India</span>
+            <span>•</span>
+            <a href="verify-sanad.html">Verify a Digital Sanad</a>
+            <span>•</span>
+            <a href="https://wa.me/916366919122" target="_blank" rel="noopener">WhatsApp Support</a>
+          </div>
+        </div>
+
+        <div class="hero-stage" aria-label="Suffah Android app live preview">
+          <div class="phone-stack">
+            <div class="phone-peek-left">
+              <img src="screenshots/quran-reader.webp" alt="Offline Quran reader inside Suffah app" loading="eager" decoding="async" />
+            </div>
+            <div class="phone-frame">
+              <div class="phone-screen">
+                <img src="screenshots/prayer-schedule.png" alt="Live Prayer Countdown and Hijri Date inside Suffah" loading="eager" decoding="async" />
+              </div>
+            </div>
+            <div class="phone-peek-right">
+              <img src="screenshots/services-hub.png" alt="Suffah Islamic tools hub" loading="eager" decoding="async" />
+            </div>
+            <div class="stage-pill">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--primary);">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+              <span>Live Salah Countdown + 23 Free Tools</span>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 2. Three Benefits -->
-    <section id="benefits">
+    <!-- Trust / Architecture Strip -->
+    <div class="proof-bar">
+      <div class="container proof-grid">
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" /></svg>
+          </span>
+          <div>
+            <div class="proof-title">Zero-Login Daily Hub</div>
+            <div class="proof-sub">Open app &amp; read Quran, Namaz, Hadith right away</div>
+          </div>
+        </div>
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /></svg>
+          </span>
+          <div>
+            <div class="proof-title">Strict Purdah Mode</div>
+            <div class="proof-sub">Camera off in live classes, numbers masked</div>
+          </div>
+        </div>
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+          </span>
+          <div>
+            <div class="proof-title">₹0 Fee Commission</div>
+            <div class="proof-sub">Direct UPI &amp; Bank/IFSC into madrasa account</div>
+          </div>
+        </div>
+        <div class="proof-item">
+          <span class="proof-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+          </span>
+          <div>
+            <div class="proof-title">Isolated Campus Space</div>
+            <div class="proof-sub">Separate data space for every single madrasa</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1: Two Complete Experiences -->
+    <section id="daily-and-campus">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">Built for Madrasas</div>
-          <h2 class="section-title">Everything needed to teach with modesty</h2>
+          <span class="eyebrow">One App • Two Complete Experiences</span>
+          <h2 class="section-title">Rozana Ibadat ke liye Free — Madrasa ke liye Complete Management</h2>
+          <p class="section-sub">Whether you download Suffah just for your daily Quran &amp; Salah, or want to run a full online/offline Madrasa with teachers and batches &mdash; everything lives cleanly inside one app.</p>
         </div>
 
-        <div class="grid-3">
-          <article class="card">
-            <div class="benefit-icon" aria-hidden="true">
-              <svg class="icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="22" /></svg>
+        <div class="split-grid">
+          <article class="pillar-card">
+            <div>
+              <span class="pillar-tag">For Every Muslim • Free &amp; No Sign-In</span>
+              <h3>23 Daily Deen Tools &amp; Practice Quiz</h3>
+              <p class="pillar-desc">No madrasa admission or account needed. Download and start using every Islamic utility immediately &mdash; online or offline across India.</p>
+              <div class="mini-chip-grid">
+                <div class="mini-chip">Live Prayer &amp; Azaan<span>Countdown, city selector &amp; Hijri</span></div>
+                <div class="mini-chip">Quran + Tafsir<span>Offline reader, audio &amp; translations</span></div>
+                <div class="mini-chip">6 Hadith Kutub<span>Bukhari, Muslim, Tirmidhi &amp; more</span></div>
+                <div class="mini-chip">Qibla &amp; Masjids<span>Accurate compass &amp; nearby mosques</span></div>
+                <div class="mini-chip">Zakat &amp; Wirasat<span>Indian Nisab &amp; inheritance calculators</span></div>
+                <div class="mini-chip">Practice Quiz &amp; Kalmas<span>Daily Ilm test &amp; Tasbeeh counter</span></div>
+              </div>
             </div>
-            <h3>Purdah by design</h3>
-            <p>
-              Classes are audio only. Camera capture is disabled across live rooms so teachers and female students participate comfortably.
-            </p>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-primary"
+              style="width:100%;"
+            >
+              Get Free Daily Deen App
+            </a>
           </article>
 
-          <article class="card">
-            <div class="benefit-icon" aria-hidden="true">
-              <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
+          <article class="pillar-card highlight">
+            <div>
+              <span class="pillar-tag">For Madaris &amp; Maktabs • India</span>
+              <h3>Complete Private Digital Madrasa Campus</h3>
+              <p class="pillar-desc">Launch your institution in minutes with your own Campus Code &amp; QR link. Enroll Talib/Taliba students safely under complete Mudir &amp; Ustad control.</p>
+              <div class="mini-chip-grid">
+                <div class="mini-chip">Purdah Audio Classes<span>Live audio rooms + saved recordings</span></div>
+                <div class="mini-chip">Timetable &amp; Holidays<span>Weekly Nizam-ul-Awqat &amp; Tatilat</span></div>
+                <div class="mini-chip">Hifz &amp; Sabaq Diary<span>Sabaq, Sabqi, Manzil marks daily</span></div>
+                <div class="mini-chip">Direct UPI + NEFT/IFSC<span>Zero fee cut; UTR proof verification</span></div>
+                <div class="mini-chip">Courses &amp; Exam Quizzes<span>LMS lessons, PDF notes &amp; grading</span></div>
+                <div class="mini-chip">QR Digital Sanads<span>Public verification on our website</span></div>
+              </div>
             </div>
-            <h3>Every sabaq recorded</h3>
-            <p>
-              Sabaq, Sabqi and Manzil in one register, complete with Juz numbers, mistake counts, traditional grades and offline syncing.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="benefit-icon" aria-hidden="true">
-              <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
-            </div>
-            <h3>Fees go to you</h3>
-            <p>
-              Parents pay your madrasa's UPI ID directly. Students submit UTR references for admin approval, with no commission from Suffah.
-            </p>
+            <button type="button" onclick="openDemoModal('Digital Madrasa Campus Setup')" class="btn btn-accent" style="width:100%;">
+              Launch Your Madrasa on WhatsApp
+            </button>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 3. See the App (Real Screenshots Only; Unused Placeholders & Video Hidden) -->
-    <section id="see-the-app" class="shots-section">
+    <!-- Section 2: Real Inside App Screens -->
+    <section id="screens" class="section-soft">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">See the App</div>
-          <h2 class="section-title">Designed for everyday madrasa work</h2>
-          <p class="section-sub">Real screens from the Suffah Android application.</p>
+          <span class="eyebrow">Real App Screenshots</span>
+          <h2 class="section-title">Calm, uncluttered Arabic &amp; Urdu-friendly interface</h2>
+          <p class="section-sub">Designed for easy reading by elders, students, Muftiyaat, and Maktab children on any Android phone.</p>
         </div>
 
-        <div class="shots-grid">
-          <figure class="shot-card">
-            <img src="screenshots/hero-services.webp" alt="Suffah Quick Access workspace featuring Courses, Audio Live Classes, Quran Karim, Dar-ul-Iftaa, Sanad, and Fee Payments" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">1. All-in-One Madrasa Hub</figcaption>
-          </figure>
+        <div class="gallery-grid">
+          <article class="shot-card">
+            <div class="shot-device">
+              <img src="screenshots/prayer-schedule.png" alt="Live Prayer Countdown and Daily Salah Schedule" loading="lazy" decoding="async" />
+            </div>
+            <h3 class="shot-cap">Live Namaz Countdown</h3>
+            <p class="shot-sub">Next prayer timer, Hijri calendar &amp; custom themes</p>
+          </article>
 
-          <figure class="shot-card">
-            <img src="screenshots/quran-reader.webp" alt="Suffah Quran reader showing Arabic verses alongside Roman Urdu transliteration and Urdu translation" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">2. Quran Reader &amp; Offline Hifz Aid</figcaption>
-          </figure>
+          <article class="shot-card">
+            <div class="shot-device">
+              <img src="screenshots/quran-reader.webp" alt="Offline Quran Reader with Surah navigation and translations" loading="lazy" decoding="async" />
+            </div>
+            <h3 class="shot-cap">Offline Quran &amp; Audio</h3>
+            <p class="shot-sub">Crisp Mushaf reading, verse-by-verse recitation &amp; Tafsir</p>
+          </article>
 
-          <figure class="shot-card">
-            <img src="screenshots/quizzes.webp" alt="Suffah Quizzes screen displaying Islamic quiz categories and recent score trend" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">3. Course Quizzes &amp; Progress</figcaption>
-          </figure>
+          <article class="shot-card">
+            <div class="shot-device">
+              <img src="screenshots/hero-services.webp" alt="Suffah Tools and Campus Modules" loading="lazy" decoding="async" />
+            </div>
+            <h3 class="shot-cap">Madrasa &amp; Deen Hub</h3>
+            <p class="shot-sub">Courses, Hifz diary, Dar-ul-Iftaa &amp; Islamic utilities</p>
+          </article>
 
-          <figure class="shot-card">
-            <img src="screenshots/prayer-schedule.png" alt="Suffah local Prayer Schedule showing Fajr, Zuhr, Asr, Maghrib, Isha and Makruh windows" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">4. Salah Timings &amp; Makruh Windows</figcaption>
-          </figure>
+          <article class="shot-card">
+            <div class="shot-device">
+              <img src="screenshots/qibla-compass.png" alt="Qibla Compass pointing toward Kaaba" loading="lazy" decoding="async" />
+            </div>
+            <h3 class="shot-cap">Qibla Direction Compass</h3>
+            <p class="shot-sub">Accurate degree indicator &amp; Kaaba bearing anywhere in India</p>
+          </article>
 
-          <figure class="shot-card">
-            <img src="screenshots/qibla-compass.png" alt="Suffah Qibla Finder showing live Kaaba compass bearing" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">5. Qibla Direction Compass</figcaption>
-          </figure>
-
-          <figure class="shot-card">
-            <img src="screenshots/services-hub.png" alt="Suffah Quick Access dashboard listing Live Classes, Dars Audio, Library, Dar-ul-Iftaa and Pay Fees" width="540" height="1200" loading="lazy" decoding="async" />
-            <figcaption class="shot-caption">6. Campus Services Directory</figcaption>
-          </figure>
+          <article class="shot-card">
+            <div class="shot-device">
+              <img src="screenshots/quizzes.webp" alt="Interactive Deen Knowledge and Madrasa Quizzes" loading="lazy" decoding="async" />
+            </div>
+            <h3 class="shot-cap">Practice &amp; Exam Quizzes</h3>
+            <p class="shot-sub">Instant feedback quizzes for guests &amp; enrolled students</p>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- 4. Features in Three Tabs (Mudir, Teacher, Student — Max 4 Verified Points Each) -->
+    <!-- Section 3: Interactive 4-Role Switcher -->
     <section id="features">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">Features by Role</div>
-          <h2 class="section-title">What Mudirs, teachers and students actually use</h2>
-          <p class="section-sub">Switch tabs to view verified features inside the Suffah Android app.</p>
+          <span class="eyebrow">Built for Every Role</span>
+          <h2 class="section-title">What Suffah gives you &mdash; pick your role</h2>
+          <p class="section-sub">Switch tabs to inspect exact tools available to everyday users, Mudirs, Ustads, and Students.</p>
         </div>
 
-        <div class="role-tabs" role="tablist" aria-label="Features by role">
-          <button type="button" class="role-tab" id="tab-mudir" role="tab" aria-selected="true" aria-controls="panel-mudir">Mudir</button>
-          <button type="button" class="role-tab" id="tab-teacher" role="tab" aria-selected="false" aria-controls="panel-teacher">Teacher</button>
-          <button type="button" class="role-tab" id="tab-student" role="tab" aria-selected="false" aria-controls="panel-student">Student</button>
+        <div class="role-tabs" role="tablist" aria-label="User Roles">
+          <button type="button" role="tab" class="role-tab" id="tab-daily" aria-selected="true" aria-controls="panel-daily">
+            Everyday Muslim (Free)
+          </button>
+          <button type="button" role="tab" class="role-tab" id="tab-mudir" aria-selected="false" aria-controls="panel-mudir">
+            Mudir / Principal
+          </button>
+          <button type="button" role="tab" class="role-tab" id="tab-teacher" aria-selected="false" aria-controls="panel-teacher">
+            Ustad / Teacher
+          </button>
+          <button type="button" role="tab" class="role-tab" id="tab-student" aria-selected="false" aria-controls="panel-student">
+            Talib / Taliba &amp; Parent
+          </button>
         </div>
 
-        <div id="panel-mudir" class="role-panel" role="tabpanel" aria-labelledby="tab-mudir">
+        <div id="panel-daily" class="role-panel" role="tabpanel" aria-labelledby="tab-daily">
+          <div class="role-panel-head">
+            <div>
+              <h3>Daily Ibadat Hub &mdash; 100% Free Without Login</h3>
+              <p class="section-sub" style="font-size:0.92rem;">Open the app straight to Live Prayer Countdown, Daily Wisdom &amp; 23 tools &mdash; zero ads, zero clutter.</p>
+            </div>
+            <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Install App</a>
+          </div>
           <div class="role-grid">
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" /></svg>
-              </div>
-              <div>
-                <h3>Admissions &amp; CSV Student Import</h3>
-                <p>Review pending student signups, track under-18 guardian details and import student rosters via CSV.</p>
-              </div>
-            </article>
+            <div class="role-feat">
+              <h4>Quran, Hadith &amp; Duas Offline</h4>
+              <p>Read complete Quran, 6 Hadith Kutub (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah), Masnoon Duas, Asma-ul-Husna &amp; 6 Kalmas anytime.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Namaz, Qibla &amp; Hijri Tools</h4>
+              <p>Live Salah countdown with Azaan sound options, Qibla compass, Islamic calendar, Umrah/Hajj Tawaf counter &amp; nearby Masjid finder.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Private Trackers &amp; Calculators</h4>
+              <p>Indian Zakat &amp; Wirasat calculators, Practice Ilm Quiz, Muhasabah Sadaqah journal &amp; 100% private on-device Taharat tracker.</p>
+            </div>
+          </div>
+        </div>
 
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" /></svg>
-              </div>
-              <div>
-                <h3>Single-Use Teacher Access Codes</h3>
-                <p>Generate one-time teacher codes from campus settings so staff join your isolated workspace directly.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
-              </div>
-              <div>
-                <h3>Direct UPI &amp; UTR Payment Review</h3>
-                <p>Configure your madrasa's UPI ID, review submitted UTR receipts and send WhatsApp fee notices for pending dues.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11" /></svg>
-              </div>
-              <div>
-                <h3>Quizzes, Result Cards &amp; QR Sanads</h3>
-                <p>Create quizzes with the AI Quiz Maker, generate annual result sheets and issue QR-verifiable digital Sanads.</p>
-              </div>
-            </article>
+        <div id="panel-mudir" class="role-panel" role="tabpanel" aria-labelledby="tab-mudir" hidden>
+          <div class="role-panel-head">
+            <div>
+              <h3>Mudir &amp; Admin Control Room</h3>
+              <p class="section-sub" style="font-size:0.92rem;">Run admissions, batches, timetable, faculty permissions &amp; fee verification from your mobile phone.</p>
+            </div>
+            <button type="button" onclick="openDemoModal('Mudir / Admin Setup')" class="btn btn-accent btn-sm">Start Your Madrasa</button>
+          </div>
+          <div class="role-grid">
+            <div class="role-feat">
+              <h4>1-Tap Admissions &amp; Gender Spaces</h4>
+              <p>Invite via campus code or shareable join link, approve Talib/Taliba profiles, and generate faculty onboarding passcodes.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Weekly Timetable &amp; Holiday Calendar</h4>
+              <p>Publish daily class slots (Nizam-ul-Awqat) and Madrasa holidays (Tatilat) so every student and parent checks one accurate schedule.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Direct UPI &amp; Bank/IFSC Fees</h4>
+              <p>Add your madrasa UPI ID and optional Bank/IFSC details. Verify parent UTR screenshots with zero platform fee deduction.</p>
+            </div>
           </div>
         </div>
 
         <div id="panel-teacher" class="role-panel" role="tabpanel" aria-labelledby="tab-teacher" hidden>
+          <div class="role-panel-head">
+            <div>
+              <h3>Ustad &amp; Muallima Teaching Tools</h3>
+              <p class="section-sub" style="font-size:0.92rem;">Purpose-built for calm, dignified Islamic teaching without sharing personal phone numbers on WhatsApp groups.</p>
+            </div>
+          </div>
           <div class="role-grid">
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg>
-              </div>
-              <div>
-                <h3>Audio Class Moderation</h3>
-                <p>Accept student Raise Hand requests to grant microphone turns, lower hands or mute all participants instantly.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>
-              </div>
-              <div>
-                <h3>Synced Mushaf &amp; Tajweed Board</h3>
-                <p>Share synchronized Ayah views, Makharij diagrams and Tajweed highlights inside the classroom without video.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
-              </div>
-              <div>
-                <h3>Sabaq, Sabqi &amp; Manzil Register</h3>
-                <p>Record daily mistakes, traditional Arabic grades and attendance offline or online, then share reports to WhatsApp.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" /></svg>
-              </div>
-              <div>
-                <h3>Audio Lesson Recordings</h3>
-                <p>Record live audio lessons and upload them to your course so absent students can revise missed classes from home.</p>
-              </div>
-            </article>
+            <div class="role-feat">
+              <h4>Audio-Only Live Classes + Replays</h4>
+              <p>Conduct structured Tajweed, Nazra, Aalimiyat &amp; Fiqh lectures using audio-only streams while automatically archiving class recordings.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Hifz Sabaq / Sabqi / Manzil Diary</h4>
+              <p>Record each student's Surah, Ayah range, attendance &amp; teacher remarks in seconds for instant parent transparency.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Lessons, Audio Notes &amp; Quizzes</h4>
+              <p>Upload PDF kitaabs, record quick audio lessons, run graded quizzes &amp; answer private Dar-ul-Iftaa doubts inside the campus.</p>
+            </div>
           </div>
         </div>
 
         <div id="panel-student" class="role-panel" role="tabpanel" aria-labelledby="tab-student" hidden>
+          <div class="role-panel-head">
+            <div>
+              <h3>Student (Talib / Taliba) &amp; Parent Portal</h3>
+              <p class="section-sub" style="font-size:0.92rem;">Stay connected with live classes, missed recordings, homework, timetable &amp; fee receipts in one safe app.</p>
+            </div>
+          </div>
           <div class="role-grid">
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-              </div>
-              <div>
-                <h3>Purdah Voice Classes &amp; Replay</h3>
-                <p>Join audio-only lessons with zero camera permissions, raise your hand to recite and replay saved lesson audio.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
-              </div>
-              <div>
-                <h3>Hifz Diary, Quizzes &amp; Result Sheet</h3>
-                <p>Review teacher remarks on Sabaq, Sabqi and Manzil, complete course quizzes and view annual result cards.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>
-              </div>
-              <div>
-                <h3>Quran, Hadith, Qibla &amp; Prayer Tools</h3>
-                <p>Access the Arabic and Roman Urdu Quran reader, Hadith library, Hisn al-Muslim Duas, Qibla compass and local Prayer times.</p>
-              </div>
-            </article>
-
-            <article class="role-point">
-              <div class="role-point-icon" aria-hidden="true">
-                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-              </div>
-              <div>
-                <h3>Private Support &amp; UPI Receipts</h3>
-                <p>Ask confidential Dar-ul-Iftaa questions, use the private Taharat tracker and submit UPI fee receipts inside the app.</p>
-              </div>
-            </article>
+            <div class="role-feat">
+              <h4>Zero-Confusion Daily Schedule</h4>
+              <p>See today's timetable classes, upcoming holidays, announcements &amp; course recordings without scrolling through hundreds of chat messages.</p>
+            </div>
+            <div class="role-feat">
+              <h4>Purdah-Safe &amp; Privacy-First</h4>
+              <p>Classmates never see student mobile numbers, and strict audio-only mode preserves total Purdah dignity for sisters' classes.</p>
+            </div>
+            <div class="role-feat">
+              <h4>QR Sanad &amp; Parent Fee Proof</h4>
+              <p>Pay fees via UPI or NEFT/IMPS directly to your madrasa, track fee approval, and download verifiable QR completion certificates.</p>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 5. Start in 3 Steps -->
-    <section id="steps">
+    <!-- Section 4: Campus Launch & Transparent India Pricing -->
+    <section id="pricing" class="section-white">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">Simple Onboarding</div>
-          <h2 class="section-title">Start in 3 steps</h2>
-        </div>
-
-        <div class="grid-3">
-          <article class="card">
-            <span class="step-num">1</span>
-            <h3>Register</h3>
-            <p>
-              Submit your madrasa name and WhatsApp number. Our team will contact you on WhatsApp within 24 hours to activate your campus.
-            </p>
-          </article>
-
-          <article class="card">
-            <span class="step-num">2</span>
-            <h3>Add teachers</h3>
-            <p>
-              Generate single-use teacher access codes from your campus settings so teachers join directly and receive their assigned classes.
-            </p>
-          </article>
-
-          <article class="card">
-            <span class="step-num">3</span>
-            <h3>Take your first class</h3>
-            <p>
-              Approve enrolled students, launch your audio-only classroom, and start recording daily attendance and Sabaq in one place.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. Access & Campus Launch -->
-    <section id="pricing" class="pricing-section">
-      <div class="container">
-        <div class="section-head">
-          <div class="eyebrow">Campus Launch &amp; Plans</div>
-          <h2 class="section-title">Start free from day one &mdash; activate transparently on WhatsApp</h2>
-          <p class="section-sub">Launch inside the app in 2 minutes with full features unlocked, ₹0 student fee commission, and flexible institutional activation discussed directly with our founder team on WhatsApp.</p>
+          <span class="eyebrow">Madrasa Launch &amp; Plans</span>
+          <h2 class="section-title">Start inside the app in 2 minutes &mdash; zero fee commission</h2>
+          <p class="section-sub">Launch immediately with full institutional modules unlocked, then coordinate transparent activation directly with our team on WhatsApp.</p>
         </div>
 
         <div class="grid-3">
           <article class="price-card">
-            <div class="price-name">1. Create Campus in App</div>
-            <p class="price-desc">Download Suffah on Android, tap Start Your Madrasa, and set up courses, faculty codes, and student onboarding immediately.</p>
+            <div class="price-name">1. Open Campus in App</div>
+            <p class="price-desc">Download Suffah, tap Start Madrasa, get your Campus Code &amp; shareable link right away.</p>
             <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Full access with no feature locks</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Audio-only Purdah live classes</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Gender-aware Talib &amp; Taliba profiles</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Full LMS, Hifz Diary &amp; Timetable</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Separate data space per madrasa</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Talib &amp; Taliba gender-aware intake</span></li>
             </ul>
-            <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="btn btn-outline" style="width:100%;">
+            <a
+              href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-outline"
+              style="width:100%;"
+            >
               Download Android App
             </a>
           </article>
 
           <article class="price-card featured">
-            <span class="price-badge">Founding Launch</span>
-            <div class="price-name">2. Flexible Madrasa Activation</div>
-            <p class="price-desc">Whether you run a neighborhood evening maktab or a multi-teacher Darul Uloom, our team tailors your plan on WhatsApp.</p>
+            <span class="price-badge">1-on-1 Onboarding</span>
+            <div class="price-name">2. WhatsApp Activation</div>
+            <p class="price-desc">From neighborhood Maktabs to full Darul Ulooms, we help set up your courses, teachers &amp; plan directly on WhatsApp.</p>
             <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Sabaq, Sabqi &amp; Manzil Hifz diary</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>QR-verified Digital Sanads</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>1-on-1 WhatsApp onboarding help</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Guided Urdu / Hindi onboarding help</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Audio-only Purdah classroom setup</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>QR-verified Digital Sanad stamps</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Full Access Campus Launch')" class="btn btn-accent" style="width:100%;">
               Register on WhatsApp
@@ -1332,12 +1600,12 @@
           </article>
 
           <article class="price-card">
-            <div class="price-name">3. Zero Fee Commission</div>
-            <p class="price-desc">Your madrasa configures its own UPI ID and course tuition. Parents pay your institution directly with UTR receipts.</p>
+            <div class="price-name">3. ₹0 Tuition Fee Cut</div>
+            <p class="price-desc">Collect course tuition directly in your own UPI ID or Bank Account (NEFT/IMPS + IFSC).</p>
             <ul class="price-list">
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>₹0 commission on student fees</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>100% isolated madrasa data space</span></li>
-              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>WhatsApp fee receipts for parents</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>₹0 commission taken by Suffah</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Parents upload UTR receipt in app</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg><span>Optional Sadaqah / Donation link</span></li>
             </ul>
             <button type="button" onclick="openDemoModal('Zero Commission Direct UPI')" class="btn btn-outline" style="width:100%;">
               Request Guided Setup
@@ -1347,107 +1615,121 @@
       </div>
     </section>
 
-    <!-- 7. Founding Campus -->
+    <!-- Section 5: Founding Campus -->
     <section id="founding-campus">
       <div class="container">
         <div class="founding-card">
-          <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px;">
-            <img src="emblem_pure.png" alt="Madrasatu-s-Salikat Lil Banat founding campus emblem" width="56" height="60" loading="lazy" decoding="async" style="flex-shrink:0; object-fit:contain;" />
-            <div>
-              <div class="eyebrow">Founding Campus</div>
-              <div class="founding-ar" lang="ar" dir="rtl">مَدْرَسَةُ السَّالِكَاتِ لِلْبَنَات</div>
+          <div>
+            <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px;">
+              <img src="emblem_pure.png" alt="Madrasatu-s-Salikat Lil Banat emblem" width="54" height="58" loading="lazy" decoding="async" style="flex-shrink:0; object-fit:contain;" />
+              <div>
+                <div class="eyebrow" style="margin-bottom:4px;">Founding Campus</div>
+                <div class="founding-ar" lang="ar" dir="rtl">مَدْرَسَةُ السَّالِكَاتِ لِلْبَنَات</div>
+              </div>
             </div>
+            <h2>Madrasatu-s-Salikat Lil Banat</h2>
+            <p>
+              Suffah was pioneered inside Madrasatu-s-Salikat Lil Banat &mdash; an online girls' Islamic seminary teaching Tajweed, Hifz-ul-Quran, Fiqh &amp; Dars-e-Nizami with strict Purdah compliance. Today any Indian madrasa, maktab, or individual teacher can launch their own separate campus on the same proven foundation.
+            </p>
           </div>
-          <h2>Madrasatu-s-Salikat Lil Banat</h2>
-          <p>
-            Suffah was built for Madrasatu-s-Salikat Lil Banat, an online girls' Islamic seminary teaching Tajweed, Hifz-ul-Quran, Fiqh and Dars-e-Nizami courses with strict Purdah compliance. Any madrasa, maktab or Quran teacher can now run their own separate campus using the same platform.
-          </p>
-          <a href="https://mslb.nooreharam.com" target="_blank" rel="noopener" class="btn btn-outline">
-            <span>Visit mslb.nooreharam.com</span>
-            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-          </a>
+          <div class="founding-actions">
+            <a href="https://mslb.nooreharam.com" target="_blank" rel="noopener" class="btn btn-outline">
+              <span>Visit mslb.nooreharam.com</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+            </a>
+            <a href="verify-sanad.html" class="btn btn-primary">
+              <span>Verify a Sanad Certificate</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Hidden Testimonials Section (Keep hidden until real quotes with permission are provided) -->
-    <!--
-    <section id="testimonials" hidden aria-hidden="true">
+    <!-- Section 6: Interactive FAQ & Final CTA -->
+    <section id="faq" class="section-soft">
       <div class="container">
         <div class="section-head">
-          <div class="eyebrow">Mudirs &amp; Teachers</div>
-          <h2 class="section-title">What partner madrasas say</h2>
-        </div>
-      </div>
-    </section>
-    -->
-
-    <!-- 8. FAQ (5 Questions) & Final CTA -->
-    <section id="faq">
-      <div class="container">
-        <div class="section-head">
-          <div class="eyebrow">FAQ</div>
-          <h2 class="section-title">Frequently asked questions</h2>
+          <span class="eyebrow">Frequently Asked Questions</span>
+          <h2 class="section-title">Everything Mudirs &amp; Users Ask Us</h2>
         </div>
 
         <div class="faq-list">
-          <article class="faq-item">
-            <h3>1. How does campus onboarding and pricing work?</h3>
-            <p>
-              Every new madrasa opens inside the Suffah Android app with full features unlocked immediately — courses, live audio classes, Hifz diary, and quizzes. Campus activation &amp; flexible institutional plans are coordinated directly on WhatsApp with our founder team.
-            </p>
-          </article>
+          <details class="faq-item" open>
+            <summary>
+              <span>1. Can anyone download and use Suffah without joining a madrasa?</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </summary>
+            <div class="faq-body">
+              Yes! As soon as you install Suffah, you get immediate access to Live Namaz Times &amp; Azaan countdown, Offline Quran &amp; Audio, 6 Hadith books, Qibla Compass, Masnoon Duas, 6 Kalmas, Zakat &amp; Wirasat calculators, Practice Ilm Quiz, and Private Taharat tracker without creating any account. Later, if you wish to enroll in a Madrasa course, you can join from inside the app.
+            </div>
+          </details>
 
-          <article class="faq-item">
-            <h3>2. How is Purdah protected during online classes?</h3>
-            <p>
-              Live classes use audio-only streams with camera capture disabled in the Android app. Student phone numbers and personal details remain hidden from classmates.
-            </p>
-          </article>
+          <details class="faq-item">
+            <summary>
+              <span>2. How does fee collection work in India? Does Suffah take commission?</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </summary>
+            <div class="faq-body">
+              Suffah takes <strong>₹0 commission</strong> on student tuition. Every madrasa configures its own Direct UPI ID and optional Bank Account (Account Number &amp; IFSC for NEFT/IMPS) inside Admin Settings. Parents pay directly to your madrasa and submit their UTR reference/proof for instant approval.
+            </div>
+          </details>
 
-          <article class="faq-item">
-            <h3>3. How is student and madrasa data privacy handled?</h3>
-            <p>
-              Every madrasa has its own separate campus space in the database so records are not shared across institutions. Read our <a href="privacy-policy.html">Privacy Policy</a> or use our <a href="account-deletion.html">Account Deletion page</a> anytime.
-            </p>
-          </article>
+          <details class="faq-item">
+            <summary>
+              <span>3. How is Purdah protected during online classes?</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </summary>
+            <div class="faq-body">
+              Live classrooms use audio-only streams with camera capture turned off across the app. Student phone numbers and personal details stay hidden from peers.
+            </div>
+          </details>
 
-          <article class="faq-item">
-            <h3>4. How do fee payments work, and is there any commission?</h3>
-            <p>
-              Your madrasa sets its own UPI ID and fee settings. Parents pay straight to your UPI account and upload UTR reference numbers or proof screenshots for verification, with ₹0 commission taken by Suffah.
-            </p>
-          </article>
+          <details class="faq-item">
+            <summary>
+              <span>4. Are student records shared across different madrasas?</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </summary>
+            <div class="faq-body">
+              Never. Every institution has its own isolated campus space, timetables, courses, faculty, and student roster. Read our <a href="privacy-policy.html">Privacy Policy</a> or request data deletion anytime on our <a href="account-deletion.html">Account Deletion page</a>.
+            </div>
+          </details>
 
-          <article class="faq-item">
-            <h3>5. How long does setup take?</h3>
-            <p>
-              Fill in the short registration form on this page. Our team will contact you on WhatsApp within 24 hours to activate your campus and guide you through adding courses and teachers.
-            </p>
-          </article>
+          <details class="faq-item">
+            <summary>
+              <span>5. How fast can we start our Madrasa on Suffah?</span>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </summary>
+            <div class="faq-body">
+              In under 2 minutes inside the Android app, or fill out the short form on this website and our India onboarding team will reach out on WhatsApp within 24 hours with full Urdu/Hindi walkthrough support.
+            </div>
+          </details>
         </div>
 
         <div class="final-cta">
-          <h3>Ready to launch your digital madrasa?</h3>
-          <p>Register your campus in seconds — our team will contact you on WhatsApp within 24 hours.</p>
+          <h3>Ready for Daily Deen tools &amp; a calmer Digital Madrasa?</h3>
+          <p>Download Suffah on Android for free today, or register your madrasa for guided WhatsApp setup.</p>
           <div class="final-cta-actions">
-            <button type="button" onclick="openDemoModal()" class="btn btn-accent">
-              Open your madrasa now
-            </button>
-            <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener" class="hero-app-link">
+            <a
+              href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-accent"
+            >
               Download on Google Play
             </a>
+            <button type="button" onclick="openDemoModal()" class="btn btn-ghost-light">
+              Register Your Madrasa
+            </button>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Footer -->
   <footer>
     <div class="container">
       <div class="footer-links">
-        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener">Get the Android app</a>
+        <a href="https://play.google.com/store/apps/details?id=com.madrasatussalikat.lilbanat" target="_blank" rel="noopener">Get Android App</a>
         <a href="/madrasa-management-software">Madrasa Software</a>
         <a href="/online-madrasa-for-girls">Girls Madrasa</a>
         <a href="/hifz-tracking-app">Hifz Tracking</a>
@@ -1458,84 +1740,99 @@
         <button type="button" class="footer-link-btn" onclick="openFeatureModal()">Request a Feature</button>
         <a href="mailto:support@suffahportal.com">Support</a>
       </div>
-      <p>&copy; 2026 Suffah Madrasa (صُفَّة) &bull; Support: <a href="mailto:support@suffahportal.com">support@suffahportal.com</a></p>
+      <p><strong>Suffah • Daily Deen &amp; Madrasa Portal</strong> &mdash; Made in India for Daily Ibadat &amp; Islamic Institutions</p>
+      <p style="margin-top:6px;">WhatsApp: +91 63669 19122 &middot; Email: support@suffahportal.com &middot; suffah.nooreharam.com</p>
     </div>
   </footer>
 
-  <a href="https://wa.me/916366919122?text=Assalamu%20Alaikum%20Suffah%20Team%2C%20I%20would%20like%20help%20setting%20up%20a%20madrasa." target="_blank" rel="noopener" class="wa-float" aria-label="Chat on WhatsApp with Suffah Madrasa team (+91 63669 19122)">
-    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
-    <span class="wa-float-label">WhatsApp Chat</span>
+  <!-- Floating WhatsApp Button -->
+  <a
+    href="https://wa.me/916366919122?text=Assalamu%20Alaikum!%20I%20would%20like%20help%20with%20Suffah%20Madrasa%20Portal."
+    target="_blank"
+    rel="noopener"
+    class="wa-float"
+    aria-label="Chat with Suffah support on WhatsApp"
+  >
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+    <span class="wa-float-label">WhatsApp Support</span>
   </a>
 
-  <!-- Madrasa Registration Modal (4 required fields, rest optional, custom errors) -->
+  <!-- Madrasa Registration Modal -->
   <div id="demo-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
     <div class="modal-box">
       <button type="button" class="modal-close" onclick="closeDemoModal()" aria-label="Close registration modal">
-        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
       </button>
-      <div id="demo-modal-title" class="modal-title">Register your madrasa</div>
-      <p class="modal-sub">Our team will contact you on WhatsApp within 24 hours to set up your campus.</p>
+
+      <h2 id="demo-modal-title" class="modal-title">Open Your Digital Madrasa</h2>
+      <p class="modal-sub">Share basic details &mdash; our India team will connect with you on WhatsApp within 24 hours.</p>
 
       <div id="reg-form-summary-error" class="form-summary-error" role="alert"></div>
 
       <form id="madrasa-registration-form" onsubmit="submitMadrasaInquiry(event)" novalidate>
-        <div class="form-field">
-          <label for="reg-madrasa-name">Madrasa name *</label>
-          <input type="text" id="reg-madrasa-name" autocomplete="organization" placeholder="e.g. Madrasa Noor-ul-Huda" aria-describedby="err-madrasa-name" />
-          <div id="err-madrasa-name" class="field-error" role="alert"></div>
-        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="reg-madrasa-name">Madrasa Name *</label>
+            <input type="text" id="reg-madrasa-name" placeholder="e.g. Jamia Darul Huda" aria-describedby="err-madrasa-name" />
+            <div id="err-madrasa-name" class="field-error" role="alert"></div>
+          </div>
 
-        <div class="form-field">
-          <label for="reg-mudir-name">Your name *</label>
-          <input type="text" id="reg-mudir-name" autocomplete="name" placeholder="e.g. Maulana / Ustaza Name" aria-describedby="err-mudir-name" />
-          <div id="err-mudir-name" class="field-error" role="alert"></div>
+          <div class="form-field">
+            <label for="reg-mudir-name">Your Name (Mudir / Admin) *</label>
+            <input type="text" id="reg-mudir-name" placeholder="e.g. Maulana Ahmad" aria-describedby="err-mudir-name" />
+            <div id="err-mudir-name" class="field-error" role="alert"></div>
+          </div>
         </div>
 
         <div class="form-row-2">
           <div class="form-field">
-            <label for="reg-whatsapp">WhatsApp number *</label>
-            <input type="tel" id="reg-whatsapp" autocomplete="tel" placeholder="+91 98765 43210" aria-describedby="err-whatsapp" />
+            <label for="reg-whatsapp">WhatsApp Number *</label>
+            <input type="tel" id="reg-whatsapp" placeholder="+91 98765 43210" aria-describedby="err-whatsapp" />
             <div id="err-whatsapp" class="field-error" role="alert"></div>
           </div>
+
           <div class="form-field">
-            <label for="reg-city">City and country *</label>
-            <input type="text" id="reg-city" autocomplete="address-level2" placeholder="e.g. Hyderabad, India" aria-describedby="err-city" />
+            <label for="reg-city">City &amp; State *</label>
+            <input type="text" id="reg-city" placeholder="e.g. Hyderabad, Telangana" aria-describedby="err-city" />
             <div id="err-city" class="field-error" role="alert"></div>
           </div>
         </div>
 
         <details class="optional-details">
-          <summary>Optional details (plan, students, notes)</summary>
+          <summary>Add campus size or setup focus <span class="opt-label">(optional)</span></summary>
+
           <div class="form-row-2">
             <div class="form-field">
-              <label for="reg-students">Approx. students <span class="opt-label">(optional)</span></label>
+              <label for="reg-students">Approx. Students</label>
               <select id="reg-students">
-                <option value="Not specified">Prefer not to say</option>
-                <option value="1-25">1 – 25 Students</option>
-                <option value="25-100">25 – 100 Students</option>
-                <option value="100-350">100 – 350 Students</option>
-                <option value="350+">350+ Students</option>
+                <option value="Under 30 students">Under 30 students</option>
+                <option value="30 - 150 students" selected>30 - 150 students</option>
+                <option value="150 - 500 students">150 - 500 students</option>
+                <option value="500+ students">500+ students</option>
               </select>
             </div>
+
             <div class="form-field">
-              <label for="reg-plan-select">Onboarding Focus <span class="opt-label">(optional)</span></label>
+              <label for="reg-plan-select">Onboarding Focus</label>
               <select id="reg-plan-select">
-                <option value="Full Access Campus Launch">Full Access Campus Launch</option>
-                <option value="Girls / Banat Purdah Madrasa">Girls / Banat Purdah Madrasa</option>
-                <option value="Hifz & Sabaq Tracking">Hifz &amp; Sabaq Tracking</option>
-                <option value="Zero Commission Direct UPI">Zero Commission Direct UPI</option>
+                <option value="Digital Madrasa Campus Setup">Full Digital Madrasa Campus</option>
+                <option value="Full Access Campus Launch">Founding Campus Launch</option>
+                <option value="Zero Commission Direct UPI">Direct UPI &amp; Bank Setup</option>
+                <option value="Online Girls / Purdah Madrasa">Purdah Girls Classes &amp; Hifz</option>
               </select>
             </div>
           </div>
 
           <div class="form-field" style="margin-bottom:0;">
-            <label for="reg-notes">Courses or notes <span class="opt-label">(optional)</span></label>
-            <textarea id="reg-notes" rows="2" placeholder="e.g. Hifz, Tajweed, Banat/Talib classes..."></textarea>
+            <label for="reg-notes">Requirements or Questions</label>
+            <textarea id="reg-notes" rows="2" placeholder="e.g. We teach evening Nazra &amp; Hifz in Urdu..."></textarea>
           </div>
         </details>
 
         <button type="submit" class="btn btn-accent" style="width:100%;">
-          Submit &amp; Continue on WhatsApp
+          Send &amp; Connect on WhatsApp
         </button>
       </form>
 
@@ -1543,13 +1840,13 @@
         <div class="success-badge" aria-hidden="true">
           <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
         </div>
-        <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
-        <p style="color:var(--muted); font-size:0.96rem; margin-bottom:16px;">
-          Opening WhatsApp with your details. Our team will contact you on WhatsApp within 24 hours.
+        <h3 style="color:var(--primary-dark); margin-bottom:6px;">Assalamu Alaikum! Request Saved</h3>
+        <p style="color:var(--muted); font-size:0.95rem; margin-bottom:14px;">
+          Opening WhatsApp so you can message our onboarding team directly.
         </p>
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          <a id="reg-wa-fallback" href="#" target="_blank" rel="noopener" class="btn btn-primary">Open WhatsApp Now</a>
-          <button type="button" onclick="resetDemoForm()" class="btn btn-outline">Edit or submit another</button>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <a id="reg-wa-fallback" href="https://wa.me/916366919122" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Open WhatsApp</a>
+          <button type="button" onclick="closeDemoModal()" class="btn btn-outline btn-sm">Close</button>
         </div>
       </div>
     </div>
@@ -1558,53 +1855,55 @@
   <!-- Feature Request Modal -->
   <div id="feature-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="feature-modal-title">
     <div class="modal-box">
-      <button type="button" class="modal-close" onclick="closeFeatureModal()" aria-label="Close feature modal">
-        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+      <button type="button" class="modal-close" onclick="closeFeatureModal()" aria-label="Close feature request modal">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
       </button>
-      <div id="feature-modal-title" class="modal-title">Request a Feature</div>
-      <p class="modal-sub">Share an improvement or tool needed for your madrasa.</p>
+
+      <h2 id="feature-modal-title" class="modal-title">Request a Feature or Tool</h2>
+      <p class="modal-sub">Tell us what will help your daily Ibadat or madrasa workflow.</p>
 
       <form id="feature-request-web-form" onsubmit="submitFeatureSuggestionWeb(event)" novalidate>
-        <div class="form-field">
-          <label for="feat-name">Your name *</label>
-          <input type="text" id="feat-name" placeholder="Your name" aria-describedby="err-feat-name" />
-          <div id="err-feat-name" class="field-error" role="alert"></div>
-        </div>
-
         <div class="form-row-2">
           <div class="form-field">
-            <label for="feat-email">Email address *</label>
-            <input type="email" id="feat-email" placeholder="name@example.com" aria-describedby="err-feat-email" />
+            <label for="feat-name">Your Name *</label>
+            <input type="text" id="feat-name" placeholder="Full Name" aria-describedby="err-feat-name" />
+            <div id="err-feat-name" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-field">
+            <label for="feat-email">Email *</label>
+            <input type="email" id="feat-email" placeholder="you@example.com" aria-describedby="err-feat-email" />
             <div id="err-feat-email" class="field-error" role="alert"></div>
           </div>
-          <div class="form-field">
-            <label for="feat-madrasa">Madrasa name <span class="opt-label">(optional)</span></label>
-            <input type="text" id="feat-madrasa" placeholder="Optional" />
-          </div>
         </div>
 
         <div class="form-row-2">
+          <div class="form-field">
+            <label for="feat-madrasa">Madrasa / City <span class="opt-label">(optional)</span></label>
+            <input type="text" id="feat-madrasa" placeholder="Optional" />
+          </div>
+
           <div class="form-field">
             <label for="feat-category">Category</label>
             <select id="feat-category">
-              <option value="New Feature">New Feature</option>
-              <option value="UI/UX Improvement">UI/UX Improvement</option>
-              <option value="Islamic Content">Islamic Content</option>
-              <option value="Courses & Learning">Courses &amp; Learning</option>
-              <option value="Live Classroom">Live Classroom</option>
-              <option value="Bug Report">Bug Report</option>
+              <option value="Daily Deen Tools">Daily Deen Tools</option>
+              <option value="Live Classes & Purdah">Live Classes &amp; Purdah</option>
+              <option value="Timetable & Hifz">Timetable &amp; Hifz Diary</option>
+              <option value="Fees & Receipts">Fees &amp; Receipts</option>
               <option value="Other">Other</option>
             </select>
           </div>
-          <div class="form-field">
-            <label for="feat-role">Your role</label>
-            <select id="feat-role">
-              <option value="Student">Student</option>
-              <option value="Teacher">Teacher</option>
-              <option value="Madrasa Admin / Mudir">Madrasa Admin / Mudir</option>
-              <option value="Parent">Parent</option>
-            </select>
-          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="feat-role">Your Role</label>
+          <select id="feat-role">
+            <option value="Everyday User">Everyday User</option>
+            <option value="Student">Student</option>
+            <option value="Teacher">Teacher</option>
+            <option value="Madrasa Admin / Mudir">Madrasa Admin / Mudir</option>
+            <option value="Parent">Parent</option>
+          </select>
         </div>
 
         <div class="form-field">
@@ -1615,7 +1914,7 @@
 
         <div class="form-field">
           <label for="feat-desc">Details *</label>
-          <textarea id="feat-desc" rows="3" placeholder="Describe what would help your madrasa..." aria-describedby="err-feat-desc"></textarea>
+          <textarea id="feat-desc" rows="3" placeholder="Describe what would help..." aria-describedby="err-feat-desc"></textarea>
           <div id="err-feat-desc" class="field-error" role="alert"></div>
         </div>
 
@@ -1629,10 +1928,10 @@
           <svg class="icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
         </div>
         <h3 style="color:var(--primary-dark); margin-bottom:6px;">Jazakallahu Khair</h3>
-        <p style="color:var(--muted); font-size:0.96rem; margin-bottom:14px;">
+        <p style="color:var(--muted); font-size:0.95rem; margin-bottom:14px;">
           Opening your email app to send this suggestion to support@suffahportal.com.
         </p>
-        <button type="button" onclick="closeFeatureModal()" class="btn btn-outline">Close</button>
+        <button type="button" onclick="closeFeatureModal()" class="btn btn-outline btn-sm">Close</button>
       </div>
     </div>
   </div>
@@ -1651,7 +1950,6 @@
       menuToggle.setAttribute('aria-expanded', 'false');
     }
 
-    // Role feature tabs (keyboard accessible: ArrowLeft / ArrowRight + click)
     const roleTabs = Array.from(document.querySelectorAll('.role-tab'));
     function activateRoleTab(tabEl) {
       roleTabs.forEach((btn) => {
@@ -1674,9 +1972,6 @@
         }
       });
     });
-
-    // Dynamic campus onboarding & lead capture
-    function setBilling() {}
 
     function clearFieldError(inputId, errId) {
       const input = document.getElementById(inputId);
@@ -1758,11 +2053,11 @@
       }
       const digits = whatsapp.replace(/\D/g, '');
       if (digits.length < 8) {
-        setFieldError('reg-whatsapp', 'err-whatsapp', 'Please enter a valid WhatsApp number with country code.');
+        setFieldError('reg-whatsapp', 'err-whatsapp', 'Please enter a valid WhatsApp number.');
         firstInvalid = firstInvalid || 'reg-whatsapp';
       }
       if (city.length < 2) {
-        setFieldError('reg-city', 'err-city', 'Please enter your city and country.');
+        setFieldError('reg-city', 'err-city', 'Please enter your city and state.');
         firstInvalid = firstInvalid || 'reg-city';
       }
 
@@ -1795,7 +2090,7 @@
         '• Madrasa: ' + madrasaName + '\n' +
         '• Name: ' + mudirName + '\n' +
         '• WhatsApp: ' + whatsapp + '\n' +
-        '• City & Country: ' + city + '\n' +
+        '• City & State: ' + city + '\n' +
         '• Approx. Students: ' + students + '\n' +
         '• Onboarding Focus: ' + plan + '\n' +
         '• Notes: ' + notes;

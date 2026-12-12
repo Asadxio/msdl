@@ -7,6 +7,9 @@ import { COLORS, RADIUS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { formatHijri } from '@/lib/hijriFormat';
+import { LivePrayerSection } from '@/components/dashboard/LivePrayerSection';
+import { DailyWisdomCard } from '@/components/dashboard/DailyWisdomCard';
+import { DAILY_WISDOM } from '@/constants/wisdomData';
 
 type HubTool = {
   id: string;
@@ -229,6 +232,10 @@ export default function GuestToolsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const hijriToday = formatHijri(new Date());
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / 86_400_000);
+  const todayWisdom = DAILY_WISDOM[dayOfYear % DAILY_WISDOM.length];
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -257,7 +264,16 @@ export default function GuestToolsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroCard}>
+        <LivePrayerSection noHorizontalMargin />
+
+        <DailyWisdomCard
+          arabic={todayWisdom.arabic}
+          translation={todayWisdom.translation}
+          reference={todayWisdom.reference}
+          noHorizontalMargin
+        />
+
+        <View style={[styles.heroCard, { marginTop: SPACING.md }]}>
           <Text style={styles.heroArabic}>خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ</Text>
           <Text style={styles.heroText}>
             Use all 23 daily Quran, Namaz, Qibla, Hadith, Zakat &amp; self-learning tools completely free — no account or madrasa admission required. Join live Ustad courses anytime!

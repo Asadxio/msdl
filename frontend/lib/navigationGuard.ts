@@ -82,7 +82,7 @@ export function evaluateRouteAuthorization(
 
   if (!user) {
     if (isGuestRoute) return { allowed: true };
-    if (cleanPath === '/') {
+    if (cleanPath === '/' || cleanPath === '/more' || cleanPath === '/(tabs)') {
       return { allowed: false, redirectTo: '/guest-tools', reason: 'guest-daily-hub' };
     }
     return { allowed: false, redirectTo: '/auth/login', reason: 'unauthenticated' };

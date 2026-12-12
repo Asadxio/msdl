@@ -44,6 +44,16 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
         redirectTo: '/guest-tools',
         reason: 'guest-daily-hub',
       });
+      expect(evaluateRouteAuthorization('/more', null, null)).toEqual({
+        allowed: false,
+        redirectTo: '/guest-tools',
+        reason: 'guest-daily-hub',
+      });
+      expect(evaluateRouteAuthorization('/(tabs)', null, null)).toEqual({
+        allowed: false,
+        redirectTo: '/guest-tools',
+        reason: 'guest-daily-hub',
+      });
     });
 
     it('denies protected routes for unauthenticated users and redirects to login', () => {

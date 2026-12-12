@@ -1,15 +1,22 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import IslamicDashboardWidget from '@/components/IslamicDashboardWidget';
 import { ScalePressable } from '@/components/ui';
 import { COLORS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
 import { goBackOrReplace } from '@/lib/navigation';
 
 const DASHBOARD_ACTIONS = [
-  { label: 'Dar-ul-Iftaa (Fatwa Library)', subtitle: 'Private Islamic questions & official fatwa library', icon: 'ribbon-outline' as const, route: '/fatawa' },
+  {
+    label: 'Dar-ul-Iftaa (Fatwa Library)',
+    subtitle: 'Private Islamic questions & official fatwa library',
+    icon: 'ribbon-outline' as const,
+    route: '/fatawa',
+    requiresAuth: true,
+  },
   { label: 'Islamic Calendar', subtitle: 'Open the Hijri calendar view', icon: 'calendar-number-outline' as const, route: '/islamic-calendar' },
   { label: 'Prayer Times', subtitle: 'View daily prayer schedule', icon: 'time-outline' as const, route: '/prayer-times' },
   { label: 'Qibla Finder', subtitle: 'Find direction to the Kaaba', icon: 'compass-outline' as const, route: '/qibla' },
@@ -18,11 +25,32 @@ const DASHBOARD_ACTIONS = [
 export default function IslamicDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+
+  const handleActionPress = (item: (typeof DASHBOARD_ACTIONS)[number]) => {
+    if (!user && item.requiresAuth) {
+      Alert.alert(
+        'Madrasa Account Needed for Dar-ul-Iftaa',
+        'Private questions and official madrasa fatawa require an enrolled account. You can test your Islamic knowledge in our free Practice Quiz anytime.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Practice Quiz', onPress: () => router.push('/guest-quiz' as any) },
+          { text: 'Join / Sign In', onPress: () => router.push('/select-madrasa' as any) },
+        ]
+      );
+      return;
+    }
+    router.push(item.route as any);
+  };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.sm }]} showsVerticalScrollIndicator={false}>
       <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.backButton} onPress={() => goBackOrReplace(router, '/more')} accessibilityLabel="Go back">
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => goBackOrReplace(router, (user ? '/more' : '/guest-tools') as Href)}
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="arrow-back" size={20} color={COLORS.text} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -42,13 +70,15 @@ export default function IslamicDashboardScreen() {
       <View style={styles.actionsSection}>
         <Text style={styles.sectionTitle}>Related Applications</Text>
         {DASHBOARD_ACTIONS.map((item) => (
-          <ScalePressable key={item.route} style={styles.actionCard} onPress={() => router.push(item.route as any)}>
+          <ScalePressable key={item.route} style={styles.actionCard} onPress={() => handleActionPress(item)}>
             <View style={styles.actionIcon}>
               <Ionicons name={item.icon} size={22} color={COLORS.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.actionTitle}>{item.label}</Text>
-              <Text style={styles.actionSubtitle}>{item.subtitle}</Text>
+              <Text style={styles.actionSubtitle}>
+                {!user && item.requiresAuth ? 'Requires madrasa account • Tap for options' : item.subtitle}
+              </Text>
             </View>
             <View style={styles.chevronBubble}>
               <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />

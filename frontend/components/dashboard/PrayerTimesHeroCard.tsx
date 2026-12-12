@@ -31,6 +31,7 @@ interface PrayerTimesHeroCardProps {
   formatTime: (d: Date) => string;
   themeId?: PrayerHeroThemeId;
   onSelectTheme?: (themeId: PrayerHeroThemeId) => void;
+  noHorizontalMargin?: boolean;
 }
 
 export function PrayerTimesHeroCard({
@@ -46,6 +47,7 @@ export function PrayerTimesHeroCard({
   formatTime,
   themeId = 'emerald',
   onSelectTheme,
+  noHorizontalMargin,
 }: PrayerTimesHeroCardProps) {
   const router = useRouter();
   const [showThemePicker, setShowThemePicker] = useState(false);
@@ -126,7 +128,13 @@ export function PrayerTimesHeroCard({
   const locationDisplay = city ? `${city}${state && state !== 'Permission needed' ? `, ${state}` : ''}` : 'Location Setting';
 
   return (
-    <View style={[styles.cardContainer, { backgroundColor: theme.cardBg, borderColor: theme.borderColor }]}>
+    <View
+      style={[
+        styles.cardContainer,
+        noHorizontalMargin && { marginHorizontal: 0, marginTop: 0 },
+        { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+      ]}
+    >
       {/* Clean Architectural Top Accent Border (Replaces Mosque Artwork Bitmap) */}
       <View style={[styles.topAccentBar, { backgroundColor: theme.accent }]} />
 
