@@ -33,6 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useOnboardingSession } from '@/context/OnboardingContext';
 import { markOnboardingEntryComplete } from '@/lib/onboarding';
+import { ROUTES } from '@/lib/routes';
 
 const SWIPE_DISTANCE = 220;
 const COMPLETE_THRESHOLD = 0.65;
@@ -75,7 +76,7 @@ export default function OnboardingEntryScreen() {
   const completeOnboarding = useCallback(async () => {
     await markOnboardingEntryComplete();
     markEntryCompleteInSession();
-    router.replace(user ? '/' : '/select-madrasa');
+    router.replace(user ? ROUTES.home : ROUTES.guestTools);
   }, [markEntryCompleteInSession, router, user]);
 
   useEffect(() => {

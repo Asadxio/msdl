@@ -30,7 +30,20 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
       expect(evaluateRouteAuthorization('/onboarding-entry', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/join/noor-maktab', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/guest-tools', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/guest-quiz', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/quran-reader', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/quran', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/zakat', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/salah-guide', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/flashcards', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/hadith/bukhari', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/duas/morning', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/asma-ul-husna/1', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/', null, null)).toEqual({
+        allowed: false,
+        redirectTo: '/guest-tools',
+        reason: 'guest-daily-hub',
+      });
     });
 
     it('denies protected routes for unauthenticated users and redirects to login', () => {

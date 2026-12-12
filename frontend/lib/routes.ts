@@ -38,6 +38,8 @@ export const ROUTES = {
   status: '/status' as Href,
   sabaqDiary: '/sabaq-diary' as Href,
   timetable: '/timetable' as Href,
+  guestTools: '/guest-tools' as Href,
+  guestQuiz: '/guest-quiz' as Href,
   verifySanad: '/verify-sanad' as Href,
 
   // Islamic Utilities

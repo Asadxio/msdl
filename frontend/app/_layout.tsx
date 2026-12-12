@@ -15,7 +15,7 @@ import {
   shouldLockOnResume,
   isSessionUnlocked,
 } from '@/lib/appLock';
-import { evaluateRouteAuthorization } from '@/lib/navigationGuard';
+import { evaluateRouteAuthorization, isPublicUtilityPath } from '@/lib/navigationGuard';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { GlobalAudioProvider } from '@/context/GlobalAudioContext';
 import { GlobalAudioMiniPlayer } from '@/components/audio/GlobalAudioMiniPlayer';
@@ -325,18 +325,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inOnboardingEntry = segments[0] === 'onboarding-entry';
     const inRegisterMadrasa = segmentKey === 'register-madrasa' || segments[0] === 'register-madrasa';
     const inJoinRoute = String(segments[0] || '') === 'join';
-    const publicUtilitySegments = new Set([
-      'guest-tools',
-      'quran-reader',
-      'prayer-times',
-      'qibla',
-      'hadith',
-      'duas',
-      'tasbeeh',
-      'six-kalmas',
-      'asma-ul-husna',
-    ]);
-    const inPublicUtilityRoute = publicUtilitySegments.has(String(segments[0] || ''));
+    const inPublicUtilityRoute = isPublicUtilityPath(pathname);
     const isFounder = isFounderEmail(profile?.email || user?.email);
     const isSuperAdminFounder = (profile?.role === 'super_admin' && profile?.founder === true) || isFounder;
     const isAdmin = isFounder || ((profile?.role === 'admin' || profile?.role === 'super_admin') && profile?.status === 'approved');
@@ -361,13 +350,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         startupLog('Navigation complete', { route: 'onboarding-entry', reason: 'onboarding-required' });
       }
     } else if (inOnboardingEntry) {
-      const route = user ? '/' : '/select-madrasa';
+      const route = user ? '/' : '/guest-tools';
       startupLog('Navigation complete', { action: 'replace', route, reason: 'onboarding-complete' });
       performReplace(route);
     } else if (!user) {
       if (!inAuth && !authDecision.allowed) {
-        startupLog('Navigation complete', { action: 'replace', route: '/auth/login', reason: 'no-user' });
-        performReplace('/auth/login');
+        const targetRoute = authDecision.redirectTo || '/auth/login';
+        startupLog('Navigation complete', { action: 'replace', route: targetRoute, reason: authDecision.reason || 'no-user' });
+        performReplace(targetRoute);
       } else {
         startupLog('Navigation complete', { route: segmentKey || 'auth', reason: 'no-user-allowed-route' });
       }
@@ -731,6 +721,8 @@ export default function RootLayout() {
               <Stack.Screen name="chat/[id]" />
               <Stack.Screen name="call/[id]" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="live-class/[id]" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="guest-tools" options={{ animation: 'fade' }} />
+              <Stack.Screen name="guest-quiz" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="recordings" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="timetable" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="privacy" options={{ animation: 'slide_from_right' }} />

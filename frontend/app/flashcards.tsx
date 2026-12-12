@@ -34,6 +34,7 @@ import {
   CardSRSRecord,
 } from '@/lib/flashcardStorage';
 import { generateAiFlashcards } from '@/lib/aiFlashcardGenerator';
+import { auth } from '@/lib/firebase';
 import { goBackOrReplace } from '@/lib/navigation';
 
 const DEFAULT_CARD_MAX_WIDTH = 520;
@@ -257,6 +258,17 @@ export default function FlashcardsScreen() {
 
   // 10.2 Generate AI Cards Handler
   const handleGenerateAiDeck = async () => {
+    if (!auth.currentUser?.uid) {
+      Alert.alert(
+        'Sign In Required',
+        'All built-in Islamic flashcard decks work free without an account. Sign in or join a madrasa to generate custom AI decks!',
+        [
+          { text: 'Stay Here', style: 'cancel' },
+          { text: 'Sign In / Join', onPress: () => router.push('/select-madrasa') },
+        ]
+      );
+      return;
+    }
     setGeneratingAi(true);
     try {
       const generated = await generateAiFlashcards({ topic: aiTopic, count: 4 });

@@ -9,6 +9,45 @@ export interface RouteAuthorizationResult {
   reason?: string;
 }
 
+const PUBLIC_UTILITY_EXACT_PATHS = new Set([
+  '/guest-tools',
+  '/guest-quiz',
+  '/quran',
+  '/quran-reader',
+  '/prayer-times',
+  '/qibla',
+  '/hadith',
+  '/duas',
+  '/tasbeeh',
+  '/six-kalmas',
+  '/asma-ul-husna',
+  '/asma-un-nabi',
+  '/islamic-dashboard',
+  '/islamic-calendar',
+  '/salah-guide',
+  '/azaan-audio',
+  '/zakat',
+  '/wirasat',
+  '/umrah-hajj',
+  '/muhasabah',
+  '/taharat-tracker',
+  '/nearby-masjids',
+  '/islamic-radio',
+  '/flashcards',
+]);
+
+const PUBLIC_UTILITY_PREFIXES = ['/hadith/', '/duas/', '/asma-ul-husna/'];
+
+/**
+ * Single source of truth for offline/personal Islamic tools that any Indian Muslim
+ * (guest, pending, or unverified user) can use without logging in or joining a madrasa.
+ */
+export function isPublicUtilityPath(pathname: string): boolean {
+  const cleanPath = String(pathname || '').split('?')[0].replace(/\/+$/, '') || '/';
+  if (PUBLIC_UTILITY_EXACT_PATHS.has(cleanPath)) return true;
+  return PUBLIC_UTILITY_PREFIXES.some((prefix) => cleanPath.startsWith(prefix));
+}
+
 /**
  * Detailed Route Permission Matrix for MSLB.
  * Maps exact route patterns to required roles or permissions.
@@ -25,16 +64,7 @@ export function evaluateRouteAuthorization(
   const isApproved = profile?.status === 'approved' || isFounder;
 
   // 1. Guest Routes — Allowed for non-authenticated users
-  const isUtilityRoute =
-    cleanPath === '/guest-tools' ||
-    cleanPath === '/quran-reader' ||
-    cleanPath === '/prayer-times' ||
-    cleanPath === '/qibla' ||
-    cleanPath === '/hadith' ||
-    cleanPath === '/duas' ||
-    cleanPath === '/tasbeeh' ||
-    cleanPath === '/six-kalmas' ||
-    cleanPath === '/asma-ul-husna';
+  const isUtilityRoute = isPublicUtilityPath(cleanPath);
 
   const isGuestRoute =
     cleanPath.startsWith('/auth') ||
@@ -52,6 +82,9 @@ export function evaluateRouteAuthorization(
 
   if (!user) {
     if (isGuestRoute) return { allowed: true };
+    if (cleanPath === '/') {
+      return { allowed: false, redirectTo: '/guest-tools', reason: 'guest-daily-hub' };
+    }
     return { allowed: false, redirectTo: '/auth/login', reason: 'unauthenticated' };
   }
 
