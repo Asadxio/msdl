@@ -11,13 +11,14 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
 import { saveTeacherProfileAsSelf, type TeacherProfile, type TeacherSelfUpdatePayload } from '@/lib/teacherIdentity';
 import { Teacher } from '@/context/DataContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface TeacherSelfProfileModalProps {
   visible: boolean;
@@ -34,6 +35,7 @@ export function TeacherSelfProfileModal({
   currentTeacher,
   onProfileUpdated,
 }: TeacherSelfProfileModalProps) {
+  const { showToast } = useToast();
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [bio, setBio] = useState('');
@@ -156,7 +158,7 @@ export function TeacherSelfProfileModal({
       };
 
       await saveTeacherProfileAsSelf(userUid, updates);
-      Alert.alert('Profile Saved ✓', 'Your faculty profile details have been updated.');
+      showToast({ type: 'success', message: 'Faculty profile details saved.' });
       onProfileUpdated?.();
       onClose();
     } catch (err: any) {
@@ -177,7 +179,7 @@ export function TeacherSelfProfileModal({
       >
         {/* Top Header */}
         <View style={styles.topHeader}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Close faculty profile editor">
             <Ionicons name="close" size={24} color={COLORS.textMain} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Faculty Profile</Text>
@@ -185,6 +187,9 @@ export function TeacherSelfProfileModal({
             onPress={handleSave}
             disabled={saving}
             style={[styles.saveTopBtn, saving && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Save faculty profile"
+            accessibilityState={{ disabled: saving, busy: saving }}
           >
             {saving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
@@ -325,7 +330,9 @@ export function TeacherSelfProfileModal({
               <Image
                 source={{ uri: photoUrl }}
                 style={styles.photoPreview}
-                resizeMode="cover"
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                accessibilityLabel="Teacher profile photo preview"
               />
             ) : (
               <View style={styles.photoPlaceholder}>
@@ -336,6 +343,9 @@ export function TeacherSelfProfileModal({
               style={[styles.photoPickerBtn, uploadingPhoto && styles.photoPickerBtnDisabled]}
               onPress={handlePickPhoto}
               disabled={uploadingPhoto}
+              accessibilityRole="button"
+              accessibilityLabel={photoUrl ? 'Change faculty profile photo' : 'Select faculty profile photo'}
+              accessibilityState={{ disabled: uploadingPhoto, busy: uploadingPhoto }}
             >
               {uploadingPhoto ? (
                 <ActivityIndicator size="small" color="#fff" />
@@ -370,6 +380,9 @@ export function TeacherSelfProfileModal({
             onPress={handleSave}
             disabled={saving}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Save faculty profile changes"
+            accessibilityState={{ disabled: saving, busy: saving }}
           >
             {saving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />

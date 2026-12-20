@@ -18,12 +18,12 @@
  * Note: id fields are generated server-side for integrity.
  */
 
-import { onCall, CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import { GEMINI_API_KEY } from '../config/secrets';
-import { requireAuthenticatedUser } from '../auth/verifyAuth';
-import { assertOrgOperational, assertTenantMember } from '../shared/tenantAuth';
-import { internalError } from '../shared/errors';
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import { GEMINI_API_KEY } from "../config/secrets";
+import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertOrgOperational, assertTenantMember } from "../shared/tenantAuth";
+import { internalError } from "../shared/errors";
 import {
   enforceRateLimit,
   enforceOrgAiDailyLimit,
@@ -31,7 +31,7 @@ import {
   validateCount,
   callGemini,
   logAiUsage,
-} from './aiGateway';
+} from "./aiGateway";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,12 +62,12 @@ interface GenerateFlashcardsResponse {
 
 export const generateAIFlashcards = onCall(
   {
-    region:  'us-central1',
+    region:  "us-central1",
     secrets: [GEMINI_API_KEY],
   },
   async (request: CallableRequest<GenerateFlashcardsRequest>): Promise<GenerateFlashcardsResponse> => {
     const t0 = Date.now();
-    let uid = 'unknown';
+    let uid = "unknown";
 
     try {
       // 1. Auth check
@@ -76,10 +76,10 @@ export const generateAIFlashcards = onCall(
       logger.info(`[generateAIFlashcards] uid=${uid} role=${user.role}`);
 
       // 2. Tenant operational & membership guard + rate limiting
-      const targetOrg = user.organization_id || 'mslb-main';
+      const targetOrg = user.organization_id || "mslb-main";
       await assertOrgOperational(targetOrg);
-      await assertTenantMember(uid, user.email, targetOrg, ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']);
-      await enforceRateLimit(uid, 'flashcards');
+      await assertTenantMember(uid, user.email, targetOrg, ["student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"]);
+      await enforceRateLimit(uid, "flashcards");
       await enforceOrgAiDailyLimit(targetOrg);
 
       // 3. Input validation
@@ -90,7 +90,7 @@ export const generateAIFlashcards = onCall(
       // 4. Get API key from Secret Manager
       const apiKey = GEMINI_API_KEY.value();
       if (!apiKey) {
-        throw internalError('AI service not configured. Contact admin.');
+        throw internalError("AI service not configured. Contact admin.");
       }
 
       // 5. Build prompt (no client-controlled system instructions)
@@ -119,54 +119,54 @@ category must be one of: fiqh, tajweed, hadith, duas, aqeedah, arabic, seerah, t
       // 6. Call Gemini
       const rawText = await callGemini(apiKey, {
         systemInstruction,
-        contents: [{ role: 'user', parts: [{ text: `Generate ${cardCount} flashcards about: ${topic}` }] }],
+        contents: [{ role: "user", parts: [{ text: `Generate ${cardCount} flashcards about: ${topic}` }] }],
         temperature:      0.8,
         maxOutputTokens:  2048,
-        responseMimeType: 'application/json',
+        responseMimeType: "application/json",
       });
 
       // 7. Parse and validate response
       const jsonStr = rawText
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/i, '')
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
         .trim();
 
       const parsed = JSON.parse(jsonStr);
       if (!Array.isArray(parsed) || parsed.length === 0) {
-        throw new Error('Invalid card array from Gemini');
+        throw new Error("Invalid card array from Gemini");
       }
 
       // 8. Add server-generated IDs (not client-provided)
       const cards: IslamicFlashcard[] = parsed.map((card: Record<string, unknown>, idx: number) => ({
         id:              `ai_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-        category:        String(card.category ?? 'fiqh'),
-        categoryTitle:   String(card.categoryTitle ?? ''),
-        topic:           String(card.topic ?? ''),
-        frontText:       String(card.frontText ?? ''),
-        frontSubtitle:   String(card.frontSubtitle ?? ''),
-        backTranslation: String(card.backTranslation ?? ''),
-        backEnglish:     String(card.backEnglish ?? ''),
-        backRoman:       String(card.backRoman ?? ''),
-        backExplanation: String(card.backExplanation ?? ''),
-        reference:       String(card.reference ?? ''),
+        category:        String(card.category ?? "fiqh"),
+        categoryTitle:   String(card.categoryTitle ?? ""),
+        topic:           String(card.topic ?? ""),
+        frontText:       String(card.frontText ?? ""),
+        frontSubtitle:   String(card.frontSubtitle ?? ""),
+        backTranslation: String(card.backTranslation ?? ""),
+        backEnglish:     String(card.backEnglish ?? ""),
+        backRoman:       String(card.backRoman ?? ""),
+        backExplanation: String(card.backExplanation ?? ""),
+        reference:       String(card.reference ?? ""),
       }));
 
       const latencyMs = Date.now() - t0;
-      await logAiUsage({ uid, feature: 'flashcards', success: true, latencyMs });
+      await logAiUsage({ uid, feature: "flashcards", success: true, latencyMs });
 
       return { cards };
 
     } catch (err: any) {
       const latencyMs = Date.now() - t0;
-      const safeMsg = typeof err?.message === 'string'
-        ? err.message.replace(/AIza[A-Za-z0-9_-]{35}/g, '[KEY_REDACTED]')
-        : 'Unknown error';
+      const safeMsg = typeof err?.message === "string"
+        ? err.message.replace(/AIza[A-Za-z0-9_-]{35}/g, "[KEY_REDACTED]")
+        : "Unknown error";
 
       logger.error(`[generateAIFlashcards] uid=${uid} error=${safeMsg}`);
-      await logAiUsage({ uid, feature: 'flashcards', success: false, latencyMs, errorCode: err?.code ?? 'unknown' });
+      await logAiUsage({ uid, feature: "flashcards", success: false, latencyMs, errorCode: err?.code ?? "unknown" });
 
       if (err?.httpErrorCode || err?.code) throw err;
-      throw internalError('Flashcard generation temporarily unavailable. Please try again.');
+      throw internalError("Flashcard generation temporarily unavailable. Please try again.");
     }
   }
 );

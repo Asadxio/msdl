@@ -104,30 +104,35 @@ async function runPhase71() {
   // Create context instances
   const adminCtx = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, {
     email: REAL_DATA.ADMIN_EMAIL,
+    email_verified: true,
     role: 'admin',
   });
   const adminDb = adminCtx.firestore();
 
   const teacherCtx = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID, {
     email: REAL_DATA.TEACHER_EMAIL,
+    email_verified: true,
     role: 'teacher',
   });
   const teacherDb = teacherCtx.firestore();
 
   const unrelatedTeacherCtx = testEnv.authenticatedContext(REAL_DATA.UNRELATED_TEACHER_UID, {
     email: 'ayesha@mslb.edu',
+    email_verified: true,
     role: 'teacher',
   });
   const unrelatedTeacherDb = unrelatedTeacherCtx.firestore();
 
   const studentCtx = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, {
     email: REAL_DATA.STUDENT_EMAIL,
+    email_verified: true,
     role: 'student',
   });
   const studentDb = studentCtx.firestore();
 
   const unenrolledStudentCtx = testEnv.authenticatedContext(REAL_DATA.UNENROLLED_STUDENT_UID, {
     email: REAL_DATA.UNENROLLED_STUDENT_EMAIL,
+    email_verified: true,
     role: 'student',
   });
   const unenrolledStudentDb = unenrolledStudentCtx.firestore();
@@ -146,6 +151,7 @@ async function runPhase71() {
       email: REAL_DATA.ADMIN_EMAIL,
       role: 'admin',
       status: 'approved',
+      organization_id: REAL_DATA.ORGANIZATION_ID,
       created_at: new Date(),
       updated_at: new Date(),
     });
@@ -156,6 +162,7 @@ async function runPhase71() {
       email: REAL_DATA.TEACHER_EMAIL,
       role: 'teacher',
       status: 'approved',
+      organization_id: REAL_DATA.ORGANIZATION_ID,
       created_at: new Date(),
       updated_at: new Date(),
     });
@@ -359,7 +366,6 @@ async function runPhase71() {
       published: true,
       created_by: REAL_DATA.TEACHER_UID,
       teacher_id: REAL_DATA.TEACHER_UID,
-      teacher_name: REAL_DATA.TEACHER_NAME,
       created_at: new Date(),
       updated_at: new Date(),
     }));
@@ -419,7 +425,6 @@ async function runPhase71() {
       created_by: REAL_DATA.TEACHER_UID,
       teacher_id: REAL_DATA.TEACHER_UID,
       teacher_name: REAL_DATA.TEACHER_NAME,
-      status: 'active',
       created_at: new Date(),
       updated_at: new Date(),
     }));

@@ -55,20 +55,22 @@ test('G3-01: Teacher Dashboard provides 1-Tap Quick Live Class launcher', () => 
 test('G4-01: Student Home screen renders Today Sabaq & Live Class Hero card at the top', () => {
   const indexFile = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
   const heroCardFile = fs.readFileSync(path.join(repoRoot, 'frontend/components/dashboard/StudentTodayHeroCard.tsx'), 'utf8');
+  const sabaqLibFile = fs.readFileSync(path.join(repoRoot, 'frontend/lib/sabaqDiary.ts'), 'utf8');
 
   assert.ok(indexFile.includes('StudentTodayHeroCard'), 'HomeScreen must import and render StudentTodayHeroCard');
   assert.ok(heroCardFile.includes('LIVE CLASS NOW • جاری کلاس'), 'Hero card must alert student when Live class is active');
   assert.ok(heroCardFile.includes('Today\'s Sabaq Diary'), 'Hero card must feature Sabaq, Sabqi, and Manzil');
-  assert.ok(heroCardFile.includes('sabaq_records'), 'Hero card must query sabaq_records for student');
+  assert.ok(heroCardFile.includes('subscribeToStudentSabaqDiary') && sabaqLibFile.includes('sabaq_records'), 'Hero card must subscribe to sabaq_records via sabaqDiary.ts');
 });
 
 test('G6-01: Payment Screen provides 1-Tap Direct UPI Monthly Fee Checkout', () => {
   const file = fs.readFileSync(path.join(repoRoot, 'frontend/app/payment.tsx'), 'utf8');
-  assert.ok(file.includes('quickFeePayCard'), 'Payment screen must feature 1-tap quick fee pay card');
-  assert.ok(file.includes('launchSpecificUpiApp(\'phonepe\')'), 'Must support 1-tap PhonePe launch');
-  assert.ok(file.includes('launchSpecificUpiApp(\'gpay\')'), 'Must support 1-tap Google Pay launch');
-  assert.ok(file.includes('launchSpecificUpiApp(\'paytm\')'), 'Must support 1-tap Paytm launch');
-  assert.ok(file.includes('instantPayNowBtn'), 'Must have instant 1-tap pay button');
+  const stepConfigureFile = fs.readFileSync(path.join(repoRoot, 'frontend/components/payment/PaymentStepConfigure.tsx'), 'utf8');
+  assert.ok(file.includes('launchSpecificUpiApp') && stepConfigureFile.includes('quickFeePayCard'), 'Payment screen must feature 1-tap quick fee pay card');
+  assert.ok(stepConfigureFile.includes("onLaunchUpiApp('phonepe'"), 'Must support 1-tap PhonePe launch');
+  assert.ok(stepConfigureFile.includes("onLaunchUpiApp('gpay'"), 'Must support 1-tap Google Pay launch');
+  assert.ok(stepConfigureFile.includes("onLaunchUpiApp('paytm'"), 'Must support 1-tap Paytm launch');
+  assert.ok(stepConfigureFile.includes('instantPayNowBtn'), 'Must have instant 1-tap pay button');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -92,14 +94,14 @@ test('G8-01: Admin Add Book provides native phone PDF file picker and Cloud Stor
   assert.ok(storageRules.includes('match /organizations/{orgId}/library/{fileName}'), 'Storage rules must permit tenant library PDF uploads');
 });
 
-test('G9-01: Bottom Tabs Layout promotes Live Dars to bottom bar navigation', () => {
+test('G9-01: Bottom Tabs Layout implements 5-tab transformation shell while keeping live-class accessible', () => {
   const layoutFile = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/_layout.tsx'), 'utf8');
   const liveClassTabFile = path.join(repoRoot, 'frontend/app/(tabs)/live-class.tsx');
 
   assert.ok(fs.existsSync(liveClassTabFile), 'frontend/app/(tabs)/live-class.tsx must exist');
-  assert.ok(layoutFile.includes('name="live-class"'), 'Bottom bar must include live-class tab');
-  assert.ok(layoutFile.includes('title: \'Live Dars\''), 'Tab title must be Live Dars');
-  assert.ok(layoutFile.includes('name="notifications" options={{ href: null }}'), 'Notifications must remain accessible without cluttering bottom bar');
+  assert.ok(layoutFile.includes('name="index"') && layoutFile.includes('name="courses"') && layoutFile.includes('name="deen-hub"') && layoutFile.includes('name="chats"') && layoutFile.includes('name="about"'), '5-tab shell routes must remain configured');
+  assert.ok(layoutFile.includes('name="live-class"'), 'live-class route must remain registered in tab navigator');
+  assert.ok(layoutFile.includes('name="notifications"'), 'Notifications route must remain registered in tab navigator');
 });
 
 console.log('\n================================================================');

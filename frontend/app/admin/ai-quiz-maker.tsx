@@ -27,10 +27,12 @@ import { hasPermission } from '@/lib/rbac';
 import { goBackOrReplace } from '@/lib/navigation';
 import { clearQuizCounts } from '@/lib/lmsHardening';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AiQuizMakerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
@@ -130,7 +132,10 @@ export default function AiQuizMakerScreen() {
     if (questions.length === 0) return;
     const text = formatQuizAsPrintableExam(questions, category);
     await Clipboard.setStringAsync(text);
-    Alert.alert('Paper Copied!', 'Exam paper with Answer Key has been copied to your clipboard. You can paste it in WhatsApp or print it.');
+    showToast({
+      type: 'success',
+      message: 'Exam paper with answer key copied to clipboard.',
+    });
   };
 
   if (!allowed && profile) {
@@ -142,6 +147,8 @@ export default function AiQuizMakerScreen() {
           You do not have permission to access the AI Quiz Maker.
         </Text>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back to quizzes"
           style={{ marginTop: SPACING.lg, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: COLORS.primary, borderRadius: RADIUS.md }}
           onPress={() => goBackOrReplace(router, '/(tabs)/quiz')}
         >
@@ -191,6 +198,9 @@ export default function AiQuizMakerScreen() {
               return (
                 <TouchableOpacity
                   key={lang.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Question language ${lang.label}`}
+                  accessibilityState={{ selected: isSelected }}
                   style={[styles.countChip, isSelected && styles.countChipSelected]}
                   onPress={() => setLanguage(lang.id as any)}
                   activeOpacity={0.8}
@@ -211,6 +221,9 @@ export default function AiQuizMakerScreen() {
               return (
                 <TouchableOpacity
                   key={cat}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Quiz topic ${cat}`}
+                  accessibilityState={{ selected: isSelected }}
                   style={[styles.chip, isSelected && styles.chipSelected]}
                   onPress={() => setCategory(cat)}
                   activeOpacity={0.8}
@@ -229,6 +242,9 @@ export default function AiQuizMakerScreen() {
               return (
                 <TouchableOpacity
                   key={num}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${num} questions`}
+                  accessibilityState={{ selected: isSelected }}
                   style={[styles.countChip, isSelected && styles.countChipSelected]}
                   onPress={() => setQuestionCount(num)}
                   activeOpacity={0.8}
@@ -253,6 +269,9 @@ export default function AiQuizMakerScreen() {
               return (
                 <TouchableOpacity
                   key={diff.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Difficulty ${diff.label}`}
+                  accessibilityState={{ selected: isSelected }}
                   style={[styles.countChip, isSelected && styles.countChipSelected]}
                   onPress={() => setDifficulty(diff.id as any)}
                   activeOpacity={0.8}
@@ -267,6 +286,9 @@ export default function AiQuizMakerScreen() {
 
           {/* Generate Button */}
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Generate questions with AI"
+            accessibilityState={{ disabled: loading, busy: loading }}
             style={[styles.generateBtn, loading && { opacity: 0.7 }]}
             onPress={handleGenerate}
             disabled={loading}
@@ -291,7 +313,13 @@ export default function AiQuizMakerScreen() {
                 <Text style={styles.reviewTitle}>2. Review & Edit Questions ({questions.length}):</Text>
                 <Text style={styles.reviewSubtitle}>Tap the correct option circle to set answer key</Text>
               </View>
-              <TouchableOpacity style={styles.copyPaperBtn} onPress={handleCopyExamPaper} activeOpacity={0.8}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Copy exam paper to clipboard"
+                style={styles.copyPaperBtn}
+                onPress={handleCopyExamPaper}
+                activeOpacity={0.8}
+              >
                 <Ionicons name="copy-outline" size={14} color="#005F46" />
                 <Text style={styles.copyPaperBtnText}>Copy Exam Paper</Text>
               </TouchableOpacity>
@@ -301,7 +329,13 @@ export default function AiQuizMakerScreen() {
               <View key={q.id} style={styles.questionCard}>
                 <View style={styles.questionCardHeader}>
                   <Text style={styles.questionIndexBadge}>Question {qIdx + 1}</Text>
-                  <TouchableOpacity onPress={() => handleDeleteQuestion(qIdx)} style={styles.deleteBtn}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete question ${qIdx + 1}`}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => handleDeleteQuestion(qIdx)}
+                    style={styles.deleteBtn}
+                  >
                     <Ionicons name="trash-outline" size={16} color="#DC2626" />
                   </TouchableOpacity>
                 </View>
@@ -322,6 +356,10 @@ export default function AiQuizMakerScreen() {
                   return (
                     <View key={oIdx} style={[styles.optionRow, isCorrect && styles.optionRowCorrect]}>
                       <TouchableOpacity
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Mark option ${oIdx + 1} as correct answer for question ${qIdx + 1}`}
+                        accessibilityState={{ selected: isCorrect }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         style={[styles.radioDot, isCorrect && styles.radioDotCorrect]}
                         onPress={() => handleSelectCorrectAnswer(qIdx, opt)}
                       >
@@ -348,6 +386,9 @@ export default function AiQuizMakerScreen() {
 
             {/* Step 3: Publish CTA */}
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Save generated quiz to Firestore and publish live"
+              accessibilityState={{ disabled: publishing, busy: publishing }}
               style={[styles.publishBtn, publishing && { opacity: 0.7 }]}
               onPress={handlePublish}
               disabled={publishing}

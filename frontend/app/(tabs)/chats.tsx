@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, StatusBar, FlatList,
-  ActivityIndicator, TextInput, Alert, ScrollView, Image, TouchableOpacity, Modal,
+  ActivityIndicator, TextInput, Alert, ScrollView, TouchableOpacity, Modal,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -11,6 +12,7 @@ import {
   addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -124,6 +126,7 @@ export default function ChatsScreen() {
   });
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors, isDark } = useDesignTokens();
   const { user, profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const targetOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
@@ -668,15 +671,45 @@ export default function ChatsScreen() {
     });
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.headerTopRow}>
           <View>
-            <Text style={styles.title}>Chats</Text>
-            <Text style={styles.subtitle}>1-to-1, groups, and broadcast</Text>
+            <Text style={[styles.title, { color: colors.textMain }]}>Connect</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>Messages, faculty, announcements &amp; Dar-ul-Iftaa</Text>
           </View>
         </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 10 }}>
+          {[
+            { label: 'Live Dars', icon: 'radio-outline' as const, route: '/(tabs)/live-class' },
+            { label: 'Ustaadhas', icon: 'school-outline' as const, route: '/(tabs)/teachers' },
+            { label: 'Notices', icon: 'notifications-outline' as const, route: '/(tabs)/notifications' },
+            { label: 'Announcements', icon: 'megaphone-outline' as const, route: '/status' },
+            { label: 'Dar-ul-Iftaa', icon: 'ribbon-outline' as const, route: '/fatawa' },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.route}
+              onPress={() => safePush(item.route)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${item.label}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: RADIUS.full,
+                backgroundColor: colors.surfaceAlt,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Ionicons name={item.icon} size={14} color={colors.primary} />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMain }}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
       {feedback ? (
         <View style={styles.feedbackWrap}>
@@ -685,23 +718,23 @@ export default function ChatsScreen() {
       ) : null}
 
       <View style={styles.toolbar}>
-        <ScalePressable style={styles.toolBtn} onPress={() => setShowUsers((v) => !v)}>
+        <ScalePressable style={styles.toolBtn} onPress={() => setShowUsers((v) => !v)} accessibilityRole="button" accessibilityLabel="Start new chat">
           <Ionicons name="chatbubble-ellipses-outline" size={16} color={COLORS.primary} />
           <Text style={styles.toolBtnText}>New Chat</Text>
         </ScalePressable>
         {(isAdmin || isTeacher) && (
-          <ScalePressable style={styles.toolBtn} onPress={() => setShowGroupCreator((v) => !v)}>
+          <ScalePressable style={styles.toolBtn} onPress={() => setShowGroupCreator((v) => !v)} accessibilityRole="button" accessibilityLabel="Toggle group creator">
             <Ionicons name="people-outline" size={16} color={COLORS.primary} />
             <Text style={styles.toolBtnText}>Create Group</Text>
           </ScalePressable>
         )}
         {isAdmin && (
           <>
-            <ScalePressable style={styles.toolBtn} onPress={openBroadcastChat}>
+            <ScalePressable style={styles.toolBtn} onPress={openBroadcastChat} accessibilityRole="button" accessibilityLabel="Open broadcast announcement chat" accessibilityState={{ busy: openingBroadcast }}>
               <Ionicons name="megaphone-outline" size={16} color={COLORS.primary} />
               <Text style={styles.toolBtnText}>{openingBroadcast ? 'Opening...' : 'Broadcast'}</Text>
             </ScalePressable>
-            <ScalePressable style={styles.toolBtn} onPress={deleteSelectedChats} disabled={selectedChatIds.length === 0 || bulkUpdating}>
+            <ScalePressable style={styles.toolBtn} onPress={deleteSelectedChats} disabled={selectedChatIds.length === 0 || bulkUpdating} accessibilityRole="button" accessibilityLabel={`Delete ${selectedChatIds.length} selected chats`} accessibilityState={{ disabled: selectedChatIds.length === 0 || bulkUpdating, busy: bulkUpdating }}>
               <Ionicons name="trash-outline" size={16} color={selectedChatIds.length === 0 ? COLORS.textMuted : COLORS.error} />
               <Text style={[styles.toolBtnText, selectedChatIds.length === 0 && { color: COLORS.textMuted }]}>
                 {bulkUpdating ? 'Deleting...' : `Delete Selected (${selectedChatIds.length})`}
@@ -744,6 +777,9 @@ export default function ChatsScreen() {
                 key={tab}
                 style={[styles.filterTabChip, isActive && styles.filterTabChipActive]}
                 onPress={() => setActiveTab(tab)}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter chats by ${labels[tab]}`}
+                accessibilityState={{ selected: isActive }}
               >
                 <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
                   {labels[tab]}
@@ -765,7 +801,7 @@ export default function ChatsScreen() {
       >
         <View style={[styles.directoryContainer, { paddingTop: insets.top + SPACING.sm }]}>
           <View style={styles.directoryHeader}>
-            <ScalePressable style={styles.directoryBackBtn} onPress={() => setShowUsers(false)}>
+            <ScalePressable style={styles.directoryBackBtn} onPress={() => setShowUsers(false)} accessibilityRole="button" accessibilityLabel="Close contact directory">
               <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
             </ScalePressable>
             <View style={{ flex: 1 }}>
@@ -783,9 +819,10 @@ export default function ChatsScreen() {
               placeholder={isAdmin || isTeacher ? 'Search name, role, or ID...' : 'Search by name or role...'}
               placeholderTextColor={COLORS.textMuted}
               autoCorrect={false}
+              accessibilityLabel="Search contacts"
             />
             {contactSearch ? (
-              <TouchableOpacity onPress={() => setContactSearch('')}>
+              <TouchableOpacity onPress={() => setContactSearch('')} accessibilityRole="button" accessibilityLabel="Clear contact search">
                 <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
               </TouchableOpacity>
             ) : null}
@@ -810,13 +847,17 @@ export default function ChatsScreen() {
                   style={styles.contactRow}
                   activeOpacity={0.7}
                   onPress={() => openDirectChat(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start chat with ${item.name}, ${item.role || 'student'}`}
                 >
                   <TouchableOpacity
                     style={styles.contactAvatarWrap}
                     onPress={() => setPreviewUser(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Preview profile for ${item.name}`}
                   >
                     {item.photo_url ? (
-                      <Image source={{ uri: item.photo_url }} style={styles.contactAvatar} />
+                      <Image source={{ uri: item.photo_url }} style={styles.contactAvatar} contentFit="cover" cachePolicy="memory-disk" />
                     ) : (
                       <View style={[
                         styles.contactAvatarFallback,
@@ -880,10 +921,12 @@ export default function ChatsScreen() {
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
             onPress={() => setPreviewUser(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close profile preview"
           />
           <View style={styles.previewCard}>
             {previewUser?.photo_url ? (
-              <Image source={{ uri: previewUser.photo_url }} style={styles.previewPhoto} />
+              <Image source={{ uri: previewUser.photo_url }} style={styles.previewPhoto} contentFit="cover" cachePolicy="memory-disk" />
             ) : (
               <View style={styles.previewPhotoFallback}>
                 <Ionicons name="person" size={48} color={COLORS.primary} />
@@ -912,6 +955,8 @@ export default function ChatsScreen() {
                 style={styles.previewMessageBtn}
                 activeOpacity={0.7}
                 onPress={() => previewUser && openDirectChat(previewUser)}
+                accessibilityRole="button"
+                accessibilityLabel={`Message ${previewUser?.name || 'contact'}`}
               >
                 <Ionicons name="chatbubble" size={18} color="#fff" style={{ marginRight: 6 }} />
                 <Text style={styles.previewMessageBtnText}>Message</Text>
@@ -920,6 +965,8 @@ export default function ChatsScreen() {
                 style={styles.previewCloseBtn}
                 activeOpacity={0.7}
                 onPress={() => setPreviewUser(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Close profile preview"
               >
                 <Text style={styles.previewCloseBtnText}>Close</Text>
               </TouchableOpacity>
@@ -942,13 +989,13 @@ export default function ChatsScreen() {
             {filteredUsers.map((u) => {
               const active = selected.includes(u.id);
               return (
-                <ScalePressable key={u.id} style={[styles.userChip, active && styles.userChipActive]} onPress={() => toggleParticipant(u.id)}>
+                <ScalePressable key={u.id} style={[styles.userChip, active && styles.userChipActive]} onPress={() => toggleParticipant(u.id)} accessibilityRole="button" accessibilityLabel={`${active ? 'Remove' : 'Add'} ${u.name} for group chat`} accessibilityState={{ selected: active }}>
                   <Text style={[styles.userChipText, active && styles.userChipTextActive]}>{u.name}</Text>
                 </ScalePressable>
               );
             })}
           </View>
-          <ScalePressable style={[styles.createBtn, creatingGroup && { opacity: 0.7 }]} onPress={createGroup} disabled={creatingGroup}>
+          <ScalePressable style={[styles.createBtn, creatingGroup && { opacity: 0.7 }]} onPress={createGroup} disabled={creatingGroup} accessibilityRole="button" accessibilityLabel={`Create group with ${selected.length + 1} participants`} accessibilityState={{ disabled: creatingGroup, busy: creatingGroup }}>
             {creatingGroup ? (
               <ActivityIndicator size="small" color={COLORS.primary} />
             ) : (
@@ -1000,10 +1047,13 @@ export default function ChatsScreen() {
                 style={[styles.chatCard, selectedNow && styles.chatCardSelected]}
                 onPress={() => safePush(`/chat/${item.id}`)}
                 onLongPress={() => toggleChatSelection(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.name || avatarUser?.name || 'conversation'}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+                accessibilityState={{ selected: selectedNow }}
               >
                 <View style={styles.chatAvatarWrap}>
                   {avatarUser?.photo_url ? (
-                    <Image source={{ uri: avatarUser.photo_url }} style={styles.chatAvatar} />
+                    <Image source={{ uri: avatarUser.photo_url }} style={styles.chatAvatar} contentFit="cover" cachePolicy="memory-disk" />
                   ) : (
                     <View style={[styles.chatAvatarFallback, item.type === 'broadcast' && { backgroundColor: '#FEF3C7' }, item.type === 'group' && { backgroundColor: '#E0E7FF' }]}>
                       <Ionicons

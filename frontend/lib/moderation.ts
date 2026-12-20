@@ -1,5 +1,6 @@
-import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '@/lib/firebase';
 import type { UserProfile } from '@/context/AuthContext';
 import { normalizeRole } from '@/lib/roles';
 
@@ -55,29 +56,13 @@ export async function applyModerationAction(input: {
   if (!['moderator', 'admin', 'super_admin'].includes(actorRole)) throw new Error('forbidden');
   if (actorRole === 'moderator' && ['permanent_ban', 'suspend_user'].includes(input.action)) throw new Error('escalation_required');
 
-  const durationMinutes = Number(input.durationMinutes || 0);
-  const suspendedUntil = durationMinutes > 0 ? new Date(Date.now() + (durationMinutes * 60_000)) : null;
-
-  await addDoc(collection(db, 'moderation_actions'), {
-    actor: input.actorId,
-    actor_role: actorRole,
-    target: input.targetUserId,
+  const callable = httpsCallable(functions, 'moderateUserAction');
+  await callable({
+    targetUid: input.targetUserId,
     action: input.action,
     reason: input.reason,
-    duration_minutes: durationMinutes,
-    evidence_ref: input.evidenceRef,
+    evidenceRef: input.evidenceRef,
+    durationMinutes: Number(input.durationMinutes || 0),
     notes: input.notes || '',
-    timestamp: serverTimestamp(),
-    suspended_until: suspendedUntil,
-    appeal_status: 'open',
   });
-
-  if (['suspend_user', 'temporary_ban', 'permanent_ban', 'mute_user', 'warn_user'].includes(input.action)) {
-    await updateDoc(doc(db, 'users', input.targetUserId), {
-      moderation_state: input.action,
-      moderation_reason: input.reason,
-      suspension_until: suspendedUntil,
-      moderated_at: serverTimestamp(),
-    });
-  }
 }

@@ -7,15 +7,23 @@ import fs from 'fs';
 import path from 'path';
 
 // Mock React Native & Expo modules for unit testing logic
-jest.mock('expo-av', () => ({
-  Audio: {
-    Recording: jest.fn(),
-    Sound: {
-      createAsync: jest.fn(),
-    },
-    setAudioModeAsync: jest.fn().mockResolvedValue(undefined),
-    requestPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
+jest.mock('expo-audio', () => ({
+  AudioModule: {
+    AudioRecorder: jest.fn(() => ({
+      prepareToRecordAsync: jest.fn().mockResolvedValue(undefined),
+      record: jest.fn(),
+      pause: jest.fn(),
+      stop: jest.fn().mockResolvedValue(undefined),
+      getStatus: jest.fn(() => ({ canRecord: true, isRecording: false, durationMillis: 0, mediaServicesDidReset: false })),
+      uri: 'file:///tmp/rec.m4a',
+    })),
   },
+  AudioQuality: { HIGH: 96, MIN: 0, LOW: 32, MEDIUM: 64, MAX: 127 },
+  IOSOutputFormat: { MPEG4AAC: 'aac ' },
+  RecordingPresets: { HIGH_QUALITY: { extension: '.m4a', android: {}, ios: {}, web: {} } },
+  createAudioPlayer: jest.fn(),
+  setAudioModeAsync: jest.fn().mockResolvedValue(undefined),
+  requestRecordingPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted', granted: true }),
 }));
 
 const mockAsyncStorageData: Record<string, string> = {};

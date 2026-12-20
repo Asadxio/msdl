@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 // Mock fetch globally
 global.fetch = jest.fn();
 
-import { getTodayDailyAyat, getDailyAyat } from './quranApi';
+import { getTodayDailyAyat, getDailyAyat, fetchRomanFromSelfHosted, getSelfHostedRomanBaseUrl } from './quranApi';
 import { QURAN_SURAHS, getSurahByNumber, searchSurahs, TOTAL_AYAT, TOTAL_SURAHS, TOTAL_PARAHS } from '../constants/quranSurahs';
 
 beforeEach(() => {
@@ -101,5 +101,56 @@ describe('Daily Ayat', () => {
     expect(ayat.roman).toBeTruthy();
     expect(ayat.urduMeaning).toBeTruthy();
     expect(ayat.cachedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('Self-hosted Roman Urdu Quran loader', () => {
+  const prevEnv = process.env.EXPO_PUBLIC_ROMAN_QURAN_BASE_URL;
+
+  afterEach(() => {
+    if (prevEnv === undefined) delete process.env.EXPO_PUBLIC_ROMAN_QURAN_BASE_URL;
+    else process.env.EXPO_PUBLIC_ROMAN_QURAN_BASE_URL = prevEnv;
+  });
+
+  it('stays disabled by default without issuing network requests', async () => {
+    delete process.env.EXPO_PUBLIC_ROMAN_QURAN_BASE_URL;
+    expect(getSelfHostedRomanBaseUrl()).toBe('');
+    const result = await fetchRomanFromSelfHosted(1);
+    expect(result).toEqual([]);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects non-HTTPS base URLs and out-of-range surah numbers', async () => {
+    expect(await fetchRomanFromSelfHosted(1, 'http://example.com/roman')).toEqual([]);
+    expect(await fetchRomanFromSelfHosted(0, 'https://suffah.nooreharam.com/data/quran/roman')).toEqual([]);
+    expect(await fetchRomanFromSelfHosted(115, 'https://suffah.nooreharam.com/data/quran/roman')).toEqual([]);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('parses { romans: string[] } payload and strips HTML tags', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ surah: 1, romans: ['<b>Bismillah</b>', 'Alhamdulillah'] }),
+    });
+    const result = await fetchRomanFromSelfHosted(1, 'https://suffah.nooreharam.com/data/quran/roman/');
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://suffah.nooreharam.com/data/quran/roman/1.json',
+      expect.any(Object),
+    );
+    expect(result).toEqual(['Bismillah', 'Alhamdulillah']);
+  });
+
+  it('parses raw array payload and returns [] on 404', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ['Qul huwallahu ahad', 'Allahus samad'],
+    });
+    expect(await fetchRomanFromSelfHosted(112, 'https://suffah.nooreharam.com/data/quran/roman')).toEqual([
+      'Qul huwallahu ahad',
+      'Allahus samad',
+    ]);
+
+    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, status: 404 });
+    expect(await fetchRomanFromSelfHosted(112, 'https://suffah.nooreharam.com/data/quran/roman')).toEqual([]);
   });
 });

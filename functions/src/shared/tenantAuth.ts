@@ -42,12 +42,17 @@ export interface OrganizationRecord {
 }
 
 /**
- * Super Admin check — platform level authority only
+ * @deprecated Informational check only; authorization must NEVER elevate solely from email strings.
  */
 export function isSuperAdminEmail(email?: string): boolean {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
   return clean === "sumraftm@gmail.com" || clean === "xioasad@gmail.com";
+}
+
+export interface TenantAuthContext {
+  emailVerified?: boolean;
+  customClaims?: Record<string, unknown>;
 }
 
 /**
@@ -89,14 +94,33 @@ export async function assertTenantMember(
   callerUid: string,
   callerEmail: string | undefined,
   organizationId: string,
-  allowedRoles: TenantRole[]
+  allowedRoles: TenantRole[],
+  authContext?: TenantAuthContext
 ): Promise<TenantMembership> {
   if (!callerUid) {
     throw unauthenticatedError();
   }
 
-  // Super Admin platform override
-  if (isSuperAdminEmail(callerEmail)) {
+  const callerUserSnap = await db.collection("users").doc(callerUid).get();
+  const callerUserData = callerUserSnap.exists ? callerUserSnap.data() : undefined;
+  const callerStatus = String(callerUserData?.status || "approved").trim().toLowerCase();
+
+  if (callerStatus === "suspended" || callerStatus === "deactivated" || callerStatus === "rejected" || callerStatus === "deleted") {
+    throw permissionDeniedError("Your account is suspended or inactive.");
+  }
+
+  const hasVerifiedSuperClaim =
+    authContext?.emailVerified === true &&
+    authContext?.customClaims?.super_admin === true &&
+    authContext?.customClaims?.role === "super_admin";
+
+  const hasVerifiedDocSuperRole =
+    callerUserSnap.exists &&
+    callerUserData?.role === "super_admin" &&
+    (callerUserData?.status === "approved" || callerUserData?.status === "active") &&
+    authContext?.emailVerified !== false;
+
+  if (hasVerifiedSuperClaim || hasVerifiedDocSuperRole) {
     await assertOrgOperational(organizationId, true);
     return {
       id: `${organizationId}_${callerUid}`,

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Suffah: Digital Madrasa - صُفَّة",
     "slug": "frontend",
-    "version": "1.0.27",
+    "version": "1.0.28",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "madars-tus-salikat-lilbanat",
@@ -54,12 +54,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.madrasatussalikat.lilbanat",
-      "versionCode": 67,
-      "config": {
-        "googleMaps": {
-          "apiKey": "AIzaSyC4L8fnfXisqAzeEH0snYuxncP-gHMU6yA"
-        }
-      },
+      "versionCode": 68,
       "allowBackup": false,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
@@ -116,7 +111,18 @@
       ],
       "expo-font",
       "@react-native-firebase/app",
-      "@react-native-firebase/crashlytics"
+      "@react-native-firebase/crashlytics",
+      "@react-native-firebase/app-check",
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow SUFFAH to access your microphone for live audio classes, voice notes, and teacher recordings.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": true
+        }
+      ],
+      "expo-video"
     ],
     "updates": {
       "url": "https://u.expo.dev/408ebb1a-6a8c-467e-b941-44b658fe7977",

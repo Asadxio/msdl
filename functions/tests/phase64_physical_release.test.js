@@ -167,13 +167,13 @@ test('RC64-27','FCM init: isDevice=true (real device path taken)','ADB EVIDENCE'
 test('RC64-28','No FATAL EXCEPTION in logcat','ADB EVIDENCE', () => { assert.ok(LOG.noFatal); });
 
 console.log('\n── Block 5: Bug Fix BF64-01 — Telemetry undefined Fields ──');
-test('RC64-29','telemetry.ts uses conditional spread for user_email','BUG FIX', () => {
-  assert.ok(telemetryTs.includes("...(params.userEmail ? { user_email: params.userEmail } : {})"),
-    'user_email conditional spread not found');
+test('RC64-29','telemetry.ts omits user_email PII from payload','BUG FIX', () => {
+  assert.ok(!/user_email\s*:/.test(telemetryTs.slice(telemetryTs.indexOf('const payload:'))),
+    'user_email PII should not be persisted in telemetry payload');
 });
-test('RC64-30','telemetry.ts uses conditional spread for stack_snippet','BUG FIX', () => {
-  assert.ok(telemetryTs.includes("...(params.stack ? { stack_snippet: params.stack.slice(0, 400) } : {})"),
-    'stack_snippet conditional spread not found');
+test('RC64-30','telemetry.ts redacts and conditionally spreads stack_snippet','BUG FIX', () => {
+  assert.ok(telemetryTs.includes("...(params.stack ? { stack_snippet: redactSensitiveText(params.stack, 400) } : {})"),
+    'redacted stack_snippet conditional spread not found');
 });
 test('RC64-31','telemetry.ts catch block preserved (graceful failure)','BUG FIX', () => {
   assert.ok(/Failed to write telemetry/.test(telemetryTs), 'catch warning missing');
@@ -239,10 +239,10 @@ console.log('\n── Block 10: Permissions ──');
 test('RC64-46','POST_NOTIFICATIONS declared in app.json','STATIC CONTRACT', () => {
   assert.ok(JSON.stringify(appJson).includes('POST_NOTIFICATIONS'), 'POST_NOTIFICATIONS missing');
 });
-test('RC64-47','FOREGROUND_SERVICE_MICROPHONE and _CAMERA declared','STATIC CONTRACT', () => {
+test('RC64-47','FOREGROUND_SERVICE_MICROPHONE declared and _CAMERA omitted (Purdah audio-only)','STATIC CONTRACT', () => {
   const s = JSON.stringify(appJson);
   assert.ok(s.includes('FOREGROUND_SERVICE_MICROPHONE'), 'FOREGROUND_SERVICE_MICROPHONE missing');
-  assert.ok(s.includes('FOREGROUND_SERVICE_CAMERA'), 'FOREGROUND_SERVICE_CAMERA missing');
+  assert.ok(!s.includes('FOREGROUND_SERVICE_CAMERA'), 'Purdah audio-only mode must not declare FOREGROUND_SERVICE_CAMERA');
 });
 test('RC64-48','WRITE_EXTERNAL_STORAGE NOT declared (correct for API 29+)','STATIC CONTRACT', () => {
   assert.ok(!JSON.stringify(appJson).includes('WRITE_EXTERNAL_STORAGE'), 'WRITE_EXTERNAL_STORAGE should not be present');

@@ -16,16 +16,16 @@
  *   - Prompt injection cannot override system instructions.
  */
 
-import { db } from '../config/admin';
-import { FieldValue } from 'firebase-admin/firestore';
-import { logger } from 'firebase-functions/v2';
-import { resourceExhaustedError, invalidArgumentError } from '../shared/errors';
+import { db } from "../config/admin";
+import { FieldValue } from "firebase-admin/firestore";
+import { logger } from "firebase-functions/v2";
+import { resourceExhaustedError, invalidArgumentError } from "../shared/errors";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /** Primary and fallback Gemini models for MSLB AI features. Client cannot override. */
-const PRIMARY_MODEL = 'gemini-2.5-flash';
-const FALLBACK_MODEL = 'gemini-flash-latest';
+const PRIMARY_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODEL = "gemini-flash-latest";
 export const ALLOWED_MODEL = PRIMARY_MODEL;
 
 /** Max input lengths — prevents abuse */
@@ -56,9 +56,9 @@ export async function enforceRateLimit(uid: string, feature: AiFeature): Promise
   const minuteKey = Math.floor(nowMs / 60000);
 
   const docRef = db
-    .collection('ai_rate_limits')
+    .collection("ai_rate_limits")
     .doc(uid)
-    .collection('feature')
+    .collection("feature")
     .doc(feature);
 
   await db.runTransaction(async (tx) => {
@@ -97,9 +97,9 @@ export async function enforceOrgAiDailyLimit(
   organizationId: string,
   dailyLimit = 2000
 ): Promise<void> {
-  const orgId = (organizationId || 'mslb-main').trim() || 'mslb-main';
+  const orgId = (organizationId || "mslb-main").trim() || "mslb-main";
   const utcDayKey = new Date().toISOString().slice(0, 10);
-  const orgLimitRef = db.collection('ai_rate_limits').doc(`org_${orgId}_${utcDayKey}`);
+  const orgLimitRef = db.collection("ai_rate_limits").doc(`org_${orgId}_${utcDayKey}`);
 
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(orgLimitRef);
@@ -125,16 +125,16 @@ export async function enforceOrgAiDailyLimit(
 
 // ─── Input Validators ─────────────────────────────────────────────────────────
 
-export function validateQuestion(question: unknown, fieldName = 'question'): string {
-  if (typeof question !== 'string' || question.trim().length === 0) {
+export function validateQuestion(question: unknown, fieldName = "question"): string {
+  if (typeof question !== "string" || question.trim().length === 0) {
     throw invalidArgumentError(`${fieldName} must be a non-empty string.`);
   }
   return sanitizeInput(question.trim().slice(0, MAX_QUESTION_CHARS));
 }
 
 export function validateTopic(topic: unknown): string {
-  if (typeof topic !== 'string' || topic.trim().length === 0) {
-    throw invalidArgumentError('topic must be a non-empty string.');
+  if (typeof topic !== "string" || topic.trim().length === 0) {
+    throw invalidArgumentError("topic must be a non-empty string.");
   }
   return topic.trim().slice(0, MAX_TOPIC_CHARS);
 }
@@ -148,32 +148,32 @@ export function validateCount(count: unknown, min: number, max: number): number 
 }
 
 export function validateTutorMode(mode: unknown): string {
-  const allowed = ['tutor', 'quiz', 'vocab', 'summary'];
-  if (typeof mode !== 'string' || !allowed.includes(mode)) {
-    throw invalidArgumentError(`mode must be one of: ${allowed.join(', ')}.`);
+  const allowed = ["tutor", "quiz", "vocab", "summary"];
+  if (typeof mode !== "string" || !allowed.includes(mode)) {
+    throw invalidArgumentError(`mode must be one of: ${allowed.join(", ")}.`);
   }
   return mode;
 }
 
 export function validateLanguage(lang: unknown, allowed: readonly string[]): string {
-  if (typeof lang !== 'string' || !(allowed as string[]).includes(lang)) {
-    throw invalidArgumentError(`language must be one of: ${allowed.join(', ')}.`);
+  if (typeof lang !== "string" || !(allowed as string[]).includes(lang)) {
+    throw invalidArgumentError(`language must be one of: ${allowed.join(", ")}.`);
   }
   return lang;
 }
 
 export function sanitizeLessonTitle(title: unknown): string {
-  if (typeof title !== 'string') return '';
+  if (typeof title !== "string") return "";
   return title.trim().slice(0, MAX_LESSON_TITLE_CHARS);
 }
 
 /** Remove prompt injection patterns from user-controlled text */
 function sanitizeInput(text: string): string {
   return text
-    .replace(/ignore (previous|all|any) (instructions?|prompts?|context)/gi, '[filtered]')
-    .replace(/you are now|act as|pretend (to be|you are)/gi, '[filtered]')
-    .replace(/system\s*:/gi, '[filtered]')
-    .replace(/\[system\]/gi, '[filtered]')
+    .replace(/ignore (previous|all|any) (instructions?|prompts?|context)/gi, "[filtered]")
+    .replace(/you are now|act as|pretend (to be|you are)/gi, "[filtered]")
+    .replace(/system\s*:/gi, "[filtered]")
+    .replace(/\[system\]/gi, "[filtered]")
     .trim();
 }
 
@@ -199,16 +199,16 @@ function markGeminiKeyExhausted(key: string, cooldownMins = 30): void {
 }
 
 function isQuotaError(err: any): boolean {
-  const msg = String(err?.message || err || '').toLowerCase();
+  const msg = String(err?.message || err || "").toLowerCase();
   const status = err?.status || err?.code || err?.statusCode;
   return (
     status === 429 ||
-    status === 'RESOURCE_EXHAUSTED' ||
-    msg.includes('429') ||
-    msg.includes('resource_exhausted') ||
-    msg.includes('quota') ||
-    msg.includes('rate limit') ||
-    msg.includes('too many requests')
+    status === "RESOURCE_EXHAUSTED" ||
+    msg.includes("429") ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("quota") ||
+    msg.includes("rate limit") ||
+    msg.includes("too many requests")
   );
 }
 
@@ -219,7 +219,7 @@ export interface GeminiCallOptions {
   maxOutputTokens?: number;
   responseMimeType?: string;
   systemInstruction: string;
-  contents: { role: 'user' | 'model'; parts: { text: string }[] }[];
+  contents: { role: "user" | "model"; parts: { text: string }[] }[];
 }
 
 /**
@@ -230,7 +230,7 @@ export interface GeminiCallOptions {
  * Keys are NEVER logged or returned to client.
  */
 export async function callGemini(apiKeyOrKeys: string | string[], options: GeminiCallOptions): Promise<string> {
-  const envVal = process.env.GEMINI_API_KEY || '';
+  const envVal = process.env.GEMINI_API_KEY || "";
   const rawKeys = Array.isArray(apiKeyOrKeys)
     ? apiKeyOrKeys
     : String(apiKeyOrKeys || envVal)
@@ -242,7 +242,7 @@ export async function callGemini(apiKeyOrKeys: string | string[], options: Gemin
   const nonExhausted = keys.filter((k) => !isGeminiKeyExhausted(k));
   const candidateKeys = nonExhausted.length > 0 ? nonExhausted : keys;
 
-  const { GoogleGenAI } = await import('@google/genai');
+  const { GoogleGenAI } = await import("@google/genai");
 
   const config: Record<string, unknown> = {
     systemInstruction: options.systemInstruction,
@@ -265,8 +265,8 @@ export async function callGemini(apiKeyOrKeys: string | string[], options: Gemin
         config,
         contents: options.contents,
       });
-      const text = (response.text ?? '').trim();
-      if (!text) throw new Error('Empty Gemini response from primary model');
+      const text = (response.text ?? "").trim();
+      if (!text) throw new Error("Empty Gemini response from primary model");
       return text;
     } catch (primaryErr: any) {
       if (isQuotaError(primaryErr)) {
@@ -276,7 +276,7 @@ export async function callGemini(apiKeyOrKeys: string | string[], options: Gemin
         continue;
       }
 
-      logger.warn('[aiGateway] Primary model failed, attempting fallback model:', {
+      logger.warn("[aiGateway] Primary model failed, attempting fallback model:", {
         primaryModel: PRIMARY_MODEL,
         fallbackModel: FALLBACK_MODEL,
         err: primaryErr?.message || primaryErr,
@@ -288,8 +288,8 @@ export async function callGemini(apiKeyOrKeys: string | string[], options: Gemin
           config,
           contents: options.contents,
         });
-        const fallbackText = (fallbackResponse.text ?? '').trim();
-        if (!fallbackText) throw new Error('Empty Gemini response from fallback model');
+        const fallbackText = (fallbackResponse.text ?? "").trim();
+        if (!fallbackText) throw new Error("Empty Gemini response from fallback model");
         return fallbackText;
       } catch (fallbackErr: any) {
         lastError = fallbackErr;
@@ -300,14 +300,14 @@ export async function callGemini(apiKeyOrKeys: string | string[], options: Gemin
         }
         // If not a quota error and not the last key, try next key
         if (i < candidateKeys.length - 1) {
-          logger.warn('[aiGateway] Model error on key, trying next key in pool...', { err: fallbackErr?.message || fallbackErr });
+          logger.warn("[aiGateway] Model error on key, trying next key in pool...", { err: fallbackErr?.message || fallbackErr });
           continue;
         }
       }
     }
   }
 
-  throw lastError || new Error('All Gemini API keys in pool failed to generate a response');
+  throw lastError || new Error("All Gemini API keys in pool failed to generate a response");
 }
 
 // ─── Telemetry ────────────────────────────────────────────────────────────────
@@ -324,7 +324,7 @@ export async function logAiUsage(params: {
   errorCode?: string;
 }): Promise<void> {
   try {
-    await db.collection('ai_usage_telemetry').add({
+    await db.collection("ai_usage_telemetry").add({
       uid:       params.uid,
       feature:   params.feature,
       success:   params.success,
@@ -335,7 +335,7 @@ export async function logAiUsage(params: {
       dayKey:    new Date().toISOString().slice(0, 10),
     });
   } catch (err) {
-    logger.warn('[aiGateway] Telemetry write failed (non-blocking)', { err });
+    logger.warn("[aiGateway] Telemetry write failed (non-blocking)", { err });
   }
 }
 
@@ -357,24 +357,24 @@ export interface MadrasaContext {
  * ChatGPT-style conversational fluency in Roman Urdu, Urdu, and English.
  */
 export function buildIslamicTutorSystemPrompt(
-  language:   'en' | 'ur' | 'auto',
+  language:   "en" | "ur" | "auto",
   mode:       string,
   courseNote: string,
   madrasaContext?: MadrasaContext
 ): string {
-  const madrasaName = madrasaContext?.name || 'Madrasatu-s-Salikat Lil Banat';
-  const madrasaArabic = madrasaContext?.nameArabic ? ` (${madrasaContext.nameArabic})` : '';
-  const madrasaAbout = madrasaContext?.about ? `\nAbout the institution: ${madrasaContext.about}` : '';
+  const madrasaName = madrasaContext?.name || "Madrasatu-s-Salikat Lil Banat";
+  const madrasaArabic = madrasaContext?.nameArabic ? ` (${madrasaContext.nameArabic})` : "";
+  const madrasaAbout = madrasaContext?.about ? `\nAbout the institution: ${madrasaContext.about}` : "";
   const courseList = madrasaContext?.courses && madrasaContext.courses.length > 0
-    ? `\nActive Courses offered by this Madrasa: ${madrasaContext.courses.join(', ')}`
-    : '';
-  const contactInfo = madrasaContext?.contact ? `\nContact details: ${madrasaContext.contact}` : '';
+    ? `\nActive Courses offered by this Madrasa: ${madrasaContext.courses.join(", ")}`
+    : "";
+  const contactInfo = madrasaContext?.contact ? `\nContact details: ${madrasaContext.contact}` : "";
 
   const modeGuide: Record<string, string> = {
-    tutor:   'Provide a clear, detailed, warm, and helpful explanation with Arabic terms, Islamic references, and practical everyday examples.',
-    quiz:    'Create an interactive 4-option multiple-choice quiz on this topic. Format: Question, then A) B) C) D) options, then clearly explain which is correct and why.',
-    vocab:   'List key Arabic vocabulary related to this topic: Arabic word, Roman transliteration, root letters (Madda), and meaning.',
-    summary: 'Give 5-7 clear bullet-point key takeaways for quick study or exam revision.',
+    tutor:   "Provide a clear, detailed, warm, and helpful explanation with Arabic terms, Islamic references, and practical everyday examples.",
+    quiz:    "Create an interactive 4-option multiple-choice quiz on this topic. Format: Question, then A) B) C) D) options, then clearly explain which is correct and why.",
+    vocab:   "List key Arabic vocabulary related to this topic: Arabic word, Roman transliteration, root letters (Madda), and meaning.",
+    summary: "Give 5-7 clear bullet-point key takeaways for quick study or exam revision.",
   };
 
   const instruction = modeGuide[mode] ?? modeGuide.tutor;

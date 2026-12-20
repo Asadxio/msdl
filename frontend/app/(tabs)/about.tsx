@@ -24,6 +24,7 @@ import { androidStatusBarBg } from '@/lib/statusBar';
 import { useRouter } from 'expo-router';
 import { getInstitutionalDateString } from '@/lib/attendanceId';
 import { deduplicateAttendanceRecords } from '@/lib/attendanceDeduplication';
+import { buildScopedAttendanceConstraints } from '@/lib/attendanceQueries';
 import {
   addDoc,
   collection,
@@ -42,6 +43,12 @@ import {
   limit,
 } from 'firebase/firestore';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
+import { EditProfileNameModal } from '@/components/profile/EditProfileNameModal';
+import { AboutMadrasaSection } from '@/components/profile/AboutMadrasaSection';
+import { AboutAdminControlsCard } from '@/components/profile/AboutAdminControlsCard';
+import { AboutTestimonialsList } from '@/components/profile/AboutTestimonialsList';
+import { useDesignTokens } from '@/theme/designSystem';
+import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME, getOrgDisplayBranding } from '@/lib/tenantContext';
@@ -150,173 +157,6 @@ function SectionCard({ title, icon, children }: { title: string; icon: string; c
   );
 }
 
-type AboutMadrasaSectionProps = {
-  aboutMadrasa: string;
-  madrasaName: string;
-  madrasaWebsite?: string;
-  activeOrgId?: string;
-  isAdmin: boolean;
-  onSaved: (aboutMadrasa: string) => void;
-};
-
-const AboutMadrasaSection = React.memo(function AboutMadrasaSection({
-  aboutMadrasa,
-  madrasaName,
-  madrasaWebsite,
-  activeOrgId,
-  isAdmin,
-  onSaved,
-}: AboutMadrasaSectionProps) {
-  const [aboutDraft, setAboutDraft] = useState(aboutMadrasa);
-  const [aboutError, setAboutError] = useState('');
-  const [savingAbout, setSavingAbout] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [serverChangedWhileEditing, setServerChangedWhileEditing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const editingRef = useRef(false);
-  const latestServerAboutRef = useRef(aboutMadrasa);
-
-  useEffect(() => {
-    const serverValueChanged = aboutMadrasa !== latestServerAboutRef.current;
-    if (serverValueChanged) {
-      latestServerAboutRef.current = aboutMadrasa;
-    }
-
-    if (editingRef.current) {
-      if (serverValueChanged) {
-        setServerChangedWhileEditing(true);
-      }
-      return;
-    }
-
-    setAboutDraft(aboutMadrasa);
-    setServerChangedWhileEditing(false);
-  }, [aboutMadrasa]);
-
-  const saveAboutMadrasa = async () => {
-    if (!isAdmin || savingAbout) return;
-    const cleanedAbout = aboutDraft.trim();
-    if (serverChangedWhileEditing && cleanedAbout !== latestServerAboutRef.current.trim()) {
-      const message = 'About content changed on the server while you were editing. Review the latest displayed value before saving again.';
-      setAboutError(message);
-      Alert.alert('Refresh Required', message);
-      return;
-    }
-    setAboutError('');
-    setSavingAbout(true);
-    const targetOrgId = activeOrgId || DEFAULT_ORGANIZATION_ID;
-    try {
-      try {
-        const updateCall = httpsCallable(functions, 'updateOrganizationSettings');
-        await updateCall({
-          organization_id: targetOrgId,
-          about_madrasa: cleanedAbout,
-        });
-      } catch (fnErr) {
-        console.warn('[About] updateOrganizationSettings failed, direct write fallback:', fnErr);
-        await setDoc(doc(db, 'organizations', targetOrgId), {
-          about_madrasa: cleanedAbout,
-          updated_at: serverTimestamp(),
-        }, { merge: true });
-      }
-
-      if (targetOrgId === DEFAULT_ORGANIZATION_ID) {
-        const settingsRef = doc(db, 'app_settings', 'platform');
-        await setDoc(settingsRef, {
-          profile: { about_madrasa: cleanedAbout },
-          updated_at: serverTimestamp(),
-        }, { merge: true });
-      }
-
-      latestServerAboutRef.current = cleanedAbout;
-      setServerChangedWhileEditing(false);
-      onSaved(cleanedAbout);
-      setAboutDraft(cleanedAbout);
-      Alert.alert('Saved', 'About Our Madrasa updated successfully.');
-    } catch (error: any) {
-      console.error('[About] saveAboutMadrasa ERROR', error);
-      const message = error?.message || 'Could not save About Our Madrasa content. Please check your connection and try again.';
-      setAboutError(message);
-      Alert.alert('Save failed', message);
-    } finally {
-      setSavingAbout(false);
-    }
-  };
-
-  const hasContent = Boolean(aboutMadrasa && aboutMadrasa.trim().length > 0);
-  const websiteUrl = madrasaWebsite?.trim() || (activeOrgId === DEFAULT_ORGANIZATION_ID ? MADRASA_WEBSITE_URL : '');
-
-  return (
-    <SectionCard title="About Our Madrasa" icon="leaf-outline">
-      <View style={{ marginBottom: 8 }}>
-        {hasContent ? (
-          <>
-            <Text style={[styles.bodyText, { lineHeight: 22 }]} numberOfLines={expanded ? undefined : 4}>
-              {aboutMadrasa}
-            </Text>
-            <TouchableOpacity
-              onPress={() => setExpanded(!expanded)}
-              style={styles.readMoreBtn}
-              accessibilityRole="button"
-              accessibilityLabel={expanded ? "Read Less" : "Read More"}
-            >
-              <Text style={styles.readMoreText}>{expanded ? "Read Less ▲" : "Read More ▼"}</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <View style={{ paddingVertical: SPACING.sm }}>
-            <Text style={[styles.bodyText, { lineHeight: 20, color: THEME.textMuted, fontStyle: 'italic' }]}>
-              {isAdmin
-                ? "No madrasa introduction added yet. As an administrator, you can write and publish your madrasa's details and mission below."
-                : `Welcome to ${madrasaName || 'our madrasa'}. Official overview and introduction will be shared here soon by the madrasa administration.`}
-            </Text>
-          </View>
-        )}
-
-        {websiteUrl ? (
-          <TouchableOpacity
-            style={styles.websiteLinkButton}
-            onPress={() => Linking.openURL(websiteUrl)}
-            accessibilityRole="button"
-            accessibilityLabel="Visit Official Madrasa Website"
-          >
-            <Ionicons name="globe-outline" size={16} color={THEME.primary} />
-            <Text style={styles.websiteLinkButtonText}>Visit Official Website</Text>
-            <Ionicons name="open-outline" size={14} color={THEME.primary} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-      <View style={styles.premiumDivider} />
-      {isAdmin ? (
-        <>
-          <Text style={[styles.inputLabel, { marginTop: SPACING.md }]}>Editable About Content</Text>
-          <TextInput
-            style={[styles.input, styles.aboutTextArea, focused && styles.inputFocused]}
-            value={aboutDraft}
-            onChangeText={setAboutDraft}
-            multiline
-            placeholder="Write the complete About Our Madrasa content..."
-            placeholderTextColor={THEME.textMuted}
-            onFocus={() => {
-              editingRef.current = true;
-              setFocused(true);
-            }}
-            onBlur={() => {
-              editingRef.current = false;
-              setFocused(false);
-            }}
-          />
-          {serverChangedWhileEditing ? <Text style={styles.inputWarning}>Latest server content changed while you are editing. Review before saving.</Text> : null}
-          {aboutError ? <Text style={styles.inputError}>{aboutError}</Text> : null}
-          <TouchableOpacity style={styles.secondaryBtn} onPress={saveAboutMadrasa} disabled={savingAbout} accessibilityRole="button" accessibilityLabel="Save About Content">
-            <Text style={styles.secondaryBtnText}>{savingAbout ? 'Saving About...' : 'Save About'}</Text>
-          </TouchableOpacity>
-        </>
-      ) : null}
-    </SectionCard>
-  );
-});
-
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -328,6 +168,9 @@ export default function AboutScreen() {
   const gridCardWidth = Math.floor((availableContentWidth - ((gridColumns - 1) * GRID_GAP)) / gridColumns);
 
   const { user, profile, signOut, updateProfileName } = useAuth();
+  const { colors, isDark } = useDesignTokens();
+  const { showToast } = useToast();
+  const [accountView, setAccountView] = useState<'all' | 'account' | 'campus'>('all');
   const { lessonProgress, courses, books } = useData();
   const router = useRouter();
   const { activeOrg, activeOrgId, loading: orgLoading } = useActiveOrganization();
@@ -465,9 +308,28 @@ export default function AboutScreen() {
     const unsubSub = onSnapshot(qSub, (snap) => setTeacherSubmissionsCount(snap.size), () => {});
 
     const todayStr = getInstitutionalDateString(new Date());
-    const qAtt = isDefaultOrg
-      ? query(collection(db, 'attendance'), where('date', '==', todayStr), limit(100))
-      : query(collection(db, 'attendance'), where('organization_id', '==', targetOrg), where('date', '==', todayStr), limit(100));
+    const teacherUidCourseIds = Array.isArray(courses)
+      ? courses
+          .filter((c: any) =>
+            c?.teacher_id === user.uid ||
+            c?.assigned_teacher_id === user.uid ||
+            (Array.isArray(c?.assigned_teachers) && c.assigned_teachers.includes(user.uid)) ||
+            (Array.isArray(c?.teacher_ids) && c.teacher_ids.includes(user.uid))
+          )
+          .map((c: any) => String(c?.id || '').trim())
+          .filter(Boolean)
+      : [];
+    const qAtt = query(
+      collection(db, 'attendance'),
+      ...buildScopedAttendanceConstraints({
+        role: 'teacher',
+        organizationId: targetOrg,
+        userUid: user.uid,
+        assignedCourseIds: teacherUidCourseIds,
+        date: todayStr,
+        maxLimit: 100,
+      })
+    );
     const unsubAtt = onSnapshot(qAtt, (snap) => {
       const raw = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
       const deduped = deduplicateAttendanceRecords(raw);
@@ -757,7 +619,7 @@ export default function AboutScreen() {
         donation_content: settings.donation_content,
         updated_at: serverTimestamp(),
       }, { merge: true });
-      Alert.alert('Saved', 'Settings updated successfully.');
+      showToast({ type: 'success', message: 'Settings updated.' });
     } catch (error: any) {
       console.error('[About] saveSettings ERROR', error);
       Alert.alert('Save failed', error?.message || 'Could not save settings.');
@@ -802,7 +664,7 @@ export default function AboutScreen() {
         }, { merge: true });
       }
 
-      Alert.alert('Saved', 'Official Social & Support links for your madrasa updated successfully.');
+      showToast({ type: 'success', message: 'Official social & support links updated.' });
     } catch (error: any) {
       console.error('[About] saveSocialSettings ERROR', error);
       Alert.alert('Save failed', error?.message || 'Could not save settings.');
@@ -864,7 +726,7 @@ export default function AboutScreen() {
       });
       setEditingFeedbackId(null);
       setEditingFeedbackMsg('');
-      Alert.alert('Saved', 'Feedback updated successfully.');
+      showToast({ type: 'success', message: 'Feedback updated.' });
     } catch (error: any) {
       console.log('[About] saveFeedbackEdit ERROR', error);
       Alert.alert('Error', error?.message || 'Could not save feedback edit.');
@@ -886,7 +748,7 @@ export default function AboutScreen() {
             try {
               await deleteDoc(doc(db, 'feedback', id));
               setFeedback((prev) => prev.filter((item) => item.id !== id));
-              Alert.alert('Deleted', 'Feedback has been deleted successfully.');
+              showToast({ type: 'success', message: 'Feedback deleted.' });
             } catch (error: any) {
               console.log('[About] deleteFeedback ERROR', error);
               Alert.alert('Error', error?.message || 'Could not delete feedback.');
@@ -1017,27 +879,71 @@ export default function AboutScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg(THEME.background)} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={androidStatusBarBg(colors.background)} />
       
       {/* ─── Hero Header Bar ─── */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.headerRow}>
           <View style={styles.headerTitleBox}>
-            <Text style={styles.headerTitle}>
+            <Text style={[styles.headerTitle, { color: colors.textMain }]}>
               {isAdmin ? 'Institutional Administration' : isTeacher ? 'Faculty Services & Profile' : 'Student Services & Profile'}
             </Text>
-            <Text style={styles.headerSubtitle}>{activeOrg?.name ? `${activeOrg.name} • Portal` : 'Suffah • Digital Madrasa Portal'}</Text>
+            <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>{activeOrg?.name ? `${activeOrg.name} • Portal` : 'Suffah • Digital Madrasa Portal'}</Text>
           </View>
           <TouchableOpacity
-            style={styles.headerSettingBtn}
+            style={[styles.headerSettingBtn, { backgroundColor: colors.surfaceAlt }]}
             onPress={() => safePush('/settings')}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="button"
             accessibilityLabel="Open Settings"
           >
-            <Ionicons name="settings-outline" size={20} color={THEME.primary} />
+            <Ionicons name="settings-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
+        </View>
+        {/* Account vs Institutional Campus Quick Jump */}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {([
+            { key: 'all', label: 'Overview', icon: 'grid-outline' as const },
+            { key: 'account', label: 'My Account', icon: 'person-outline' as const },
+            { key: 'campus', label: 'Campus & Support', icon: 'business-outline' as const },
+          ] as const).map((seg) => {
+            const active = accountView === seg.key;
+            return (
+              <TouchableOpacity
+                key={seg.key}
+                accessibilityRole="tab"
+                accessibilityLabel={seg.label}
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  setAccountView(seg.key);
+                  if (seg.key === 'campus') {
+                    scrollRef.current?.scrollToEnd({ animated: true });
+                  } else if (seg.key === 'account') {
+                    scrollRef.current?.scrollTo({ y: 0, animated: true });
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  paddingVertical: 8,
+                  borderRadius: RADIUS.full,
+                  backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                  borderWidth: 1,
+                  borderColor: active ? colors.primary : colors.border,
+                  minHeight: 38,
+                }}
+              >
+                <Ionicons name={seg.icon} size={14} color={active ? '#FFFFFF' : colors.textMuted} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : colors.textMain }}>
+                  {seg.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </View>
 
@@ -1277,7 +1183,7 @@ export default function AboutScreen() {
                         <Ionicons name="people" size={20} color="#2563EB" />
                       </View>
                       <Text style={styles.statCardValue}>{teacherAttendanceCount}</Text>
-                      <Text style={styles.statCardLabel}>Today's Attendance</Text>
+                      <Text style={styles.statCardLabel}>Today&apos;s Attendance</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1620,99 +1526,18 @@ export default function AboutScreen() {
 
         {/* ─── 5. Admin Controls (Role Protected) ─── */}
         {isAdmin && (
-          <View style={styles.adminCard} testID="admin-controls">
-            <View style={styles.adminTitleRow}>
-              <Ionicons name="shield-checkmark" size={18} color={THEME.primary} />
-              <Text style={styles.adminTitle}>Administrative Tools</Text>
-            </View>
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/users')} testID="manage-users-btn">
-              <Ionicons name="people-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Manage Users Roster</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/add-book')} testID="admin-add-book-link">
-              <Ionicons name="book-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Add Library Book</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/manage-academics')} testID="manage-academics-btn">
-              <Ionicons name="school-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Manage Teachers & Courses</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/payments')} testID="manage-payments-btn">
-              <Ionicons name="card-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Manage Payments & Audits</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            {isSuperAdmin && (
-              <>
-                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/privacy-requests')} testID="privacy-requests-btn">
-                  <Ionicons name="shield-checkmark-outline" size={20} color={THEME.primary} />
-                  <Text style={styles.adminItemText}>Privacy & Deletion Requests</Text>
-                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-                </TouchableOpacity>
-                
-                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/analytics')}>
-                  <Ionicons name="stats-chart-outline" size={20} color={THEME.primary} />
-                  <Text style={styles.adminItemText}>Analytics & Health Dashboard</Text>
-                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-                </TouchableOpacity>
-              </>
-            )}
-            
-            <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/send-push')} testID="send-push-btn">
-              <Ionicons name="notifications-outline" size={20} color={THEME.primary} />
-              <Text style={styles.adminItemText}>Send Push Notifications</Text>
-              <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-            </TouchableOpacity>
-            
-            {isSuperAdmin && (
-              <>
-                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/moderation')} testID="moderation-btn">
-                  <Ionicons name="flag-outline" size={20} color={THEME.primary} />
-                  <Text style={styles.adminItemText}>Community Moderation Queue</Text>
-                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-                </TouchableOpacity>
-                
-                <TouchableOpacity style={styles.adminItem} onPress={() => safePush('/admin/security')} testID="security-btn">
-                  <Ionicons name="shield-outline" size={20} color={THEME.primary} />
-                  <Text style={styles.adminItemText}>Security Diagnostics</Text>
-                  <Ionicons name="chevron-forward" size={18} color={THEME.textMuted} />
-                </TouchableOpacity>
-
-                <View style={styles.exportBlock}>
-                  <Text style={styles.subTitle}>Database Data Export</Text>
-                  <Text style={styles.bodyText}>
-                    Export clean JSON backups of Firestore collections directly:
-                  </Text>
-                  <View style={styles.exportRow}>
-                    {(['users', 'courses', 'payments', 'feedback'] as const).map((name) => (
-                      <TouchableOpacity
-                        key={name}
-                        style={[styles.secondaryBtn, styles.exportBtn]}
-                        onPress={() => exportCollection(name)}
-                        disabled={!!exportingCollection}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Export ${name} collection`}
-                      >
-                        {exportingCollection === name ? (
-                          <ActivityIndicator size="small" color={THEME.primary} />
-                        ) : (
-                          <Text style={styles.secondaryBtnText}>Export {name}</Text>
-                        )}
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
+          <AboutAdminControlsCard
+            isSuperAdmin={isSuperAdmin}
+            exportingCollection={exportingCollection}
+            onNavigate={safePush}
+            onExportCollection={exportCollection}
+            sharedStyles={{
+              bodyText: styles.bodyText,
+              subTitle: styles.subTitle,
+              secondaryBtn: styles.secondaryBtn,
+              secondaryBtnText: styles.secondaryBtnText,
+            }}
+          />
         )}
 
         {/* ─── 7. Feedback & Community Testimonials ─── */}
@@ -1766,7 +1591,7 @@ export default function AboutScreen() {
                   {mySubmittedFeedback[0].created_at ? new Date(mySubmittedFeedback[0].created_at).toLocaleDateString() : 'Recent'}
                 </Text>
               </View>
-              <Text style={styles.submittedMsgText}>"{mySubmittedFeedback[0].message}"</Text>
+              <Text style={styles.submittedMsgText}>&quot;{mySubmittedFeedback[0].message}&quot;</Text>
               <View style={styles.submittedFooterRow}>
                 <View style={styles.starRowCompact}>
                   {[1, 2, 3, 4, 5].map((s) => (
@@ -1849,6 +1674,9 @@ export default function AboutScreen() {
                   return (
                     <TouchableOpacity
                       key={aspect}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Highlight aspect: ${aspect}`}
+                      accessibilityState={{ selected: isSel }}
                       style={[styles.aspectPill, isSel && styles.aspectPillActive]}
                       onPress={() => setSelectedAspect(aspect)}
                       activeOpacity={0.8}
@@ -1894,158 +1722,41 @@ export default function AboutScreen() {
             </View>
           )}
 
-          {/* Testimonial Filter Tabs */}
-          <View style={styles.testimonialHeaderRow}>
-            <Text style={styles.subTitle}>Community Testimonials</Text>
-            <View style={styles.testimonialFilterChips}>
-              <TouchableOpacity
-                style={[styles.filterChip, testimonialTab === 'all' && styles.filterChipActive]}
-                onPress={() => setTestimonialTab('all')}
-              >
-                <Text style={[styles.filterChipText, testimonialTab === 'all' && styles.filterChipTextActive]}>
-                  All ({testimonials.length})
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.filterChip, testimonialTab === 'highest' && styles.filterChipActive]}
-                onPress={() => setTestimonialTab('highest')}
-              >
-                <Text style={[styles.filterChipText, testimonialTab === 'highest' && styles.filterChipTextActive]}>
-                  ★ 5-Star
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Testimonials Cards List */}
-          {testimonials.length === 0 ? (
-            <View style={{ paddingVertical: SPACING.lg, alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: RADIUS.md, marginVertical: SPACING.sm }}>
-              <Ionicons name="chatbubbles-outline" size={32} color={THEME.textMuted} style={{ marginBottom: 6 }} />
-              <Text style={[styles.bodyText, { textAlign: 'center', color: THEME.textMuted }]}>
-                {isAdmin
-                  ? `No student testimonials yet for ${activeOrg?.name || 'this madrasa'}. When students submit feedback, it will appear here. You can also write or manage testimonials above.`
-                  : `No testimonials yet for ${activeOrg?.name || 'this madrasa'}. Be the first student to share your learning experience above!`}
-              </Text>
-            </View>
-          ) : null}
-
-          {testimonials.map((item) => (
-            <View key={item.id} style={styles.luxuryTestimonialCard}>
-              <View style={styles.luxuryCardHeader}>
-                <View style={styles.avatarCircle}>
-                  <Text style={styles.avatarInitial}>
-                    {(item.user_name || 'T').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.luxuryName} numberOfLines={1}>{item.user_name}</Text>
-                    {item.verified && (
-                      <Ionicons name="checkmark-circle" size={14} color="#059669" />
-                    )}
-                  </View>
-                  <View style={styles.starRowCompact}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Ionicons
-                        key={s}
-                        name={s <= (item.rating || 5) ? 'star' : 'star-outline'}
-                        size={12}
-                        color="#F59E0B"
-                      />
-                    ))}
-                    <Text style={styles.testimonialDateText}>• {item.timeAgo || 'Recent'}</Text>
-                  </View>
-                </View>
-                {item.tag && (
-                  <View style={styles.tagBadge}>
-                    <Text style={styles.tagBadgeText}>{item.tag}</Text>
-                  </View>
-                )}
-              </View>
-
-              {editingFeedbackId === item.id ? (
-                <View style={{ marginTop: 8 }}>
-                  <Text style={[styles.inputLabel, { marginTop: 4 }]}>Edit Rating:</Text>
-                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <TouchableOpacity
-                        key={s}
-                        style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
-                        onPress={() => setEditingFeedbackRating(s)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${s} Stars`}
-                      >
-                        <Ionicons
-                          name={s <= editingFeedbackRating ? 'star' : 'star-outline'}
-                          size={22}
-                          color="#F59E0B"
-                        />
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  <Text style={styles.inputLabel}>Aspect / Category:</Text>
-                  <TextInput
-                    style={[styles.input, { marginBottom: 8 }]}
-                    value={editingFeedbackTag}
-                    onChangeText={setEditingFeedbackTag}
-                    placeholder="e.g. Live Classes, Tajweed, Quran"
-                    placeholderTextColor={THEME.textMuted}
-                  />
-
-                  <Text style={styles.inputLabel}>Feedback Message:</Text>
-                  <TextInput
-                    style={[styles.input, styles.textArea, focusedInput === 'edit_feedback' && styles.inputFocused]}
-                    value={editingFeedbackMsg}
-                    onChangeText={setEditingFeedbackMsg}
-                    multiline
-                    onFocus={() => setFocusedInput('edit_feedback')}
-                    onBlur={() => setFocusedInput(null)}
-                  />
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                    <TouchableOpacity
-                      style={[styles.secondaryBtn, { flex: 1 }]}
-                      onPress={saveFeedbackEdit}
-                      disabled={savingFeedbackEdit}
-                      accessibilityRole="button"
-                      accessibilityLabel="Save Feedback Edit"
-                    >
-                      <Text style={styles.secondaryBtnText}>{savingFeedbackEdit ? 'Saving...' : 'Save'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.secondaryBtn, { flex: 1, backgroundColor: '#F1F5F9' }]}
-                      onPress={() => setEditingFeedbackId(null)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Cancel Editing Feedback"
-                    >
-                      <Text style={[styles.secondaryBtnText, { color: '#64748B' }]}>Cancel</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : (
-                <Text style={styles.luxuryMessageText}>"{item.message}"</Text>
-              )}
-
-              {(isAdmin || (user?.uid && (item as any).user_id === user.uid)) && editingFeedbackId !== item.id && (
-                <View style={styles.feedbackActions}>
-                  <TouchableOpacity
-                    onPress={() => startEditingFeedback(item)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit Feedback"
-                  >
-                    <Text style={styles.actionLink}>Edit</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => deleteFeedback(item.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Delete Feedback"
-                  >
-                    <Text style={[styles.actionLink, { color: THEME.error }]}>Delete</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          ))}
+          <AboutTestimonialsList
+            testimonials={testimonials}
+            testimonialTab={testimonialTab}
+            onSelectTab={setTestimonialTab}
+            isAdmin={isAdmin}
+            orgName={activeOrg?.name}
+            currentUserId={user?.uid}
+            editingFeedbackId={editingFeedbackId}
+            editingFeedbackRating={editingFeedbackRating}
+            editingFeedbackTag={editingFeedbackTag}
+            editingFeedbackMsg={editingFeedbackMsg}
+            savingFeedbackEdit={savingFeedbackEdit}
+            isEditFocused={focusedInput === 'edit_feedback'}
+            onChangeEditingRating={setEditingFeedbackRating}
+            onChangeEditingTag={setEditingFeedbackTag}
+            onChangeEditingMsg={setEditingFeedbackMsg}
+            onFocusEdit={() => setFocusedInput('edit_feedback')}
+            onBlurEdit={() => setFocusedInput(null)}
+            onStartEdit={startEditingFeedback}
+            onSaveEdit={saveFeedbackEdit}
+            onCancelEdit={() => setEditingFeedbackId(null)}
+            onDelete={deleteFeedback}
+            sharedStyles={{
+              actionLink: styles.actionLink,
+              bodyText: styles.bodyText,
+              input: styles.input,
+              inputFocused: styles.inputFocused,
+              inputLabel: styles.inputLabel,
+              secondaryBtn: styles.secondaryBtn,
+              secondaryBtnText: styles.secondaryBtnText,
+              starRowCompact: styles.starRowCompact,
+              subTitle: styles.subTitle,
+              textArea: styles.textArea,
+            }}
+          />
         </SectionCard>
 
         {/* ─── 8. About Madrasa Section ─── */}
@@ -2056,6 +1767,8 @@ export default function AboutScreen() {
           activeOrgId={activeOrgId}
           isAdmin={isAdmin}
           onSaved={handleAboutSaved}
+          SectionCardComponent={SectionCard}
+          styles={styles}
         />
 
         {/* ─── 9. Account Security & Privacy ─── */}
@@ -2301,114 +2014,29 @@ export default function AboutScreen() {
       </ScrollView>
 
       {/* ─── Edit Profile Name Modal ─── */}
-      <Modal
+      <EditProfileNameModal
         visible={editNameModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditNameModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeaderRow}>
-              <View style={styles.modalTitleBox}>
-                <View style={styles.modalIconCircle}>
-                  <Ionicons name="person-outline" size={20} color={THEME.primary} />
-                </View>
-                <View>
-                  <Text style={styles.modalTitle}>Edit Profile Name</Text>
-                  <Text style={styles.modalSubtitle}>{getRenameProfileTitle(profile?.gender, activeOrgId)}</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setEditNameModalVisible(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel="Close Edit Profile Name Modal"
-              >
-                <Ionicons name="close" size={22} color={THEME.textMuted} />
-              </TouchableOpacity>
-            </View>
-
-            {isCooldownActive ? (
-              <View style={styles.cooldownAlertBox}>
-                <Ionicons name="time-outline" size={20} color="#D97706" />
-                <Text style={styles.cooldownAlertText}>
-                  Name change is on a 30-day security lock. You can change your name again on{' '}
-                  <Text style={{ fontWeight: '800' }}>{nextAllowedDateStr}</Text> ({daysRemaining} day{daysRemaining > 1 ? 's' : ''} remaining).
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.activeNoticeBox}>
-                <Ionicons name="shield-checkmark-outline" size={18} color="#16A34A" />
-                <Text style={styles.activeNoticeText}>
-                  You can change your profile name now. After saving, your name will be locked for 30 days.
-                </Text>
-              </View>
-            )}
-
-            <Text style={styles.modalNameInputLabel}>Full Name / پورا نام</Text>
-            <View style={[
-              styles.modalNameInputContainer,
-              isNameInputFocused && styles.modalNameInputFocused,
-              isCooldownActive && styles.modalNameInputDisabled,
-            ]}>
-              <TextInput
-                style={styles.textInputField}
-                value={nameDraft}
-                onChangeText={(t) => {
-                  setNameDraft(t);
-                  if (nameError) setNameError('');
-                }}
-                placeholder="Enter your real full name"
-                placeholderTextColor={THEME.textMuted}
-                editable={!isCooldownActive && !savingName}
-                maxLength={40}
-                onFocus={() => setIsNameInputFocused(true)}
-                onBlur={() => setIsNameInputFocused(false)}
-              />
-            </View>
-
-            <View style={styles.modalNameInputFooterRow}>
-              <Text style={styles.modalNameInputHelpText}>
-                Official titles like &quot;Admin&quot; or &quot;Ustaadha&quot; are prohibited.
-              </Text>
-              <Text style={styles.charCountText}>{nameDraft.length}/40</Text>
-            </View>
-
-            {!!nameError && (
-              <Text style={styles.errorText}>{nameError}</Text>
-            )}
-
-            <View style={styles.modalButtonRow}>
-              <TouchableOpacity
-                style={styles.cancelModalBtn}
-                onPress={() => setEditNameModalVisible(false)}
-                disabled={savingName}
-              >
-                <Text style={styles.cancelModalBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.saveModalBtn,
-                  (isCooldownActive || savingName || !nameDraft.trim() || nameDraft.trim() === profile?.name) && styles.saveModalBtnDisabled,
-                ]}
-                onPress={handleSaveName}
-                disabled={isCooldownActive || savingName || !nameDraft.trim() || nameDraft.trim() === profile?.name}
-              >
-                {savingName ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.saveModalBtnText}>Save Name</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        subtitle={getRenameProfileTitle(profile?.gender, activeOrgId)}
+        isCooldownActive={isCooldownActive}
+        nextAllowedDateStr={nextAllowedDateStr}
+        daysRemaining={daysRemaining}
+        nameDraft={nameDraft}
+        currentName={profile?.name}
+        savingName={savingName}
+        nameError={nameError}
+        isNameInputFocused={isNameInputFocused}
+        primaryColor={THEME.primary}
+        mutedColor={THEME.textMuted}
+        onClose={() => setEditNameModalVisible(false)}
+        onChangeName={(t) => {
+          setNameDraft(t);
+          if (nameError) setNameError('');
+        }}
+        onFocusName={() => setIsNameInputFocused(true)}
+        onBlurName={() => setIsNameInputFocused(false)}
+        onSave={handleSaveName}
+        styles={styles}
+      />
     </View>
   );
 }
@@ -2964,105 +2592,10 @@ const styles = StyleSheet.create({
     color: '#047857',
     fontWeight: '700',
   },
-  testimonialHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  testimonialFilterChips: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  filterChip: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  filterChipActive: {
-    backgroundColor: '#002E23',
-  },
-  filterChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  luxuryTestimonialCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginTop: 8,
-    gap: 8,
-    ...SHADOWS.card,
-  },
-  luxuryCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  avatarCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#ECFDF5',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  avatarInitial: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#005F46',
-  },
-  luxuryName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-    flexShrink: 1,
-  },
   starRowCompact: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-  },
-  testimonialDateText: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginLeft: 4,
-  },
-  tagBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-  },
-  tagBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#92400E',
-  },
-  luxuryMessageText: {
-    fontSize: 14,
-    color: '#334155',
-    lineHeight: 20,
-    fontStyle: 'italic',
-  },
-  feedbackActions: {
-    flexDirection: 'row',
-    gap: 16,
-    marginTop: 2,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
   },
   actionLink: {
     fontSize: 12,
@@ -3450,62 +2983,6 @@ const styles = StyleSheet.create({
   logoutQuickActionCard: {
     borderColor: '#FECACA',
     backgroundColor: THEME.errorBg,
-  },
-
-  // Admin Card
-  adminCard: {
-    backgroundColor: THEME.surface,
-    borderRadius: 16,
-    padding: 16,
-    ...SHADOWS.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    gap: 2,
-  },
-  adminTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-    marginBottom: 4,
-  },
-  adminTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: THEME.primary,
-  },
-  adminItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-    minHeight: 48,
-  },
-  adminItemText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: THEME.textMain,
-  },
-  exportBlock: {
-    marginTop: 12,
-    paddingTop: 8,
-    gap: 6,
-  },
-  exportRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
-  },
-  exportBtn: {
-    flex: 1,
-    minWidth: 120,
-    marginTop: 0,
   },
 
   // Fee Overview

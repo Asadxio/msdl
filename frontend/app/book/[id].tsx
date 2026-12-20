@@ -133,7 +133,7 @@ export default function BookViewerScreen() {
   if (!book) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
-        <TouchableOpacity style={styles.errorBackBtn} onPress={() => goBackOrReplace(router, '/(tabs)/library')}>
+        <TouchableOpacity style={styles.errorBackBtn} onPress={() => goBackOrReplace(router, '/(tabs)/library')} accessibilityRole="button" accessibilityLabel="Go back to library">
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
           <Text style={styles.errorBackText}>Go Back</Text>
         </TouchableOpacity>
@@ -286,6 +286,8 @@ export default function BookViewerScreen() {
             else goBackOrReplace(router, '/(tabs)/library');
           }}
           testID="book-viewer-back-btn"
+          accessibilityRole="button"
+          accessibilityLabel={isReading ? 'Close reader and return to book details' : 'Back to library'}
           activeOpacity={0.8}
         >
           <Ionicons name={isReading ? "close" : "arrow-back"} size={22} color={currentTheme.text} />
@@ -298,6 +300,8 @@ export default function BookViewerScreen() {
           {isReading && (
             <TouchableOpacity
               style={styles.pageJumpBadge}
+              accessibilityRole="button"
+              accessibilityLabel={`Current page ${lastReadPage} of ${totalPages}. Double tap to jump to a page`}
               onPress={() => {
                 setTargetPageInput(String(lastReadPage));
                 setShowPageJumpModal(true);
@@ -371,10 +375,13 @@ export default function BookViewerScreen() {
                   <Text style={styles.detailsProgressTitle}>Reading Progress (پڑھنے کی پیش رفت)</Text>
                 </View>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit total pages, currently ${totalPages}`}
                   onPress={() => {
                     setTotalPagesInput(String(totalPages));
                     setShowTotalPagesModal(true);
                   }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Text style={styles.detailsSetTotalText}>Total: {totalPages} p. ✏️</Text>
                 </TouchableOpacity>
@@ -396,6 +403,8 @@ export default function BookViewerScreen() {
             {bookNotes.length > 0 && (
               <TouchableOpacity
                 style={styles.detailsNotesCard}
+                accessibilityRole="button"
+                accessibilityLabel={`View ${bookNotes.length} saved notes and highlights`}
                 onPress={() => setShowNotesModal(true)}
                 activeOpacity={0.8}
               >
@@ -411,6 +420,8 @@ export default function BookViewerScreen() {
             <TouchableOpacity
               style={styles.primaryActionBtn}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={lastReadPage > 1 ? `Resume reading from page ${lastReadPage}` : `Read ${book.title}`}
               onPress={() => setIsReading(true)}
             >
               <Ionicons name="book" size={20} color="#FFFFFF" />
@@ -423,6 +434,8 @@ export default function BookViewerScreen() {
               <TouchableOpacity
                 style={styles.secondaryActionBtn}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Open book in external viewer"
                 onPress={handleViewExternal}
               >
                 <Ionicons name="open-outline" size={18} color={COLORS.primary} />
@@ -431,6 +444,8 @@ export default function BookViewerScreen() {
               <TouchableOpacity
                 style={styles.secondaryActionBtn}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Download book PDF"
                 onPress={handleDownload}
               >
                 <Ionicons name="download-outline" size={18} color={COLORS.primary} />
@@ -445,6 +460,8 @@ export default function BookViewerScreen() {
           <View style={[styles.actionRow, { backgroundColor: currentTheme.headerBg, borderBottomColor: currentTheme.border }]}>
             <TouchableOpacity
               style={[styles.miniReaderBtn, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel="Previous page"
               onPress={() => handleJumpToPage(Math.max(1, lastReadPage - 1))}
               activeOpacity={0.7}
             >
@@ -454,6 +471,8 @@ export default function BookViewerScreen() {
 
             <TouchableOpacity
               style={[styles.pageIndicatorPill, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Page ${lastReadPage} of ${totalPages}, ${progressPercentage} percent complete. Tap to jump`}
               onPress={() => {
                 setTargetPageInput(String(lastReadPage));
                 setShowPageJumpModal(true);
@@ -469,6 +488,8 @@ export default function BookViewerScreen() {
 
             <TouchableOpacity
               style={[styles.miniReaderBtn, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel="Next page"
               onPress={() => handleJumpToPage(lastReadPage + 1)}
               activeOpacity={0.7}
             >
@@ -479,6 +500,8 @@ export default function BookViewerScreen() {
             {/* Quick Notes button inside actionRow */}
             <TouchableOpacity
               style={[styles.miniReaderBtn, { backgroundColor: currentTheme.bg, borderColor: currentTheme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel="Add or view notes for this book"
               onPress={() => setShowNotesModal(true)}
               activeOpacity={0.7}
             >
@@ -487,6 +510,8 @@ export default function BookViewerScreen() {
 
             <TouchableOpacity
               style={[styles.miniReaderBtn, styles.downloadBtnAlt]}
+              accessibilityRole="button"
+              accessibilityLabel="Download book PDF"
               onPress={handleDownload}
               activeOpacity={0.7}
             >
@@ -509,14 +534,24 @@ export default function BookViewerScreen() {
           {webViewError ? (
             <View style={styles.centerContainer}>
               <Ionicons name="document-outline" size={56} color={COLORS.border} />
-              <Text style={[styles.errorTitle, { color: currentTheme.text }]}>Couldn't preview this file</Text>
+              <Text style={[styles.errorTitle, { color: currentTheme.text }]}>Couldn&apos;t preview this file</Text>
               <Text style={styles.errorDesc}>{webViewErrorMessage}</Text>
               <View style={styles.errorActions}>
-                <TouchableOpacity style={styles.actionBtn} onPress={handleViewExternal}>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open file externally"
+                  onPress={handleViewExternal}
+                >
                   <Ionicons name="open-outline" size={18} color={COLORS.primary} />
                   <Text style={styles.actionBtnText}>Open Externally</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.actionBtn, styles.downloadBtn]} onPress={handleDownload}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.downloadBtn]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Download file"
+                  onPress={handleDownload}
+                >
                   <Ionicons name="download-outline" size={18} color="#fff" />
                   <Text style={[styles.actionBtnText, { color: '#fff' }]}>Download</Text>
                 </TouchableOpacity>
@@ -562,6 +597,8 @@ export default function BookViewerScreen() {
           style={styles.modalBackdrop}
           activeOpacity={1}
           onPress={() => setShowPageJumpModal(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close jump to page modal"
         >
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Jump to Page (صفحہ منتخب کریں)</Text>
@@ -581,6 +618,8 @@ export default function BookViewerScreen() {
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel page jump"
                 onPress={() => setShowPageJumpModal(false)}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
@@ -588,6 +627,8 @@ export default function BookViewerScreen() {
 
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Go to entered page"
                 onPress={() => {
                   const p = parseInt(targetPageInput.trim(), 10);
                   if (!isNaN(p) && p >= 1) {
@@ -613,6 +654,8 @@ export default function BookViewerScreen() {
           style={styles.modalBackdrop}
           activeOpacity={1}
           onPress={() => setShowThemeModal(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close reading mode modal"
         >
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Reading Mode (پڑھنے کا انداز)</Text>
@@ -621,6 +664,9 @@ export default function BookViewerScreen() {
             <View style={styles.themeOptionsGrid}>
               <TouchableOpacity
                 style={[styles.themeCard, readingTheme === 'light' && styles.themeCardActive, { backgroundColor: '#FFFFFF' }]}
+                accessibilityRole="radio"
+                accessibilityLabel="Normal day reading mode"
+                accessibilityState={{ selected: readingTheme === 'light' }}
                 onPress={() => handleThemeChange('light')}
               >
                 <Ionicons name="sunny-outline" size={24} color="#1F2937" />
@@ -630,6 +676,9 @@ export default function BookViewerScreen() {
 
               <TouchableOpacity
                 style={[styles.themeCard, readingTheme === 'sepia' && styles.themeCardActive, { backgroundColor: '#FBF0D9' }]}
+                accessibilityRole="radio"
+                accessibilityLabel="Sepia warm reading mode"
+                accessibilityState={{ selected: readingTheme === 'sepia' }}
                 onPress={() => handleThemeChange('sepia')}
               >
                 <Ionicons name="book-outline" size={24} color="#5F4B32" />
@@ -639,6 +688,9 @@ export default function BookViewerScreen() {
 
               <TouchableOpacity
                 style={[styles.themeCard, readingTheme === 'night' && styles.themeCardActive, { backgroundColor: '#1A1A1A' }]}
+                accessibilityRole="radio"
+                accessibilityLabel="Night dark reading mode"
+                accessibilityState={{ selected: readingTheme === 'night' }}
                 onPress={() => handleThemeChange('night')}
               >
                 <Ionicons name="moon" size={24} color="#FDE047" />
@@ -649,6 +701,8 @@ export default function BookViewerScreen() {
 
             <TouchableOpacity
               style={styles.modalCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close reading mode picker"
               onPress={() => setShowThemeModal(false)}
             >
               <Text style={styles.modalCloseText}>Done</Text>
@@ -668,6 +722,8 @@ export default function BookViewerScreen() {
           style={styles.modalBackdrop}
           activeOpacity={1}
           onPress={() => setShowTotalPagesModal(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close total pages modal"
         >
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Total Pages (کل صفحات)</Text>
@@ -687,6 +743,8 @@ export default function BookViewerScreen() {
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel total pages change"
                 onPress={() => setShowTotalPagesModal(false)}
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
@@ -694,6 +752,8 @@ export default function BookViewerScreen() {
 
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Save total pages"
                 onPress={() => {
                   const t = parseInt(totalPagesInput.trim(), 10);
                   if (!isNaN(t) && t >= 1) {
@@ -725,7 +785,10 @@ export default function BookViewerScreen() {
               </View>
               <TouchableOpacity
                 style={styles.notesModalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close notes and highlights"
                 onPress={() => setShowNotesModal(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <Ionicons name="close" size={22} color={COLORS.textMain} />
               </TouchableOpacity>
@@ -742,6 +805,9 @@ export default function BookViewerScreen() {
                     <TouchableOpacity
                       key={c}
                       style={[styles.colorChip, { backgroundColor: cfg.bg, borderColor: cfg.border }, isSel && styles.colorChipActive]}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${cfg.label} note tag color`}
+                      accessibilityState={{ selected: isSel }}
                       onPress={() => setSelectedNoteColor(c)}
                     >
                       <View style={[styles.colorDot, { backgroundColor: cfg.border }]} />
@@ -762,6 +828,9 @@ export default function BookViewerScreen() {
 
               <TouchableOpacity
                 style={[styles.saveNoteBtn, (!noteTextInput.trim() || isSavingNote) && styles.saveNoteBtnDisabled]}
+                accessibilityRole="button"
+                accessibilityLabel={`Save note on page ${lastReadPage}`}
+                accessibilityState={{ disabled: !noteTextInput.trim() || isSavingNote }}
                 onPress={handleAddNote}
                 disabled={!noteTextInput.trim() || isSavingNote}
               >
@@ -798,6 +867,8 @@ export default function BookViewerScreen() {
                       <View style={styles.noteItemHeader}>
                         <TouchableOpacity
                           style={styles.notePageBadge}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Jump to note on page ${item.page}`}
                           onPress={() => {
                             setShowNotesModal(false);
                             if (isReading) {
@@ -815,6 +886,8 @@ export default function BookViewerScreen() {
                         <TouchableOpacity
                           onPress={() => handleDeleteNote(item.id)}
                           style={styles.noteDeleteBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete note on page ${item.page}`}
                           hitSlop={8}
                         >
                           <Ionicons name="trash-outline" size={15} color="#EF4444" />

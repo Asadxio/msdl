@@ -148,10 +148,10 @@ async function runSuite() {
     },
   });
 
-  adminDb = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID).firestore();
-  teacherDb = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID).firestore();
-  studentDb = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID).firestore();
-  foreignAdminDb = testEnv.authenticatedContext(REAL_DATA.FOREIGN_ADMIN_UID).firestore();
+  adminDb = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, { email: REAL_DATA.ADMIN_EMAIL, email_verified: true }).firestore();
+  teacherDb = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID, { email: REAL_DATA.TEACHER_EMAIL, email_verified: true }).firestore();
+  studentDb = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, { email: REAL_DATA.STUDENT_EMAIL, email_verified: true }).firestore();
+  foreignAdminDb = testEnv.authenticatedContext(REAL_DATA.FOREIGN_ADMIN_UID, { email: REAL_DATA.FOREIGN_ADMIN_EMAIL, email_verified: true }).firestore();
   unauthDb = testEnv.unauthenticatedContext().firestore();
 
   // Setup user profiles

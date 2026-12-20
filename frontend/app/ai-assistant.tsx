@@ -12,7 +12,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { Audio } from 'expo-av';
+import { Audio, type AudioRecording } from '@/lib/audioEngine';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,8 +41,10 @@ import {
 } from '@/lib/sabaqNotesStorage';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AiAssistantScreen() {
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ courseTitle?: string; lessonTitle?: string }>();
@@ -69,7 +71,7 @@ export default function AiAssistantScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDurationMs, setRecordingDurationMs] = useState(0);
   const [micLevel, setMicLevel] = useState(0);
-  const recordingInstanceRef = useRef<Audio.Recording | null>(null);
+  const recordingInstanceRef = useRef<AudioRecording | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Initial welcome message reflecting active madrasa and language
@@ -342,10 +344,10 @@ export default function AiAssistantScreen() {
 
   const handleCopy = async (text: string) => {
     await Clipboard.setStringAsync(text);
-    Alert.alert(
-      language === 'en' ? 'Copied' : 'کاپی ہوگیا',
-      language === 'en' ? 'Response copied to clipboard.' : 'جواب کامیابی سے کاپی ہو چکا ہے۔'
-    );
+    showToast({
+      type: 'success',
+      message: language === 'en' ? 'Response copied to clipboard.' : 'جواب کامیابی سے کاپی ہو چکا ہے۔',
+    });
   };
 
   const handleSaveNote = async (msg: ChatMessage) => {
@@ -358,12 +360,13 @@ export default function AiAssistantScreen() {
       courseTitle: activeCourseTitle,
       lessonTitle: activeLessonTitle,
     });
-    Alert.alert(
-      language === 'en' ? 'Saved to Notes' : 'نوٹس میں محفوظ',
-      language === 'en'
-        ? 'This explanation has been saved to your offline Sabaq Notes.'
-        : 'یہ سبق کامیابی کے ساتھ آپ کے ذاتی نوٹس میں محفوظ کر لیا گیا ہے۔'
-    );
+    showToast({
+      type: 'success',
+      message:
+        language === 'en'
+          ? 'Saved to your offline Sabaq Notes.'
+          : 'یہ سبق کامیابی کے ساتھ آپ کے ذاتی نوٹس میں محفوظ کر لیا گیا ہے۔',
+    });
   };
 
   const handleClearChat = () => {
@@ -482,6 +485,8 @@ export default function AiAssistantScreen() {
           </View>
           <TouchableOpacity
             style={styles.contextAskBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Ask AI to explain ${activeLessonTitle}`}
             onPress={() =>
               handleSend(
                 language === 'en'
@@ -503,6 +508,9 @@ export default function AiAssistantScreen() {
             return (
               <TouchableOpacity
                 key={m.id}
+                accessibilityRole="tab"
+                accessibilityLabel={`Study mode ${m.label}`}
+                accessibilityState={{ selected: isSelected }}
                 style={[styles.modePill, isSelected && styles.modePillActive]}
                 onPress={() => setSelectedMode(m.id)}
                 activeOpacity={0.8}
@@ -532,6 +540,8 @@ export default function AiAssistantScreen() {
             {filteredPrompts.map((p) => (
               <TouchableOpacity
                 key={p.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Suggested prompt: ${p.title}`}
                 style={styles.suggestionChip}
                 onPress={() => handleSend(p.prompt)}
                 activeOpacity={0.8}
@@ -620,6 +630,9 @@ export default function AiAssistantScreen() {
                           return (
                             <TouchableOpacity
                               key={opt.id}
+                              accessibilityRole="radio"
+                              accessibilityLabel={`Option ${String.fromCharCode(65 + idx)}: ${opt.text}`}
+                              accessibilityState={{ selected: isSelected, disabled: answered }}
                               style={btnStyle}
                               onPress={() => !answered && handleQuizAnswer(m.id, opt.id)}
                               disabled={answered}
@@ -685,6 +698,8 @@ export default function AiAssistantScreen() {
                   {m.isRedirect && (
                     <TouchableOpacity
                       style={styles.redirectBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Ask Ustaadha in Dar-ul-Iftaa"
                       onPress={() => router.push('/fatawa' as any)}
                       activeOpacity={0.85}
                     >
@@ -702,6 +717,8 @@ export default function AiAssistantScreen() {
                     <View style={styles.bubbleActions}>
                       <TouchableOpacity
                         style={styles.actionBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Save AI response to notes"
                         onPress={() => handleSaveNote(m)}
                       >
                         <Ionicons name="bookmark-outline" size={13} color="#C8A84E" />
@@ -712,6 +729,8 @@ export default function AiAssistantScreen() {
 
                       <TouchableOpacity
                         style={styles.actionBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Copy AI response"
                         onPress={() => handleCopy(m.text)}
                       >
                         <Ionicons name="copy-outline" size={13} color="#64748B" />
@@ -757,6 +776,8 @@ export default function AiAssistantScreen() {
 
               <TouchableOpacity
                 style={styles.cancelRecordBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel voice recording"
                 onPress={() => stopRecording(true)}
                 activeOpacity={0.8}
               >
@@ -765,6 +786,8 @@ export default function AiAssistantScreen() {
 
               <TouchableOpacity
                 style={styles.stopRecordBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Stop recording and send question"
                 onPress={() => stopRecording(false)}
                 activeOpacity={0.85}
               >
@@ -800,6 +823,9 @@ export default function AiAssistantScreen() {
 
               <TouchableOpacity
                 style={[styles.sendBtn, !input.trim() && styles.sendBtnDisabled]}
+                accessibilityRole="button"
+                accessibilityLabel="Send question"
+                accessibilityState={{ disabled: !input.trim() || loading }}
                 onPress={() => handleSend()}
                 disabled={!input.trim() || loading}
                 activeOpacity={0.85}
@@ -829,6 +855,9 @@ export default function AiAssistantScreen() {
               </View>
               <TouchableOpacity
                 style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close saved sabaq notes"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 onPress={() => setNotesModalVisible(false)}
               >
                 <Ionicons name="close" size={20} color="#64748B" />
@@ -856,6 +885,9 @@ export default function AiAssistantScreen() {
                         {new Date(note.savedAt).toLocaleDateString()}
                       </Text>
                       <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete saved note ${note.topic}`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         onPress={() => handleDeleteNote(note.id)}
                         style={styles.noteDeleteBtn}
                       >
@@ -868,6 +900,8 @@ export default function AiAssistantScreen() {
                     </Text>
                     <TouchableOpacity
                       style={styles.noteCopyBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Copy note ${note.topic}`}
                       onPress={() => handleCopy(note.content)}
                     >
                       <Ionicons name="copy-outline" size={12} color="#005F46" />

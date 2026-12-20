@@ -340,6 +340,9 @@ export default function FlashcardsScreen() {
               style={[styles.categoryTab, activeCategory === 'custom_ai' && styles.categoryTabSelected]}
               onPress={() => setActiveCategory('custom_ai')}
               activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityLabel={`AI Cards deck, ${customAiCards.length} cards`}
+              accessibilityState={{ selected: activeCategory === 'custom_ai' }}
             >
               <Ionicons
                 name="sparkles"
@@ -360,6 +363,9 @@ export default function FlashcardsScreen() {
                 style={[styles.categoryTab, isSelected && styles.categoryTabSelected]}
                 onPress={() => setActiveCategory(cat.id)}
                 activeOpacity={0.8}
+                accessibilityRole="tab"
+                accessibilityLabel={`${cat.label} flashcards`}
+                accessibilityState={{ selected: isSelected }}
               >
                 <Ionicons
                   name={cat.icon as any}
@@ -431,6 +437,8 @@ export default function FlashcardsScreen() {
                 if (!isDraggingRef.current) flipCard();
               }}
               style={{ width: '100%', height: '100%' }}
+              accessibilityRole="button"
+              accessibilityLabel={`Flip flashcard for ${currentCard.topic}`}
             >
               {/* FRONT FACE */}
               <Animated.View style={[styles.card, styles.frontCard, frontAnimatedStyle]}>
@@ -581,6 +589,9 @@ export default function FlashcardsScreen() {
           style={[styles.masteryBtn, isCurrentMastered && styles.masteryBtnActive]}
           onPress={handleToggleMastered}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={isCurrentMastered ? 'Unmark card as mastered' : 'Mark flashcard as mastered'}
+          accessibilityState={{ selected: isCurrentMastered }}
         >
           <Ionicons
             name={isCurrentMastered ? 'checkmark-circle' : 'checkmark-circle-outline'}
@@ -620,7 +631,7 @@ export default function FlashcardsScreen() {
                 <Ionicons name="sparkles" size={20} color="#C8A84E" />
                 <Text style={styles.modalTitle}>AI Flashcard Deck Maker</Text>
               </View>
-              <TouchableOpacity onPress={() => setAiModalVisible(false)}>
+              <TouchableOpacity onPress={() => setAiModalVisible(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Close AI flashcard generator">
                 <Ionicons name="close" size={24} color="#64748B" />
               </TouchableOpacity>
             </View>
@@ -646,6 +657,9 @@ export default function FlashcardsScreen() {
                     style={[styles.topicOptionBtn, isSelected && styles.topicOptionBtnSelected]}
                     onPress={() => setAiTopic(topic)}
                     activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Select topic ${topic}`}
+                    accessibilityState={{ selected: isSelected }}
                   >
                     <Ionicons
                       name={isSelected ? 'radio-button-on' : 'radio-button-off'}
@@ -665,6 +679,9 @@ export default function FlashcardsScreen() {
               onPress={handleGenerateAiDeck}
               disabled={generatingAi}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Generate AI flashcard deck"
+              accessibilityState={{ disabled: generatingAi, busy: generatingAi }}
             >
               {generatingAi ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

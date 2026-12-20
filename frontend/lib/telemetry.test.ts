@@ -6,7 +6,10 @@ jest.mock('expo-constants', () => ({
 
 import {
   classifySeverity,
+  clearTelemetryThrottle,
+  getTelemetryThrottleSize,
   reportTelemetryError,
+  subscribeToTelemetryErrors,
   updateTelemetryErrorStatus,
 } from './telemetry';
 
@@ -84,5 +87,36 @@ describe('Real-Time Telemetry & Error Engine', () => {
     await expect(
       updateTelemetryErrorStatus('err_test_1', 'resolved', 'Fixed via server patch')
     ).resolves.not.toThrow();
+  });
+
+  it('bounds the in-memory throttle cache to prevent unbounded growth', async () => {
+    clearTelemetryThrottle();
+    for (let i = 0; i < 230; i += 1) {
+      await reportTelemetryError({
+        category: 'ui',
+        message: `Unique UI warning ${i}`,
+        screenRoute: `/screen-${i}`,
+      });
+    }
+    expect(getTelemetryThrottleSize()).toBeLessThanOrEqual(200);
+  });
+
+  it('filters subscribed telemetry events when severityFilter is specified', () => {
+    const firestore = require('firebase/firestore');
+    firestore.onSnapshot.mockImplementationOnce((_q: any, cb: any) => {
+      const sample = [
+        { id: '1', severity: 'critical', message: 'Crash' },
+        { id: '2', severity: 'low', message: 'Minor warning' },
+      ];
+      cb({ forEach: (fn: (snap: any) => void) => sample.forEach((d) => fn({ data: () => d })) });
+      return jest.fn();
+    });
+
+    const received: any[] = [];
+    subscribeToTelemetryErrors({ severityFilter: 'critical' }, (errors) => {
+      received.push(...errors);
+    });
+    expect(received).toHaveLength(1);
+    expect(received[0].id).toBe('1');
   });
 });

@@ -8,10 +8,10 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -253,6 +253,9 @@ export default function NewFeatureRequestScreen() {
                     key={cat}
                     style={[styles.catPill, active && styles.catPillActive]}
                     onPress={() => setCategory(cat)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select category ${cat}`}
+                    accessibilityState={{ selected: active }}
                   >
                     <Text style={[styles.catPillText, active && styles.catPillTextActive]}>
                       {cat}
@@ -346,6 +349,9 @@ export default function NewFeatureRequestScreen() {
                       },
                     ]}
                     onPress={() => setPriority(p)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select priority ${p}`}
+                    accessibilityState={{ selected: active }}
                   >
                     <Text
                       style={[
@@ -386,11 +392,14 @@ export default function NewFeatureRequestScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
               {localScreenshots.map((uri, idx) => (
                 <View key={idx} style={styles.previewCard}>
-                  <Image source={{ uri }} style={styles.previewImage} resizeMode="cover" />
+                  <Image source={{ uri }} style={styles.previewImage} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel="Selected attachment preview" />
                   <TouchableOpacity
                     style={styles.removeImgBtn}
                     onPress={() => removeScreenshot(idx)}
                     disabled={submitting}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove screenshot ${idx + 1}`}
+                    accessibilityState={{ disabled: submitting }}
                   >
                     <Ionicons name="close" size={14} color="#FFFFFF" />
                   </TouchableOpacity>
@@ -402,6 +411,9 @@ export default function NewFeatureRequestScreen() {
                   style={styles.addImgBtn}
                   onPress={pickImage}
                   disabled={submitting}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add supporting screenshot image"
+                  accessibilityState={{ disabled: submitting }}
                 >
                   <Ionicons name="camera-outline" size={24} color="#005F46" />
                   <Text style={styles.addImgText}>Add Image</Text>
@@ -424,6 +436,9 @@ export default function NewFeatureRequestScreen() {
             onPress={handleSubmit}
             disabled={submitting}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Submit feature request"
+            accessibilityState={{ disabled: submitting, busy: submitting }}
           >
             {submitting ? (
               <ActivityIndicator color="#FFFFFF" />

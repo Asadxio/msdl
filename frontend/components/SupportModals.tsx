@@ -10,6 +10,7 @@ import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantCont
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import Constants from 'expo-constants';
+import { useToast } from '@/components/ui/ToastProvider';
 
 const FALLBACK_SUPPORT_EMAIL = 'support@suffahportal.com';
 
@@ -20,6 +21,7 @@ interface ModalProps {
 
 export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   const { user, profile } = useAuth();
+  const { showToast } = useToast();
   const { activeOrg, activeOrgId } = useActiveOrganization();
   const targetOrgId = activeOrgId || activeOrg?.id || DEFAULT_ORGANIZATION_ID;
   const madrasaName = activeOrg?.name || 'Suffah Digital Madrasa';
@@ -55,7 +57,7 @@ export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
       setTitle('');
       setDescription('');
       onClose();
-      Alert.alert('Report Submitted / رپورٹ موصول ہوئی', `JazakAllah Khair! Your technical report has been forwarded to the technical support desk for ${madrasaName}.`);
+      showToast({ type: 'success', message: `JazakAllah Khair! Technical report forwarded for ${madrasaName}.` });
     } catch (err) {
       setLoading(false);
       console.warn('[BugReport] Firestore save error:', err);
@@ -85,7 +87,13 @@ export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
               <Ionicons name="bug" size={22} color="#EF4444" />
               <Text style={styles.title}>Report a Bug / تکنیکی مسئلہ</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close bug report modal"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="close" size={20} color={COLORS.textMain} />
             </TouchableOpacity>
           </View>
@@ -98,6 +106,9 @@ export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
               {(['Crash / Freeze', 'Video / Audio', 'Login / Account', 'UI / Display', 'Other'] as const).map((cat) => (
                 <TouchableOpacity
                   key={cat}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Category: ${cat}`}
+                  accessibilityState={{ selected: category === cat }}
                   style={[styles.catChip, category === cat && styles.catChipActive]}
                   onPress={() => setCategory(cat)}
                 >
@@ -129,12 +140,24 @@ export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
             />
 
             <View style={styles.btnRow}>
-              <TouchableOpacity style={styles.emailAltBtn} onPress={handleSendEmail}>
+              <TouchableOpacity
+                style={styles.emailAltBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Send bug report via email"
+                onPress={handleSendEmail}
+              >
                 <Ionicons name="mail-outline" size={18} color={COLORS.textMain} />
                 <Text style={styles.emailAltText}>Send via Email</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>
+              <TouchableOpacity
+                style={styles.submitBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Submit bug report"
+                accessibilityState={{ disabled: loading, busy: loading }}
+                onPress={handleSubmit}
+                disabled={loading}
+              >
                 {loading ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitBtnText}>Submit Report</Text>}
               </TouchableOpacity>
             </View>
@@ -148,6 +171,7 @@ export const BugReportModal: React.FC<ModalProps> = ({ visible, onClose }) => {
 export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   const router = useRouter();
   const { user, profile } = useAuth();
+  const { showToast } = useToast();
   const { activeOrg, activeOrgId } = useActiveOrganization();
   const targetOrgId = activeOrgId || activeOrg?.id || DEFAULT_ORGANIZATION_ID;
   const madrasaName = activeOrg?.name || 'Suffah Digital Madrasa';
@@ -181,7 +205,7 @@ export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) 
       setTitle('');
       setDescription('');
       onClose();
-      Alert.alert('Suggestion Saved / تجویز موصول ہوئی', `JazakAllah Khair! Your idea has been recorded for ${madrasaName} and platform updates.`);
+      showToast({ type: 'success', message: `JazakAllah Khair! Suggestion recorded for ${madrasaName}.` });
     } catch (err) {
       setLoading(false);
       console.warn('[FeatureSuggest] Firestore save error:', err);
@@ -211,7 +235,13 @@ export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) 
               <Ionicons name="bulb" size={22} color="#F59E0B" />
               <Text style={styles.title}>Suggest a Feature / نئی تجویز</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close feature suggestion modal"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="close" size={20} color={COLORS.textMain} />
             </TouchableOpacity>
           </View>
@@ -224,6 +254,9 @@ export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) 
               {(['New Islamic Tool', 'Course Material', 'UI / UX', 'Other'] as const).map((cat) => (
                 <TouchableOpacity
                   key={cat}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Category: ${cat}`}
+                  accessibilityState={{ selected: category === cat }}
                   style={[styles.catChip, category === cat && styles.catChipActive, category === cat && { borderColor: '#F59E0B', backgroundColor: '#FEF3C7' }]}
                   onPress={() => setCategory(cat)}
                 >
@@ -255,17 +288,31 @@ export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) 
             />
 
             <View style={styles.btnRow}>
-              <TouchableOpacity style={styles.emailAltBtn} onPress={handleSendEmail}>
+              <TouchableOpacity
+                style={styles.emailAltBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Send feature suggestion via email"
+                onPress={handleSendEmail}
+              >
                 <Ionicons name="mail-outline" size={18} color={COLORS.textMain} />
                 <Text style={styles.emailAltText}>Send via Email</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#D97706' }]} onPress={handleSubmit} disabled={loading}>
+              <TouchableOpacity
+                style={[styles.submitBtn, { backgroundColor: '#D97706' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Submit feature suggestion"
+                accessibilityState={{ disabled: loading, busy: loading }}
+                onPress={handleSubmit}
+                disabled={loading}
+              >
                 {loading ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitBtnText}>Submit Suggestion</Text>}
               </TouchableOpacity>
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="View all my feature requests"
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -348,7 +395,13 @@ export const FaqModal: React.FC<ModalProps> = ({ visible, onClose }) => {
             <Ionicons name="help-buoy" size={22} color={COLORS.primary} />
             <Text style={styles.title}>Frequently Asked Questions (FAQ)</Text>
           </View>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close FAQ modal"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Ionicons name="close" size={20} color={COLORS.textMain} />
           </TouchableOpacity>
         </View>
@@ -362,6 +415,9 @@ export const FaqModal: React.FC<ModalProps> = ({ visible, onClose }) => {
               <TouchableOpacity
                 key={idx}
                 style={[styles.faqCard, isOpen && styles.faqCardOpen]}
+                accessibilityRole="button"
+                accessibilityLabel={item.q}
+                accessibilityState={{ expanded: isOpen }}
                 onPress={() => toggleExpand(idx)}
                 activeOpacity={0.8}
               >
@@ -380,6 +436,8 @@ export const FaqModal: React.FC<ModalProps> = ({ visible, onClose }) => {
             <Text style={styles.contactText}>The administration team at {madrasaName} is always ready to help you with your studies and app setup.</Text>
             <TouchableOpacity
               style={styles.contactBtn}
+              accessibilityRole="link"
+              accessibilityLabel={`Email ${madrasaEmail}`}
               onPress={() => Linking.openURL(`mailto:${madrasaEmail}?subject=${encodeURIComponent(`Support Inquiry - ${madrasaName}`)}`)}
             >
               <Text style={styles.contactBtnText}>Email: {madrasaEmail}</Text>

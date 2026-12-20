@@ -6,17 +6,18 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Image,
   ActivityIndicator,
   Modal,
   TextInput,
   Alert,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { collection, onSnapshot, query, where, limit, orderBy, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { COLORS, RADIUS, SPACING, SHADOWS, MEDIA } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { startLiveClass } from '@/lib/liveClasses';
 import { UserProfile } from '@/context/AuthContext';
@@ -27,7 +28,15 @@ import { MADRASA_WEBSITE_URL, MADRASA_WEBSITE_DISPLAY } from '@/lib/links';
 import * as Linking from 'expo-linking';
 import { filterTeacherAssignedCourses } from '@/lib/enrollments';
 import { TeacherSelfProfileModal } from '@/components/teacher/TeacherSelfProfileModal';
+import { TeacherQuizFeedbackModal } from '@/components/teacher/TeacherQuizFeedbackModal';
+import {
+  TeacherQuizAssessmentsSection,
+  type TeacherQuizResult,
+} from '@/components/teacher/TeacherQuizAssessmentsSection';
+export type { TeacherQuizResult };
 import { getTeacherAcademicScope, getTeacherAssignedSubjects } from '@/lib/teacherScoping';
+import { buildScopedAttendanceConstraints } from '@/lib/attendanceQueries';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface TeacherDashboardProps {
   profile: UserProfile | null;
@@ -58,24 +67,6 @@ interface PendingSubmission {
   submitted_at?: any;
 }
 
-export interface TeacherQuizResult {
-  id: string;
-  user_id: string;
-  student_name?: string;
-  category: string;
-  course_id?: string;
-  score: number;
-  total: number;
-  percentage: number;
-  passed: boolean;
-  submittedAt?: any;
-  created_at?: any;
-  teacher_notes?: string;
-  feedback?: string;
-  reviewed_at?: any;
-  reviewed_by?: string;
-}
-
 export function TeacherDashboard({
   profile,
   user,
@@ -87,8 +78,10 @@ export function TeacherDashboard({
   refreshing,
 }: TeacherDashboardProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const { activeOrg, activeOrgId } = useActiveOrganization();
   const insets = useSafeAreaInsets();
+  const { colors } = useDesignTokens();
   const { courses, teachers, enrolledCourses } = useData();
 
   const [liveClasses, setLiveClasses] = useState<LiveClassSummary[]>([]);
@@ -148,15 +141,16 @@ export function TeacherDashboard({
     }
   };
 
-  // Match canonical teacher record by UID, user_uid, or normalized name
+  // Match canonical teacher record strictly by UID, user_uid, or teacher_id
   const currentTeacher = useMemo(() => {
+    const profileTeacherId = (profile as any)?.teacher_id;
     return teachers.find(
       (t) =>
         t.id === user?.uid ||
         t.user_uid === user?.uid ||
-        (profile?.name && t.name?.toLowerCase().includes(profile.name.toLowerCase()))
+        (profileTeacherId && t.teacher_id === profileTeacherId)
     );
-  }, [teachers, user?.uid, profile?.name]);
+  }, [teachers, user?.uid, profile]);
 
   // Authoritative academic scope for this teacher
   const academicScope = useMemo(() => {
@@ -324,22 +318,23 @@ export function TeacherDashboard({
     return () => unsub();
   }, [assignedCourseMeta, activeOrgId, courses.length]);
 
-  // Real-time today's attendance records count (scoped to active madrasa)
+  // Real-time today's attendance records count (scoped to active madrasa and teacher scope)
   useEffect(() => {
+    if (!user?.uid) return;
     const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
     const todayStr = new Date().toISOString().slice(0, 10);
-    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
-      ? query(
-          collection(db, 'attendance'),
-          where('organization_id', '==', currentOrg),
-          where('date', '==', todayStr),
-          limit(100)
-        )
-      : query(
-          collection(db, 'attendance'),
-          where('date', '==', todayStr),
-          limit(100)
-        );
+    const assignedIds = myAssignedCourses.map((c: any) => String(c?.id || '').trim()).filter(Boolean);
+    const q = query(
+      collection(db, 'attendance'),
+      ...buildScopedAttendanceConstraints({
+        role: 'teacher',
+        organizationId: currentOrg,
+        userUid: user.uid,
+        assignedCourseIds: assignedIds,
+        date: todayStr,
+        maxLimit: 100,
+      })
+    );
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -356,7 +351,7 @@ export function TeacherDashboard({
       () => {}
     );
     return () => unsub();
-  }, [assignedCourseMeta, activeOrgId]);
+  }, [assignedCourseMeta, myAssignedCourses, activeOrgId, user?.uid]);
 
   // Real-time student quiz results listener for teacher academic visibility (scoped to active madrasa)
   useEffect(() => {
@@ -442,7 +437,7 @@ export function TeacherDashboard({
             }
           : null
       );
-      Alert.alert('Academic Feedback Saved', 'Your notes have been recorded for this student assessment.');
+      showToast({ type: 'success', message: 'Academic feedback saved.' });
     } catch (error: any) {
       console.error('[TeacherDashboard] Failed to save teacher note:', error);
       Alert.alert('Save Failed', error.message || 'Unable to update academic feedback notes.');
@@ -452,12 +447,12 @@ export function TeacherDashboard({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 84 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
         {/* ========================================================================= */}
@@ -468,8 +463,11 @@ export function TeacherDashboard({
             <View style={styles.brandingRow}>
               <View style={styles.avatarRing}>
                 <Image
-                  source={{ uri: profile?.photo_url || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=160&auto=format&fit=crop&q=80' }}
+                  source={profile?.photo_url ? { uri: profile.photo_url } : MEDIA.teacherAvatar1}
                   style={styles.teacherAvatar}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  accessibilityLabel={`${profile?.name || 'Teacher'} profile photo`}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -570,6 +568,8 @@ export function TeacherDashboard({
               onPress={() => handleQuickGoLive()}
               disabled={startingQuickClass}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Start quick live audio class"
             >
               {startingQuickClass ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -675,6 +675,8 @@ export function TeacherDashboard({
                   <View style={styles.myClassBtnGrid}>
                     <TouchableOpacity
                       style={styles.myClassActionBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View students for ${c.name}`}
                       onPress={() => router.push({ pathname: '/teacher/students', params: { courseId: c.id } } as any)}
                     >
                       <Ionicons name="people-outline" size={13} color={COLORS.primary} />
@@ -683,6 +685,8 @@ export function TeacherDashboard({
 
                     <TouchableOpacity
                       style={styles.myClassActionBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open lessons for ${c.name}`}
                       onPress={() => router.push({ pathname: '/teacher/lessons', params: { courseId: c.id } } as any)}
                     >
                       <Ionicons name="create-outline" size={13} color={COLORS.primary} />
@@ -691,6 +695,8 @@ export function TeacherDashboard({
 
                     <TouchableOpacity
                       style={styles.myClassActionBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open assignments for ${c.name}`}
                       onPress={() => router.push({ pathname: '/teacher/assignments', params: { courseId: c.id } } as any)}
                     >
                       <Ionicons name="clipboard-outline" size={13} color={COLORS.primary} />
@@ -699,6 +705,8 @@ export function TeacherDashboard({
 
                     <TouchableOpacity
                       style={styles.myClassActionBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mark attendance for ${c.name}`}
                       onPress={() => router.push({ pathname: '/(tabs)/attendance', params: { courseId: c.id } } as any)}
                     >
                       <Ionicons name="checkbox-outline" size={13} color={COLORS.primary} />
@@ -709,6 +717,8 @@ export function TeacherDashboard({
                       style={[styles.myClassActionBtn, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}
                       onPress={() => handleQuickGoLive(c.id, c.name || c.title)}
                       disabled={startingQuickClass}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Go live for ${c.name || c.title}`}
                     >
                       <Ionicons name="radio" size={13} color="#DC2626" />
                       <Text style={[styles.myClassActionBtnText, { color: '#DC2626', fontWeight: '700' }]}>Live</Text>
@@ -737,7 +747,11 @@ export function TeacherDashboard({
               <Text style={styles.sectionTitle}>My Students & Rosters</Text>
               <Text style={styles.sectionSubtitle}>Enrolled learners across your assigned courses</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/teacher/students' as any)}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`View all ${totalEnrolledStudents} enrolled students`}
+              onPress={() => router.push('/teacher/students' as any)}
+            >
               <Text style={styles.viewAllText}>View All ({totalEnrolledStudents})</Text>
             </TouchableOpacity>
           </View>
@@ -763,6 +777,8 @@ export function TeacherDashboard({
             <View style={styles.previewActionsRow}>
               <TouchableOpacity
                 style={styles.previewPrimaryBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Open student rosters"
                 onPress={() => router.push('/teacher/students' as any)}
               >
                 <Ionicons name="list-outline" size={15} color="#FFFFFF" />
@@ -770,6 +786,8 @@ export function TeacherDashboard({
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.previewSecondaryBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Open student progress and KPIs"
                 onPress={() => router.push('/teacher/progress' as any)}
               >
                 <Ionicons name="trending-up-outline" size={15} color={COLORS.primary} />
@@ -788,7 +806,11 @@ export function TeacherDashboard({
               <Text style={styles.sectionTitle}>Lesson Authoring</Text>
               <Text style={styles.sectionSubtitle}>Create modules & publish learning materials</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/teacher/lessons' as any)}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open lesson editor"
+              onPress={() => router.push('/teacher/lessons' as any)}
+            >
               <Text style={styles.viewAllText}>Open Editor</Text>
             </TouchableOpacity>
           </View>
@@ -807,6 +829,8 @@ export function TeacherDashboard({
             </View>
             <TouchableOpacity
               style={styles.authoringLaunchBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Author or manage lessons"
               onPress={() => router.push('/teacher/lessons' as any)}
             >
               <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
@@ -824,7 +848,11 @@ export function TeacherDashboard({
               <Text style={styles.sectionTitle}>Assignments & Evaluations</Text>
               <Text style={styles.sectionSubtitle}>Pending Evaluations • Homework, essays & voice recitations</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/teacher/assignments' as any)}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Manage assignments and tasks"
+              onPress={() => router.push('/teacher/assignments' as any)}
+            >
               <Text style={styles.viewAllText}>Manage Tasks</Text>
             </TouchableOpacity>
           </View>
@@ -847,6 +875,8 @@ export function TeacherDashboard({
                 </View>
                 <TouchableOpacity
                   style={styles.reviewBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Grade submission ${sub.file_name || 'assignment task'}`}
                   onPress={() => router.push({ pathname: '/teacher/assignments', params: { tab: 'submissions' } } as any)}
                 >
                   <Text style={styles.reviewBtnText}>Grade</Text>
@@ -864,6 +894,8 @@ export function TeacherDashboard({
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
             <TouchableOpacity
               style={[styles.previewPrimaryBtn, { flex: 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Create new assignment"
               onPress={() => router.push({ pathname: '/teacher/assignments', params: { tab: 'create' } } as any)}
             >
               <Ionicons name="add" size={15} color="#FFFFFF" />
@@ -871,6 +903,8 @@ export function TeacherDashboard({
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.previewSecondaryBtn, { flex: 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Review ${pendingSubmissions.length} pending submissions`}
               onPress={() => router.push({ pathname: '/teacher/assignments', params: { tab: 'submissions' } } as any)}
             >
               <Ionicons name="checkbox-outline" size={15} color={COLORS.primary} />
@@ -882,227 +916,36 @@ export function TeacherDashboard({
         {/* ========================================================================= */}
         {/* SECTION 5.5: RECENT QUIZ ASSESSMENTS (ACADEMIC VISIBILITY)                */}
         {/* ========================================================================= */}
-        <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeaderRow}>
-            <View>
-              <Text style={styles.sectionTitle}>Recent Quiz Assessments</Text>
-              <Text style={styles.sectionSubtitle}>Performance across assigned courses</Text>
-            </View>
-            <View style={styles.countBadge}>
-              <Text style={styles.countBadgeText}>{quizResults.length}</Text>
-            </View>
-          </View>
-
-          {loadingQuizzes ? (
-            <ActivityIndicator size="small" color={COLORS.primary} style={{ marginVertical: 16 }} />
-          ) : quizResults.length > 0 ? (
-            quizResults.map((qr) => {
-              const dateStr = qr.created_at?.toDate
-                ? qr.created_at.toDate().toLocaleDateString()
-                : qr.submittedAt
-                ? new Date(qr.submittedAt).toLocaleDateString()
-                : 'Recent';
-
-              return (
-                <View key={qr.id} style={styles.quizResultCard}>
-                  <View style={styles.quizResultHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.quizStudentName} numberOfLines={1}>
-                        {qr.student_name || `Student (${qr.user_id.slice(0, 6).toUpperCase()})`}
-                      </Text>
-                      <Text style={styles.quizCategoryName} numberOfLines={1}>
-                        {qr.category}
-                      </Text>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.quizStatusBadge,
-                        { backgroundColor: qr.passed ? '#ECFDF5' : '#FEF2F2' },
-                      ]}
-                    >
-                      <Ionicons
-                        name={qr.passed ? 'checkmark-circle' : 'alert-circle'}
-                        size={12}
-                        color={qr.passed ? '#059669' : '#DC2626'}
-                      />
-                      <Text
-                        style={[
-                          styles.quizStatusText,
-                          { color: qr.passed ? '#059669' : '#DC2626' },
-                        ]}
-                      >
-                        {qr.passed ? 'Passed' : 'Needs Rev.'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.quizMetricsRow}>
-                    <View style={styles.quizMetricItem}>
-                      <Text style={styles.quizMetricLabel}>SCORE</Text>
-                      <Text style={styles.quizMetricValue}>
-                        {qr.score}/{qr.total}
-                      </Text>
-                    </View>
-                    <View style={styles.quizMetricItem}>
-                      <Text style={styles.quizMetricLabel}>PERCENTAGE</Text>
-                      <Text
-                        style={[
-                          styles.quizMetricValue,
-                          { color: qr.passed ? '#059669' : '#DC2626' },
-                        ]}
-                      >
-                        {qr.percentage}%
-                      </Text>
-                    </View>
-                    <View style={styles.quizMetricItem}>
-                      <Text style={styles.quizMetricLabel}>DATE</Text>
-                      <Text style={styles.quizMetricValue}>{dateStr}</Text>
-                    </View>
-                  </View>
-
-                  {qr.teacher_notes ? (
-                    <View style={styles.feedbackPreview}>
-                      <Ionicons name="chatbubble-ellipses-outline" size={12} color="#4B5563" />
-                      <Text style={styles.feedbackPreviewText} numberOfLines={1}>
-                        Note: {qr.teacher_notes}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  <TouchableOpacity
-                    style={styles.viewQuizDetailBtn}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      setSelectedQuizResult(qr);
-                      setTeacherNoteInput(qr.teacher_notes || qr.feedback || '');
-                    }}
-                  >
-                    <Ionicons name="create-outline" size={14} color={COLORS.primary} />
-                    <Text style={styles.viewQuizDetailText}>
-                      {qr.teacher_notes ? 'View / Edit Feedback' : 'Add Teacher Feedback'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })
-          ) : (
-            <View style={styles.allClearCard}>
-              <Ionicons name="school-outline" size={32} color="#9CA3AF" />
-              <Text style={styles.allClearTitle}>No Quiz Results Found</Text>
-              <Text style={styles.allClearSubtitle}>
-                No student quiz assessments recorded for your assigned courses yet.
-              </Text>
-            </View>
-          )}
-        </View>
+        <TeacherQuizAssessmentsSection
+          quizResults={quizResults}
+          loadingQuizzes={loadingQuizzes}
+          onSelectResult={(qr) => {
+            setSelectedQuizResult(qr);
+            setTeacherNoteInput(qr.teacher_notes || qr.feedback || '');
+          }}
+          sharedStyles={{
+            sectionContainer: styles.sectionContainer,
+            sectionHeaderRow: styles.sectionHeaderRow,
+            sectionTitle: styles.sectionTitle,
+            sectionSubtitle: styles.sectionSubtitle,
+            countBadge: styles.countBadge,
+            countBadgeText: styles.countBadgeText,
+            allClearCard: styles.allClearCard,
+            allClearTitle: styles.allClearTitle,
+            allClearSubtitle: styles.allClearSubtitle,
+          }}
+        />
 
         {/* Modal for Quiz Assessment Detail & Academic Feedback Note */}
-        <Modal
-          visible={!!selectedQuizResult}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setSelectedQuizResult(null)}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <View>
-                  <Text style={styles.modalTitle}>Quiz Assessment</Text>
-                  <Text style={styles.modalSubtitle}>Student Academic Performance</Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.modalCloseBtn}
-                  onPress={() => setSelectedQuizResult(null)}
-                >
-                  <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-                </TouchableOpacity>
-              </View>
-
-              {selectedQuizResult && (
-                <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
-                  <View style={styles.modalInfoBox}>
-                    <Text style={styles.modalLabel}>STUDENT</Text>
-                    <Text style={styles.modalValue}>
-                      {selectedQuizResult.student_name || 'Student'} (UID: #{selectedQuizResult.user_id.slice(0, 8)})
-                    </Text>
-
-                    <Text style={[styles.modalLabel, { marginTop: 8 }]}>ASSESSMENT CATEGORY</Text>
-                    <Text style={styles.modalValue}>{selectedQuizResult.category}</Text>
-
-                    <View style={styles.modalStatRow}>
-                      <View>
-                        <Text style={styles.modalLabel}>SCORE</Text>
-                        <Text style={styles.modalStatNum}>
-                          {selectedQuizResult.score} / {selectedQuizResult.total}
-                        </Text>
-                      </View>
-                      <View>
-                        <Text style={styles.modalLabel}>PERCENTAGE</Text>
-                        <Text
-                          style={[
-                            styles.modalStatNum,
-                            { color: selectedQuizResult.passed ? '#059669' : '#DC2626' },
-                          ]}
-                        >
-                          {selectedQuizResult.percentage}%
-                        </Text>
-                      </View>
-                      <View>
-                        <Text style={styles.modalLabel}>RESULT</Text>
-                        <Text
-                          style={[
-                            styles.modalStatNum,
-                            { color: selectedQuizResult.passed ? '#059669' : '#DC2626' },
-                          ]}
-                        >
-                          {selectedQuizResult.passed ? 'PASSED' : 'REVISION'}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={{ marginTop: 12 }}>
-                    <Text style={styles.modalLabel}>TEACHER ACADEMIC NOTES & FEEDBACK</Text>
-                    <Text style={styles.noteInstructions}>
-                      Provide constructive feedback, study tips, or required revision areas for this student.
-                    </Text>
-                    <TextInput
-                      style={styles.teacherNoteInput}
-                      placeholder="e.g. Excellent grasp of tajweed rules. Review questions 3 and 7 on makharij."
-                      placeholderTextColor="#9CA3AF"
-                      multiline
-                      numberOfLines={4}
-                      value={teacherNoteInput}
-                      onChangeText={setTeacherNoteInput}
-                    />
-                  </View>
-
-                  {selectedQuizResult.reviewed_by ? (
-                    <Text style={styles.reviewedMetaText}>
-                      Last reviewed by: {selectedQuizResult.reviewed_by}
-                    </Text>
-                  ) : null}
-
-                  <TouchableOpacity
-                    style={[styles.saveNoteBtn, savingNote && { opacity: 0.7 }]}
-                    disabled={savingNote}
-                    onPress={handleSaveTeacherNote}
-                  >
-                    {savingNote ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <>
-                        <Ionicons name="save-outline" size={16} color="#fff" />
-                        <Text style={styles.saveNoteBtnText}>Save Academic Feedback</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </ScrollView>
-              )}
-            </View>
-          </View>
-        </Modal>
+        <TeacherQuizFeedbackModal
+          result={selectedQuizResult}
+          teacherNoteInput={teacherNoteInput}
+          savingNote={savingNote}
+          onChangeNote={setTeacherNoteInput}
+          onClose={() => setSelectedQuizResult(null)}
+          onSave={handleSaveTeacherNote}
+          styles={styles}
+        />
 
         {/* ========================================================================= */}
         {/* SECTION 7: 7-DAY VISUAL WEEKLY TIMETABLE                                  */}
@@ -1115,6 +958,8 @@ export function TeacherDashboard({
             </View>
             <TouchableOpacity
               style={styles.quickRecordPill}
+              accessibilityRole="button"
+              accessibilityLabel="Start live class"
               onPress={() => router.push('/live-class' as any)}
             >
               <Ionicons name="radio-button-on" size={13} color="#fff" />
@@ -1131,6 +976,9 @@ export function TeacherDashboard({
               return (
                 <TouchableOpacity
                   key={dayName}
+                  accessibilityRole="tab"
+                  accessibilityLabel={['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][idx]}
+                  accessibilityState={{ selected: isSelected }}
                   style={[
                     styles.dayPill,
                     isSelected && styles.dayPillSelected,
@@ -1184,6 +1032,8 @@ export function TeacherDashboard({
                     <View style={styles.timetableActions}>
                       <TouchableOpacity
                         style={styles.timetableAttendanceBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Mark attendance for ${c.name || c.title || 'course'}`}
                         onPress={() => router.push({ pathname: '/(tabs)/attendance', params: { courseId: c.id } } as any)}
                       >
                         <Ionicons name="checkbox-outline" size={14} color={COLORS.primary} />
@@ -1191,6 +1041,8 @@ export function TeacherDashboard({
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.timetableLaunchBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Host live class for ${c.name || c.title || 'course'}`}
                         onPress={() => router.push('/live-class' as any)}
                       >
                         <Ionicons name="play" size={12} color="#fff" />
@@ -1202,7 +1054,7 @@ export function TeacherDashboard({
               </View>
             ) : (
               <Text style={styles.timetableEmptyText}>
-                No specific classes scheduled for this day. Tap "+ Schedule Live Class" below.
+                No specific classes scheduled for this day. Tap &quot;+ Schedule Live Class&quot; below.
               </Text>
             )}
           </View>
@@ -1214,7 +1066,11 @@ export function TeacherDashboard({
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>Live Class Schedule</Text>
-            <TouchableOpacity onPress={() => router.push('/live-class' as any)}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="View all live classes"
+              onPress={() => router.push('/live-class' as any)}
+            >
               <Text style={styles.viewAllText}>View All</Text>
             </TouchableOpacity>
           </View>
@@ -1244,6 +1100,8 @@ export function TeacherDashboard({
                 <Text style={styles.classMeta}>Time: {cls.class_time} • Instructor: {cls.teacher_name}</Text>
                 <TouchableOpacity
                   style={styles.classJoinBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${cls.status === 'live' ? 'Enter classroom' : 'Manage session'} for ${cls.title}`}
                   onPress={() => router.push(`/live-class/${cls.id}` as any)}
                 >
                   <Ionicons name="play" size={14} color="#FFFFFF" />
@@ -1262,6 +1120,8 @@ export function TeacherDashboard({
               </Text>
               <TouchableOpacity
                 style={styles.createScheduleBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Schedule a live class"
                 onPress={() => router.push('/live-class' as any)}
               >
                 <Ionicons name="add-circle-outline" size={16} color={COLORS.primary} />
@@ -1283,6 +1143,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Manage Lessons: curriculum and modules"
               onPress={() => router.push('/teacher/lessons' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#EFF6FF' }]}>
@@ -1297,6 +1159,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Student Rosters: view assigned students"
               onPress={() => router.push('/teacher/students' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#ECFDF5' }]}>
@@ -1311,6 +1175,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Assignments and Tasks: create and grade"
               onPress={() => router.push('/teacher/assignments' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FDF2F8' }]}>
@@ -1325,6 +1191,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Student Progress: class KPIs and completion"
               onPress={() => router.push('/teacher/progress' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FAF5FF' }]}>
@@ -1343,6 +1211,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Live Classroom: start or host live stream"
               onPress={() => router.push('/live-class' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#EFF6FF' }]}>
@@ -1357,6 +1227,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Mark Attendance: attendance log and presence"
               onPress={() => router.push('/(tabs)/attendance' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#F0FDF4' }]}>
@@ -1371,6 +1243,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Dars Recordings: audio and Tajweed notes"
               onPress={() => router.push('/recordings' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FEF3C7' }]}>
@@ -1385,6 +1259,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Student Quizzes: evaluate assessments"
               onPress={() => router.push('/(tabs)/quiz' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FDF2F8' }]}>
@@ -1399,6 +1275,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Faculty and Student Chat: direct guidance"
               onPress={() => router.push('/(tabs)/chats' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FAF5FF' }]}>
@@ -1413,6 +1291,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Islamic Library: reference books and PDFs"
               onPress={() => router.push('/(tabs)/library' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FEF3C7' }]}>
@@ -1427,6 +1307,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Issue Sanads and Certificates"
               onPress={() => router.push('/(tabs)/certificate' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#FEF9C3' }]}>
@@ -1441,6 +1323,8 @@ export function TeacherDashboard({
             <TouchableOpacity
               style={styles.actionCard}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Sabaq and Manzil Diary: daily Hifz and Dars log"
               onPress={() => router.push('/sabaq-diary' as any)}
             >
               <View style={[styles.actionIconBox, { backgroundColor: '#ECFDF5' }]}>
@@ -1467,7 +1351,7 @@ export function TeacherDashboard({
               خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ
             </Text>
             <Text style={styles.hadithMeaning}>
-              "The best amongst you are those who learn the Qur'an and teach it to others."
+              &quot;The best amongst you are those who learn the Qur&apos;an and teach it to others.&quot;
             </Text>
             <Text style={styles.hadithCitation}>— Sahih al-Bukhari 5027</Text>
           </View>
@@ -1480,6 +1364,8 @@ export function TeacherDashboard({
           <TouchableOpacity
             style={styles.portalLinkCard}
             activeOpacity={0.85}
+            accessibilityRole="link"
+            accessibilityLabel={`Open ${activeOrg?.name ? `${activeOrg.name} Portal` : 'Official Madrasa Portal'} website`}
             onPress={() => Linking.openURL(activeOrg?.website || MADRASA_WEBSITE_URL).catch(() => {})}
           >
             <View style={styles.portalLeft}>
@@ -2122,101 +2008,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  quizResultCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.card,
-  },
-  quizResultHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  quizStudentName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.textMain,
-  },
-  quizCategoryName: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  quizStatusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    gap: 4,
-  },
-  quizStatusText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  quizMetricsRow: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.surfaceAlt,
-    borderRadius: RADIUS.sm,
-    padding: 8,
-    marginTop: 4,
-    marginBottom: 8,
-    justifyContent: 'space-around',
-  },
-  quizMetricItem: {
-    alignItems: 'center',
-  },
-  quizMetricLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-    letterSpacing: 0.5,
-  },
-  quizMetricValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.textMain,
-    marginTop: 2,
-  },
-  feedbackPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginBottom: 8,
-    gap: 6,
-    borderLeftWidth: 2,
-    borderLeftColor: COLORS.primary,
-  },
-  feedbackPreviewText: {
-    fontSize: 11,
-    color: '#4B5563',
-    fontStyle: 'italic',
-    flex: 1,
-  },
-  viewQuizDetailBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: RADIUS.sm,
-    backgroundColor: '#ECFDF5',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-  },
-  viewQuizDetailText: {
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,

@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, StatusBar, TouchableOpacity, Switch, Alert, ScrollView, Linking, Platform, Modal, Share
+  ActivityIndicator, View, Text, StyleSheet, StatusBar, TouchableOpacity, Switch, Alert, ScrollView, Linking, Platform, Modal, Share
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -13,8 +13,15 @@ import { isFounderEmail } from '@/lib/founderPolicy';
 import { useHiddenOwnerTrigger } from '@/lib/ownerGate';
 import { useTutorial } from '@/context/TutorialContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { LightSwitchCord } from '@/components/ui/LightSwitchCord';
-import { getNotificationPreferences, updateNotificationPreferences, type NotificationChannel } from '@/lib/notificationCenter';
+import {
+  formatMinuteOfDay,
+  getNotificationPreferences,
+  resolveDeviceTimeZone,
+  updateNotificationPreferences,
+  type NotificationChannel,
+} from '@/lib/notificationCenter';
 import Constants from 'expo-constants';
 import { WHATSAPP_HELP_URL, MADRASA_WEBSITE_URL, MADRASA_WEBSITE_DISPLAY, PLAY_STORE_WEB_URL, normalizeWhatsAppUrl } from '@/lib/links';
 import AdminHealthDashboard from '@/components/AdminHealthDashboard';
@@ -22,6 +29,10 @@ import { useLanguage, type Language } from '@/context/LanguageContext';
 import { LanguageSwitcherSheet } from '@/components/LanguageSwitcherSheet';
 import { BugReportModal, FeatureSuggestModal, FaqModal } from '@/components/SupportModals';
 import { TeacherAccessCodeModal } from '@/components/teacher/TeacherAccessCodeModal';
+import {
+  SettingsSupportSection,
+  getSupportSectionTitle,
+} from '@/components/settings/SettingsSupportSection';
 import * as Notifications from 'expo-notifications';
 import { useData } from '@/context/DataContext';
 import { subscribeToTelemetryErrors, type TelemetryErrorDoc } from '@/lib/telemetry';
@@ -52,6 +63,7 @@ import {
   disableAppLock,
   isLockedOut,
   getRemainingLockoutSeconds,
+  hydrateAppLockSecurityState,
   checkBiometricCapabilities,
   authenticateWithBiometrics,
   TIMEOUT_OPTIONS,
@@ -108,7 +120,14 @@ function SettingsSection({ title, icon, children, defaultOpen = true }: SectionP
   const { colors, isDark } = useTheme();
   return (
     <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <TouchableOpacity style={styles.sectionHeader} onPress={() => setOpen(!open)} activeOpacity={0.7}>
+      <TouchableOpacity
+        style={styles.sectionHeader}
+        onPress={() => setOpen(!open)}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${title} section`}
+        accessibilityState={{ expanded: open }}
+      >
         <View style={styles.sectionHeaderLeft}>
           <View style={[styles.sectionIconCircle, isDark && { backgroundColor: '#1E293B' }]}>
             <Ionicons name={icon} size={18} color={COLORS.primary} />
@@ -133,6 +152,7 @@ export default function SettingsScreen() {
   });
   const { setShowTutorial, setCurrentStep } = useTutorial();
   const { language, setLanguage, languageName } = useLanguage();
+  const { showToast } = useToast();
   const {
     themeMode,
     fontSizeScale,
@@ -191,7 +211,7 @@ export default function SettingsScreen() {
             try {
               const res = await clearQuranAudioStorage();
               await loadStorageStats();
-              Alert.alert('Storage Cleaned', `Freed ${formatBytes(res.freedBytes)} across ${res.deletedCount} surah audio files.`);
+              showToast({ type: 'success', message: `Freed ${formatBytes(res.freedBytes)} across ${res.deletedCount} surah audio files.` });
             } catch {
               Alert.alert('Error', 'Failed to remove some audio files.');
             } finally {
@@ -218,7 +238,7 @@ export default function SettingsScreen() {
             try {
               const res = await clearAppCacheDirectory();
               await loadStorageStats();
-              Alert.alert('Cache Cleared', `Successfully cleaned ${formatBytes(res.freedBytes)} of temporary cache.`);
+              showToast({ type: 'success', message: `Successfully cleaned ${formatBytes(res.freedBytes)} of temporary cache.` });
             } catch {
               Alert.alert('Error', 'Failed to clear cache.');
             } finally {
@@ -245,7 +265,7 @@ export default function SettingsScreen() {
             try {
               const res = await clearAllDisposableStorage();
               await loadStorageStats();
-              Alert.alert('Storage Reclaimed', `Successfully reclaimed ${formatBytes(res.totalFreedBytes)} of device storage!`);
+              showToast({ type: 'success', message: `Successfully reclaimed ${formatBytes(res.totalFreedBytes)} of device storage!` });
             } catch {
               Alert.alert('Error', 'Failed to complete cleaning.');
             } finally {
@@ -321,6 +341,12 @@ export default function SettingsScreen() {
   const [notifSound, setNotifSound] = useState(true);
   const [notifVibration, setNotifVibration] = useState(true);
   const [notifQuiet, setNotifQuiet] = useState(false);
+  const [quietStartMinute, setQuietStartMinute] = useState(22 * 60);
+  const [quietEndMinute, setQuietEndMinute] = useState(6 * 60);
+  const [quietTimezone, setQuietTimezone] = useState(() => resolveDeviceTimeZone());
+  const [loadingNotifPrefs, setLoadingNotifPrefs] = useState(false);
+  const [savingNotifPrefs, setSavingNotifPrefs] = useState(false);
+  const savingNotifRef = useRef(false);
   const [channelPrefs, setChannelPrefs] = useState<Record<NotificationChannel, boolean>>({
     chat: true, story: true, live_class: true, calls: true, assignments: true, announcements: true, attendance: true, admin: true,
   });
@@ -346,6 +372,8 @@ export default function SettingsScreen() {
   const [inputPin, setInputPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [pinStep, setPinStep] = useState<'enter' | 'verify_change' | 'create' | 'confirm'>('enter');
+  const [pinProcessing, setPinProcessing] = useState(false);
+  const pinProcessingRef = useRef(false);
 
   const toggleBiometric = async (value: boolean) => {
     if (value) {
@@ -361,7 +389,7 @@ export default function SettingsScreen() {
       if (res.success) {
         setBiometricEnabled(true);
         await AsyncStorage.setItem(APP_LOCK_BIOMETRIC_KEY, 'true');
-        Alert.alert('Biometric Unlock Enabled', 'You can now unlock Suffah using your fingerprint.');
+        showToast({ type: 'success', message: 'Biometric unlock enabled. You can now unlock Suffah using your fingerprint.' });
       } else {
         Alert.alert('Verification Failed', 'Biometric could not be verified. Unlock was not enabled.');
       }
@@ -462,14 +490,32 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     if (!user?.uid) return;
-    getNotificationPreferences(user.uid).then((prefs) => {
-      setChannelPrefs(prefs.channels);
-      setNotificationsEnabled(Object.values(prefs.channels).some(Boolean));
-      setNotifSound(prefs.sound_enabled !== false);
-      setNotifVibration(prefs.vibration_enabled !== false);
-      setNotifQuiet(Boolean(prefs.quiet_hours?.enabled));
-    }).catch(() => {});
-  }, [user?.uid]);
+    let active = true;
+    setLoadingNotifPrefs(true);
+    getNotificationPreferences(user.uid)
+      .then((prefs) => {
+        if (!active) return;
+        setChannelPrefs(prefs.channels);
+        setNotificationsEnabled(Object.values(prefs.channels).some(Boolean));
+        setNotifSound(prefs.sound_enabled !== false);
+        setNotifVibration(prefs.vibration_enabled !== false);
+        setNotifQuiet(Boolean(prefs.quiet_hours?.enabled));
+        setQuietStartMinute(prefs.quiet_hours?.start_minute ?? 22 * 60);
+        setQuietEndMinute(prefs.quiet_hours?.end_minute ?? 6 * 60);
+        setQuietTimezone(prefs.quiet_hours?.timezone || resolveDeviceTimeZone());
+      })
+      .catch(() => {
+        if (active) {
+          showToast({ type: 'error', message: 'Could not load saved notification preferences.' });
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingNotifPrefs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, showToast]);
 
   const toggleBooleanPref = async (key: string, value: boolean, setter: React.Dispatch<React.SetStateAction<boolean>>) => {
     setter(value);
@@ -487,29 +533,96 @@ export default function SettingsScreen() {
     }
   };
 
+  const persistNotificationPatch = async (
+    patch: Parameters<typeof updateNotificationPreferences>[1],
+    successMsg: string,
+    rollback?: () => void,
+  ) => {
+    if (!user?.uid) return;
+    if (savingNotifRef.current) return;
+    savingNotifRef.current = true;
+    setSavingNotifPrefs(true);
+    try {
+      await updateNotificationPreferences(user.uid, patch);
+      showToast({ type: 'success', message: successMsg });
+    } catch (err: any) {
+      rollback?.();
+      showToast({
+        type: 'error',
+        message: err?.message || 'Failed to save notification preference. Please retry.',
+      });
+    } finally {
+      savingNotifRef.current = false;
+      setSavingNotifPrefs(false);
+    }
+  };
+
   const toggleNotifBehavior = async (field: 'sound' | 'vibration' | 'quiet', value: boolean) => {
+    if (savingNotifRef.current) return;
     if (field === 'sound') {
+      const prev = notifSound;
       setNotifSound(value);
       await AsyncStorage.setItem(NOTIF_SOUND_KEY, value ? 'true' : 'false').catch(() => {});
-      if (user?.uid) {
-        await updateNotificationPreferences(user.uid, { sound_enabled: value }).catch(() => {});
-      }
+      await persistNotificationPatch(
+        { sound_enabled: value },
+        `Notification sound ${value ? 'enabled' : 'muted'}.`,
+        () => setNotifSound(prev),
+      );
     } else if (field === 'vibration') {
+      const prev = notifVibration;
       setNotifVibration(value);
       await AsyncStorage.setItem(NOTIF_VIBRATION_KEY, value ? 'true' : 'false').catch(() => {});
-      if (user?.uid) {
-        await updateNotificationPreferences(user.uid, { vibration_enabled: value }).catch(() => {});
-      }
+      await persistNotificationPatch(
+        { vibration_enabled: value },
+        `Notification vibration ${value ? 'enabled' : 'turned off'}.`,
+        () => setNotifVibration(prev),
+      );
     } else {
+      const prev = notifQuiet;
+      const tz = quietTimezone || resolveDeviceTimeZone();
       setNotifQuiet(value);
       await AsyncStorage.setItem(NOTIF_QUIET_KEY, value ? 'true' : 'false').catch(() => {});
       syncAutomatedNotificationSchedules().catch(() => {});
-      if (user?.uid) {
-        await updateNotificationPreferences(user.uid, {
-          quiet_hours: { enabled: value, start_minute: 22 * 60, end_minute: 6 * 60 },
-        }).catch(() => {});
-      }
+      await persistNotificationPatch(
+        {
+          quiet_hours: {
+            enabled: value,
+            start_minute: quietStartMinute,
+            end_minute: quietEndMinute,
+            timezone: tz,
+          },
+        },
+        value
+          ? `Quiet hours active (${formatMinuteOfDay(quietStartMinute)} – ${formatMinuteOfDay(quietEndMinute)}).`
+          : 'Quiet hours turned off.',
+        () => setNotifQuiet(prev),
+      );
     }
+  };
+
+  const selectQuietHoursWindow = async (startMinute: number, endMinute: number) => {
+    if (savingNotifRef.current) return;
+    const prevStart = quietStartMinute;
+    const prevEnd = quietEndMinute;
+    const tz = quietTimezone || resolveDeviceTimeZone();
+    setQuietStartMinute(startMinute);
+    setQuietEndMinute(endMinute);
+    setQuietTimezone(tz);
+    await persistNotificationPatch(
+      {
+        quiet_hours: {
+          enabled: notifQuiet,
+          start_minute: startMinute,
+          end_minute: endMinute,
+          timezone: tz,
+        },
+      },
+      `Quiet window set to ${formatMinuteOfDay(startMinute)} – ${formatMinuteOfDay(endMinute)} (${tz}).`,
+      () => {
+        setQuietStartMinute(prevStart);
+        setQuietEndMinute(prevEnd);
+      },
+    );
   };
 
   const handleToggleLargeText = async (enabled: boolean) => {
@@ -617,7 +730,7 @@ export default function SettingsScreen() {
               await savePrayerAlarmsConfig({ ...cfg, enabled: true });
               scheduleOfflinePrayerAlarms(defaultPrayer, { ...cfg, enabled: true }).catch(() => {});
               syncAutomatedNotificationSchedules({ masterEnabled: true }).catch(() => {});
-              Alert.alert('Preferences Reset', 'All app preferences have been restored to factory defaults.');
+              showToast({ type: 'success', message: 'All app preferences have been restored to factory defaults.' });
             } catch {
               Alert.alert('Error', 'Could not reset all preferences.');
             }
@@ -628,21 +741,42 @@ export default function SettingsScreen() {
   };
 
   const toggleNotifications = async (value: boolean) => {
+    if (savingNotifRef.current) return;
+    const prevEnabled = notificationsEnabled;
+    const prevChannels = channelPrefs;
+    const nextChannels = Object.keys(channelPrefs).reduce(
+      (acc, k) => ({ ...acc, [k]: value }),
+      {} as Record<NotificationChannel, boolean>,
+    );
     setNotificationsEnabled(value);
+    setChannelPrefs(nextChannels);
     await AsyncStorage.setItem(NOTIFICATION_PREF_KEY, value ? 'true' : 'false').catch(() => {});
     syncAutomatedNotificationSchedules({ masterEnabled: value }).catch(() => {});
-    if (user?.uid) {
-      const channels = Object.keys(channelPrefs).reduce((acc, k) => ({ ...acc, [k]: value }), {} as Record<NotificationChannel, boolean>);
-      setChannelPrefs(channels);
-      await updateNotificationPreferences(user.uid, { channels }).catch(() => {});
-    }
+    await persistNotificationPatch(
+      { channels: nextChannels },
+      value ? 'All notification channels enabled.' : 'All notification channels muted.',
+      () => {
+        setNotificationsEnabled(prevEnabled);
+        setChannelPrefs(prevChannels);
+      },
+    );
   };
 
   const toggleChannel = async (channel: NotificationChannel, value: boolean) => {
+    if (savingNotifRef.current) return;
+    const prevChannels = channelPrefs;
+    const prevEnabled = notificationsEnabled;
     const next = { ...channelPrefs, [channel]: value };
     setChannelPrefs(next);
     setNotificationsEnabled(Object.values(next).some(Boolean));
-    if (user?.uid) await updateNotificationPreferences(user.uid, { channels: next }).catch(() => {});
+    await persistNotificationPatch(
+      { channels: next },
+      `${channel.replace('_', ' ')} notifications ${value ? 'enabled' : 'muted'}.`,
+      () => {
+        setChannelPrefs(prevChannels);
+        setNotificationsEnabled(prevEnabled);
+      },
+    );
   };
 
   const handleTestNotification = async () => {
@@ -665,7 +799,7 @@ export default function SettingsScreen() {
             },
             trigger: null,
           });
-          Alert.alert('Test Notification Sent', 'A real test notification has been dispatched to your device status bar.');
+          showToast({ type: 'success', message: 'A test notification has been dispatched to your device status bar.' });
           return;
         }
       }
@@ -688,7 +822,7 @@ export default function SettingsScreen() {
             try {
               const res = await clearAppCacheDirectory();
               await loadStorageStats();
-              Alert.alert('Cache Cleared', `Cleared ${formatBytes(res.freedBytes)} of temporary cache safely.`);
+              showToast({ type: 'success', message: `Cleared ${formatBytes(res.freedBytes)} of temporary cache safely.` });
             } catch {
               Alert.alert('Error', 'Failed to clear some cache files.');
             }
@@ -705,7 +839,12 @@ export default function SettingsScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => goBackOrReplace(router, '/more')}>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => goBackOrReplace(router, '/more')}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Settings Center</Text>
@@ -732,6 +871,8 @@ export default function SettingsScreen() {
             style={styles.switchCampusPill}
             onPress={() => router.push('/select-madrasa')}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Switch madrasa campus from ${activeOrg?.name || DEFAULT_ORGANIZATION_NAME}`}
           >
             <Ionicons name="swap-horizontal" size={14} color={COLORS.primary} style={{ marginRight: 4 }} />
             <Text style={styles.switchCampusPillText}>Switch</Text>
@@ -743,6 +884,8 @@ export default function SettingsScreen() {
           style={styles.facultyBanner}
           onPress={() => setTeacherCodeModalVisible(true)}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Enter faculty access code"
         >
           <View style={styles.facultyBannerLeft}>
             <View style={styles.facultyIconCircle}>
@@ -760,37 +903,87 @@ export default function SettingsScreen() {
 
         {/* Section 1: Notifications */}
         <SettingsSection title="Notifications" icon="notifications-outline">
+          {loadingNotifPrefs || savingNotifPrefs ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 }}>
+              <ActivityIndicator size="small" color={COLORS.primary} />
+              <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
+                {loadingNotifPrefs ? 'Loading saved notification preferences…' : 'Saving preference…'}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Enable Notifications</Text>
-            <Switch value={notificationsEnabled} onValueChange={toggleNotifications} trackColor={{ true: COLORS.primary }} />
+            <Switch value={notificationsEnabled} disabled={savingNotifPrefs} onValueChange={toggleNotifications} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Notification Sound</Text>
-            <Switch value={notifSound} onValueChange={(v) => void toggleNotifBehavior('sound', v)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={notifSound} disabled={savingNotifPrefs} onValueChange={(v) => void toggleNotifBehavior('sound', v)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Vibration</Text>
-            <Switch value={notifVibration} onValueChange={(v) => void toggleNotifBehavior('vibration', v)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={notifVibration} disabled={savingNotifPrefs} onValueChange={(v) => void toggleNotifBehavior('vibration', v)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
-            <View>
+            <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.rowLabel, { color: colors.text }]}>Quiet Hours</Text>
-              <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>10:00 PM - 6:00 AM</Text>
+              <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
+                {formatMinuteOfDay(quietStartMinute)} – {formatMinuteOfDay(quietEndMinute)} ({quietTimezone})
+              </Text>
             </View>
-            <Switch value={notifQuiet} onValueChange={(v) => void toggleNotifBehavior('quiet', v)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={notifQuiet} disabled={savingNotifPrefs} onValueChange={(v) => void toggleNotifBehavior('quiet', v)} trackColor={{ true: COLORS.primary }} />
           </View>
-          <TouchableOpacity style={styles.actionButton} onPress={handleTestNotification}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+            {[
+              { label: '10 PM – 6 AM', start: 22 * 60, end: 6 * 60 },
+              { label: '11 PM – 5:30 AM', start: 23 * 60, end: 5 * 60 + 30 },
+              { label: '9 PM – 5 AM', start: 21 * 60, end: 5 * 60 },
+              { label: '1:30 PM – 3 PM', start: 13 * 60 + 30, end: 15 * 60 },
+            ].map((preset) => {
+              const selected = quietStartMinute === preset.start && quietEndMinute === preset.end;
+              return (
+                <TouchableOpacity
+                  key={preset.label}
+                  disabled={savingNotifPrefs}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Set quiet hours to ${preset.label}`}
+                  onPress={() => void selectQuietHoursWindow(preset.start, preset.end)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: RADIUS.full,
+                    borderWidth: 1,
+                    borderColor: selected ? COLORS.primary : colors.border,
+                    backgroundColor: selected ? 'rgba(7,91,73,0.12)' : colors.surface,
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: selected ? COLORS.primary : colors.text }}>
+                    {preset.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <TouchableOpacity
+            style={styles.actionButton}
+            accessibilityRole="button"
+            accessibilityLabel="Send test notification"
+            onPress={handleTestNotification}
+          >
             <Text style={styles.actionButtonText}>Test Notification</Text>
           </TouchableOpacity>
 
           <Text style={styles.sectionSubtitle}>Notification Channels</Text>
           <View style={styles.channelGrid}>
-            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Chat</Text><Switch value={channelPrefs.chat} onValueChange={(v) => toggleChannel('chat', v)} trackColor={{ true: COLORS.primary }} /></View>
-            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Live Classes</Text><Switch value={channelPrefs.live_class} onValueChange={(v) => toggleChannel('live_class', v)} trackColor={{ true: COLORS.primary }} /></View>
-            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Calls</Text><Switch value={channelPrefs.calls} onValueChange={(v) => toggleChannel('calls', v)} trackColor={{ true: COLORS.primary }} /></View>
-            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Assignments</Text><Switch value={channelPrefs.assignments} onValueChange={(v) => toggleChannel('assignments', v)} trackColor={{ true: COLORS.primary }} /></View>
-            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Announcements</Text><Switch value={channelPrefs.announcements} onValueChange={(v) => toggleChannel('announcements', v)} trackColor={{ true: COLORS.primary }} /></View>
-            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Attendance Alerts</Text><Switch value={channelPrefs.attendance} onValueChange={(v) => toggleChannel('attendance', v)} trackColor={{ true: COLORS.primary }} /></View>
+            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Chat</Text><Switch value={channelPrefs.chat} disabled={savingNotifPrefs} accessibilityLabel="Chat notifications" onValueChange={(v) => toggleChannel('chat', v)} trackColor={{ true: COLORS.primary }} /></View>
+            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Live Classes</Text><Switch value={channelPrefs.live_class} disabled={savingNotifPrefs} accessibilityLabel="Live class notifications" onValueChange={(v) => toggleChannel('live_class', v)} trackColor={{ true: COLORS.primary }} /></View>
+            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Calls</Text><Switch value={channelPrefs.calls} disabled={savingNotifPrefs} accessibilityLabel="Call notifications" onValueChange={(v) => toggleChannel('calls', v)} trackColor={{ true: COLORS.primary }} /></View>
+            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Assignments</Text><Switch value={channelPrefs.assignments} disabled={savingNotifPrefs} accessibilityLabel="Assignment notifications" onValueChange={(v) => toggleChannel('assignments', v)} trackColor={{ true: COLORS.primary }} /></View>
+            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Announcements</Text><Switch value={channelPrefs.announcements} disabled={savingNotifPrefs} accessibilityLabel="Announcement notifications" onValueChange={(v) => toggleChannel('announcements', v)} trackColor={{ true: COLORS.primary }} /></View>
+            <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Attendance Alerts</Text><Switch value={channelPrefs.attendance} disabled={savingNotifPrefs} accessibilityLabel="Attendance alert notifications" onValueChange={(v) => toggleChannel('attendance', v)} trackColor={{ true: COLORS.primary }} /></View>
+            {isAdminUser ? (
+              <View style={styles.row}><Text style={[styles.rowLabel, { color: colors.text }]}>Admin Alerts</Text><Switch value={channelPrefs.admin} disabled={savingNotifPrefs} accessibilityLabel="Admin alert notifications" onValueChange={(v) => toggleChannel('admin', v)} trackColor={{ true: COLORS.primary }} /></View>
+            ) : null}
           </View>
         </SettingsSection>
 
@@ -798,7 +991,12 @@ export default function SettingsScreen() {
         <SettingsSection title="Appearance & Display" icon="color-palette-outline" defaultOpen={false}>
           <LightSwitchCord />
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => setThemeModalVisible(true)}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel={`Theme, currently ${theme}`}
+            onPress={() => setThemeModalVisible(true)}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="moon-outline" size={20} color={COLORS.primary} />
               <View>
@@ -809,7 +1007,12 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => setFontSizeModalVisible(true)}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel={`Font size, currently ${fontSize}`}
+            onPress={() => setFontSizeModalVisible(true)}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="text-outline" size={20} color={COLORS.primary} />
               <View>
@@ -822,13 +1025,14 @@ export default function SettingsScreen() {
 
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Large Text Mode</Text>
-            <Switch value={largeText} onValueChange={(v) => void handleToggleLargeText(v)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={largeText} accessibilityLabel="Large text mode" onValueChange={(v) => void handleToggleLargeText(v)} trackColor={{ true: COLORS.primary }} />
           </View>
           
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Reduce Motion</Text>
             <Switch
               value={reduceMotion}
+              accessibilityLabel="Reduce motion animations"
               onValueChange={(v) => {
                 void setThemeReduceMotion(v);
               }}
@@ -836,7 +1040,11 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => {
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Replay app tutorial"
+            onPress={() => {
             setCurrentStep('dashboard');
             setShowTutorial(true);
           }}>
@@ -850,7 +1058,11 @@ export default function SettingsScreen() {
 
         {/* Section 3: Islamic Features */}
         <SettingsSection title="Islamic Features" icon="star-outline" defaultOpen={false}>
-          <TouchableOpacity style={styles.linkRow} onPress={() => {
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel={`Prayer calculation method, currently ${activeMethodLabel}`}
+            onPress={() => {
             Alert.alert('Calculation Method', 'Select preferred prayer calculation method:', [
               ...PRAYER_CALC_METHODS.map((m) => ({
                 text: m.label,
@@ -869,7 +1081,11 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => {
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel={`Madhab for Asr prayer, currently ${prayerMadhab === 'hanafi' ? 'Hanafi' : 'Shafi'}`}
+            onPress={() => {
             Alert.alert('Madhab', 'Select preferred Asr juristic method:', [
               { text: 'Hanafi (Shadow 2x)', onPress: () => { void handlePrayerMadhabSelect('hanafi'); } },
               { text: 'Shafi / Standard (Shadow 1x)', onPress: () => { void handlePrayerMadhabSelect('shafi'); } },
@@ -890,61 +1106,63 @@ export default function SettingsScreen() {
 
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Azan Sound</Text>
-            <Switch value={azanSound} onValueChange={(v) => void handleToggleAzanSound(v)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={azanSound} accessibilityLabel="Azan sound" onValueChange={(v) => void handleToggleAzanSound(v)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Prayer Notifications</Text>
-            <Switch value={prayerNotifications} onValueChange={(v) => void handleTogglePrayerNotifications(v)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={prayerNotifications} accessibilityLabel="Prayer notifications" onValueChange={(v) => void handleTogglePrayerNotifications(v)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Friday Reminder</Text>
-            <Switch value={fridayReminder} onValueChange={(v) => toggleBooleanPref(FRIDAY_REMINDER_KEY, v, setFridayReminder)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={fridayReminder} accessibilityLabel="Friday reminder" onValueChange={(v) => toggleBooleanPref(FRIDAY_REMINDER_KEY, v, setFridayReminder)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>Islamic Reminders (All)</Text>
-            <Switch value={islamicReminders} onValueChange={(v) => toggleBooleanPref(ISLAMIC_REMINDERS_KEY, v, setIslamicReminders)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={islamicReminders} accessibilityLabel="All Islamic reminders" onValueChange={(v) => toggleBooleanPref(ISLAMIC_REMINDERS_KEY, v, setIslamicReminders)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.rowLabel, { color: colors.text }]}>Morning Hadith & Azkar (06:30 AM)</Text>
               <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Daily authentic Hadith & morning Azkar</Text>
             </View>
-            <Switch value={dailyHadithReminder} onValueChange={(v) => toggleBooleanPref(PREF_DAILY_HADITH_KEY, v, setDailyHadithReminder)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={dailyHadithReminder} accessibilityLabel="Morning Hadith and Azkar reminder" onValueChange={(v) => toggleBooleanPref(PREF_DAILY_HADITH_KEY, v, setDailyHadithReminder)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.rowLabel, { color: colors.text }]}>Daily Quran Tilawat (04:30 PM)</Text>
               <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Asr daily Quran reading reminder</Text>
             </View>
-            <Switch value={dailyTilawatReminder} onValueChange={(v) => toggleBooleanPref(PREF_DAILY_TILAWAT_KEY, v, setDailyTilawatReminder)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={dailyTilawatReminder} accessibilityLabel="Daily Quran Tilawat reminder" onValueChange={(v) => toggleBooleanPref(PREF_DAILY_TILAWAT_KEY, v, setDailyTilawatReminder)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.rowLabel, { color: colors.text }]}>Bedtime Dua & Azkar (09:15 PM)</Text>
               <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Night Duas & Ayat-ul-Kursi before sleep</Text>
             </View>
-            <Switch value={bedtimeDuaReminder} onValueChange={(v) => toggleBooleanPref(PREF_BEDTIME_DUA_KEY, v, setBedtimeDuaReminder)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={bedtimeDuaReminder} accessibilityLabel="Bedtime Dua and Azkar reminder" onValueChange={(v) => toggleBooleanPref(PREF_BEDTIME_DUA_KEY, v, setBedtimeDuaReminder)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.rowLabel, { color: colors.text }]}>Sunnah Fasting (Mon & Thu)</Text>
               <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Fasting reminder on Sun & Wed evening</Text>
             </View>
-            <Switch value={sunnahFastingReminder} onValueChange={(v) => toggleBooleanPref(PREF_SUNNAH_FASTING_KEY, v, setSunnahFastingReminder)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={sunnahFastingReminder} accessibilityLabel="Sunnah fasting reminder" onValueChange={(v) => toggleBooleanPref(PREF_SUNNAH_FASTING_KEY, v, setSunnahFastingReminder)} trackColor={{ true: COLORS.primary }} />
           </View>
           <View style={styles.row}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.rowLabel, { color: colors.text }]}>Weekly Revision & Quiz (Saturday)</Text>
               <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Weekly sabaq revision reminder at 11:00 AM</Text>
             </View>
-            <Switch value={weeklyQuizReminder} onValueChange={(v) => toggleBooleanPref(PREF_WEEKLY_QUIZ_KEY, v, setWeeklyQuizReminder)} trackColor={{ true: COLORS.primary }} />
+            <Switch value={weeklyQuizReminder} accessibilityLabel="Weekly revision and quiz reminder" onValueChange={(v) => toggleBooleanPref(PREF_WEEKLY_QUIZ_KEY, v, setWeeklyQuizReminder)} trackColor={{ true: COLORS.primary }} />
           </View>
           <TouchableOpacity
             style={[styles.actionButton, { marginTop: 12 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Send test spiritual notification"
             onPress={async () => {
               try {
                 await dispatchTestSpiritualNotification('hadith');
-                Alert.alert('روحانی یاد دہانی (Spiritual Reminder)', 'ایک نمونہ حدیث و ذکر کا نوٹیفکیشن آپ کے فون پر بھیج دیا گیا ہے۔');
+                showToast({ type: 'success', message: 'ایک نمونہ حدیث و ذکر کا نوٹیفکیشن آپ کے فون پر بھیج دیا گیا ہے۔' });
               } catch (err: any) {
                 Alert.alert('Error', err?.message || 'Failed to dispatch test reminder.');
               }
@@ -952,7 +1170,12 @@ export default function SettingsScreen() {
           >
             <Text style={styles.actionButtonText}>🌸 Test Spiritual Notification</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/prayer-times')}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Configure prayer alarms and Azaan reciter"
+            onPress={() => router.push('/prayer-times')}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="time-outline" size={20} color={COLORS.primary} />
               <View>
@@ -966,7 +1189,12 @@ export default function SettingsScreen() {
 
         {/* Section 4: Audio, Reading & Account */}
         <SettingsSection title="Audio, Reading & Account" icon="book-outline" defaultOpen={false}>
-          <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/quran-reader')}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Open Quran reading and audio settings"
+            onPress={() => router.push('/quran-reader')}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="book-outline" size={20} color={COLORS.primary} />
               <View>
@@ -977,7 +1205,12 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => setAccountModalVisible(true)}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Open account and profile"
+            onPress={() => setAccountModalVisible(true)}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="person-circle-outline" size={20} color={COLORS.primary} />
               <View>
@@ -990,7 +1223,13 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={handleResetSettingsToDefaults}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Reset all preferences to default"
+            accessibilityHint="Opens confirmation dialog before resetting settings"
+            onPress={handleResetSettingsToDefaults}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="refresh-circle-outline" size={20} color="#D97706" />
               <View>
@@ -1004,7 +1243,11 @@ export default function SettingsScreen() {
 
         {/* Section 5: Privacy & Security */}
         <SettingsSection title="Privacy & Security" icon="shield-checkmark-outline" defaultOpen={false}>
-          <TouchableOpacity style={styles.linkRow} onPress={() => {
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel={`App Lock, currently ${appLockEnabled ? 'enabled' : 'disabled'}`}
+            onPress={() => {
             if (appLockEnabled) {
               setPinStep('enter');
               setInputPin('');
@@ -1043,6 +1286,7 @@ export default function SettingsScreen() {
                   </View>
                   <Switch
                     value={biometricEnabled}
+                    accessibilityLabel="Biometric unlock"
                     onValueChange={toggleBiometric}
                     trackColor={{ true: COLORS.primary }}
                   />
@@ -1051,6 +1295,8 @@ export default function SettingsScreen() {
 
               <TouchableOpacity
                 style={styles.linkRow}
+                accessibilityRole="button"
+                accessibilityLabel={`Auto-lock timeout, currently ${TIMEOUT_OPTIONS.find((o) => o.value === lockTimeout)?.label || 'Immediately on exit'}`}
                 onPress={() => {
                   const options = TIMEOUT_OPTIONS;
                   Alert.alert('Auto-Lock Timeout', 'When should the app lock after leaving?', [
@@ -1079,6 +1325,8 @@ export default function SettingsScreen() {
 
               <TouchableOpacity
                 style={styles.linkRow}
+                accessibilityRole="button"
+                accessibilityLabel="Change security PIN"
                 onPress={() => {
                   setPinStep('verify_change');
                   setInputPin('');
@@ -1098,7 +1346,12 @@ export default function SettingsScreen() {
             </>
           )}
 
-          <TouchableOpacity style={styles.linkRow} onPress={handleClearCache}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Clear app cache"
+            onPress={handleClearCache}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="trash-bin-outline" size={20} color={COLORS.primary} />
               <Text style={[styles.linkText, { color: colors.text }]}>Clear App Cache</Text>
@@ -1106,7 +1359,12 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/data-privacy')}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Data export and deletion requests"
+            onPress={() => router.push('/data-privacy')}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="download-outline" size={20} color={COLORS.primary} />
               <Text style={[styles.linkText, { color: colors.text }]}>Data Export / Deletion Requests</Text>
@@ -1154,6 +1412,25 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={styles.linkRow}
+            onPress={() => router.push('/offline-downloads' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Offline Downloads and Storage Manager"
+          >
+            <View style={styles.linkRowLeft}>
+              <Ionicons name="cloud-download-outline" size={20} color={COLORS.primary} />
+              <View>
+                <Text style={[styles.linkText, { color: colors.text }]}>Offline Download Manager</Text>
+                <Text style={[styles.linkSubtext, { color: colors.textMuted }]}>Manage Quran audio, Dars recordings &amp; cache</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Delete downloaded Quran audios"
+            accessibilityState={{ disabled: cleaningStorage || !storageStats || storageStats.quranAudioBytes === 0 }}
             onPress={handleClearQuranAudios}
             disabled={cleaningStorage || !storageStats || storageStats.quranAudioBytes === 0}
           >
@@ -1169,6 +1446,9 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Clear temporary cache"
+            accessibilityState={{ disabled: cleaningStorage }}
             onPress={handleClearTempCacheModern}
             disabled={cleaningStorage}
           >
@@ -1184,6 +1464,9 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Clean all offline storage"
+            accessibilityState={{ disabled: cleaningStorage }}
             onPress={handleClearAllStorageModern}
             disabled={cleaningStorage}
           >
@@ -1199,6 +1482,9 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={[styles.linkRow, { borderBottomWidth: 0 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh storage statistics"
+            accessibilityState={{ disabled: loadingStorage, busy: loadingStorage }}
             onPress={loadStorageStats}
             disabled={loadingStorage}
           >
@@ -1211,8 +1497,13 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         {/* Section 6: Language */}
-        <SettingsSection title="Language / زبان / اللغة" icon="language-outline" defaultOpen={false}>
-          <TouchableOpacity style={styles.linkRow} onPress={() => setLangModalVisible(true)}>
+        <SettingsSection title="Language / زبان / भाषा / اللغة" icon="language-outline" defaultOpen={false}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel={`App language, currently ${languageName}`}
+            onPress={() => setLangModalVisible(true)}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="earth-outline" size={20} color={COLORS.primary} />
               <View>
@@ -1230,172 +1521,27 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         {/* Section 7: Support */}
-        {(() => {
-          const supportLabels = {
-            ur: {
-              sectionTitle: 'مدد و رہنمائی (Support)',
-              headerSub: 'مدرسہ ہیلپ ڈیسک و ایڈمن سپورٹ',
-              whatsapp: 'واٹس ایپ سپورٹ',
-              whatsappSub: activeOrg?.whatsapp_contact ? activeOrg.whatsapp_contact : (activeOrg?.phone ? activeOrg.phone : 'مدرسہ ایڈمن سے رابطہ'),
-              email: 'ای میل سپورٹ',
-              emailSub: activeOrg?.email || 'support@suffahportal.com',
-              bug: 'تکنیکی مسئلہ رپورٹ کریں',
-              bugSub: 'ایپ میں کسی خرابی کی اطلاع دیں',
-              feature: 'نئی تجویز پیش کریں',
-              featureSub: 'تعلیمی فیچرز اور بہتری کے مشورے',
-              faq: 'عام سوالات و جوابات (FAQ)',
-              faqSub: 'ایپ کے استعمال سے متعلق رہنمائی',
-            },
-            ar: {
-              sectionTitle: 'الدعم والمساعدة (Support)',
-              headerSub: 'مكتب مساعدة إدارة المدرسة',
-              whatsapp: 'الدعم عبر واتساب',
-              whatsappSub: activeOrg?.whatsapp_contact ? activeOrg.whatsapp_contact : (activeOrg?.phone ? activeOrg.phone : 'تواصل مع إدارة مدرستك'),
-              email: 'الدعم عبر البريد الإلكتروني',
-              emailSub: activeOrg?.email || 'support@suffahportal.com',
-              bug: 'الإبلاغ عن مشكلة فنية',
-              bugSub: 'أرسل تفاصيل أي خطأ فني',
-              feature: 'اقتراح ميزة جديدة',
-              featureSub: 'شاركنا أفكارك لتطوير المنصة',
-              faq: 'الأسئلة الشائعة (FAQ)',
-              faqSub: 'إجابات على الأسئلة الشائعة',
-            },
-            roman_ur: {
-              sectionTitle: 'Support & Help Desk',
-              headerSub: 'Madrasa Help Desk & Admin Support',
-              whatsapp: 'WhatsApp Support',
-              whatsappSub: activeOrg?.whatsapp_contact ? activeOrg.whatsapp_contact : (activeOrg?.phone ? activeOrg.phone : 'Madrasa Admin se direct rabta karein'),
-              email: 'Email Support',
-              emailSub: activeOrg?.email || 'support@suffahportal.com',
-              bug: 'Report a Bug',
-              bugSub: 'Kharabi ya technical issue report karein',
-              feature: 'Suggest a Feature',
-              featureSub: 'Nayi tajweez ya feature idea share karein',
-              faq: 'FAQ & Help Guide',
-              faqSub: 'Aam sawalat aur aasan jawabaat',
-            },
-            en: {
-              sectionTitle: 'Support & Help Desk',
-              headerSub: 'Official Help Desk & Admin Support',
-              whatsapp: 'WhatsApp Support',
-              whatsappSub: activeOrg?.whatsapp_contact ? activeOrg.whatsapp_contact : (activeOrg?.phone ? activeOrg.phone : 'Chat with your madrasa administration'),
-              email: 'Email Support',
-              emailSub: activeOrg?.email || 'support@suffahportal.com',
-              bug: 'Report a Technical Issue',
-              bugSub: 'Found an error or bug? Let our team know',
-              feature: 'Suggest a Feature',
-              featureSub: 'Share ideas to improve your learning portal',
-              faq: 'Frequently Asked Questions (FAQ)',
-              faqSub: 'Quick answers to common questions & setup',
-            },
-          };
-          const curSupport = supportLabels[language as keyof typeof supportLabels] || supportLabels.en;
-
-          return (
-            <SettingsSection title={curSupport.sectionTitle} icon="help-buoy-outline" defaultOpen={false}>
-              {/* Active Madrasa Support Info Card */}
-              <View style={styles.madrasaSupportCard}>
-                <View style={styles.madrasaSupportIconCircle}>
-                  <Ionicons name="school" size={20} color={COLORS.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.madrasaSupportTitle}>{activeOrg?.name || 'Suffah Digital Madrasa'}</Text>
-                  <Text style={styles.madrasaSupportSub}>{curSupport.headerSub}</Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.linkRow}
-                onPress={() => {
-                  const targetUrl =
-                    (activeOrg?.whatsapp_contact ? normalizeWhatsAppUrl(activeOrg.whatsapp_contact) : null) ||
-                    (activeOrg?.phone ? normalizeWhatsAppUrl(activeOrg.phone) : null) ||
-                    (activeOrgId === DEFAULT_ORGANIZATION_ID ? WHATSAPP_HELP_URL : null);
-                  if (!targetUrl) {
-                    Alert.alert(
-                      'WhatsApp Support Not Set',
-                      activeOrg?.email
-                        ? `Your madrasa has not added a WhatsApp number yet. Please email ${activeOrg.email}.`
-                        : 'Your madrasa has not added a WhatsApp support number yet.'
-                    );
-                    return;
-                  }
-                  Linking.openURL(targetUrl);
-                }}
-              >
-                <View style={styles.linkRowLeft}>
-                  <Ionicons name="logo-whatsapp" size={20} color="#16A34A" />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.linkText}>{curSupport.whatsapp}</Text>
-                    <Text style={styles.linkSubtext} numberOfLines={1}>{curSupport.whatsappSub}</Text>
-                  </View>
-                </View>
-                <Ionicons name="open-outline" size={18} color={COLORS.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.linkRow}
-                onPress={() => {
-                  const supportEmail = activeOrg?.email || 'support@suffahportal.com';
-                  Linking.openURL(`mailto:${supportEmail}?subject=${encodeURIComponent(`Support Inquiry - ${activeOrg?.name || 'Suffah'}`)}`);
-                }}
-              >
-                <View style={styles.linkRowLeft}>
-                  <Ionicons name="mail-outline" size={20} color="#0369A1" />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.linkText}>{curSupport.email}</Text>
-                    <Text style={styles.linkSubtext} numberOfLines={1}>{curSupport.emailSub}</Text>
-                  </View>
-                </View>
-                <Ionicons name="open-outline" size={18} color={COLORS.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.linkRow} onPress={() => setBugModalVisible(true)}>
-                <View style={styles.linkRowLeft}>
-                  <Ionicons name="bug-outline" size={20} color="#EF4444" />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.linkText}>{curSupport.bug}</Text>
-                    <Text style={styles.linkSubtext} numberOfLines={1}>{curSupport.bugSub}</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.linkRow} onPress={() => setFeatureModalVisible(true)}>
-                <View style={styles.linkRowLeft}>
-                  <Ionicons name="bulb-outline" size={20} color="#F59E0B" />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.linkText}>{curSupport.feature}</Text>
-                    <Text style={styles.linkSubtext} numberOfLines={1}>{curSupport.featureSub}</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/feature-requests' as any)}>
-                <View style={styles.linkRowLeft}>
-                  <Ionicons name="list-outline" size={20} color="#005F46" />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.linkText}>My Feature Requests / میری تجاویز</Text>
-                    <Text style={styles.linkSubtext} numberOfLines={1}>Track submitted ideas, statuses & admin replies</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.linkRow} onPress={() => setFaqModalVisible(true)}>
-                <View style={styles.linkRowLeft}>
-                  <Ionicons name="chatbubbles-outline" size={20} color={COLORS.primary} />
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.linkText}>{curSupport.faq}</Text>
-                    <Text style={styles.linkSubtext} numberOfLines={1}>{curSupport.faqSub}</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
-              </TouchableOpacity>
-            </SettingsSection>
-          );
-        })()}
+        <SettingsSection
+          title={getSupportSectionTitle(language)}
+          icon="help-buoy-outline"
+          defaultOpen={false}
+        >
+          <SettingsSupportSection
+            language={language}
+            activeOrg={activeOrg}
+            activeOrgId={activeOrgId}
+            onOpenBugModal={() => setBugModalVisible(true)}
+            onOpenFeatureModal={() => setFeatureModalVisible(true)}
+            onOpenFeatureRequests={() => router.push('/feature-requests' as any)}
+            onOpenFaqModal={() => setFaqModalVisible(true)}
+            sharedStyles={{
+              linkRow: styles.linkRow,
+              linkRowLeft: styles.linkRowLeft,
+              linkText: styles.linkText,
+              linkSubtext: styles.linkSubtext,
+            }}
+          />
+        </SettingsSection>
 
         {/* Section: Admin Diagnostics (Admin Only) */}
         {isAdminUser && (
@@ -1410,7 +1556,7 @@ export default function SettingsScreen() {
                     onPress: async () => {
                       const res = await clearAppCacheDirectory().catch(() => ({ freedBytes: 0, deletedFiles: 0 }));
                       await loadStorageStats();
-                      Alert.alert('Success', `Cache cleared (${formatBytes(res.freedBytes)} freed).`);
+                      showToast({ type: 'success', message: `Cache cleared (${formatBytes(res.freedBytes)} freed).` });
                     },
                   },
                 ]);
@@ -1425,7 +1571,7 @@ export default function SettingsScreen() {
                     refetchBooks().catch(() => {}),
                   ]);
                   await checkDiagnostics();
-                  Alert.alert('Sync Completed', 'All local course data, books, and telemetry refreshed from Firestore.');
+                  showToast({ type: 'success', message: 'All local course data, books, and telemetry refreshed from Firestore.' });
                 } catch (e: any) {
                   Alert.alert('Sync Warning', e?.message || 'Sync encountered partial network latency.');
                 } finally {
@@ -1436,7 +1582,12 @@ export default function SettingsScreen() {
               checkDiagnosticsParent={checkDiagnostics}
             />
 
-            <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/admin/feature-requests' as any)}>
+            <TouchableOpacity
+              style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel="Open feature requests portal"
+              onPress={() => router.push('/admin/feature-requests' as any)}
+            >
               <View style={styles.linkRowLeft}>
                 <Ionicons name="bulb-outline" size={20} color="#F59E0B" />
                 <View style={{ flex: 1, paddingRight: 8 }}>
@@ -1451,7 +1602,12 @@ export default function SettingsScreen() {
 
         {/* Section 8: App Information & Legal */}
         <SettingsSection title="App Information & Legal" icon="information-circle-outline" defaultOpen={false}>
-          <TouchableOpacity style={styles.linkRow} onPress={openGooglePlayStore}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="link"
+            accessibilityLabel="Rate Suffah app on Google Play"
+            onPress={openGooglePlayStore}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="star" size={20} color="#F59E0B" />
               <View>
@@ -1464,6 +1620,8 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Share Google Play download link"
             onPress={() => {
               void Share.share({
                 message: `Suffah: Digital Madrasa App Google Play Store se download karein:\n${PLAY_STORE_WEB_URL}`,
@@ -1481,7 +1639,12 @@ export default function SettingsScreen() {
             <Ionicons name="share-outline" size={18} color={COLORS.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/terms')}>
+          <TouchableOpacity
+            style={styles.linkRow}
+            accessibilityRole="button"
+            accessibilityLabel="Privacy Policy and Terms"
+            onPress={() => router.push('/terms')}
+          >
             <View style={styles.linkRowLeft}>
               <Ionicons name="document-text-outline" size={20} color={COLORS.primary} />
               <Text style={styles.linkText}>Privacy Policy & Terms</Text>
@@ -1492,6 +1655,8 @@ export default function SettingsScreen() {
           <TouchableOpacity
             style={styles.aboutCard}
             activeOpacity={1}
+            accessibilityRole="text"
+            accessibilityLabel={`Suffah Digital Madrasa Portal, version ${Constants.expoConfig?.version || '1.0.0'}, build ${Constants.expoConfig?.ios?.buildNumber || Constants.expoConfig?.android?.versionCode || '1'}`}
             onPress={handleHiddenOwnerTap}
           >
             <Text style={styles.aboutTitle}>Suffah: Digital Madrasa Portal</Text>
@@ -1506,11 +1671,21 @@ export default function SettingsScreen() {
       <Modal visible={diagLogsVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setDiagLogsVisible(false)}>
         <View style={[styles.container, { backgroundColor: COLORS.background }]}>
           <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => setDiagLogsVisible(false)}>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close diagnostics logs"
+              onPress={() => setDiagLogsVisible(false)}
+            >
               <Ionicons name="close" size={22} color={COLORS.textMain} />
             </TouchableOpacity>
             <Text style={styles.title}>Diagnostics & Error Logs</Text>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => checkDiagnostics()}>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Refresh diagnostics"
+              onPress={() => checkDiagnostics()}
+            >
               <Ionicons name="refresh" size={20} color={COLORS.primary} />
             </TouchableOpacity>
           </View>
@@ -1606,7 +1781,12 @@ export default function SettingsScreen() {
           <View style={[styles.langModalContent, { backgroundColor: colors.surface }]}>
             <View style={styles.langModalHeader}>
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Select App Theme</Text>
-              <TouchableOpacity onPress={() => setThemeModalVisible(false)} style={styles.iconBtn}>
+              <TouchableOpacity
+                onPress={() => setThemeModalVisible(false)}
+                style={styles.iconBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close theme selector"
+              >
                 <Ionicons name="close" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -1617,12 +1797,15 @@ export default function SettingsScreen() {
                 <TouchableOpacity
                   key={tOpt}
                   style={[styles.langOptionCard, { backgroundColor: colors.background, borderColor: colors.border }, isSelected && styles.langOptionCardSelected]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={tOpt}
                   onPress={async () => {
                     setTheme(tOpt);
                     void setThemeMode(tOpt);
                     await AsyncStorage.setItem(THEME_PREF_KEY, tOpt);
                     setThemeModalVisible(false);
-                    Alert.alert('Theme Updated', `App theme set to ${tOpt}.`);
+                    showToast({ type: 'success', message: `App theme set to ${tOpt}.` });
                   }}
                   activeOpacity={0.8}
                 >
@@ -1645,7 +1828,13 @@ export default function SettingsScreen() {
           <View style={[styles.langModalContent, { backgroundColor: colors.surface }]}>
             <View style={styles.langModalHeader}>
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Select Font Size</Text>
-              <TouchableOpacity onPress={() => setFontSizeModalVisible(false)} style={styles.iconBtn}>
+              <TouchableOpacity
+                onPress={() => setFontSizeModalVisible(false)}
+                style={styles.iconBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close font size picker"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Ionicons name="close" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -1656,6 +1845,9 @@ export default function SettingsScreen() {
                 <TouchableOpacity
                   key={fsOpt}
                   style={[styles.langOptionCard, { backgroundColor: colors.background, borderColor: colors.border }, isSelected && styles.langOptionCardSelected]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`${fsOpt} font size`}
                   onPress={async () => {
                     setFontSize(fsOpt);
                     const isLargePreset = fsOpt === 'Large' || fsOpt === 'Extra Large';
@@ -1666,7 +1858,7 @@ export default function SettingsScreen() {
                       [LARGE_TEXT_PREF_KEY, isLargePreset ? 'true' : 'false'],
                     ]);
                     setFontSizeModalVisible(false);
-                    Alert.alert('Font Size Updated', `Reading font size set to ${fsOpt}.`);
+                    showToast({ type: 'success', message: `Reading font size set to ${fsOpt}.` });
                   }}
                   activeOpacity={0.8}
                 >
@@ -1684,7 +1876,16 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      <Modal visible={pinModalVisible} animationType={reduceMotion ? 'none' : 'fade'} transparent onRequestClose={() => setPinModalVisible(false)}>
+      <Modal
+        visible={pinModalVisible}
+        animationType={reduceMotion ? 'none' : 'fade'}
+        transparent
+        onRequestClose={() => {
+          if (!pinProcessingRef.current) {
+            setPinModalVisible(false);
+          }
+        }}
+      >
         <View style={styles.modalOverlay}>
           <View style={[styles.langModalContent, { alignItems: 'center', paddingVertical: SPACING.xl, backgroundColor: colors.surface }]}>
             <View style={styles.sectionIconCircle}>
@@ -1721,14 +1922,26 @@ export default function SettingsScreen() {
             </View>
 
             {/* Numeric Keypad */}
+            {pinProcessing && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.md }}>
+                <ActivityIndicator size="small" color={COLORS.primary} />
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted }}>
+                  Securing PIN...
+                </Text>
+              </View>
+            )}
             <View style={{ width: '100%', maxWidth: 280, gap: 12 }}>
               {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['Cancel', '0', '⌫']].map((row, rIdx) => (
                 <View key={rIdx} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                   {row.map((btn, bIdx) => (
                     <TouchableOpacity
                       key={bIdx}
-                      style={[styles.langOptionCard, { flex: 1, height: 52, justifyContent: 'center', alignItems: 'center', padding: 0, backgroundColor: btn === 'Cancel' || btn === '⌫' ? '#F1F5F9' : colors.background, borderColor: colors.border }]}
+                      disabled={pinProcessing}
+                      accessibilityRole="button"
+                      accessibilityLabel={btn === '⌫' ? 'Delete last digit' : btn === 'Cancel' ? 'Cancel PIN entry' : `Digit ${btn}`}
+                      style={[styles.langOptionCard, { flex: 1, height: 52, justifyContent: 'center', alignItems: 'center', padding: 0, backgroundColor: btn === 'Cancel' || btn === '⌫' ? '#F1F5F9' : colors.background, borderColor: colors.border, opacity: pinProcessing ? 0.55 : 1 }]}
                       onPress={async () => {
+                        if (pinProcessingRef.current) return;
                         if (btn === 'Cancel') {
                           setPinModalVisible(false);
                           setInputPin('');
@@ -1740,34 +1953,42 @@ export default function SettingsScreen() {
                             setInputPin(nextPin);
                             if (nextPin.length === 4) {
                               if (pinStep === 'enter' || pinStep === 'verify_change') {
-                                if (isLockedOut()) {
-                                  Alert.alert('Locked Out', `Too many failed attempts. Wait ${getRemainingLockoutSeconds()}s before trying again.`);
-                                  setInputPin('');
-                                  return;
-                                }
-                                const valid = await verifyAppPin(nextPin);
-                                if (valid) {
-                                  if (pinStep === 'enter') {
-                                    setAppLockEnabled(false);
-                                    setBiometricEnabled(false);
-                                    await disableAppLock();
-                                    setPinModalVisible(false);
+                                pinProcessingRef.current = true;
+                                setPinProcessing(true);
+                                try {
+                                  await hydrateAppLockSecurityState();
+                                  if (isLockedOut()) {
+                                    Alert.alert('Locked Out', `Too many failed attempts. Wait ${getRemainingLockoutSeconds()}s before trying again.`);
                                     setInputPin('');
-                                    Alert.alert('App Lock Disabled', 'Security PIN and Biometrics have been disabled.');
+                                    return;
+                                  }
+                                  const valid = await verifyAppPin(nextPin);
+                                  if (valid) {
+                                    if (pinStep === 'enter') {
+                                      setAppLockEnabled(false);
+                                      setBiometricEnabled(false);
+                                      await disableAppLock();
+                                      setPinModalVisible(false);
+                                      setInputPin('');
+                                      showToast({ type: 'info', message: 'App Lock PIN and biometrics have been disabled.' });
+                                    } else {
+                                      setPinStep('create');
+                                      setConfirmPin('');
+                                      setInputPin('');
+                                    }
                                   } else {
-                                    setPinStep('create');
-                                    setConfirmPin('');
+                                    const waitSec = getRemainingLockoutSeconds();
+                                    Alert.alert(
+                                      'Incorrect PIN',
+                                      waitSec > 0
+                                        ? `Too many failed attempts. Please wait ${waitSec}s.`
+                                        : 'Please enter your valid security PIN.'
+                                    );
                                     setInputPin('');
                                   }
-                                } else {
-                                  const waitSec = getRemainingLockoutSeconds();
-                                  Alert.alert(
-                                    'Incorrect PIN',
-                                    waitSec > 0
-                                      ? `Too many failed attempts. Please wait ${waitSec}s.`
-                                      : 'Please enter your valid security PIN.'
-                                  );
-                                  setInputPin('');
+                                } finally {
+                                  pinProcessingRef.current = false;
+                                  setPinProcessing(false);
                                 }
                               } else if (pinStep === 'create') {
                                 setConfirmPin(nextPin);
@@ -1775,12 +1996,25 @@ export default function SettingsScreen() {
                                 setInputPin('');
                               } else if (pinStep === 'confirm') {
                                 if (nextPin === confirmPin) {
-                                  setAppLockEnabled(true);
-                                  await saveAppLockConfig(nextPin, biometricEnabled, lockTimeout);
-                                  setPinModalVisible(false);
-                                  setInputPin('');
-                                  setConfirmPin('');
-                                  Alert.alert('App Lock Enabled', 'Your 4-digit PIN is securely hashed and saved!');
+                                  pinProcessingRef.current = true;
+                                  setPinProcessing(true);
+                                  try {
+                                    const saveRes = await saveAppLockConfig(nextPin, biometricEnabled, lockTimeout);
+                                    if (!saveRes.success) {
+                                      Alert.alert('Security Error', saveRes.error || 'Could not save your PIN in secure storage.');
+                                      setInputPin('');
+                                      setConfirmPin('');
+                                      return;
+                                    }
+                                    setAppLockEnabled(true);
+                                    setPinModalVisible(false);
+                                    setInputPin('');
+                                    setConfirmPin('');
+                                    showToast({ type: 'success', message: 'App Lock enabled — your 4-digit PIN is securely hashed and saved.' });
+                                  } finally {
+                                    pinProcessingRef.current = false;
+                                    setPinProcessing(false);
+                                  }
                                 } else {
                                   Alert.alert('PIN Mismatch', 'The PINs did not match. Let\'s try again.');
                                   setPinStep('create');
@@ -1824,7 +2058,13 @@ export default function SettingsScreen() {
           <View style={[styles.langModalContent, { backgroundColor: colors.surface }]}>
             <View style={styles.langModalHeader}>
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Account &amp; Profile</Text>
-              <TouchableOpacity onPress={() => setAccountModalVisible(false)} style={styles.iconBtn}>
+              <TouchableOpacity
+                onPress={() => setAccountModalVisible(false)}
+                style={styles.iconBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close account modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Ionicons name="close" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
@@ -1846,6 +2086,8 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel="Change email address"
               onPress={() => {
                 setAccountModalVisible(false);
                 router.push('/auth/change-email');
@@ -1860,6 +2102,8 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel="Reset password"
               onPress={() => {
                 setAccountModalVisible(false);
                 router.push('/auth/forgot-password');
@@ -1874,6 +2118,8 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel="Data and privacy controls"
               onPress={() => {
                 setAccountModalVisible(false);
                 router.push('/data-privacy');
@@ -1888,6 +2134,9 @@ export default function SettingsScreen() {
 
             <TouchableOpacity
               style={[styles.linkRow, { borderBottomWidth: 0 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+              accessibilityHint="Opens confirmation dialog before signing out"
               onPress={() => {
                 Alert.alert('Sign Out', 'Kya aap apna account sign out karna chahte hain?', [
                   { text: 'Cancel', style: 'cancel' },
@@ -2075,36 +2324,6 @@ const styles = StyleSheet.create({
     color: '#4F46E5',
     fontWeight: '700',
     fontSize: 14,
-  },
-
-  madrasaSupportCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
-    gap: 12,
-  },
-  madrasaSupportIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#DCFCE7',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  madrasaSupportTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#065F46',
-  },
-  madrasaSupportSub: {
-    fontSize: 12,
-    color: '#047857',
-    marginTop: 2,
   },
 
   aboutCard: {

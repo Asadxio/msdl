@@ -83,8 +83,12 @@ const DEPENDENT_COLLECTIONS = [
  */
 async function checkCourseDependencies(db, courseId) {
   const found = [];
+  const orgScopedCols = new Set(['attendance', 'live_classes', 'certificates', 'payments', 'recordings']);
   for (const col of DEPENDENT_COLLECTIONS) {
-    const snap = await db.collection(col).where('course_id', '==', courseId).limit(1).get();
+    const q = orgScopedCols.has(col)
+      ? db.collection(col).where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', courseId).limit(1)
+      : db.collection(col).where('course_id', '==', courseId).limit(1);
+    const snap = await q.get();
     if (!snap.empty) {
       found.push(col);
     }
@@ -130,6 +134,7 @@ async function runPhase73_2Suite() {
 
   const adminContext = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, {
     email: REAL_DATA.ADMIN_EMAIL,
+    email_verified: true,
     role: 'admin',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -137,6 +142,7 @@ async function runPhase73_2Suite() {
 
   const teacherContext = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID, {
     email: REAL_DATA.TEACHER_EMAIL,
+    email_verified: true,
     role: 'teacher',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -144,6 +150,7 @@ async function runPhase73_2Suite() {
 
   const studentContext = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, {
     email: REAL_DATA.STUDENT_EMAIL,
+    email_verified: true,
     role: 'student',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -151,6 +158,7 @@ async function runPhase73_2Suite() {
 
   const foreignAdminContext = testEnv.authenticatedContext(REAL_DATA.FOREIGN_ADMIN_UID, {
     email: 'foreign_admin@test.org',
+    email_verified: true,
     role: 'admin',
     organization_id: REAL_DATA.FOREIGN_ORG_ID,
   });
@@ -224,7 +232,10 @@ async function runPhase73_2Suite() {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await context.firestore().collection('courses').doc(emptyCourseId).delete();
     });
-    const docCheck = await adminDb.collection('courses').doc(emptyCourseId).get();
+    let docCheck;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      docCheck = await context.firestore().collection('courses').doc(emptyCourseId).get();
+    });
     assert.strictEqual(docCheck.exists, false, 'Empty course deleted successfully');
     report(1, 'Empty course -> hard delete ALLOW', 'PASS');
   } catch (err) {
@@ -367,7 +378,7 @@ async function runPhase73_2Suite() {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const raw = context.firestore();
       await raw.collection('courses').doc(cid).set({ name: 'Attendance Course', organization_id: REAL_DATA.ORGANIZATION_ID });
-      await raw.collection('attendance').doc(`att_${cid}`).set({ course_id: cid, student_id: REAL_DATA.STUDENT_UID, status: 'present' });
+      await raw.collection('attendance').doc(`att_${cid}`).set({ course_id: cid, organization_id: REAL_DATA.ORGANIZATION_ID, student_id: REAL_DATA.STUDENT_UID, status: 'present' });
     });
     const deps = await checkCourseDependencies(adminDb, cid);
     assert.ok(deps.includes('attendance'), 'Must detect attendance dependency');
@@ -384,7 +395,7 @@ async function runPhase73_2Suite() {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const raw = context.firestore();
       await raw.collection('courses').doc(cid).set({ name: 'Live Class Course', organization_id: REAL_DATA.ORGANIZATION_ID });
-      await raw.collection('live_classes').doc(`live_${cid}`).set({ course_id: cid, title: 'Lecture 1' });
+      await raw.collection('live_classes').doc(`live_${cid}`).set({ course_id: cid, organization_id: REAL_DATA.ORGANIZATION_ID, title: 'Lecture 1' });
     });
     const deps = await checkCourseDependencies(adminDb, cid);
     assert.ok(deps.includes('live_classes'), 'Must detect live class dependency');
@@ -401,7 +412,7 @@ async function runPhase73_2Suite() {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const raw = context.firestore();
       await raw.collection('courses').doc(cid).set({ name: 'Recording Course', organization_id: REAL_DATA.ORGANIZATION_ID });
-      await raw.collection('recordings').doc(`rec_${cid}`).set({ course_id: cid, title: 'Recording 1' });
+      await raw.collection('recordings').doc(`rec_${cid}`).set({ course_id: cid, organization_id: REAL_DATA.ORGANIZATION_ID, title: 'Recording 1' });
     });
     const deps = await checkCourseDependencies(adminDb, cid);
     assert.ok(deps.includes('recordings'), 'Must detect recording dependency');
@@ -418,7 +429,7 @@ async function runPhase73_2Suite() {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const raw = context.firestore();
       await raw.collection('courses').doc(cid).set({ name: 'Certificate Course', organization_id: REAL_DATA.ORGANIZATION_ID });
-      await raw.collection('certificates').doc(`cert_${cid}`).set({ course_id: cid, user_id: REAL_DATA.STUDENT_UID, status: 'issued' });
+      await raw.collection('certificates').doc(`cert_${cid}`).set({ course_id: cid, organization_id: REAL_DATA.ORGANIZATION_ID, user_id: REAL_DATA.STUDENT_UID, status: 'issued' });
     });
     const deps = await checkCourseDependencies(adminDb, cid);
     assert.ok(deps.includes('certificates'), 'Must detect certificate dependency');
@@ -454,7 +465,7 @@ async function runPhase73_2Suite() {
       await raw.collection('courses').doc(cid).set({ name: 'Multi Dep Course', organization_id: REAL_DATA.ORGANIZATION_ID });
       await raw.collection('enrollments').doc(`user_multi:${cid}`).set({ course_id: cid, user_id: 'user_multi' });
       await raw.collection('lessons').doc(`les_multi_${cid}`).set({ course_id: cid, title: 'Lesson Multi' });
-      await raw.collection('live_classes').doc(`live_multi_${cid}`).set({ course_id: cid, title: 'Live Multi' });
+      await raw.collection('live_classes').doc(`live_multi_${cid}`).set({ course_id: cid, organization_id: REAL_DATA.ORGANIZATION_ID, title: 'Live Multi' });
     });
     const deps = await checkCourseDependencies(adminDb, cid);
     assert.strictEqual(deps.length, 3, 'Must detect all 3 active dependencies');

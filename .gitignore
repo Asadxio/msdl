@@ -111,6 +111,14 @@ current_ui*.xml
 playwright-report/
 test-results/
 keystore.properties
+**/keystore.properties
+*.p12
+**/*.p12
+*.p8
+**/*.p8
+*.mobileprovision
+**/*.mobileprovision
+**/*firebase-adminsdk*.json
 .firebase/
 temp_video_frames/
 

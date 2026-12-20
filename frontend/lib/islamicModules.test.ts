@@ -14,24 +14,28 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   }),
 }));
 
-jest.mock('expo-av', () => ({
-  Audio: {
-    Sound: {
-      createAsync: jest.fn().mockResolvedValue({
-        sound: {
-          playAsync: jest.fn().mockResolvedValue(undefined),
-          pauseAsync: jest.fn().mockResolvedValue(undefined),
-          stopAsync: jest.fn().mockResolvedValue(undefined),
-          unloadAsync: jest.fn().mockResolvedValue(undefined),
-          replayAsync: jest.fn().mockResolvedValue(undefined),
-          setPositionAsync: jest.fn().mockResolvedValue(undefined),
-          setVolumeAsync: jest.fn().mockResolvedValue(undefined),
-        },
-        status: { isLoaded: true },
-      }),
-    },
-    setAudioModeAsync: jest.fn().mockResolvedValue(undefined),
-  },
+jest.mock('expo-audio', () => ({
+  AudioModule: { AudioRecorder: jest.fn() },
+  AudioQuality: { HIGH: 96 },
+  IOSOutputFormat: { MPEG4AAC: 'aac ' },
+  RecordingPresets: { HIGH_QUALITY: { extension: '.m4a', android: {}, ios: {}, web: {} } },
+  createAudioPlayer: jest.fn(() => ({
+    play: jest.fn(),
+    pause: jest.fn(),
+    seekTo: jest.fn().mockResolvedValue(undefined),
+    setPlaybackRate: jest.fn(),
+    setActiveForLockScreen: jest.fn(),
+    clearLockScreenControls: jest.fn(),
+    addListener: jest.fn(() => ({ remove: jest.fn() })),
+    remove: jest.fn(),
+    volume: 1,
+    muted: false,
+    loop: false,
+    shouldCorrectPitch: true,
+    currentStatus: { isLoaded: true, currentTime: 0, duration: 0, playing: false, isBuffering: false, loop: false, didJustFinish: false, playbackRate: 1, shouldCorrectPitch: true },
+  })),
+  setAudioModeAsync: jest.fn().mockResolvedValue(undefined),
+  requestRecordingPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted', granted: true }),
 }));
 
 import {

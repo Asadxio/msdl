@@ -1,9 +1,11 @@
 import { setGlobalOptions } from "firebase-functions/v2";
 
 /**
- * Configure global options for all Cloud Functions v2.
- * cpu: 'gcf_gen1' (0.166 vCPU for 256MB) ensures all 26 functions together
- * consume ~4.3 vCPUs, comfortably within the GCP regional 20 vCPU quota limit.
+ * Configure global options for all Cloud Functions v2 (58 total exports).
+ * cpu: 'gcf_gen1' (0.166 vCPU for 256MB) keeps single-instance steady usage
+ * at ~9.63 vCPU across all 58 functions; deploy sequentially via
+ * `node scripts/deployBatches.js --apply` so revision overlap never exceeds
+ * the GCP us-central1 regional vCPU quota.
  */
 setGlobalOptions({
   region: "us-central1",
@@ -81,19 +83,34 @@ export {
 export { markCourseAttendanceBatch } from "./attendance/markCourseAttendanceBatch";
 export {
   getRecordingPlaybackUrl,
+  getProtectedMediaUrl,
   setRecordingPublishState,
   deleteRecordingSecurely,
 } from "./recordings/recordingAccess";
 export {
   onChatWrittenSyncRtdb,
   onUserWrittenSyncRtdb,
+  onMembershipWrittenSyncRtdb,
   syncMyChatRtdbAccess,
 } from "./notifications/rtdbAccessSync";
 
 // ─── Batch 3: Server-Side Agora RTC Token Generator ──────────────────────────
 export { generateAgoraToken } from "./live/generateAgoraToken";
 
+// ─── Phase 2 Security: Server-Authoritative Custom Claims ────────────────────
+export {
+  syncUserCustomClaims,
+  refreshMyPrivilegedClaims,
+} from "./auth/customClaims";
+
 // ─── Batch 5: Suffah Portal Lead Capture ─────────────────────────────────────
 export { submitMadrasaLead } from "./leads/submitMadrasaLead";
+
+// ─── Phase 2.1 Security: Server-Authoritative User Admin & Moderation ─────────
+export {
+  adminManageUser,
+  adminBulkUpdateUsersStatus,
+  moderateUserAction,
+} from "./users/manageUserAdmin";
 
 

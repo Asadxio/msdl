@@ -488,8 +488,8 @@ export default function IslamicCalendarScreen() {
         animationType="slide"
         onRequestClose={() => setSelectedEvent(null)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedEvent(null)}>
-          <Pressable
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedEvent(null)} accessibilityRole="button" accessibilityLabel="Close Islamic event details">
+          <View
             style={[
               styles.modalSheet,
               {
@@ -497,7 +497,7 @@ export default function IslamicCalendarScreen() {
                 paddingBottom: Math.max(insets.bottom, SPACING.lg),
               },
             ]}
-            onPress={() => {}}
+            onStartShouldSetResponder={() => true}
           >
             <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
 
@@ -568,7 +568,7 @@ export default function IslamicCalendarScreen() {
                 </TouchableOpacity>
               </>
             )}
-          </Pressable>
+          </View>
         </Pressable>
       </Modal>
 
@@ -579,8 +579,8 @@ export default function IslamicCalendarScreen() {
         animationType="fade"
         onRequestClose={() => setShowTodayModal(false)}
       >
-        <Pressable style={styles.modalBackdropCenter} onPress={() => setShowTodayModal(false)}>
-          <Pressable
+        <Pressable style={styles.modalBackdropCenter} onPress={() => setShowTodayModal(false)} accessibilityRole="button" accessibilityLabel="Close today's Hijri date details">
+          <View
             style={[
               styles.todayDialog,
               {
@@ -588,7 +588,7 @@ export default function IslamicCalendarScreen() {
                 borderColor: colors.border,
               },
             ]}
-            onPress={() => {}}
+            onStartShouldSetResponder={() => true}
           >
             <View style={[styles.todayHeroMini, { backgroundColor: heroBg }]}>
               <Ionicons name="calendar-number-outline" size={32} color="#E8C96A" />
@@ -622,7 +622,7 @@ export default function IslamicCalendarScreen() {
                 <Text style={[styles.closeDialogText, { color: pillDayColor }]}>Done</Text>
               </TouchableOpacity>
             </View>
-          </Pressable>
+          </View>
         </Pressable>
       </Modal>
     </View>

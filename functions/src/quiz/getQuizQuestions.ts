@@ -32,30 +32,30 @@ export const getQuizQuestions = onCall(
   async (request: https.CallableRequest<GetQuizQuestionsRequest>): Promise<{ questions: SafeQuizQuestion[] }> => {
     // 1. Require authentication + active membership in target organization
     const user = await requireAuthenticatedUser(request);
-    const targetOrg = String(request.data?.organization_id || user.organization_id || 'mslb-main').trim();
+    const targetOrg = String(request.data?.organization_id || user.organization_id || "mslb-main").trim();
     await assertTenantMember(
       user.uid,
       user.email,
       targetOrg,
-      ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+      ["student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"]
     );
-    logger.info(`[getQuizQuestions] uid=${user.uid} targetOrg=${targetOrg} category=${request.data?.category ?? 'all'}`);
+    logger.info(`[getQuizQuestions] uid=${user.uid} targetOrg=${targetOrg} category=${request.data?.category ?? "all"}`);
 
     const category = request.data?.category;
 
     // 2. Validate category if provided
-    if (category !== undefined && (typeof category !== 'string' || category.length > 100)) {
-      throw invalidArgumentError('Invalid category.');
+    if (category !== undefined && (typeof category !== "string" || category.length > 100)) {
+      throw invalidArgumentError("Invalid category.");
     }
 
     // 3. Build Firestore query
     try {
-      let query: FirebaseFirestore.Query = db.collection('quizzes');
-      if (targetOrg !== 'mslb-main') {
-        query = query.where('organization_id', '==', targetOrg);
+      let query: FirebaseFirestore.Query = db.collection("quizzes");
+      if (targetOrg !== "mslb-main") {
+        query = query.where("organization_id", "==", targetOrg);
       }
       if (category && category.trim().length > 0) {
-        query = query.where('category', '==', category.trim());
+        query = query.where("category", "==", category.trim());
       }
       // Limit to prevent abuse
       query = query.limit(60);
@@ -65,9 +65,9 @@ export const getQuizQuestions = onCall(
       // 4. Strip answer keys — ONLY return safe fields using allowlist
       const questions: SafeQuizQuestion[] = snapshot.docs
         .filter((doc) => {
-          if (targetOrg === 'mslb-main') {
+          if (targetOrg === "mslb-main") {
             const docOrg = doc.data().organization_id;
-            return !docOrg || docOrg === 'mslb-main';
+            return !docOrg || docOrg === "mslb-main";
           }
           return true;
         })
@@ -84,17 +84,17 @@ export const getQuizQuestions = onCall(
         // CRITICAL: Explicit allowlist — correctAnswer and correct_answer are intentionally excluded
         return {
           id: doc.id,
-          question: String(data.question ?? ''),
+          question: String(data.question ?? ""),
           options: options.map(String),
-          category: String(data.category ?? ''),
+          category: String(data.category ?? ""),
         };
       }).filter((q) => q.question.length > 0 && q.options.length >= 2);
 
       logger.info(`[getQuizQuestions] Returning ${questions.length} questions (answer keys stripped)`);
       return { questions };
     } catch (err) {
-      logger.error('[getQuizQuestions] Firestore read failed', err);
-      throw internalError('Failed to load quiz questions.');
+      logger.error("[getQuizQuestions] Firestore read failed", err);
+      throw internalError("Failed to load quiz questions.");
     }
   }
 );

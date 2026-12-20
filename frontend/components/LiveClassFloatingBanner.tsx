@@ -111,6 +111,8 @@ export function LiveClassFloatingBanner() {
           style={styles.infoArea}
           onPress={handleReturnToClass}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={`Return to live class ${activeSession.classTitle || 'session'}`}
         >
           <View style={styles.liveIndicatorBadge}>
             <View style={[styles.pulseDot, isSpeaking && styles.pulseDotSpeaking]} />

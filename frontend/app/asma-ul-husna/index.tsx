@@ -150,6 +150,7 @@ export default function AsmaUlHusnaIndexScreen() {
           style={[styles.tab, filterMode === 'all' && styles.tabActive]}
           onPress={() => setFilterMode('all')}
           accessibilityRole="tab"
+          accessibilityLabel="All 99 Names of Allah tab"
           accessibilityState={{ selected: filterMode === 'all' }}
         >
           <Text style={[styles.tabText, filterMode === 'all' && styles.tabTextActive]}>
@@ -161,6 +162,7 @@ export default function AsmaUlHusnaIndexScreen() {
           style={[styles.tab, filterMode === 'favorites' && styles.tabActive]}
           onPress={() => setFilterMode('favorites')}
           accessibilityRole="tab"
+          accessibilityLabel="Favorite names tab"
           accessibilityState={{ selected: filterMode === 'favorites' }}
         >
           <Ionicons

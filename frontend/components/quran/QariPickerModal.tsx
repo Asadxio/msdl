@@ -60,7 +60,7 @@ export function QariPickerModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close reciter picker" />
         <View
           style={[
             styles.sheet,
@@ -113,6 +113,9 @@ export function QariPickerModal({
               const selected = item.id === selectedQariId;
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select reciter ${item.nameEn || item.id}`}
+                  accessibilityState={{ selected }}
                   style={[
                     styles.itemCard,
                     {

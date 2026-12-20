@@ -6,12 +6,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Image,
   ActivityIndicator,
   Alert,
   Linking,
   Share,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
@@ -110,7 +110,7 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 <Text style={styles.topBarSub}>{activeOrg?.name || 'Suffah Digital Sanad'}</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <TouchableOpacity style={styles.closeBtn} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close certificate preview">
               <Ionicons name="close" size={22} color={COLORS.textMain} />
             </TouchableOpacity>
           </View>
@@ -131,6 +131,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                         isSelected && { backgroundColor: thm.primaryColor },
                       ]}
                       onPress={() => setSelectedTheme(thm.key)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${thm.label} certificate theme`}
+                      accessibilityState={{ selected: isSelected }}
                     >
                       <View style={[styles.themeDot, { backgroundColor: thm.secondaryColor }]} />
                       <Text
@@ -164,7 +167,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 <Image
                   source={activeOrg?.logo_url ? { uri: activeOrg.logo_url } : require('@/assets/images/mslb_logo.png')}
                   style={styles.logoImage}
-                  resizeMode="contain"
+                  contentFit="contain"
+                  cachePolicy="memory-disk"
+                  accessibilityLabel={`${activeOrg?.name || 'SUFFAH'} emblem`}
                 />
 
                 {/* Madrasa Titles */}
@@ -234,7 +239,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                     <Image
                       source={{ uri: getSanadQrCodeUrl(certificate.certificateId, currentTheme.primaryColor) }}
                       style={styles.qrImage}
-                      resizeMode="contain"
+                      contentFit="contain"
+                      cachePolicy="memory-disk"
+                      accessibilityLabel={`Verification QR code for certificate ${certificate.certificateId}`}
                     />
                     <Text style={styles.qrLabel}>Scan to Verify</Text>
                   </View>
@@ -255,6 +262,8 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 style={styles.whatsAppShareBtn}
                 onPress={handleWhatsAppShare}
                 activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="Share certificate on WhatsApp"
               >
                 <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
                 <Text style={styles.whatsAppShareBtnText}>Share on WhatsApp / Status (واٹس ایپ شیئر)</Text>
@@ -266,6 +275,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 onPress={handleShareImage}
                 disabled={sharingImage}
                 activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="Export certificate as image"
+                accessibilityState={{ disabled: sharingImage, busy: sharingImage }}
               >
                 {sharingImage ? (
                   <ActivityIndicator size="small" color="#D97706" />
@@ -283,6 +295,9 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 onPress={handleShare}
                 disabled={sharing}
                 activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="Download or print official Sanad PDF"
+                accessibilityState={{ disabled: sharing, busy: sharing }}
               >
                 {sharing ? (
                   <ActivityIndicator size="small" color="#FFF" />
@@ -301,6 +316,8 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                   router.push(`/verify-sanad?id=${encodeURIComponent(certificate.certificateId)}` as any);
                 }}
                 activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="Verify Sanad certificate online"
               >
                 <Ionicons name="shield-checkmark" size={18} color="#005F46" />
                 <Text style={styles.verifyOnlineBtnText}>Verify Sanad Online (لائیو تصدیق)</Text>

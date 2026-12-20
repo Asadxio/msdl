@@ -83,7 +83,7 @@ export function normalizeIndianPhoneNumber(rawPhone?: string | null): PhoneNorma
     return { isValid: false, rawPhone: "", reason: "missing_phone" };
   }
 
-  const cleaned = rawPhone.trim().replace(/[\s\-\(\)\.]/g, "");
+  const cleaned = rawPhone.trim().replace(/[\s\-().]/g, "");
   if (!cleaned) {
     return { isValid: false, rawPhone, reason: "empty_phone" };
   }
@@ -136,7 +136,7 @@ export function generateWhatsAppWelcomeMessage(
     ? `\n📞 *رابطہ و رہنمائی (Official Helpline):*\nکسی بھی معلومات یا رہنمائی کے لیے ہماری آفیشل ہیلپ لائن پر رابطہ فرمائیں:\n👉 ${helpline}\n`
     : "";
   const mslbLevelsSection = isDefaultOrg
-    ? `\n🔹 *ہمارے تعلیمی شعبہ جات (Academic Levels):*\n• رابعہ (Rabiya)\n• اولیٰ (Ula)\n• اعدادیہ (Aaidadiya)\n• ثالثہ (Salisa)\n• تجوید و قراءت (Qirat)\n`
+    ? "\n🔹 *ہمارے تعلیمی شعبہ جات (Academic Levels):*\n• رابعہ (Rabiya)\n• اولیٰ (Ula)\n• اعدادیہ (Aaidadiya)\n• ثالثہ (Salisa)\n• تجوید و قراءت (Qirat)\n"
     : "";
   const descLine = isDefaultOrg
     ? `${orgArabic} طالبات کے لیے ایک مستند آن لائن دینی و تعلیمی ادارہ ہے جہاں مکمل شرعی پردہ اور شرعی اصولوں کے تحت علوم اسلامیہ کی معیاری تعلیم دی جاتی ہے۔`

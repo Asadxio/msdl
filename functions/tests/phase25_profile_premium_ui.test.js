@@ -22,6 +22,10 @@ function test(name, fn) {
 
 const repoRoot = path.resolve(__dirname, '../../');
 const aboutSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/about.tsx'), 'utf8');
+const aboutMadrasaSectionSrc = fs.readFileSync(
+  path.join(repoRoot, 'frontend/components/profile/AboutMadrasaSection.tsx'),
+  'utf8',
+);
 const themeSrc = fs.readFileSync(path.join(repoRoot, 'frontend/constants/theme.ts'), 'utf8');
 
 const paymentSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/payment.tsx'), 'utf8');
@@ -113,9 +117,9 @@ test('P25-10: Feedback form and testimonials subsystem is fully functional', () 
 });
 
 test('P25-11: About Madrasa section supports multi-tenant content and admin editing', () => {
-  assert.ok(aboutSrc.includes("AboutMadrasaSection"));
-  assert.ok(aboutSrc.includes("about_madrasa"));
-  assert.ok(aboutSrc.includes("saveAboutMadrasa"));
+  assert.ok(aboutSrc.includes('<AboutMadrasaSection'));
+  assert.ok(aboutSrc.includes('about_madrasa'));
+  assert.ok(aboutMadrasaSectionSrc.includes('saveAboutMadrasa'));
 });
 
 test('P25-12: Account Security & Privacy preserves all 4 management actions', () => {

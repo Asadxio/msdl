@@ -470,6 +470,9 @@ export default function RegisterMadrasaScreen() {
           onPress={handleSubmit}
           disabled={submitting}
           activeOpacity={0.88}
+          accessibilityRole="button"
+          accessibilityLabel="Register madrasa campus and launch"
+          accessibilityState={{ disabled: submitting, busy: submitting }}
         >
           {submitting ? (
             <ActivityIndicator color="#FFFFFF" size="small" />

@@ -310,6 +310,9 @@ export default function NearbyMasjidsScreen() {
             return (
               <TouchableOpacity
                 key={cat.id}
+                accessibilityRole="tab"
+                accessibilityLabel={cat.id === 'masjid' ? 'Show nearby masjids' : 'Show nearby halal spots'}
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.radiusPill,
                   {
@@ -359,12 +362,18 @@ export default function NearbyMasjidsScreen() {
           {coords && (
             <View style={styles.viewToggleGroup}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="List view"
+                accessibilityState={{ selected: viewMode === 'list' }}
                 style={[styles.viewToggleBtn, viewMode === 'list' && { backgroundColor: colors.primary }]}
                 onPress={() => setViewMode('list')}
               >
                 <Ionicons name="list" size={14} color={viewMode === 'list' ? '#FFFFFF' : colors.textSecondary} />
               </TouchableOpacity>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Map view"
+                accessibilityState={{ selected: viewMode === 'map' }}
                 style={[styles.viewToggleBtn, viewMode === 'map' && { backgroundColor: colors.primary }]}
                 onPress={() => setViewMode('map')}
               >
@@ -398,6 +407,9 @@ export default function NearbyMasjidsScreen() {
             style={[styles.searchInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
           />
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={cityQuery.trim() && (locationUnavailable || !coords) ? 'Search city' : placeFilter.trim() ? 'Search entered place' : 'Refresh nearby locations'}
+            accessibilityState={{ disabled: searchingCity, busy: searchingCity }}
             style={[styles.searchGoBtn, { backgroundColor: colors.primary }]}
             onPress={() => {
               if (cityQuery.trim() && (locationUnavailable || !coords)) {
@@ -430,6 +442,9 @@ export default function NearbyMasjidsScreen() {
             return (
               <TouchableOpacity
                 key={opt.meters}
+                accessibilityRole="radio"
+                accessibilityLabel={`Search radius ${opt.label}`}
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.radiusPill,
                   {
@@ -457,12 +472,16 @@ export default function NearbyMasjidsScreen() {
           </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open GPS settings"
               style={[styles.retryBtn, { backgroundColor: colors.primary }]}
               onPress={() => void Linking.openSettings().catch(() => {})}
             >
               <Text style={styles.retryText}>Open GPS Settings</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Retry GPS location"
               style={[styles.retryBtn, { backgroundColor: colors.gold }]}
               onPress={() => void loadLocationAndMasjids(radiusMeters, category)}
             >
@@ -482,6 +501,8 @@ export default function NearbyMasjidsScreen() {
           <Ionicons name="cloud-offline-outline" size={46} color={colors.error} />
           <Text style={[styles.centerText, { color: colors.error }]}>{error}</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Try loading nearby locations again"
             style={[styles.retryBtn, { backgroundColor: colors.primary }]}
             onPress={() =>
               coords
@@ -537,6 +558,8 @@ export default function NearbyMasjidsScreen() {
                 </Text>
               </View>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Open directions to ${selectedMapPlace.name}`}
                 style={[styles.dirBtn, { backgroundColor: colors.primary }]}
                 onPress={() => handleOpenDirections(selectedMapPlace)}
               >

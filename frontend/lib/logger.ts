@@ -1,4 +1,5 @@
 import { ENV } from '@/config/environments';
+import { redactSensitiveText, sanitizeLogMeta } from '@/lib/logSanitizer';
 
 type Level = 'info' | 'warn' | 'error';
 
@@ -22,12 +23,13 @@ function shouldEmit(level: Level) {
 
 function emit(level: Level, message: string, meta?: unknown) {
   if (!shouldEmit(level)) return;
+  const isProd = ENV === 'production';
   const payload = {
     ts: new Date().toISOString(),
     env: ENV,
     level,
-    message,
-    meta: meta ?? null,
+    message: redactSensitiveText(message),
+    meta: meta !== undefined ? sanitizeLogMeta(meta, { isProduction: isProd }) : null,
   };
   const line = `[app:${level}] ${JSON.stringify(payload)}`;
   if (level === 'error') console.error(line);

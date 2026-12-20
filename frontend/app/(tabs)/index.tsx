@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated, I18nManager, Platform, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 import { androidStatusBarBg } from '@/lib/statusBar';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
-import { MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
+import { DAILY_WISDOM, MOTIVATIONAL_QUOTES } from '@/constants/wisdomData';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { getStudentRoleTitle } from '@/lib/studentLabels';
@@ -19,6 +21,7 @@ import { LanguageSwitcherSheet } from '@/components/LanguageSwitcherSheet';
 import { StudentLearningCard } from '@/components/dashboard/StudentLearningCard';
 import { PremiumWelcomeCard } from '@/components/dashboard/PremiumWelcomeCard';
 import { StudentTodayHeroCard } from '@/components/dashboard/StudentTodayHeroCard';
+import { DailyWisdomCard } from '@/components/dashboard/DailyWisdomCard';
 import { LivePrayerSection } from '@/components/dashboard/LivePrayerSection';
 import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
 import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
@@ -90,7 +93,11 @@ export default function HomeScreen() {
     refetchLearning,
   } = useData();
 
-  const { languageName } = useLanguage();
+  const { languageName, t, isRTL } = useLanguage();
+  const { colors, isDark } = useDesignTokens();
+  const rtlActive = isRTL || Boolean(I18nManager?.isRTL);
+  const forwardChevron = rtlActive ? 'chevron-back' : 'chevron-forward';
+  const heroBg = isDark ? colors.emeraldDeep : '#043C32';
   const [langSheetVisible, setLangSheetVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [isPrayerScheduleReady, setIsPrayerScheduleReady] = useState(false);
@@ -130,6 +137,13 @@ export default function HomeScreen() {
   }, [fadeAnim, pulseAnim]);
 
   const randomQuote = useMemo(() => MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)], []);
+
+  const todayWisdom = useMemo(() => {
+    const now = new Date();
+    const startOfYear = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / 86_400_000);
+    return DAILY_WISDOM[dayOfYear % DAILY_WISDOM.length];
+  }, []);
 
   const hijriDate = useMemo(() => formatHijri(new Date()), []);
 
@@ -208,24 +222,24 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#043C32')} />
-      <View style={{ height: insets.top, backgroundColor: '#043C32' }} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg(heroBg)} />
+      <View style={{ height: insets.top, backgroundColor: heroBg }} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 64 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={isDark ? colors.goldBright : COLORS.primary} />
         }
       >
         {/* Section 1: Institutional Header with Architectural Background */}
-        <View style={styles.heroSection}>
+        <View style={[styles.heroSection, { backgroundColor: heroBg }]}>
           <Image
             source={require('@/assets/images/islamic_header_bg.jpg')}
             style={styles.heroBackgroundImage}
             contentFit="cover"
           />
-          <View style={styles.heroOverlay} />
+          <View style={[styles.heroOverlay, { backgroundColor: heroBg }]} />
 
           <View style={[styles.heroContent, { paddingTop: SPACING.xs }]}>
             {/* Top Navigation Row */}
@@ -287,12 +301,12 @@ export default function HomeScreen() {
 
             {/* Dynamic Greeting & Subtitle */}
             <View style={styles.greetingBox}>
-              <Text style={styles.arabicGreeting}>السَّلَامُ عَلَيْكُمْ</Text>
+              <Text style={styles.arabicGreeting}>{islamicGreeting}</Text>
               <Text style={styles.greetingTitle} numberOfLines={1}>
-                {profile?.name ? profile.name.split(' ')[0] : getStudentRoleTitle(profile?.gender, activeOrg?.id)} 👋
+                {profile?.name ? profile.name.split(' ')[0] : getStudentRoleTitle(profile?.gender, activeOrg?.id)}
               </Text>
               <Text style={styles.greetingSubtitle}>
-                Ready for today&apos;s learning? • {hijriDate}
+                {t('home.readyLearning', "Ready for today's learning?")} • {hijriDate}
               </Text>
             </View>
 
@@ -309,7 +323,7 @@ export default function HomeScreen() {
               <Text style={styles.tagline} numberOfLines={1}>
                 {activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH DIGITAL MADRASA'}
               </Text>
-              <Ionicons name="chevron-forward" size={11} color="#C6A15B" />
+              <Ionicons name={forwardChevron} size={12} color="#C6A15B" />
               <View style={styles.goldLine} />
             </TouchableOpacity>
           </View>
@@ -331,7 +345,7 @@ export default function HomeScreen() {
         {/* Section 4: Compact Prayer Times Card */}
         <LivePrayerSection onScheduleReadyChange={setIsPrayerScheduleReady} />
 
-        {/* Section 6: Continue Learning (merged StudentLearningCard + Continue Learning) */}
+        {/* Section 6: Continue Learning (streamlined card) */}
         <StudentLearningCard
           profile={profile}
           resumeCourseName={resume?.courseName}
@@ -345,58 +359,66 @@ export default function HomeScreen() {
           pulseAnim={pulseAnim}
         />
 
-        {/* Section 7: 8 Quick Access Shortcuts (includes Smart Tasbeeh -> /tasbeeh) + "View all services" to /more */}
+        {/* Section 6b: Compact Daily Ayah Card (Amiri Quran + Read Surah + Copy + Share) */}
+        <DailyWisdomCard
+          arabic={todayWisdom.arabic}
+          translation={todayWisdom.translation}
+          reference={todayWisdom.reference}
+          compact
+        />
+
+        {/* Section 7: 8 Quick Access Shortcuts (includes Smart Tasbeeh -> /tasbeeh) + single "View all" to /more */}
         <QuickAccessGrid />
 
         {/* Section 8: Compact link to Progress screen (Today's Journey + Statistics) */}
         <TouchableOpacity
-          style={styles.progressLinkCard}
+          style={[styles.progressLinkCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.push('/(tabs)/progress')}
           accessibilityRole="button"
           accessibilityLabel="View Today's Journey and Progress Analytics"
           activeOpacity={0.75}
         >
-          <View style={styles.progressLinkIcon}>
-            <Ionicons name="stats-chart" size={16} color={COLORS.primary} />
+          <View style={[styles.progressLinkIcon, { backgroundColor: colors.emeraldTint }]}>
+            <Ionicons name="stats-chart" size={16} color={isDark ? colors.goldBright : colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.progressLinkTitle}>
-              Today&apos;s Goals ({completedGoalsCount}/{checklistItems.length} Done) &amp; Progress
+            <Text style={[styles.progressLinkTitle, { color: colors.textMain }]}>
+              {t('home.todaysGoals', "Today's Goals")} ({completedGoalsCount}/{checklistItems.length}) &amp; Progress
             </Text>
-            <Text style={styles.progressLinkSub}>
+            <Text style={[styles.progressLinkSub, { color: colors.textMuted }]}>
               View checklist, streak, attendance &amp; stats
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+          <Ionicons name={forwardChevron} size={16} color={isDark ? colors.goldBright : colors.primary} />
         </TouchableOpacity>
 
         {/* Section 8b: Weekly Madrasa Timetable & Holidays */}
         <TouchableOpacity
-          style={styles.progressLinkCard}
+          style={[styles.progressLinkCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.push(ROUTES.timetable)}
           accessibilityRole="button"
           accessibilityLabel="Open Weekly Madrasa Timetable and Holidays"
           activeOpacity={0.75}
         >
-          <View style={[styles.progressLinkIcon, { backgroundColor: '#ECFDF5' }]}>
-            <Ionicons name="calendar-clear-outline" size={16} color="#047857" />
+          <View style={[styles.progressLinkIcon, { backgroundColor: isDark ? colors.emeraldTint : colors.successBg }]}>
+            <Ionicons name="calendar-clear-outline" size={16} color={isDark ? colors.goldBright : colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.progressLinkTitle}>
-              Weekly Timetable &amp; Holidays (نظام الاوقات)
+            <Text style={[styles.progressLinkTitle, { color: colors.textMain }]}>
+              {t('home.timetableHolidays', 'Weekly Timetable & Holidays')}
             </Text>
-            <Text style={styles.progressLinkSub}>
+            <Text style={[styles.progressLinkSub, { color: colors.textMuted }]}>
               View daily class timings, teachers &amp; campus holidays
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
+          <Ionicons name={forwardChevron} size={16} color={isDark ? colors.goldBright : colors.primary} />
         </TouchableOpacity>
 
         {/* Section 12: Clean Elegant Footer */}
         <Animated.View style={[styles.footerContainer, { opacity: fadeAnim }]}>
           <View style={styles.footerDivider} />
-          <Text style={styles.ornamentText}>❁ ❖ ❁</Text>
-          <Text style={styles.footerQuote}>&quot;{randomQuote.text}&quot;</Text>
+          <Text style={[styles.ornamentText, { color: colors.goldText }]}>❁ ❖ ❁</Text>
+          <Text style={[styles.footerQuote, { color: colors.textSecondary }]}>&quot;{randomQuote.text}&quot;</Text>
         </Animated.View>
 
       </ScrollView>
@@ -450,13 +472,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   arabicGreeting: {
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 20,
     color: '#FFFFFF',
     textAlign: 'center',
     writingDirection: 'rtl',
-    lineHeight: 28,
-    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+    lineHeight: 36,
+    fontFamily: SUFFAH_FONT_FAMILIES.quranArabic,
   },
   greetingTitle: {
     fontSize: 21,
@@ -526,14 +547,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   bismillah: {
-    fontSize: 17,
+    fontSize: 18,
     color: '#D8C28A',
-    fontWeight: '500',
     marginBottom: 4,
     textAlign: 'center',
     writingDirection: 'rtl',
-    lineHeight: 28,
-    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+    lineHeight: 34,
+    fontFamily: SUFFAH_FONT_FAMILIES.quranArabic,
   },
   madrasaName: {
     fontSize: 22,
@@ -566,10 +586,11 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   tagline: {
-    color: '#C6A15B',
+    color: '#D8C28A',
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 1.1,
+    letterSpacing: 0.9,
+    flexShrink: 1,
   },
   welcomeCard: {
     backgroundColor: COLORS.surface,

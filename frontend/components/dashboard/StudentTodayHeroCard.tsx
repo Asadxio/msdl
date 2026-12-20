@@ -4,7 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
-import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { SabaqDiaryEntry, subscribeToStudentSabaqDiary } from '@/lib/sabaqDiary';
 import { subscribeScopedLiveClasses, type LiveClassListItem } from '@/lib/liveClasses';
@@ -14,6 +16,7 @@ export function StudentTodayHeroCard() {
   const { user, profile } = useAuth();
   const { courses, isEnrolledInCourse } = useData();
   const { activeOrgId } = useActiveOrganization();
+  const { colors, isDark } = useDesignTokens();
 
   const [activeLiveClass, setActiveLiveClass] = useState<LiveClassListItem | null>(null);
   const [latestSabaq, setLatestSabaq] = useState<SabaqDiaryEntry | null>(null);
@@ -21,13 +24,11 @@ export function StudentTodayHeroCard() {
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  // Compute enrolled course IDs for rule-compliant scoped subscription
   const enrolledCourseIds = useMemo(() => {
     if (!courses || courses.length === 0) return [];
     return courses.filter((c) => isEnrolledInCourse(c.id)).map((c) => c.id);
   }, [courses, isEnrolledInCourse]);
 
-  // 1. Listen for active Live Class in real-time using rule-compliant scoped subscription
   useEffect(() => {
     if (!profile) {
       setActiveLiveClass(null);
@@ -52,7 +53,6 @@ export function StudentTodayHeroCard() {
     return () => unsubLive();
   }, [user?.uid, profile, activeOrgId, enrolledCourseIds]);
 
-  // 2. Fetch latest Sabaq entry (cached first, then real-time Firestore via subscribeToStudentSabaqDiary)
   useEffect(() => {
     if (!user?.uid) {
       setLoading(false);
@@ -76,27 +76,28 @@ export function StudentTodayHeroCard() {
   }, [user?.uid, activeOrgId]);
 
   const isSabaqFromToday = latestSabaq?.date === todayStr;
+  const primaryAccent = isDark ? colors.goldBright : colors.primary;
 
   const getGradeColor = (grade?: string) => {
     switch (grade) {
       case 'Mumtaz':
-        return '#059669';
+        return isDark ? '#6EE7B7' : '#059669';
       case 'Jayyid Jiddan':
-        return '#2563EB';
+        return isDark ? '#93C5FD' : '#2563EB';
       case 'Jayyid':
-        return '#D97706';
+        return isDark ? '#FCD34D' : '#B45309';
       case 'Maqbool':
-        return '#7C3AED';
+        return isDark ? '#C4B5FD' : '#7C3AED';
       case 'Doharayein':
-        return '#DC2626';
+        return isDark ? '#FCA5A5' : '#DC2626';
       default:
-        return COLORS.textSecondary;
+        return colors.textSecondary;
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* 🔴 ACTIVE LIVE CLASS HERO BANNER (Top Priority) */}
+      {/* ACTIVE LIVE CLASS HERO BANNER (Top Priority — Audio-Only Purdah) */}
       {activeLiveClass && (
         <TouchableOpacity
           style={styles.liveHeroCard}
@@ -122,23 +123,33 @@ export function StudentTodayHeroCard() {
 
           <View style={styles.joinLiveBtn}>
             <Ionicons name="radio" size={16} color="#FFFFFF" />
-            <Text style={styles.joinLiveBtnText}>⚡ Join Live Dars Now • کلاس میں شامل ہوں</Text>
+            <Text style={styles.joinLiveBtnText}>Join Live Dars Now • کلاس میں شامل ہوں</Text>
           </View>
         </TouchableOpacity>
       )}
 
-      {/* 📖 TODAY'S SABAQ DIARY HERO CARD */}
-      <View style={styles.sabaqCard}>
-        <View style={styles.sabaqCardHeader}>
+      {/* TODAY'S SABAQ DIARY HERO CARD */}
+      <View
+        style={[
+          styles.sabaqCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <View style={[styles.sabaqCardHeader, { borderBottomColor: colors.border }]}>
           <View style={styles.headerLeft}>
-            <View style={styles.iconCircle}>
-              <Ionicons name="book" size={16} color={COLORS.primary} />
+            <View
+              style={[
+                styles.iconCircle,
+                { backgroundColor: isDark ? colors.emeraldTint : '#ECFDF5', borderColor: colors.border },
+              ]}
+            >
+              <Ionicons name="book" size={16} color={primaryAccent} />
             </View>
-            <View>
-              <Text style={styles.sabaqCardTitle}>
-                {isSabaqFromToday ? "Today's Sabaq Diary" : "Daily Sabaq & Dars Diary"}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.sabaqCardTitle, { color: colors.textMain }]} numberOfLines={1}>
+                {isSabaqFromToday ? "Today's Sabaq Diary" : 'Daily Sabaq & Dars Diary'}
               </Text>
-              <Text style={styles.sabaqCardUrdu}>
+              <Text style={[styles.sabaqCardUrdu, { color: colors.textSecondary }]} numberOfLines={1}>
                 {isSabaqFromToday ? 'آج کا سبق، سبقی اور منزل' : 'روزانہ حفظ و درس ڈائری'}
               </Text>
             </View>
@@ -151,10 +162,16 @@ export function StudentTodayHeroCard() {
                 {
                   backgroundColor:
                     latestSabaq.status === 'present'
-                      ? '#DCFCE7'
+                      ? isDark
+                        ? '#064E3B'
+                        : '#DCFCE7'
                       : latestSabaq.status === 'absent'
-                      ? '#FEE2E2'
-                      : '#FEF3C7',
+                        ? isDark
+                          ? '#7F1D1D'
+                          : '#FEE2E2'
+                        : isDark
+                          ? '#451A03'
+                          : '#FEF3C7',
                 },
               ]}
             >
@@ -164,10 +181,16 @@ export function StudentTodayHeroCard() {
                   {
                     color:
                       latestSabaq.status === 'present'
-                        ? '#15803D'
+                        ? isDark
+                          ? '#6EE7B7'
+                          : '#15803D'
                         : latestSabaq.status === 'absent'
-                        ? '#B91C1C'
-                        : '#B45309',
+                          ? isDark
+                            ? '#FCA5A5'
+                            : '#B91C1C'
+                          : isDark
+                            ? '#FCD34D'
+                            : '#B45309',
                   },
                 ]}
               >
@@ -178,122 +201,173 @@ export function StudentTodayHeroCard() {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="small" color={COLORS.primary} style={{ marginVertical: SPACING.md }} />
+          <ActivityIndicator size="small" color={primaryAccent} style={{ marginVertical: SPACING.md }} />
         ) : latestSabaq ? (
           <View style={styles.sabaqBody}>
-            {/* 3 Pillars Grid */}
+            {/* 3 Pillars Grid — stacked label + grade for clean 360dp fit */}
             <View style={styles.pillarsGrid}>
-              {/* Sabaq */}
-              <View style={styles.pillarItem}>
-                <View style={styles.pillarTopRow}>
-                  <Text style={styles.pillarLabel}>SABAQ (سبق)</Text>
-                  {latestSabaq.sabaq?.grade && (
-                    <Text style={[styles.pillarGrade, { color: getGradeColor(latestSabaq.sabaq.grade) }]}>
-                      {latestSabaq.sabaq.grade}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.pillarText} numberOfLines={2}>
+              <View
+                style={[
+                  styles.pillarItem,
+                  { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.pillarLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                  SABAQ
+                </Text>
+                {latestSabaq.sabaq?.grade && (
+                  <Text
+                    style={[styles.pillarGrade, { color: getGradeColor(latestSabaq.sabaq.grade) }]}
+                    numberOfLines={1}
+                  >
+                    {latestSabaq.sabaq.grade}
+                  </Text>
+                )}
+                <Text style={[styles.pillarText, { color: colors.textMain }]} numberOfLines={2}>
                   {latestSabaq.sabaq?.text || 'No entry'}
                 </Text>
                 {typeof latestSabaq.sabaq?.mistakes === 'number' && latestSabaq.sabaq.mistakes > 0 && (
-                  <Text style={styles.mistakesText}>⚠️ {latestSabaq.sabaq.mistakes} mistakes</Text>
+                  <Text style={[styles.mistakesText, { color: isDark ? '#FCA5A5' : '#DC2626' }]}>
+                    {latestSabaq.sabaq.mistakes} mistakes
+                  </Text>
                 )}
               </View>
 
-              {/* Sabqi */}
-              <View style={styles.pillarItem}>
-                <View style={styles.pillarTopRow}>
-                  <Text style={styles.pillarLabel}>SABQI (سبقی)</Text>
-                  {latestSabaq.sabqi?.grade && (
-                    <Text style={[styles.pillarGrade, { color: getGradeColor(latestSabaq.sabqi.grade) }]}>
-                      {latestSabaq.sabqi.grade}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.pillarText} numberOfLines={2}>
+              <View
+                style={[
+                  styles.pillarItem,
+                  { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.pillarLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                  SABQI
+                </Text>
+                {latestSabaq.sabqi?.grade && (
+                  <Text
+                    style={[styles.pillarGrade, { color: getGradeColor(latestSabaq.sabqi.grade) }]}
+                    numberOfLines={1}
+                  >
+                    {latestSabaq.sabqi.grade}
+                  </Text>
+                )}
+                <Text style={[styles.pillarText, { color: colors.textMain }]} numberOfLines={2}>
                   {latestSabaq.sabqi?.text || 'No review'}
                 </Text>
               </View>
 
-              {/* Manzil */}
-              <View style={styles.pillarItem}>
-                <View style={styles.pillarTopRow}>
-                  <Text style={styles.pillarLabel}>MANZIL (منزل)</Text>
-                  {latestSabaq.manzil?.grade && (
-                    <Text style={[styles.pillarGrade, { color: getGradeColor(latestSabaq.manzil.grade) }]}>
-                      {latestSabaq.manzil.grade}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.pillarText} numberOfLines={2}>
+              <View
+                style={[
+                  styles.pillarItem,
+                  { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.pillarLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                  MANZIL
+                </Text>
+                {latestSabaq.manzil?.grade && (
+                  <Text
+                    style={[styles.pillarGrade, { color: getGradeColor(latestSabaq.manzil.grade) }]}
+                    numberOfLines={1}
+                  >
+                    {latestSabaq.manzil.grade}
+                  </Text>
+                )}
+                <Text style={[styles.pillarText, { color: colors.textMain }]} numberOfLines={2}>
                   {latestSabaq.manzil?.text || 'No cycle'}
                 </Text>
               </View>
             </View>
 
-            {/* Teacher Note / Feedback */}
             {latestSabaq.teacher_notes && (
-              <View style={styles.teacherNoteBox}>
-                <Ionicons name="chatbox-ellipses-outline" size={14} color="#047857" />
-                <Text style={styles.teacherNoteText} numberOfLines={2}>
+              <View
+                style={[
+                  styles.teacherNoteBox,
+                  {
+                    backgroundColor: isDark ? colors.emeraldTint : '#F0FDF4',
+                    borderColor: isDark ? colors.border : '#BBF7D0',
+                  },
+                ]}
+              >
+                <Ionicons name="chatbox-ellipses-outline" size={14} color={primaryAccent} />
+                <Text
+                  style={[
+                    styles.teacherNoteText,
+                    { color: isDark ? colors.textMain : '#065F46' },
+                  ]}
+                  numberOfLines={2}
+                >
                   &ldquo;{latestSabaq.teacher_notes}&rdquo; — {latestSabaq.teacher_name || 'Ustaad'}
                 </Text>
               </View>
             )}
 
-            {/* Quick Actions Row */}
             <View style={styles.actionsRow}>
               <TouchableOpacity
-                style={styles.openDiaryBtn}
+                style={[styles.openDiaryBtn, { backgroundColor: colors.primary }]}
                 onPress={() => router.push('/sabaq-diary' as any)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="Open Full Diary"
               >
                 <Ionicons name="journal-outline" size={15} color="#FFFFFF" />
-                <Text style={styles.openDiaryBtnText}>Open Diary • مکمل ڈائری</Text>
+                <Text style={styles.openDiaryBtnText} numberOfLines={1}>
+                  Open Diary
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.openQuranBtn}
-                onPress={() => router.push('/quran' as any)}
+                style={[
+                  styles.openQuranBtn,
+                  { borderColor: isDark ? colors.goldBorder : '#A7F3D0' },
+                ]}
+                onPress={() => router.push('/quran-reader' as any)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel="Open Quran"
               >
-                <Ionicons name="book-outline" size={15} color={COLORS.primary} />
-                <Text style={styles.openQuranBtnText}>Open Quran</Text>
+                <Ionicons name="book-outline" size={15} color={primaryAccent} />
+                <Text style={[styles.openQuranBtnText, { color: primaryAccent }]} numberOfLines={1}>
+                  Open Quran
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <View style={styles.emptySabaqBody}>
-            <Text style={styles.emptySabaqTitle}>No Sabaq record entered yet</Text>
-            <Text style={styles.emptySabaqSubtitle}>
+            <Text style={[styles.emptySabaqTitle, { color: colors.textMain }]}>
+              No Sabaq record entered yet
+            </Text>
+            <Text style={[styles.emptySabaqSubtitle, { color: colors.textSecondary }]}>
               Open your Sabaq diary to review daily recitation targets or read Quran.
             </Text>
             <View style={styles.actionsRow}>
               <TouchableOpacity
-                style={styles.openDiaryBtn}
+                style={[styles.openDiaryBtn, { backgroundColor: colors.primary }]}
                 onPress={() => router.push('/sabaq-diary' as any)}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="Open Diary"
               >
                 <Ionicons name="journal-outline" size={15} color="#FFFFFF" />
-                <Text style={styles.openDiaryBtnText}>Open Diary • ڈائری دیکھیں</Text>
+                <Text style={styles.openDiaryBtnText} numberOfLines={1}>
+                  Open Diary
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.openQuranBtn}
-                onPress={() => router.push('/quran' as any)}
+                style={[
+                  styles.openQuranBtn,
+                  { borderColor: isDark ? colors.goldBorder : '#A7F3D0' },
+                ]}
+                onPress={() => router.push('/quran-reader' as any)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel="Read Quran"
               >
-                <Ionicons name="book-outline" size={15} color={COLORS.primary} />
-                <Text style={styles.openQuranBtnText}>Read Quran</Text>
+                <Ionicons name="book-outline" size={15} color={primaryAccent} />
+                <Text style={[styles.openQuranBtnText, { color: primaryAccent }]} numberOfLines={1}>
+                  Read Quran
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -305,8 +379,8 @@ export function StudentTodayHeroCard() {
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.sm,
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.md,
     gap: SPACING.sm,
   },
   liveHeroCard: {
@@ -321,6 +395,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
     marginBottom: 6,
   },
   livePulseBadge: {
@@ -342,12 +418,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: '#FEE2E2',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   liveUrduText: {
     fontSize: 12,
     color: '#FECACA',
     fontWeight: '600',
+    fontFamily: SUFFAH_FONT_FAMILIES.urduRegular,
+    lineHeight: 22,
   },
   liveClassTitle: {
     fontSize: 16,
@@ -356,7 +434,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   liveTeacherName: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#FCA5A5',
     marginTop: 2,
     marginBottom: SPACING.sm,
@@ -379,44 +457,42 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   sabaqCard: {
-    backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
     ...SHADOWS.card,
   },
   sabaqCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingBottom: SPACING.xs,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 0,
   },
   iconCircle: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#ECFDF5',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#D1FAE5',
   },
   sabaqCardTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.textMain,
   },
   sabaqCardUrdu: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    fontFamily: SUFFAH_FONT_FAMILIES.urduRegular,
+    lineHeight: 22,
     marginTop: 1,
   },
   statusBadge: {
@@ -437,22 +513,16 @@ const styles = StyleSheet.create({
   },
   pillarItem: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    minWidth: 0,
     borderRadius: RADIUS.md,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  pillarTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
+    gap: 2,
   },
   pillarLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
-    color: COLORS.textSecondary,
+    letterSpacing: 0.4,
   },
   pillarGrade: {
     fontSize: 12,
@@ -461,32 +531,29 @@ const styles = StyleSheet.create({
   pillarText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textMain,
     lineHeight: 16,
+    marginTop: 2,
   },
   mistakesText: {
-    fontSize: 12,
-    color: '#DC2626',
+    fontSize: 11.5,
     fontWeight: '600',
     marginTop: 3,
   },
   teacherNoteBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDF4',
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: RADIUS.md,
     marginTop: SPACING.xs,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
   },
   teacherNoteText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 12.5,
     fontStyle: 'italic',
-    color: '#065F46',
+    lineHeight: 18,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -494,11 +561,10 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   openDiaryBtn: {
-    flex: 1.5,
+    flex: 1.2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.primary,
     paddingVertical: 10,
     minHeight: 48,
     borderRadius: RADIUS.md,
@@ -520,12 +586,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
   },
   openQuranBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.primary,
   },
   emptySabaqBody: {
     paddingVertical: SPACING.sm,
@@ -533,11 +597,9 @@ const styles = StyleSheet.create({
   emptySabaqTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textMain,
   },
   emptySabaqSubtitle: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
+    fontSize: 13.5,
     lineHeight: 20,
     marginTop: 2,
     marginBottom: SPACING.xs,

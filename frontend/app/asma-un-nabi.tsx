@@ -113,6 +113,8 @@ export default function AsmaUnNabiScreen() {
           style={[styles.topSwitchBtn, mainTab === 'names' && { backgroundColor: colors.primary }]}
           onPress={() => setMainTab('names')}
           accessibilityRole="tab"
+          accessibilityLabel="99 blessed names"
+          accessibilityState={{ selected: mainTab === 'names' }}
         >
           <Ionicons name="star-outline" size={15} color={mainTab === 'names' ? '#FFFFFF' : colors.text} />
           <Text style={[styles.topSwitchTxt, { color: mainTab === 'names' ? '#FFFFFF' : colors.text }]}>
@@ -124,6 +126,8 @@ export default function AsmaUnNabiScreen() {
           style={[styles.topSwitchBtn, mainTab === 'seerah' && { backgroundColor: colors.primary }]}
           onPress={() => setMainTab('seerah')}
           accessibilityRole="tab"
+          accessibilityLabel="Seerah timeline"
+          accessibilityState={{ selected: mainTab === 'seerah' }}
         >
           <Ionicons name="time-outline" size={15} color={mainTab === 'seerah' ? '#FFFFFF' : colors.text} />
           <Text style={[styles.topSwitchTxt, { color: mainTab === 'seerah' ? '#FFFFFF' : colors.text }]}>
@@ -148,7 +152,12 @@ export default function AsmaUnNabiScreen() {
               onChangeText={setSearchQuery}
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                onPress={() => setSearchQuery('')}
+              >
                 <Ionicons name="close-circle" size={18} color={colors.textMuted} />
               </TouchableOpacity>
             )}
@@ -160,6 +169,9 @@ export default function AsmaUnNabiScreen() {
               return (
                 <TouchableOpacity
                   key={f}
+                  accessibilityRole="tab"
+                  accessibilityLabel={f === 'all' ? 'All 99 names' : `Favorites, ${favoriteIds.length}`}
+                  accessibilityState={{ selected: active }}
                   style={[
                     styles.filterPill,
                     {
@@ -181,6 +193,8 @@ export default function AsmaUnNabiScreen() {
           {!searchQuery.trim() && nameFilter === 'all' && (
             <TouchableOpacity
               style={[styles.dailyHero, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Daily blessed name ${dailyName.transliteration}, ${dailyName.englishMeaning}`}
               onPress={() => setSelectedName(dailyName)}
               activeOpacity={0.85}
             >
@@ -189,7 +203,12 @@ export default function AsmaUnNabiScreen() {
                   <Ionicons name="heart" size={12} color="#E5C378" />
                   <Text style={styles.dailyBadgeText}>Daily Blessed Name • صلوا عليه</Text>
                 </View>
-                <TouchableOpacity onPress={() => void handleShareName(dailyName)}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${dailyName.transliteration}`}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  onPress={() => void handleShareName(dailyName)}
+                >
                   <Ionicons name="share-social-outline" size={20} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
@@ -208,6 +227,8 @@ export default function AsmaUnNabiScreen() {
               return (
                 <TouchableOpacity
                   key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Name number ${item.id}: ${item.transliteration}, ${item.englishMeaning}`}
                   style={[
                     styles.nameCard,
                     {
@@ -223,7 +244,13 @@ export default function AsmaUnNabiScreen() {
                     <View style={[styles.idBadge, { backgroundColor: colors.goldBg }]}>
                       <Text style={[styles.idBadgeText, { color: colors.goldText }]}>{item.id}</Text>
                     </View>
-                    <TouchableOpacity onPress={() => void handleToggleFav(item.id)}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={isFav ? `Remove ${item.transliteration} from favorites` : `Add ${item.transliteration} to favorites`}
+                      accessibilityState={{ selected: isFav }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => void handleToggleFav(item.id)}
+                    >
                       <Ionicons
                         name={isFav ? 'star' : 'star-outline'}
                         size={18}
@@ -258,6 +285,9 @@ export default function AsmaUnNabiScreen() {
               return (
                 <TouchableOpacity
                   key={era}
+                  accessibilityRole="tab"
+                  accessibilityLabel={era === 'All' ? 'Complete Seerah' : `${era} era`}
+                  accessibilityState={{ selected: active }}
                   style={[
                     styles.filterPill,
                     {
@@ -334,8 +364,14 @@ export default function AsmaUnNabiScreen() {
         animationType="slide"
         onRequestClose={() => setSelectedName(null)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedName(null)}>
+        <Pressable
+          style={styles.modalBackdrop}
+          accessibilityRole="button"
+          accessibilityLabel="Close name details"
+          onPress={() => setSelectedName(null)}
+        >
           <Pressable
+            accessible={false}
             style={[
               styles.modalSheet,
               {
@@ -367,6 +403,8 @@ export default function AsmaUnNabiScreen() {
                   صَلَّى اللّٰهُ عَلَيْهِ وَسَلَّمَ — Recite Durood Shareef upon reading
                 </Text>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${selectedName.transliteration} with Durood`}
                   style={[styles.modalBtn, { backgroundColor: colors.primary }]}
                   onPress={() => void handleShareName(selectedName)}
                 >

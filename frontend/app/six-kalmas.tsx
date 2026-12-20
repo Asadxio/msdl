@@ -31,9 +31,11 @@ import {
   toggleMemorizedKalmaId,
   type KalmaEntry,
 } from '@/lib/sixKalmasService';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function SixKalmasScreen() {
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { readingPreferences } = useReadingPreferences();
@@ -117,7 +119,7 @@ export default function SixKalmasScreen() {
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       }
-      Alert.alert('Copied', `${kalma.title} copied to clipboard.`);
+      showToast({ type: 'success', message: `${kalma.title} copied to clipboard.` });
     } catch {
       // Ignore clipboard failure
     }
@@ -336,8 +338,8 @@ export default function SixKalmasScreen() {
         animationType="slide"
         onRequestClose={() => setSelectedKalma(null)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedKalma(null)}>
-          <Pressable
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedKalma(null)} accessibilityRole="button" accessibilityLabel="Close kalma details">
+          <View
             style={[
               styles.modalSheet,
               {
@@ -345,7 +347,7 @@ export default function SixKalmasScreen() {
                 paddingBottom: Math.max(insets.bottom, SPACING.md),
               },
             ]}
-            onPress={() => {}}
+            onStartShouldSetResponder={() => true}
           >
             <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
 
@@ -446,6 +448,8 @@ export default function SixKalmasScreen() {
                           onPress={() =>
                             setRevealedChunks((c) => (c >= chunks.length ? 1 : c + 1))
                           }
+                          accessibilityRole="button"
+                          accessibilityLabel={revealedChunks >= chunks.length ? 'Reset revealed kalma phrases' : `Reveal kalma phrase ${revealedChunks} of ${chunks.length}`}
                         >
                           <Text style={[styles.kidsStepText, { color: pillText }]}>
                             {revealedChunks >= chunks.length
@@ -457,6 +461,9 @@ export default function SixKalmasScreen() {
                         <TouchableOpacity
                           style={[styles.kidsStepPill, { backgroundColor: colors.goldBg }]}
                           onPress={() => setHideMeaningQuiz((v) => !v)}
+                          accessibilityRole="button"
+                          accessibilityLabel={hideMeaningQuiz ? 'Show kalma meanings' : 'Hide kalma meanings for practice'}
+                          accessibilityState={{ selected: hideMeaningQuiz }}
                         >
                           <Text style={[styles.kidsStepText, { color: colors.goldText }]}>
                             {hideMeaningQuiz ? 'Show Meanings' : 'Hide Meanings'}
@@ -545,6 +552,9 @@ export default function SixKalmasScreen() {
                       },
                     ]}
                     onPress={() => void handleToggleMemorized(selectedKalma.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isMemorized ? 'Unmark kalma as memorized' : 'Mark kalma as memorized'}
+                    accessibilityState={{ selected: isMemorized }}
                   >
                     <Ionicons
                       name={isMemorized ? 'checkmark-circle' : 'ribbon-outline'}
@@ -601,7 +611,7 @@ export default function SixKalmasScreen() {
                 </ScrollView>
               );
             })()}
-          </Pressable>
+          </View>
         </Pressable>
       </Modal>
 

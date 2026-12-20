@@ -29,12 +29,22 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { useToast } from '@/components/ui/ToastProvider';
+import {
+  buildUnifiedAcademicCalendar,
+  groupCalendarEventsByDate,
+  type AssignmentCalendarInput,
+  type LiveClassCalendarInput,
+} from '@/lib/academicCalendar';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { DEFAULT_ORGANIZATION_ID, useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { goBackOrReplace } from '@/lib/navigation';
-import { ScreenRefreshControl } from '@/components/ui';
+import { ScreenRefreshControl, SegmentedControl } from '@/components/ui';
+import { AcademicMonthCalendar } from '@/components/calendar/AcademicMonthCalendar';
+import { useLanguage } from '@/context/LanguageContext';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import {
   TIMETABLE_DAYS,
@@ -56,6 +66,9 @@ const SPECIFIC_WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday
 export default function MadrasaTimetableScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors } = useDesignTokens();
+  const { t } = useLanguage();
+  const { showToast } = useToast();
   const { profile, user } = useAuth();
   const { courses } = useData();
   const { activeOrgId, activeOrg } = useActiveOrganization();
@@ -67,11 +80,18 @@ export default function MadrasaTimetableScreen() {
     return role === 'admin' || role === 'super_admin' || isFounderEmail(profile?.email || user?.email || '');
   }, [profile?.role, profile?.email, user?.email]);
 
-  const [activeTab, setActiveTab] = useState<'timetable' | 'holidays'>('timetable');
+  const [activeTab, setActiveTab] = useState<'timetable' | 'holidays' | 'calendar'>('timetable');
   const [selectedDay, setSelectedDay] = useState<string>(() => getTodayWeekdayName());
+  const [calendarMonth, setCalendarMonth] = useState<{ year: number; month: number }>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
 
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [holidays, setHolidays] = useState<MadrasaHoliday[]>([]);
+  const [liveClasses, setLiveClasses] = useState<LiveClassCalendarInput[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentCalendarInput[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -96,9 +116,11 @@ export default function MadrasaTimetableScreen() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [slotsSnap, holidaysSnap] = await Promise.all([
+      const [slotsSnap, holidaysSnap, liveSnap, assignSnap] = await Promise.all([
         getDocs(query(collection(db, 'madrasa_timetables'), where('organization_id', '==', orgId), limit(200))),
         getDocs(query(collection(db, 'madrasa_holidays'), where('organization_id', '==', orgId), limit(100))),
+        getDocs(query(collection(db, 'live_classes'), where('organization_id', '==', orgId), limit(30))).catch(() => null),
+        getDocs(query(collection(db, 'assignments'), where('organization_id', '==', orgId), limit(40))).catch(() => null),
       ]);
 
       const nextSlots: TimetableSlot[] = slotsSnap.docs.map((d) => ({
@@ -112,6 +134,16 @@ export default function MadrasaTimetableScreen() {
 
       setSlots(nextSlots);
       setHolidays(nextHolidays);
+      setLiveClasses(
+        liveSnap
+          ? liveSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, any>) }))
+          : [],
+      );
+      setAssignments(
+        assignSnap
+          ? assignSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, any>) }))
+          : [],
+      );
     } catch (err) {
       console.warn('[Timetable] Fetch failed:', err);
     } finally {
@@ -131,6 +163,47 @@ export default function MadrasaTimetableScreen() {
     () => splitUpcomingAndPastHolidays(holidays),
     [holidays]
   );
+
+  const calendarGroups = useMemo(() => {
+    const monthStart = new Date(calendarMonth.year, calendarMonth.month, 1);
+    const daysInMonth = new Date(calendarMonth.year, calendarMonth.month + 1, 0).getDate();
+    const merged = buildUnifiedAcademicCalendar({
+      slots,
+      holidays,
+      liveClasses,
+      assignments,
+      referenceDate: monthStart,
+      horizonDays: daysInMonth,
+    });
+    return groupCalendarEventsByDate(merged);
+  }, [slots, holidays, liveClasses, assignments, calendarMonth]);
+
+  const eventsByDateMap = useMemo(() => {
+    const map: Record<string, typeof calendarGroups[number]['events']> = {};
+    for (const group of calendarGroups) {
+      map[group.date] = group.events;
+    }
+    return map;
+  }, [calendarGroups]);
+
+  const visibleCalendarGroups = useMemo(() => {
+    if (!selectedCalendarDate) return calendarGroups;
+    return calendarGroups.filter((g) => g.date === selectedCalendarDate);
+  }, [calendarGroups, selectedCalendarDate]);
+
+  const handleChangeCalendarMonth = useCallback((delta: -1 | 1) => {
+    setSelectedCalendarDate(null);
+    setCalendarMonth((prev) => {
+      const next = new Date(prev.year, prev.month + delta, 1);
+      return { year: next.getFullYear(), month: next.getMonth() };
+    });
+  }, []);
+
+  const handleJumpCalendarToday = useCallback(() => {
+    const now = new Date();
+    setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+    setSelectedCalendarDate(getLocalIsoDate(now));
+  }, []);
 
   const scopedCourses = useMemo(
     () =>
@@ -203,7 +276,7 @@ export default function MadrasaTimetableScreen() {
       setSlotNotes('');
       setSelectedCourseId(null);
       await fetchData();
-      Alert.alert('Saved', `Added ${daysToSave.length} timetable ${daysToSave.length === 1 ? 'entry' : 'entries'}.`);
+      showToast({ type: 'success', message: `Added ${daysToSave.length} timetable ${daysToSave.length === 1 ? 'entry' : 'entries'}.` });
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Could not save timetable slot.');
     } finally {
@@ -268,7 +341,7 @@ export default function MadrasaTimetableScreen() {
       setHolidayEndDate('');
       setHolidayNotes('');
       await fetchData();
-      Alert.alert('Saved', 'Holiday / schedule notice published to all students.');
+      showToast({ type: 'success', message: 'Holiday / schedule notice published.' });
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Could not save holiday notice.');
     } finally {
@@ -300,7 +373,13 @@ export default function MadrasaTimetableScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)')}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => goBackOrReplace(router, '/(tabs)')}
+        >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -312,6 +391,9 @@ export default function MadrasaTimetableScreen() {
         {isAdmin ? (
           <TouchableOpacity
             style={styles.addHeaderBtn}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={activeTab === 'timetable' ? 'Add timetable slot' : 'Add holiday'}
             onPress={() => (activeTab === 'timetable' ? setSlotModalVisible(true) : setHolidayModalVisible(true))}
           >
             <Ionicons name="add" size={18} color="#FFFFFF" />
@@ -321,34 +403,34 @@ export default function MadrasaTimetableScreen() {
       </View>
 
       {/* Primary Section Tabs */}
-      <View style={styles.topTabsRow}>
-        <TouchableOpacity
-          style={[styles.topTab, activeTab === 'timetable' && styles.topTabActive]}
-          onPress={() => setActiveTab('timetable')}
-        >
-          <Ionicons
-            name="time-outline"
-            size={16}
-            color={activeTab === 'timetable' ? '#FFFFFF' : COLORS.primary}
-          />
-          <Text style={[styles.topTabText, activeTab === 'timetable' && styles.topTabTextActive]}>
-            Weekly Timetable ({slots.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.topTab, activeTab === 'holidays' && styles.topTabActive]}
-          onPress={() => setActiveTab('holidays')}
-        >
-          <Ionicons
-            name="calendar-outline"
-            size={16}
-            color={activeTab === 'holidays' ? '#FFFFFF' : COLORS.primary}
-          />
-          <Text style={[styles.topTabText, activeTab === 'holidays' && styles.topTabTextActive]}>
-            Holidays ({upcomingHolidays.length})
-          </Text>
-        </TouchableOpacity>
+      <View style={{ paddingHorizontal: SPACING.md, paddingTop: SPACING.sm }}>
+        <SegmentedControl
+          testID="timetable-primary-segmented"
+          accessibilityLabel="Timetable and academic calendar sections"
+          compact
+          value={activeTab}
+          onChange={(val) => setActiveTab(val)}
+          options={[
+            {
+              value: 'timetable',
+              label: `Timetable (${slots.length})`,
+              icon: 'time-outline',
+              accessibilityLabel: `Weekly timetable tab, ${slots.length} slots`,
+            },
+            {
+              value: 'holidays',
+              label: `Holidays (${upcomingHolidays.length})`,
+              icon: 'calendar-outline',
+              accessibilityLabel: `Holidays tab, ${upcomingHolidays.length} upcoming`,
+            },
+            {
+              value: 'calendar',
+              label: 'Calendar',
+              icon: 'grid-outline',
+              accessibilityLabel: 'Timetable calendar view tab',
+            },
+          ]}
+        />
       </View>
 
       <ScrollView
@@ -372,6 +454,9 @@ export default function MadrasaTimetableScreen() {
                     key={day}
                     style={[styles.dayChip, isSelected && styles.dayChipActive]}
                     onPress={() => setSelectedDay(day)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`${day} schedule`}
                   >
                     <Text style={[styles.dayChipText, isSelected && styles.dayChipTextActive]}>
                       {getShortDayLabel(day)}
@@ -401,7 +486,12 @@ export default function MadrasaTimetableScreen() {
                     : 'Your madrasa administration has not published timetable slots for this day yet.'}
                 </Text>
                 {isAdmin ? (
-                  <TouchableOpacity style={styles.emptyBtn} onPress={() => setSlotModalVisible(true)}>
+                  <TouchableOpacity
+                    style={styles.emptyBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add class timing slot"
+                    onPress={() => setSlotModalVisible(true)}
+                  >
                     <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
                     <Text style={styles.emptyBtnText}>Add Class Timing</Text>
                   </TouchableOpacity>
@@ -448,6 +538,97 @@ export default function MadrasaTimetableScreen() {
               ))
             )}
           </>
+        ) : activeTab === 'calendar' ? (
+          <>
+            <AcademicMonthCalendar
+              testID="academic-month-calendar"
+              year={calendarMonth.year}
+              monthIndex={calendarMonth.month}
+              selectedDate={selectedCalendarDate}
+              eventsByDate={eventsByDateMap}
+              onSelectDate={(iso) =>
+                setSelectedCalendarDate((prev) => (prev === iso ? null : iso))
+              }
+              onChangeMonth={handleChangeCalendarMonth}
+              onJumpToday={handleJumpCalendarToday}
+              onClearSelection={() => setSelectedCalendarDate(null)}
+            />
+            {visibleCalendarGroups.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Ionicons name="calendar-outline" size={36} color={colors.primary} />
+                <Text style={styles.emptyTitle}>
+                  {selectedCalendarDate
+                    ? t('calendar.noEventsForDate', 'No events scheduled for this date.')
+                    : 'No Upcoming Academic Events'}
+                </Text>
+                <Text style={styles.emptySub}>
+                  Timetable classes, holidays, exams, live Dars sessions, and due assignments appear here automatically.
+                </Text>
+              </View>
+            ) : (
+              visibleCalendarGroups.map((group) => (
+                <View key={group.date} style={{ marginBottom: 14, gap: 8 }}>
+                  <Text style={[styles.sectionHeading, { color: colors.primary }]}>
+                    {group.date} • {group.events.length} {group.events.length === 1 ? 'Event' : 'Events'}
+                  </Text>
+                  {group.events.map((ev) => {
+                    const iconName =
+                      ev.type === 'live_class'
+                        ? 'radio-outline'
+                        : ev.type === 'assignment'
+                          ? 'document-text-outline'
+                          : ev.type === 'exam'
+                            ? 'school-outline'
+                            : ev.type === 'holiday'
+                              ? 'sunny-outline'
+                              : 'time-outline';
+                    const accent =
+                      ev.type === 'live_class'
+                        ? colors.error
+                        : ev.type === 'assignment'
+                          ? colors.info
+                          : ev.type === 'exam'
+                            ? colors.warning
+                            : ev.type === 'holiday'
+                              ? colors.goldText
+                              : colors.primary;
+                    return (
+                      <TouchableOpacity
+                        key={ev.id}
+                        disabled={!ev.route}
+                        onPress={() => ev.route && router.push(ev.route as any)}
+                        style={[
+                          styles.holidayCard,
+                          { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}
+                        accessibilityRole={ev.route ? 'button' : 'text'}
+                        accessibilityLabel={`${ev.title}, ${ev.timeLabel || ev.type}`}
+                      >
+                        <View style={[styles.holidayDateBadge, { backgroundColor: accent + '1A' }]}>
+                          <Ionicons name={iconName} size={18} color={accent} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.holidayBadgeRow}>
+                            <Text style={[styles.holidayTypeChip, { color: accent }]}>
+                              {ev.type.replace('_', ' ').toUpperCase()}
+                            </Text>
+                            {ev.timeLabel ? (
+                              <Text style={styles.holidayDateText}>{ev.timeLabel}</Text>
+                            ) : null}
+                          </View>
+                          <Text style={[styles.holidayTitle, { color: colors.textMain }]}>{ev.title}</Text>
+                          <Text style={styles.holidayNotes}>{ev.subtitle}</Text>
+                        </View>
+                        {ev.route ? (
+                          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))
+            )}
+          </>
         ) : (
           <>
             {loading ? (
@@ -465,7 +646,12 @@ export default function MadrasaTimetableScreen() {
                     : 'No upcoming holidays or special schedule changes are listed right now.'}
                 </Text>
                 {isAdmin ? (
-                  <TouchableOpacity style={styles.emptyBtn} onPress={() => setHolidayModalVisible(true)}>
+                  <TouchableOpacity
+                    style={styles.emptyBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add holiday or notice"
+                    onPress={() => setHolidayModalVisible(true)}
+                  >
                     <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
                     <Text style={styles.emptyBtnText}>Add Holiday / Notice</Text>
                   </TouchableOpacity>
@@ -497,7 +683,13 @@ export default function MadrasaTimetableScreen() {
                           {item.notes ? <Text style={styles.holidayNotes}>{item.notes}</Text> : null}
                         </View>
                         {isAdmin ? (
-                          <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDeleteHoliday(item)}>
+                          <TouchableOpacity
+                            style={styles.deleteBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete holiday notice ${item.title}`}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            onPress={() => handleDeleteHoliday(item)}
+                          >
                             <Ionicons name="trash-outline" size={18} color="#DC2626" />
                           </TouchableOpacity>
                         ) : null}
@@ -521,7 +713,13 @@ export default function MadrasaTimetableScreen() {
                           <Text style={styles.holidayTitle}>{item.title}</Text>
                         </View>
                         {isAdmin ? (
-                          <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDeleteHoliday(item)}>
+                          <TouchableOpacity
+                            style={styles.deleteBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete past notice ${item.title}`}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            onPress={() => handleDeleteHoliday(item)}
+                          >
                             <Ionicons name="trash-outline" size={18} color="#DC2626" />
                           </TouchableOpacity>
                         ) : null}
@@ -541,7 +739,12 @@ export default function MadrasaTimetableScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add Class Timetable Slot</Text>
-              <TouchableOpacity onPress={() => setSlotModalVisible(false)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close add class timetable modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setSlotModalVisible(false)}
+              >
                 <Ionicons name="close" size={24} color={COLORS.textMain} />
               </TouchableOpacity>
             </View>
@@ -549,16 +752,36 @@ export default function MadrasaTimetableScreen() {
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <Text style={styles.inputLabel}>Quick Day Presets</Text>
               <View style={styles.presetRow}>
-                <TouchableOpacity style={styles.miniPresetBtn} onPress={() => applyWeekdaysPreset('daily')}>
+                <TouchableOpacity
+                  style={styles.miniPresetBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Select daily preset"
+                  onPress={() => applyWeekdaysPreset('daily')}
+                >
                   <Text style={styles.miniPresetText}>Daily</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.miniPresetBtn} onPress={() => applyWeekdaysPreset('mon_fri')}>
+                <TouchableOpacity
+                  style={styles.miniPresetBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Select Monday to Friday preset"
+                  onPress={() => applyWeekdaysPreset('mon_fri')}
+                >
                   <Text style={styles.miniPresetText}>Mon–Fri</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.miniPresetBtn} onPress={() => applyWeekdaysPreset('mon_sat')}>
+                <TouchableOpacity
+                  style={styles.miniPresetBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Select Monday to Saturday preset"
+                  onPress={() => applyWeekdaysPreset('mon_sat')}
+                >
                   <Text style={styles.miniPresetText}>Mon–Sat</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.miniPresetBtn} onPress={() => applyWeekdaysPreset('weekend')}>
+                <TouchableOpacity
+                  style={styles.miniPresetBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Select weekend preset"
+                  onPress={() => applyWeekdaysPreset('weekend')}
+                >
                   <Text style={styles.miniPresetText}>Sat–Sun</Text>
                 </TouchableOpacity>
               </View>
@@ -571,6 +794,9 @@ export default function MadrasaTimetableScreen() {
                     <TouchableOpacity
                       key={d}
                       style={[styles.selectChip, active && styles.selectChipActive]}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={`Include ${d}`}
+                      accessibilityState={{ checked: active }}
                       onPress={() => toggleDayInSlotModal(d)}
                     >
                       <Text style={[styles.selectChipText, active && styles.selectChipTextActive]}>
@@ -595,6 +821,8 @@ export default function MadrasaTimetableScreen() {
                     <TouchableOpacity
                       key={c.id}
                       style={[styles.miniPresetBtn, { marginRight: 6 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Fill from course ${c.name}`}
                       onPress={() => {
                         setSubjectName(String(c.name || ''));
                         setSelectedCourseId(c.id);
@@ -635,6 +863,8 @@ export default function MadrasaTimetableScreen() {
                   <TouchableOpacity
                     key={t}
                     style={[styles.miniPresetBtn, { marginRight: 6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Set start time ${t}`}
                     onPress={() => setStartTime(t)}
                   >
                     <Text style={styles.miniPresetText}>{t}</Text>
@@ -657,6 +887,9 @@ export default function MadrasaTimetableScreen() {
                   <TouchableOpacity
                     key={m}
                     style={[styles.selectChip, slotMode === m && styles.selectChipActive]}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Class mode ${m}`}
+                    accessibilityState={{ selected: slotMode === m }}
                     onPress={() => setSlotMode(m)}
                   >
                     <Text style={[styles.selectChipText, slotMode === m && styles.selectChipTextActive]}>{m}</Text>
@@ -675,6 +908,9 @@ export default function MadrasaTimetableScreen() {
 
               <TouchableOpacity
                 style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Save class timing"
+                accessibilityState={{ disabled: saving, busy: saving }}
                 onPress={handleSaveSlot}
                 disabled={saving}
               >
@@ -696,7 +932,12 @@ export default function MadrasaTimetableScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add Holiday / Notice</Text>
-              <TouchableOpacity onPress={() => setHolidayModalVisible(false)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close add holiday modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setHolidayModalVisible(false)}
+              >
                 <Ionicons name="close" size={24} color={COLORS.textMain} />
               </TouchableOpacity>
             </View>
@@ -708,6 +949,9 @@ export default function MadrasaTimetableScreen() {
                   <TouchableOpacity
                     key={t}
                     style={[styles.selectChip, holidayType === t && styles.selectChipActive]}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Notice type ${t}`}
+                    accessibilityState={{ selected: holidayType === t }}
                     onPress={() => setHolidayType(t)}
                   >
                     <Text style={[styles.selectChipText, holidayType === t && styles.selectChipTextActive]}>{t}</Text>
@@ -759,6 +1003,9 @@ export default function MadrasaTimetableScreen() {
 
               <TouchableOpacity
                 style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Publish holiday notice"
+                accessibilityState={{ disabled: saving, busy: saving }}
                 onPress={handleSaveHoliday}
                 disabled={saving}
               >

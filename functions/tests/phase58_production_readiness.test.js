@@ -415,14 +415,14 @@ async function runPhase58Suite() {
     assert.ok(content.includes('evaluateRouteAuthorization'), 'navigationGuard must provide evaluateRouteAuthorization');
   });
 
-  // PR58-24: Super Admin / Founder Invariant
-  await test('PR58-24: Founder accounts cannot be locked out or deleted', async () => {
+  // PR58-24: Super Admin Custom Claims & Server Authority Invariant
+  await test('PR58-24: Security rules enforce server custom claims for super_admin authority', async () => {
     const rulesPath = path.join(repoRoot, 'firestore.rules');
     const content = fs.readFileSync(rulesPath, 'utf8');
 
     assert.ok(
-      content.includes('sumraftm@gmail.com') && content.includes('xioasad@gmail.com'),
-      'Rules must protect founder accounts'
+      content.includes('hasSuperAdminClaim') && content.includes('super_admin'),
+      'Rules must enforce custom-claim-backed super_admin authority'
     );
   });
 

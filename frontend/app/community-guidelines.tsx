@@ -19,7 +19,7 @@ export default function CommunityGuidelinesScreen() {
       <View style={styles.highlightBanner}>
         <Ionicons name="heart-circle" size={22} color="#005F46" />
         <Text style={styles.highlightText}>
-          "The most complete of believers in faith are those with the best character." (Tirmidhi) — Let us maintain supreme Adab, humility, and kindness in all interactions.
+          &quot;The most complete of believers in faith are those with the best character.&quot; (Tirmidhi) — Let us maintain supreme Adab, humility, and kindness in all interactions.
         </Text>
       </View>
 
@@ -38,7 +38,7 @@ export default function CommunityGuidelinesScreen() {
       {/* 3. Live Purdah Respect & Non-Intrusion */}
       <Text style={styles.sectionHeading}>3. Live Class Purdah & Non-Intrusion</Text>
       <Text style={styles.bodyText}>
-        During live interactive sessions, male voices or outside interruptions must be strictly avoided near the student's listening area. Recording, re-broadcasting, or capturing audio of female teachers or students is a severe violation of Islamic trust (Amanah) and will result in immediate expulsion.
+        During live interactive sessions, male voices or outside interruptions must be strictly avoided near the student&apos;s listening area. Recording, re-broadcasting, or capturing audio of female teachers or students is a severe violation of Islamic trust (Amanah) and will result in immediate expulsion.
       </Text>
 
       {/* 4. Chat & Discussion Board Adab */}

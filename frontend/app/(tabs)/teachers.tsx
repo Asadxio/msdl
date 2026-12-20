@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, StatusBar, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, StatusBar, TouchableOpacity, Alert, Platform } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -11,13 +12,15 @@ import { normalizeGoogleDriveFileUrl } from '@/lib/links';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import * as Clipboard from 'expo-clipboard';
 import { TeacherAccessCodeModal } from '@/components/teacher/TeacherAccessCodeModal';
+import { useToast } from '@/components/ui/ToastProvider';
 
 function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const { courses } = useData();
   const { profile } = useAuth();
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
-  const avatarUri = teacher.photo_url ? normalizeGoogleDriveFileUrl(teacher.photo_url) : getTeacherAvatar(teacher.id);
+  const avatarSource = teacher.photo_url ? { uri: normalizeGoogleDriveFileUrl(teacher.photo_url) } : getTeacherAvatar(teacher.id);
   const initial = (teacher.name || 'T').charAt(0).toUpperCase();
 
   // Dynamic subject count
@@ -68,10 +71,12 @@ function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean })
       style={[styles.card, isOnly && styles.cardCentered]}
       testID={`teacher-card-${teacher.id}`}
       onPress={() => router.push(`/teacher/${teacher.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`View teacher profile for ${teacher.name}`}
     >
       <View style={styles.cardTop}>
         {teacher.photo_url ? (
-          <Image source={{ uri: avatarUri }} style={styles.avatar} />
+          <Image source={avatarSource} style={styles.avatar} contentFit="cover" cachePolicy="memory-disk" />
         ) : (
           <View style={styles.avatarFallback}>
             <Text style={styles.avatarInitial}>{initial}</Text>
@@ -118,9 +123,11 @@ function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean })
             onPress={async () => {
               const codeToCopy = (teacher as any).teacher_id || teacher.id;
               await Clipboard.setStringAsync(codeToCopy);
-              Alert.alert('Copied! ✓', `Teacher Code "${codeToCopy}" copied. Send this to ${teacher.name} on WhatsApp.`);
+              showToast({ type: 'success', message: `Copied teacher code "${codeToCopy}".` });
             }}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Copy teacher code ${(teacher as any).teacher_id || 'TCH-0001'}`}
           >
             <Ionicons name="key-outline" size={12} color="#92400E" />
             <Text style={styles.adminCodeText}>Code: {(teacher as any).teacher_id || 'TCH-0001'}</Text>
@@ -171,11 +178,13 @@ export default function TeachersScreen() {
             style={styles.claimCodeHeaderBtn}
             onPress={() => setTeacherCodeModalVisible(true)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Enter teacher access code"
           >
             <Ionicons name="key" size={13} color="#D97706" />
             <Text style={styles.claimCodeHeaderBtnText}>Teacher Code</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.refreshBtn} onPress={refetch}>
+          <TouchableOpacity style={styles.refreshBtn} onPress={refetch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Refresh teachers list">
             <Ionicons name="refresh" size={16} color={COLORS.primary} />
           </TouchableOpacity>
         </View>

@@ -173,8 +173,8 @@ export const createOrganization = onCall(
 
     await orgRef.set(newOrg);
 
-    // Create Owner Membership (institution admin; platform super_admin retains super_admin)
-    const membershipId = `${orgId}:${caller.uid}`;
+    // Create Owner Membership using canonical {orgId}_{uid} identifier
+    const membershipId = `${orgId}_${caller.uid}`;
     const assignedRole = caller.role === "super_admin" ? "super_admin" : "admin";
     await db.collection("organization_memberships").doc(membershipId).set({
       organization_id: orgId,
@@ -655,8 +655,8 @@ export const bulkImportStudents = onCall(
           { merge: true }
         );
 
-        // Provision organization membership
-        const membershipRef = db.collection("organization_memberships").doc(`${organization_id}:${studentDocId}`);
+        // Provision organization membership using canonical {orgId}_{uid} key
+        const membershipRef = db.collection("organization_memberships").doc(`${organization_id}_${studentDocId}`);
         batch.set(
           membershipRef,
           {

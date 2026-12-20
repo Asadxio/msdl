@@ -224,6 +224,9 @@ export function InClassMushafSync({
                       setSelectedSurah(s);
                       setSelectedAyah(1);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select Surah ${s.number} ${s.englishName}`}
+                    accessibilityState={{ selected: isSelected }}
                   >
                     <Text style={[styles.shortcutText, isSelected && styles.shortcutTextActive]}>
                       {s.number}. {s.englishName}
@@ -242,6 +245,7 @@ export function InClassMushafSync({
                 placeholderTextColor="#94A3B8"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                accessibilityLabel="Search Surahs by name or number"
               />
             </View>
 
@@ -259,6 +263,9 @@ export function InClassMushafSync({
                       setSelectedSurah(item);
                       setSelectedAyah(1);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Surah ${item.number} ${item.englishName}, ${item.totalAyat} ayahs`}
+                    accessibilityState={{ selected: isSelected }}
                   >
                     <View style={[styles.surahNumBadge, isSelected && styles.surahNumBadgeActive]}>
                       <Text style={[styles.surahNumText, isSelected && styles.surahNumTextActive]}>
@@ -295,6 +302,8 @@ export function InClassMushafSync({
                 <TouchableOpacity
                   style={styles.stepBtn}
                   onPress={() => setSelectedAyah((prev) => Math.max(1, prev - 1))}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous ayah"
                 >
                   <Ionicons name="remove" size={16} color="#059669" />
                 </TouchableOpacity>
@@ -302,6 +311,8 @@ export function InClassMushafSync({
                 <TouchableOpacity
                   style={styles.stepBtn}
                   onPress={() => setSelectedAyah((prev) => Math.min(selectedSurah.totalAyat, prev + 1))}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next ayah"
                 >
                   <Ionicons name="add" size={16} color="#059669" />
                 </TouchableOpacity>
@@ -313,6 +324,9 @@ export function InClassMushafSync({
               style={[styles.broadcastBtn, syncing && { opacity: 0.7 }]}
               onPress={handleBroadcast}
               disabled={syncing}
+              accessibilityRole="button"
+              accessibilityLabel={`Broadcast Surah ${selectedSurah.number} Ayah ${selectedAyah} to class`}
+              accessibilityState={{ disabled: syncing, busy: syncing }}
             >
               <Ionicons name="radio" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
               <Text style={styles.broadcastBtnText}>

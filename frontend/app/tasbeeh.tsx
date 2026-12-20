@@ -20,6 +20,7 @@ import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
 import { androidStatusBarBg } from '@/lib/statusBar';
+import { useToast } from '@/components/ui/ToastProvider';
 import {
   loadTasbeehStats,
   queueTasbeehTap,
@@ -120,6 +121,7 @@ export const DHIKR_PRESETS: DhikrPreset[] = [
 export default function DigitalTasbeehScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
 
   // Selected Preset
   const [selectedPresetId, setSelectedPresetId] = useState<string>('fatima');
@@ -387,7 +389,7 @@ export default function DigitalTasbeehScreen() {
         setSelectedPresetId(updatedList[0].id);
         setCount(0);
       }
-      Alert.alert('Dhikr Added', 'Aapka zikr kamyabi se shamil kar diya gaya hai.');
+      showToast({ type: 'success', message: 'Aapka zikr kamyabi se shamil kar diya gaya hai.' });
     } catch (e) {
       Alert.alert('Error', 'Could not add Dhikr. Please try again.');
     }
@@ -486,6 +488,9 @@ export default function DigitalTasbeehScreen() {
             style={styles.pressableArena}
             onPress={handleFastTap}
             android_disableSound={false}
+            accessibilityRole="button"
+            accessibilityLabel={`${currentDhikrInfo.transliteration}, count ${count} of ${currentDhikrInfo.target}`}
+            accessibilityHint="Tap to increment dhikr count"
           >
             {/* 9.1 Celebration Halo Overlay when Target reached */}
             <Animated.View
@@ -512,7 +517,7 @@ export default function DigitalTasbeehScreen() {
               ]}
             >
               <View style={styles.beadCircleInner}>
-                <Text style={styles.counterDigits}>{count}</Text>
+                <Text style={styles.counterDigits} accessibilityLiveRegion="polite">{count}</Text>
                 <Text style={styles.counterTargetLabel}>
                   TARGET: {currentDhikrInfo.target} ({progressPct}%)
                 </Text>
@@ -523,7 +528,12 @@ export default function DigitalTasbeehScreen() {
 
           {/* Counter Helper Controls */}
           <View style={styles.counterControls}>
-            <TouchableOpacity style={styles.controlBtn} onPress={handleDecrement}>
+            <TouchableOpacity
+              style={styles.controlBtn}
+              onPress={handleDecrement}
+              accessibilityRole="button"
+              accessibilityLabel="Undo one count"
+            >
               <Ionicons name="remove" size={20} color="#C8A84E" />
               <Text style={styles.controlBtnText}>-1 Undo</Text>
             </TouchableOpacity>
@@ -533,7 +543,12 @@ export default function DigitalTasbeehScreen() {
               <Text style={styles.lapText}>Rounds: {laps}</Text>
             </View>
 
-            <TouchableOpacity style={styles.controlBtn} onPress={handleResetCounter}>
+            <TouchableOpacity
+              style={styles.controlBtn}
+              onPress={handleResetCounter}
+              accessibilityRole="button"
+              accessibilityLabel="Reset tasbeeh counter"
+            >
               <Ionicons name="refresh" size={18} color="#EF4444" />
               <Text style={[styles.controlBtnText, { color: '#EF4444' }]}>Reset</Text>
             </TouchableOpacity>
@@ -556,6 +571,8 @@ export default function DigitalTasbeehScreen() {
               <TouchableOpacity
                 style={styles.addCustomDhikrBtn}
                 onPress={() => setShowAddDhikrModal(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Add custom dhikr"
               >
                 <Ionicons name="add-circle" size={14} color="#C8A84E" />
                 <Text style={styles.addCustomDhikrText}>+ Apna Dhikr Jodein</Text>
@@ -577,6 +594,9 @@ export default function DigitalTasbeehScreen() {
                     style={[styles.presetCard, isSelected && styles.presetCardActive]}
                     onPress={() => handleSelectPreset(preset)}
                     activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`${preset.transliteration}, target ${preset.id === 'custom' ? customTarget : preset.target}`}
                   >
                     <View style={styles.presetInnerTop}>
                       <Text style={[styles.presetArabic, isSelected && styles.presetArabicActive]}>
@@ -584,9 +604,11 @@ export default function DigitalTasbeehScreen() {
                       </Text>
                       {isCustomItem && (
                         <TouchableOpacity
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                           onPress={() => handleDeleteCustomDhikr(preset.id, preset.transliteration)}
                           style={styles.customTrashBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete custom dhikr ${preset.transliteration}`}
                         >
                           <Ionicons name="trash-outline" size={12} color="#EF4444" />
                         </TouchableOpacity>
@@ -605,7 +627,7 @@ export default function DigitalTasbeehScreen() {
           <View style={styles.dhikrBanner}>
             <Text style={styles.bannerArabic}>{currentDhikrInfo.arabic}</Text>
             <Text style={styles.bannerTransliteration}>{currentDhikrInfo.transliteration}</Text>
-            <Text style={styles.bannerMeaning}>"{currentDhikrInfo.meaning}"</Text>
+            <Text style={styles.bannerMeaning}>&quot;{currentDhikrInfo.meaning}&quot;</Text>
 
             {activePreset.virtue ? (
               <View style={styles.virtuePill}>
@@ -627,6 +649,8 @@ export default function DigitalTasbeehScreen() {
               style={styles.pressableArena}
               onPress={handleFastTap}
               android_disableSound={false}
+              accessibilityRole="button"
+              accessibilityLabel={`Count dhikr, current count ${count} of ${currentDhikrInfo.target}`}
             >
               {/* 9.1 Celebration Halo Overlay when Target reached */}
               <Animated.View
@@ -664,7 +688,7 @@ export default function DigitalTasbeehScreen() {
 
             {/* Counter Helper Controls */}
             <View style={styles.counterControls}>
-              <TouchableOpacity style={styles.controlBtn} onPress={handleDecrement}>
+              <TouchableOpacity style={styles.controlBtn} onPress={handleDecrement} accessibilityRole="button" accessibilityLabel="Undo one dhikr count">
                 <Ionicons name="remove" size={20} color="#C8A84E" />
                 <Text style={styles.controlBtnText}>-1 Undo</Text>
               </TouchableOpacity>
@@ -674,7 +698,7 @@ export default function DigitalTasbeehScreen() {
                 <Text style={styles.lapText}>Rounds: {laps}</Text>
               </View>
 
-              <TouchableOpacity style={styles.controlBtn} onPress={handleResetCounter}>
+              <TouchableOpacity style={styles.controlBtn} onPress={handleResetCounter} accessibilityRole="button" accessibilityLabel="Reset dhikr counter">
                 <Ionicons name="refresh" size={18} color="#EF4444" />
                 <Text style={[styles.controlBtnText, { color: '#EF4444' }]}>Reset</Text>
               </TouchableOpacity>
@@ -720,7 +744,7 @@ export default function DigitalTasbeehScreen() {
             <View style={styles.statsCard}>
               <View style={styles.statCol}>
                 <Text style={styles.statNumber}>{stats.todayCount}</Text>
-                <Text style={styles.statLabel}>Today's Dhikr</Text>
+                <Text style={styles.statLabel}>Today&apos;s Dhikr</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statCol}>
@@ -760,12 +784,16 @@ export default function DigitalTasbeehScreen() {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setShowCustomModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel custom target"
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalSaveBtn}
                 onPress={handleSaveCustomTarget}
+                accessibilityRole="button"
+                accessibilityLabel="Save custom target count"
               >
                 <Text style={styles.modalSaveText}>Set Target</Text>
               </TouchableOpacity>
@@ -824,12 +852,16 @@ export default function DigitalTasbeehScreen() {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setShowAddDhikrModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel adding custom dhikr"
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalSaveBtn}
                 onPress={handleCreateCustomDhikr}
+                accessibilityRole="button"
+                accessibilityLabel="Save custom dhikr"
               >
                 <Text style={styles.modalSaveText}>Save Dhikr</Text>
               </TouchableOpacity>

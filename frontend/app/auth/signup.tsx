@@ -15,9 +15,9 @@ import {
   useColorScheme,
   Alert,
   TextInput,
-  Image,
   Pressable,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -588,10 +588,11 @@ export default function SignupScreen() {
           <FadeInView style={styles.headerSection}>
             <View style={styles.emblemAura}>
               <View style={styles.logoContainer}>
-                <Image 
-                  source={require('../../assets/images/emblem_pure.png')} 
-                  style={styles.logoImage} 
-                  resizeMode="contain" 
+                <Image
+                  source={require('../../assets/images/emblem_pure.png')}
+                  style={styles.logoImage}
+                  contentFit="contain"
+                  accessibilityLabel="SUFFAH emblem"
                 />
               </View>
             </View>
@@ -707,6 +708,9 @@ export default function SignupScreen() {
                           try { void Haptics.selectionAsync(); } catch {}
                           setGender('male');
                         }}
+                        accessibilityRole="radio"
+                        accessibilityLabel="Gender male"
+                        accessibilityState={{ selected: gender === 'male' }}
                         disabled={loading}
                         testID="signup-gender-male-btn"
                       >
@@ -733,6 +737,9 @@ export default function SignupScreen() {
                           try { void Haptics.selectionAsync(); } catch {}
                           setGender('female');
                         }}
+                        accessibilityRole="radio"
+                        accessibilityLabel="Gender female"
+                        accessibilityState={{ selected: gender === 'female' }}
                         disabled={loading}
                         testID="signup-gender-female-btn"
                       >
@@ -988,6 +995,9 @@ export default function SignupScreen() {
                               setAgeCategory('adult');
                             }
                           }}
+                          accessibilityRole="radio"
+                          accessibilityLabel="Age category adult"
+                          accessibilityState={{ selected: ageCategory === 'adult' }}
                           disabled={loading}
                           testID="signup-age-adult-btn"
                         >
@@ -1022,6 +1032,9 @@ export default function SignupScreen() {
                               setAgeCategory('minor');
                             }
                           }}
+                          accessibilityRole="radio"
+                          accessibilityLabel="Age category minor"
+                          accessibilityState={{ selected: ageCategory === 'minor' }}
                           disabled={loading}
                           testID="signup-age-minor-btn"
                         >
@@ -1117,6 +1130,9 @@ export default function SignupScreen() {
                       onPress={() => setJoiningAsTeacher((v) => !v)}
                       disabled={loading}
                       testID="signup-teacher-code-toggle"
+                      accessibilityRole="button"
+                      accessibilityLabel="Toggle joining as teacher with access code"
+                      accessibilityState={{ selected: joiningAsTeacher, disabled: loading }}
                     >
                       <Ionicons name="key-outline" size={16} color="#D97706" />
                       <Text style={[styles.teacherToggleText, { color: isDarkMode ? '#FCD34D' : '#92400E' }]}>
@@ -1339,7 +1355,7 @@ export default function SignupScreen() {
               <Text style={[styles.modalBulletText, { color: colors.text }]}>• Once verified, your Madrasa account activates automatically.</Text>
             </View>
 
-            <ScalePressable style={[styles.modalButton, { backgroundColor: isDarkMode ? '#10B981' : '#0F7660' }]} onPress={handleContinueToVerification} testID="signup-verification-continue-btn">
+            <ScalePressable style={[styles.modalButton, { backgroundColor: isDarkMode ? '#10B981' : '#0F7660' }]} onPress={handleContinueToVerification} testID="signup-verification-continue-btn" accessibilityRole="button" accessibilityLabel="Continue to email verification">
               <Text style={styles.modalButtonText}>Continue</Text>
             </ScalePressable>
           </View>
@@ -1370,6 +1386,9 @@ export default function SignupScreen() {
                       setSelectedCountry(c);
                       setCountryModalVisible(false);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select country ${c.label}`}
+                    accessibilityState={{ selected }}
                   >
                     <Text style={{ fontSize: 18 }}>{c.flag}</Text>
                     <Text style={[styles.countryOptionLabel, { color: colors.text }]}>{c.label}</Text>
@@ -1381,6 +1400,8 @@ export default function SignupScreen() {
             <TouchableOpacity
               style={[styles.modalButton, { backgroundColor: '#64748B', marginTop: 10 }]}
               onPress={() => setCountryModalVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close country picker"
             >
               <Text style={styles.modalButtonText}>Close</Text>
             </TouchableOpacity>

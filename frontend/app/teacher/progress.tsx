@@ -23,8 +23,8 @@ import {
   ActivityIndicator,
   StatusBar,
   RefreshControl,
-  Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -147,6 +147,9 @@ export default function TeacherProgressScreen() {
           <TouchableOpacity
             style={[styles.filterPill, selectedCourseFilter === 'all' && styles.filterPillActive]}
             onPress={() => setSelectedCourseFilter('all')}
+            accessibilityRole="button"
+            accessibilityLabel={`Show all classes, ${roster.length} students`}
+            accessibilityState={{ selected: selectedCourseFilter === 'all' }}
           >
             <Text style={[styles.filterPillText, selectedCourseFilter === 'all' && styles.filterPillTextActive]}>
               All Classes ({roster.length})
@@ -160,6 +163,9 @@ export default function TeacherProgressScreen() {
                 key={c.id}
                 style={[styles.filterPill, isSelected && styles.filterPillActive]}
                 onPress={() => setSelectedCourseFilter(c.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter progress by class ${c.name}`}
+                accessibilityState={{ selected: isSelected }}
               >
                 <Text style={[styles.filterPillText, isSelected && styles.filterPillTextActive]}>
                   {c.name}
@@ -236,7 +242,7 @@ export default function TeacherProgressScreen() {
                   <View style={styles.studentInfoCol}>
                     <View style={styles.avatarMini}>
                       {student.photo_url ? (
-                        <Image source={{ uri: student.photo_url }} style={styles.avatarImg} />
+                        <Image source={{ uri: student.photo_url }} style={styles.avatarImg} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel={`${student.student_name || 'Student'} avatar`} />
                       ) : (
                         <Text style={styles.avatarMiniText}>
                           {student.student_name[0]?.toUpperCase() || 'S'}

@@ -45,6 +45,7 @@ export function ExpandableSection({
         onPress={toggleExpanded}
         testID={`${testID}-toggle`}
         accessibilityRole="button"
+        accessibilityLabel={`${title}, ${count} ${count === 1 ? 'course' : 'courses'}`}
         accessibilityState={{ expanded }}
       >
         <View style={styles.titleBlock}>

@@ -24,6 +24,7 @@ export interface RealtimeMessagePayload {
   text: string;
   message_type?: 'text' | 'image' | 'video' | 'audio' | 'document';
   media_url?: string;
+  media_path?: string;
   media_name?: string;
   media_size?: number;
   reply_to?: string;
@@ -212,6 +213,7 @@ export async function sendRealtimeMessage(
     text: payload.text || '',
     message_type: payload.message_type || 'text',
     media_url: payload.media_url || null,
+    media_path: payload.media_path || null,
     media_name: payload.media_name || null,
     media_size: payload.media_size || null,
     reply_to: payload.reply_to || null,
@@ -306,6 +308,7 @@ export async function unsendRealtimeMessageForEveryone(
     deleted_for_everyone: true,
     is_deleted: true,
     media_url: null,
+    media_path: null,
     media_name: null,
   }).catch(() => {});
 }

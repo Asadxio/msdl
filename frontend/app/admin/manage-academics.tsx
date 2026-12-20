@@ -15,7 +15,9 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { createNotificationAsAdmin, createRoleNotificationAsAdmin } from '@/lib/notifications';
 import { isValidHttpsUrl, normalizeMeetUrl } from '@/lib/links';
 import { createAdminLog } from '@/lib/adminLogs';
@@ -30,6 +32,9 @@ import { deleteCloudClassRecording } from '@/lib/classRecordingCloud';
 import { AdminTeacherProfileModal } from '@/components/admin/AdminTeacherProfileModal';
 import { CurriculumTemplateModal } from '@/components/admin/CurriculumTemplateModal';
 import { AdminCourseSyllabusModal } from '@/components/admin/AdminCourseSyllabusModal';
+import { AcademicsRosterTab } from '@/components/admin/AcademicsRosterTab';
+import { AcademicsTeachersTab } from '@/components/admin/AcademicsTeachersTab';
+import { AcademicsCourseFormFields } from '@/components/admin/AcademicsCourseFormFields';
 import {
   type TeacherProfile,
   getNextTeacherId,
@@ -133,6 +138,8 @@ const INITIAL_COURSE: Omit<CourseItem, 'id'> = {
 export default function ManageAcademicsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
+  const { colors, isDark } = useDesignTokens();
   const { profile, user } = useAuth();
   const isFounder = isFounderEmail(profile?.email);
   const isAdmin = isFounder || hasPermission(profile, 'admin.academics.manage');
@@ -509,7 +516,7 @@ export default function ManageAcademicsScreen() {
 
       setSelectedStudentToEnroll('');
       await fetchRoster(selectedRosterCourseId);
-      Alert.alert('Student Enrolled', `${studentObj?.name || 'Student'} is now enrolled in this class.`);
+      showToast({ type: 'success', message: `${studentObj?.name || 'Student'} enrolled in this class.` });
     } catch (error: unknown) {
       logFirestoreFailure({ collection: 'enrollments', operation: 'set', path: `enrollments/${selectedStudentToEnroll}:${selectedRosterCourseId}`, query: 'enroll student', role: profile?.role, status: profile?.status }, error);
       Alert.alert('Enrollment Failed', 'Could not complete student enrollment.');
@@ -545,7 +552,7 @@ export default function ManageAcademicsScreen() {
                 details: `Cancelled enrollment for ${rosterItem.student_name} in ${rosterItem.course_id}`,
               }).catch(() => {});
               await fetchRoster(selectedRosterCourseId);
-              Alert.alert('Enrollment Cancelled', 'Student has been removed from this class roster.');
+              showToast({ type: 'info', message: 'Student removed from this class roster.' });
             } catch (error) {
               Alert.alert('Action Failed', 'Could not cancel enrollment.');
             } finally {
@@ -786,7 +793,7 @@ export default function ManageAcademicsScreen() {
       }
 
       await fetchData();
-      Alert.alert('Success', isEditing ? 'Course updated successfully!' : 'Course added successfully!');
+      showToast({ type: 'success', message: isEditing ? 'Course updated successfully.' : 'Course added successfully.' });
     } catch (error: any) {
       logFirestoreFailure({ collection: 'courses', operation: editingCourseId ? 'update' : 'add', path: editingCourseId ? `courses/${editingCourseId}` : 'courses', query: editingCourseId ? 'update course' : 'create course', role: profile?.role, status: profile?.status }, error);
       Alert.alert('Save Failed', error?.message || 'Could not save course. Please try again.');
@@ -842,7 +849,7 @@ export default function ManageAcademicsScreen() {
                 details: `Changed status of "${course.name}" to ${newStatus}`,
               }).catch(() => {});
               await fetchData();
-              Alert.alert('Status Updated', `"${course.name}" is now ${newStatus}.`);
+              showToast({ type: 'success', message: `"${course.name}" is now ${newStatus}.` });
             } catch (err: any) {
               Alert.alert('Error', err?.message || 'Could not update course status.');
             } finally {
@@ -1117,7 +1124,7 @@ export default function ManageAcademicsScreen() {
               updated_at: serverTimestamp(),
             }), 10000);
             await fetchData();
-            Alert.alert('Success', 'Courses assigned successfully');
+            showToast({ type: 'success', message: 'Courses assigned to teacher.' });
           } catch (error: unknown) {
             logFirestoreFailure({ collection: 'teachers', operation: 'update', path: `teachers/${selectedTeacherId}`, query: 'assign courses to teacher', role: profile?.role, status: profile?.status }, error);
             Alert.alert('Update Failed', 'Could not assign courses. Please try again.');
@@ -1151,7 +1158,7 @@ export default function ManageAcademicsScreen() {
         'Updating teacher profile timed out'
       );
       await fetchData();
-      Alert.alert('Saved', 'Teacher profile updated.');
+      showToast({ type: 'success', message: 'Teacher profile updated.' });
     } catch (error: unknown) {
       logFirestoreFailure({ collection: 'teachers', operation: 'update', path: `teachers/${selectedTeacherId}`, query: 'update teacher profile', role: profile?.role, status: profile?.status }, error);
       Alert.alert('Update Failed', 'Could not update teacher profile.');
@@ -1227,7 +1234,7 @@ export default function ManageAcademicsScreen() {
       setRecordingCourseId('');
       setRecordingLessonId('');
       setEditingRecordingId(null);
-      Alert.alert('Saved', editingRecordingId ? 'Recording updated successfully.' : 'Recording added successfully.');
+      showToast({ type: 'success', message: editingRecordingId ? 'Recording updated successfully.' : 'Recording added successfully.' });
       await fetchData();
     } catch (error: unknown) {
       logFirestoreFailure({ collection: 'recordings', operation: editingRecordingId ? 'update' : 'add', path: editingRecordingId ? `recordings/${editingRecordingId}` : 'recordings', query: editingRecordingId ? 'update recording' : 'create recording', role: profile?.role, status: profile?.status }, error);
@@ -1662,23 +1669,33 @@ export default function ManageAcademicsScreen() {
   if (profile && !isAdmin) return null;
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')}>
-          <Ionicons name="close" size={22} color={COLORS.textMain} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={[styles.topBar, { paddingTop: insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]}
+          onPress={() => goBackOrReplace(router, '/more')}
+          accessibilityRole="button"
+          accessibilityLabel="Close Manage Academics"
+        >
+          <Ionicons name="close" size={22} color={colors.textMain} />
         </TouchableOpacity>
         <View style={{ alignItems: 'center' }}>
-          <Text style={styles.topBarTitle}>Manage Academics</Text>
+          <Text style={[styles.topBarTitle, { color: colors.textMain }]}>Manage Academics</Text>
           <View style={styles.orgBadgeWrap}>
-            <Ionicons name="business" size={11} color={COLORS.primary} />
-            <Text style={styles.orgBadgeText} numberOfLines={1}>
+            <Ionicons name="business" size={11} color={colors.primary} />
+            <Text style={[styles.orgBadgeText, { color: colors.primary }]} numberOfLines={1}>
               {activeOrg?.name || (activeOrgId === DEFAULT_ORGANIZATION_ID ? DEFAULT_ORGANIZATION_NAME : activeOrgId)}
             </Text>
           </View>
         </View>
-        <TouchableOpacity onPress={onRefresh}>
-          <Ionicons name="refresh" size={20} color={COLORS.primary} />
+        <TouchableOpacity
+          onPress={onRefresh}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh academics"
+          style={{ padding: 8 }}
+        >
+          <Ionicons name="refresh" size={20} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -1742,6 +1759,9 @@ export default function ManageAcademicsScreen() {
             return (
               <TouchableOpacity
                 key={tab.key}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: active }}
                 style={[styles.sectionTabChip, active && styles.sectionTabChipActive]}
                 onPress={() => setActiveSectionTab(tab.key as any)}
                 activeOpacity={0.8}
@@ -1761,6 +1781,9 @@ export default function ManageAcademicsScreen() {
             {isDefaultOrg ? (
               <TouchableOpacity
                 style={styles.populateBannerBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Feed official curriculum and faculty"
+                accessibilityState={{ disabled: actionLoading }}
                 onPress={populateOfficialAcademics}
                 disabled={actionLoading}
                 activeOpacity={0.8}
@@ -1781,6 +1804,9 @@ export default function ManageAcademicsScreen() {
             {/* 1-Click Accredited Curriculum Templates Importer */}
             <TouchableOpacity
               style={[styles.populateBannerBtn, { borderColor: '#064E3B', backgroundColor: '#ECFDF5', marginTop: 4 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Open curriculum template importer"
+              accessibilityState={{ disabled: actionLoading }}
               onPress={() => setShowTemplateModal(true)}
               disabled={actionLoading}
               activeOpacity={0.8}
@@ -1821,264 +1847,47 @@ export default function ManageAcademicsScreen() {
           <Text style={styles.sectionTitle}>Courses & Institutional Classes</Text>
           <TextInput style={styles.input} placeholder="Course / Class Name (e.g. Dars-e-Nizami Year 1)" placeholderTextColor={COLORS.textMuted} value={courseForm.name} onChangeText={(v) => setCourseForm((p) => ({ ...p, name: v }))} />
 
-          {/* ── Lead Teacher Picker ── */}
-          <View style={styles.subSectionBox}>
-            <View style={styles.subSectionHeader}>
-              <Ionicons name="person-circle-outline" size={18} color={COLORS.primary} />
-              <Text style={styles.subSectionTitle}>Lead Teacher / Ustaadhah</Text>
-            </View>
-            {teachers.length > 0 ? (
-              <>
-                <Text style={[styles.helper, { marginBottom: 6 }]}>
-                  Neeche se teacher chunein — naam aur ID automatic set ho jaayega:
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-                  {teachers.map((t) => {
-                    const isSelected = courseForm.teacher_id === t.id;
-                    return (
-                      <TouchableOpacity
-                        key={t.id}
-                        style={[styles.teacherPickerChip, isSelected && styles.teacherPickerChipSelected]}
-                        onPress={() =>
-                          setCourseForm((p) => ({
-                            ...p,
-                            teacher_id: isSelected ? '' : t.id,
-                            teacher_name: isSelected ? '' : t.name,
-                          }))
-                        }
-                        activeOpacity={0.75}
-                      >
-                        <Ionicons
-                          name={isSelected ? 'checkmark-circle' : 'person-outline'}
-                          size={16}
-                          color={isSelected ? '#FFFFFF' : COLORS.primary}
-                        />
-                        <View style={{ marginLeft: 6 }}>
-                          <Text style={[styles.teacherPickerName, isSelected && styles.teacherPickerNameSelected]}>
-                            {t.name}
-                          </Text>
-                          {t.title ? (
-                            <Text style={[styles.teacherPickerTitle, isSelected && { color: 'rgba(255,255,255,0.8)' }]} numberOfLines={1}>
-                              {t.title}
-                            </Text>
-                          ) : null}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-                {courseForm.teacher_id ? (
-                  <View style={styles.teacherSelectedBadge}>
-                    <Ionicons name="checkmark-circle" size={14} color="#059669" />
-                    <Text style={styles.teacherSelectedBadgeText}>
-                      ✓ {courseForm.teacher_name} assigned as lead teacher
-                    </Text>
-                    <TouchableOpacity onPress={() => setCourseForm((p) => ({ ...p, teacher_id: '', teacher_name: '' }))}>
-                      <Ionicons name="close-circle-outline" size={16} color={COLORS.textMuted} />
-                    </TouchableOpacity>
-                  </View>
-                ) : null}
-              </>
-            ) : null}
-            <Text style={[styles.helper, { marginTop: 8, marginBottom: 4 }]}>
-              Ya manually naam likhein (agar teacher list mein nahi hai):
-            </Text>
-            <TextInput
-              style={[styles.input, { marginBottom: 0 }]}
-              placeholder="Teacher Name (manual)"
-              placeholderTextColor={COLORS.textMuted}
-              value={courseForm.teacher_name}
-              onChangeText={(v) => setCourseForm((p) => ({ ...p, teacher_name: v, teacher_id: v ? p.teacher_id : '' }))}
-            />
-          </View>
+          <AcademicsCourseFormFields
+            courseForm={courseForm}
+            onChangeCourseForm={setCourseForm}
+            teachers={teachers}
+            editingCourseId={editingCourseId}
+            subjectDraftName={subjectDraftName}
+            subjectDraftSchedule={subjectDraftSchedule}
+            subjectDraftTeacherId={subjectDraftTeacherId}
+            onChangeSubjectDraftName={setSubjectDraftName}
+            onChangeSubjectDraftSchedule={setSubjectDraftSchedule}
+            onToggleSubjectDraftTeacher={(teacherId) =>
+              setSubjectDraftTeacherId((prev) => (prev === teacherId ? '' : teacherId))
+            }
+            onAddSubject={addSubjectToDraft}
+            onRemoveSubject={removeSubjectFromDraft}
+            starterModuleTitle={starterModuleTitle}
+            starterLessonTitle={starterLessonTitle}
+            starterLessonUrl={starterLessonUrl}
+            onChangeStarterModuleTitle={setStarterModuleTitle}
+            onChangeStarterLessonTitle={setStarterLessonTitle}
+            onChangeStarterLessonUrl={setStarterLessonUrl}
+            sharedStyles={{ helper: styles.helper, input: styles.input }}
+          />
 
-          {/* Course Status Selector */}
-          <View style={{ marginBottom: 12 }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textMain, marginBottom: 6 }}>
-              Course Status:
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity
-                style={[
-                  styles.statusToggleBtn,
-                  courseForm.status !== 'inactive' && styles.statusToggleBtnActive,
-                ]}
-                onPress={() => setCourseForm((p) => ({ ...p, status: 'active' }))}
-              >
-                <Ionicons name="checkmark-circle" size={14} color={courseForm.status !== 'inactive' ? '#FFF' : '#059669'} />
-                <Text style={[styles.statusToggleBtnText, courseForm.status !== 'inactive' && styles.statusToggleBtnTextActive]}>
-                  Active (Admissions Open)
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.statusToggleBtn,
-                  courseForm.status === 'inactive' && styles.statusToggleBtnInactive,
-                ]}
-                onPress={() => setCourseForm((p) => ({ ...p, status: 'inactive' }))}
-              >
-                <Ionicons name="pause-circle" size={14} color={courseForm.status === 'inactive' ? '#FFF' : '#D97706'} />
-                <Text style={[styles.statusToggleBtnText, courseForm.status === 'inactive' && styles.statusToggleBtnTextInactive]}>
-                  Inactive (Admissions Paused)
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Fee Configuration */}
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.textMain, marginBottom: 4 }}>
-                Admission Fee (₹):
-              </Text>
-              <TextInput
-                style={[styles.input, { marginBottom: 0 }]}
-                placeholder="100"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="numeric"
-                value={courseForm.admission_fee !== undefined ? String(courseForm.admission_fee) : '100'}
-                onChangeText={(v) => {
-                  const num = parseInt(v.replace(/[^0-9]/g, ''), 10);
-                  setCourseForm((p) => ({ ...p, admission_fee: isNaN(num) ? 0 : num }));
-                }}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.textMain, marginBottom: 4 }}>
-                Course Fee (₹, 0 = Free):
-              </Text>
-              <TextInput
-                style={[styles.input, { marginBottom: 0 }]}
-                placeholder="500"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="numeric"
-                value={courseForm.course_fee !== undefined ? String(courseForm.course_fee) : '500'}
-                onChangeText={(v) => {
-                  const num = parseInt(v.replace(/[^0-9]/g, ''), 10);
-                  setCourseForm((p) => ({ ...p, course_fee: isNaN(num) ? 0 : num }));
-                }}
-              />
-            </View>
-          </View>
-
-          <TextInput style={styles.input} placeholder="Schedule (e.g. Mon-Thu)" placeholderTextColor={COLORS.textMuted} value={courseForm.schedule} onChangeText={(v) => setCourseForm((p) => ({ ...p, schedule: v }))} />
-          <TextInput style={styles.input} placeholder="Class time (e.g. 10:00 AM / 14:30)" placeholderTextColor={COLORS.textMuted} value={courseForm.class_time} onChangeText={(v) => setCourseForm((p) => ({ ...p, class_time: v }))} />
-          <TextInput style={styles.input} placeholder="Google Meet link" placeholderTextColor={COLORS.textMuted} value={courseForm.meet_link} onChangeText={(v) => setCourseForm((p) => ({ ...p, meet_link: v }))} autoCapitalize="none" />
-          <TextInput style={[styles.input, styles.textArea]} placeholder="Course Description / Syllabus Overview" placeholderTextColor={COLORS.textMuted} value={courseForm.description} onChangeText={(v) => setCourseForm((p) => ({ ...p, description: v }))} multiline />
-
-          {/* Academic Subjects Builder */}
-          <View style={styles.subSectionBox}>
-            <View style={styles.subSectionHeader}>
-              <Ionicons name="library-outline" size={18} color="#059669" />
-              <Text style={styles.subSectionTitle}>Academic Subjects & Faculty (Optional)</Text>
-            </View>
-            <Text style={styles.helper}>Add individual subjects belonging to this class with specific assigned teachers (e.g. Tajweed → Ustaadha Sumra, Fiqh → Ustaadha Sumra, Hadith → Ustaadha Fatima).</Text>
-            
-            {Array.isArray(courseForm.subjects) && courseForm.subjects.length > 0 ? (
-              <View style={{ gap: 6, marginVertical: 8 }}>
-                {courseForm.subjects.map((sub, sIdx) => (
-                  <View key={sub.id || sIdx} style={styles.subjectDraftItem}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.subjectDraftName}>{sub.name}</Text>
-                      <Text style={styles.subjectDraftMeta}>Faculty: {sub.teacher_name || 'Unassigned'} {sub.schedule ? `• ${sub.schedule}` : ''}</Text>
-                    </View>
-                    <TouchableOpacity onPress={() => removeSubjectFromDraft(sIdx)} style={styles.subjectDraftRemoveBtn}>
-                      <Ionicons name="trash-outline" size={16} color={COLORS.error} />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <Text style={[styles.helper, { fontStyle: 'italic', marginVertical: 4 }]}>No additional subjects defined for this course.</Text>
-            )}
-
-            <View style={styles.subjectAddRow}>
-              <TextInput
-                style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                placeholder="Subject Name (e.g. Tajweed)"
-                placeholderTextColor={COLORS.textMuted}
-                value={subjectDraftName}
-                onChangeText={setSubjectDraftName}
-              />
-              <TextInput
-                style={[styles.input, { width: 110, marginBottom: 0 }]}
-                placeholder="Schedule"
-                placeholderTextColor={COLORS.textMuted}
-                value={subjectDraftSchedule}
-                onChangeText={setSubjectDraftSchedule}
-              />
-            </View>
-
-            {teachers.length > 0 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginVertical: 6 }}>
-                {teachers.map((t) => {
-                  const sel = subjectDraftTeacherId === t.id;
-                  return (
-                    <TouchableOpacity
-                      key={t.id}
-                      style={[styles.teacherChipSmall, sel && styles.teacherChipSmallSelected]}
-                      onPress={() => setSubjectDraftTeacherId((prev) => (prev === t.id ? '' : t.id))}
-                    >
-                      <Ionicons name={sel ? "checkmark-circle" : "person-outline"} size={13} color={sel ? "#FFF" : COLORS.textMuted} />
-                      <Text style={[styles.teacherChipSmallText, sel && styles.teacherChipSmallTextSelected]}>{t.name}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
-
-            <TouchableOpacity style={styles.addSubjectBtn} onPress={addSubjectToDraft}>
-              <Ionicons name="add-circle-outline" size={16} color={COLORS.primary} />
-              <Text style={styles.addSubjectBtnText}>+ Add Subject to Class</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Starter Curriculum & First Lesson Shortcut (Only when creating new course) */}
-          {!editingCourseId && (
-            <View style={[styles.subSectionBox, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
-              <View style={styles.subSectionHeader}>
-                <Ionicons name="sparkles-outline" size={18} color="#15803D" />
-                <Text style={[styles.subSectionTitle, { color: '#15803D' }]}>Initial Syllabus & Lesson Shortcut (Recommended)</Text>
-              </View>
-              <Text style={[styles.helper, { color: '#166534', marginBottom: 8 }]}>
-                Course add karte hi student ko empty "Curriculum preparing" na dikhe, iske liye pehla Module aur Sabaq automatic ready ho jayega.
-              </Text>
-
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.textMain, marginBottom: 4 }}>Module / Chapter 1 Title:</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: '#FFF', marginBottom: 8 }]}
-                placeholder="e.g. Bab 1 / Module 1: Introduction & Fundamentals"
-                placeholderTextColor={COLORS.textMuted}
-                value={starterModuleTitle}
-                onChangeText={setStarterModuleTitle}
-              />
-
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.textMain, marginBottom: 4 }}>Lesson / Sabaq 1 Title:</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: '#FFF', marginBottom: 8 }]}
-                placeholder="e.g. Sabaq 1: Taaruf wa Ibtida (Overview)"
-                placeholderTextColor={COLORS.textMuted}
-                value={starterLessonTitle}
-                onChangeText={setStarterLessonTitle}
-              />
-
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.textMain, marginBottom: 4 }}>Lesson PDF / Video URL (Optional):</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: '#FFF', marginBottom: 4 }]}
-                placeholder="https://drive.google.com/... or https://youtube.com/..."
-                placeholderTextColor={COLORS.textMuted}
-                value={starterLessonUrl}
-                onChangeText={setStarterLessonUrl}
-                autoCapitalize="none"
-              />
-            </View>
-          )}
-
-          <TouchableOpacity style={[styles.primaryBtn, actionLoading && styles.disabledBtn]} onPress={saveCourse} disabled={actionLoading}>
+          <TouchableOpacity
+            style={[styles.primaryBtn, actionLoading && styles.disabledBtn]}
+            accessibilityRole="button"
+            accessibilityLabel={editingCourseId ? 'Update course' : 'Add course'}
+            accessibilityState={{ disabled: actionLoading, busy: actionLoading }}
+            onPress={saveCourse}
+            disabled={actionLoading}
+          >
             {actionLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.primaryBtnText}>{editingCourseId ? 'Update Course' : 'Add Course'}</Text>}
           </TouchableOpacity>
           {editingCourseId && (
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => { setEditingCourseId(null); setCourseForm(INITIAL_COURSE); }}>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel course edit"
+              onPress={() => { setEditingCourseId(null); setCourseForm(INITIAL_COURSE); }}
+            >
               <Text style={styles.secondaryBtnText}>Cancel Edit</Text>
             </TouchableOpacity>
           )}
@@ -2127,12 +1936,16 @@ export default function ManageAcademicsScreen() {
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Manage syllabus for ${course.name}`}
                     onPress={() => setSyllabusCourse(course)}
                     style={[styles.smallBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
                   >
                     <Text style={[styles.smallBtnText, { color: '#065F46' }]}>Syllabus</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`${course.status === 'inactive' ? 'Activate' : 'Pause'} ${course.name}`}
                     onPress={() => toggleCourseStatus(course)}
                     style={[styles.smallBtn, { backgroundColor: course.status === 'inactive' ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.1)' }]}
                   >
@@ -2141,6 +1954,8 @@ export default function ManageAcademicsScreen() {
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open roster for ${course.name}`}
                     onPress={() => {
                       setSelectedRosterCourseId(course.id);
                       setActiveSectionTab('roster');
@@ -2151,10 +1966,20 @@ export default function ManageAcademicsScreen() {
                   </TouchableOpacity>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
-                  <TouchableOpacity onPress={() => editCourse(course)} style={styles.smallBtn}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit course ${course.name}`}
+                    onPress={() => editCourse(course)}
+                    style={styles.smallBtn}
+                  >
                     <Text style={styles.smallBtnText}>Edit</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => removeCourse(course)} style={[styles.smallBtn, styles.deleteSmallBtn]}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete course ${course.name}`}
+                    onPress={() => removeCourse(course)}
+                    style={[styles.smallBtn, styles.deleteSmallBtn]}
+                  >
                     <Text style={[styles.smallBtnText, { color: COLORS.error }]}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -2167,233 +1992,53 @@ export default function ManageAcademicsScreen() {
 
         {/* ══════════════════ STUDENT CLASS ENROLLMENT & ROSTER MANAGER ══════════════════ */}
         {activeSectionTab === 'roster' && (
-        <View style={styles.section}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <Ionicons name="people" size={22} color={COLORS.primary} />
-            <Text style={styles.sectionTitle}>Student Class Enrollment & Roster</Text>
-          </View>
-          <Text style={styles.helper}>
-            Select a class below to view its enrolled student roster or enroll registered students.
-          </Text>
-
-          {/* Select Course for Roster */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginVertical: 10 }}>
-            {courses.map((course) => {
-              const isSelected = selectedRosterCourseId === course.id;
-              return (
-                <TouchableOpacity
-                  key={course.id}
-                  style={[styles.courseChip, isSelected && styles.courseChipSelected]}
-                  onPress={() => setSelectedRosterCourseId(course.id)}
-                >
-                  <Ionicons name={isSelected ? 'school' : 'school-outline'} size={16} color={isSelected ? COLORS.surface : COLORS.primary} />
-                  <Text style={[styles.courseChipText, isSelected && styles.courseChipTextSelected]}>{course.name}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {selectedRosterCourseId ? (
-            <View style={styles.rosterCard}>
-              <View style={styles.rosterHeader}>
-                <Text style={styles.rosterTitle}>
-                  Enrolled Students ({rosterList.length})
-                </Text>
-                {rosterLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}
-              </View>
-
-              {rosterList.length === 0 ? (
-                <Text style={[styles.helper, { fontStyle: 'italic', marginVertical: 8 }]}>
-                  No students are currently enrolled in this class.
-                </Text>
-              ) : (
-                rosterList.map((rosterItem) => (
-                  <View key={rosterItem.id} style={styles.rosterRow}>
-                    <Ionicons name="person-circle-outline" size={24} color={COLORS.secondary} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rosterStudentName}>{rosterItem.student_name}</Text>
-                      {rosterItem.student_email ? (
-                        <Text style={styles.rosterStudentEmail}>{rosterItem.student_email}</Text>
-                      ) : null}
-                    </View>
-                    <TouchableOpacity
-                      style={styles.unenrollBtn}
-                      onPress={() => unenrollStudentFromCourse(rosterItem)}
-                    >
-                      <Ionicons name="remove-circle-outline" size={14} color={COLORS.error} />
-                      <Text style={styles.unenrollBtnText}>Remove</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))
-              )}
-
-              {/* 1-Tap Enroll Student Dropdown / Picker */}
-              <View style={styles.enrollBox}>
-                <Text style={styles.enrollBoxTitle}>Enroll a Student into this Class:</Text>
-                {availableStudents.length === 0 ? (
-                  <Text style={styles.helper}>No registered student accounts found.</Text>
-                ) : (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginVertical: 8 }}>
-                    {availableStudents.map((st) => {
-                      const isEnrolledAlready = rosterList.some((r) => r.user_id === st.uid);
-                      const isSelected = selectedStudentToEnroll === st.uid;
-                      if (isEnrolledAlready) return null;
-                      return (
-                        <TouchableOpacity
-                          key={st.uid}
-                          style={[styles.studentChip, isSelected && styles.studentChipSelected]}
-                          onPress={() => setSelectedStudentToEnroll(st.uid)}
-                        >
-                          <Ionicons name={isSelected ? "checkmark" : "add"} size={14} color={isSelected ? "#FFF" : COLORS.primary} />
-                          <Text style={[styles.studentChipText, isSelected && styles.studentChipTextSelected]}>
-                            {st.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                )}
-
-                <TouchableOpacity
-                  style={[styles.primaryBtn, (!selectedStudentToEnroll || actionLoading) && styles.disabledBtn]}
-                  onPress={enrollStudentInCourse}
-                  disabled={!selectedStudentToEnroll || actionLoading}
-                >
-                  {actionLoading ? (
-                    <ActivityIndicator size="small" color={COLORS.primary} />
-                  ) : (
-                    <Text style={styles.primaryBtnText}>✓ Confirm Student Enrollment</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <Text style={[styles.helper, { fontStyle: 'italic', marginVertical: 6 }]}>
-              Please select a course above to view or manage its student roster.
-            </Text>
-          )}
-        </View>
+          <AcademicsRosterTab
+            courses={courses}
+            selectedRosterCourseId={selectedRosterCourseId}
+            rosterList={rosterList}
+            rosterLoading={rosterLoading}
+            availableStudents={availableStudents}
+            selectedStudentToEnroll={selectedStudentToEnroll}
+            actionLoading={actionLoading}
+            onSelectCourse={setSelectedRosterCourseId}
+            onUnenrollStudent={unenrollStudentFromCourse}
+            onSelectStudentToEnroll={setSelectedStudentToEnroll}
+            onEnrollStudent={enrollStudentInCourse}
+            styles={styles}
+          />
         )}
 
         {activeSectionTab === 'teachers' && (
-          <>
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Teachers & Direct Login Setup</Text>
-          <Text style={[styles.helper, { marginBottom: 4 }]}>
-            Email aur Password bharne par Teacher ka login account aur Faculty profile ek saath ban jaayega (bina student signup kiye).
-          </Text>
-          <TextInput style={styles.input} placeholder="Teacher name *" placeholderTextColor={COLORS.textMuted} value={teacherName} onChangeText={setTeacherName} />
-          <TextInput style={styles.input} placeholder="Title (e.g. Alima Fazila)" placeholderTextColor={COLORS.textMuted} value={teacherTitle} onChangeText={setTeacherTitle} />
-          <TextInput
-            style={styles.input}
-            placeholder="Teacher Email (for direct login account)"
-            placeholderTextColor={COLORS.textMuted}
-            value={teacherEmail}
-            onChangeText={setTeacherEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
+          <AcademicsTeachersTab
+            teacherName={teacherName}
+            teacherTitle={teacherTitle}
+            teacherEmail={teacherEmail}
+            teacherPassword={teacherPassword}
+            teacherPhone={teacherPhone}
+            teacherPhoto={teacherPhoto}
+            onChangeTeacherName={setTeacherName}
+            onChangeTeacherTitle={setTeacherTitle}
+            onChangeTeacherEmail={setTeacherEmail}
+            onChangeTeacherPassword={setTeacherPassword}
+            onChangeTeacherPhone={setTeacherPhone}
+            onChangeTeacherPhoto={setTeacherPhoto}
+            teachers={teachers}
+            selectedTeacherId={selectedTeacherId}
+            courseNames={courseNames}
+            selectedCourses={selectedCourses}
+            actionLoading={actionLoading}
+            onAddTeacher={addTeacher}
+            onSaveTeacherProfile={saveTeacherProfile}
+            onSelectTeacher={setSelectedTeacherId}
+            onEditTeacherProfile={(teacher) => {
+              setAdminEditTeacher(teacher as any);
+              setShowAdminTeacherModal(true);
+            }}
+            onRemoveTeacher={(teacher) => removeTeacher(teacher)}
+            onToggleTeacherCourse={toggleTeacherCourse}
+            onAssignCourses={assignCourses}
+            styles={styles}
           />
-          {teacherEmail.trim().length > 0 ? (
-            <>
-              <TextInput
-                style={styles.input}
-                placeholder="Initial Password (min 6 chars, or blank for setup link)"
-                placeholderTextColor={COLORS.textMuted}
-                value={teacherPassword}
-                onChangeText={setTeacherPassword}
-                secureTextEntry
-                autoCapitalize="none"
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Phone / WhatsApp (optional)"
-                placeholderTextColor={COLORS.textMuted}
-                value={teacherPhone}
-                onChangeText={setTeacherPhone}
-                keyboardType="phone-pad"
-              />
-            </>
-          ) : null}
-          <TextInput style={styles.input} placeholder="Photo URL (optional)" placeholderTextColor={COLORS.textMuted} value={teacherPhoto} onChangeText={setTeacherPhoto} autoCapitalize="none" />
-          <TouchableOpacity style={[styles.primaryBtn, actionLoading && styles.disabledBtn]} onPress={addTeacher} disabled={actionLoading}>
-            {actionLoading ? (
-              <ActivityIndicator size="small" color={COLORS.primary} />
-            ) : (
-              <Text style={styles.primaryBtnText}>
-                {teacherEmail.trim() ? 'Create Teacher Login & Profile' : 'Add Display Profile Only'}
-              </Text>
-            )}
-          </TouchableOpacity>
-          {selectedTeacherId ? (
-            <TouchableOpacity style={styles.secondaryBtn} onPress={saveTeacherProfile}>
-              <Text style={styles.secondaryBtnText}>Save Selected Teacher Profile</Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {teachers.length === 0 ? <Text style={styles.helper}>No teachers added yet.</Text> : teachers.map((teacher) => (
-            <TouchableOpacity
-              key={teacher.id}
-              style={[styles.itemRow, selectedTeacherId === teacher.id && styles.selectedRow]}
-              onPress={() => setSelectedTeacherId(teacher.id)}
-            >
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Text style={styles.itemTitle}>{teacher.name}</Text>
-                  {teacher.teacher_id ? (
-                    <View style={{ backgroundColor: '#EDE9FE', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#6D28D9' }}>{teacher.teacher_id}</Text>
-                    </View>
-                  ) : null}
-                  <View style={{ backgroundColor: teacher.user_uid ? '#D1FAE5' : '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: teacher.user_uid ? '#065F46' : '#92400E' }}>
-                      {teacher.user_uid ? 'Login Active' : 'Profile Only'}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.itemMeta}>{teacher.title}</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => {
-                  setAdminEditTeacher(teacher as any);
-                  setShowAdminTeacherModal(true);
-                }}
-                style={[styles.smallBtn, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', marginRight: 6 }]}
-              >
-                <Text style={[styles.smallBtnText, { color: '#166534' }]}>Edit Profile</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => removeTeacher(teacher)} style={[styles.smallBtn, styles.deleteSmallBtn]}>
-                <Text style={[styles.smallBtnText, { color: COLORS.error }]}>Remove</Text>
-              </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Assign Courses to Teacher</Text>
-          <Text style={styles.helper}>
-            Selected teacher: {teachers.find((t) => t.id === selectedTeacherId)?.name || 'None'}
-          </Text>
-
-          {courseNames.length === 0 ? <Text style={styles.helper}>No courses available for assignment.</Text> : courseNames.map((name) => {
-            const selected = selectedCourses.includes(name);
-          
-            return (
-              <TouchableOpacity
-                key={name}
-                style={[styles.courseChip, selected && styles.courseChipSelected]}
-                onPress={() => toggleTeacherCourse(name)}
-              >
-                <Ionicons name={selected ? 'checkbox' : 'square-outline'} size={18} color={selected ? COLORS.primary : COLORS.textMuted} />
-                <Text style={[styles.courseChipText, selected && styles.courseChipTextSelected]}>{name}</Text>
-              </TouchableOpacity>
-            );
-          })}
-
-          <TouchableOpacity style={[styles.primaryBtn, actionLoading && styles.disabledBtn]} onPress={assignCourses} disabled={actionLoading}>
-            {actionLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.primaryBtnText}>Save Assignment</Text>}
-          </TouchableOpacity>
-        </View>
-          </>
         )}
 
         {activeSectionTab === 'recordings' && (
@@ -2404,7 +2049,14 @@ export default function ManageAcademicsScreen() {
           <TextInput style={styles.input} placeholder="Google Drive / media URL" placeholderTextColor={COLORS.textMuted} value={recordingUrl} onChangeText={setRecordingUrl} autoCapitalize="none" />
           <Text style={styles.helper}>Select course:</Text>
           {courses.length === 0 ? <Text style={styles.helper}>No courses available.</Text> : courses.map((course) => (
-            <TouchableOpacity key={course.id} style={[styles.courseChip, recordingCourseId === course.id && styles.courseChipSelected]} onPress={() => setRecordingCourseId(course.id)}>
+            <TouchableOpacity
+              key={course.id}
+              accessibilityRole="radio"
+              accessibilityLabel={`Recording course ${course.name}`}
+              accessibilityState={{ selected: recordingCourseId === course.id }}
+              style={[styles.courseChip, recordingCourseId === course.id && styles.courseChipSelected]}
+              onPress={() => setRecordingCourseId(course.id)}
+            >
               <Text style={[styles.courseChipText, recordingCourseId === course.id && styles.courseChipTextSelected]}>{course.name}</Text>
             </TouchableOpacity>
           ))}
@@ -2412,15 +2064,34 @@ export default function ManageAcademicsScreen() {
           {lessonOptions.length === 0 ? (
             <Text style={styles.helper}>Select a course to view lessons.</Text>
           ) : lessonOptions.map((lesson) => (
-            <TouchableOpacity key={lesson.id} style={[styles.courseChip, recordingLessonId === lesson.id && styles.courseChipSelected]} onPress={() => setRecordingLessonId((prev) => (prev === lesson.id ? '' : lesson.id))}>
+            <TouchableOpacity
+              key={lesson.id}
+              accessibilityRole="radio"
+              accessibilityLabel={`Attach recording to lesson ${lesson.title}`}
+              accessibilityState={{ selected: recordingLessonId === lesson.id }}
+              style={[styles.courseChip, recordingLessonId === lesson.id && styles.courseChipSelected]}
+              onPress={() => setRecordingLessonId((prev) => (prev === lesson.id ? '' : lesson.id))}
+            >
               <Text style={[styles.courseChipText, recordingLessonId === lesson.id && styles.courseChipTextSelected]}>{lesson.title}</Text>
             </TouchableOpacity>
           ))}
-          <TouchableOpacity style={[styles.primaryBtn, actionLoading && styles.disabledBtn]} onPress={addRecording} disabled={actionLoading}>
+          <TouchableOpacity
+            style={[styles.primaryBtn, actionLoading && styles.disabledBtn]}
+            accessibilityRole="button"
+            accessibilityLabel={editingRecordingId ? 'Update recording' : 'Add recording'}
+            accessibilityState={{ disabled: actionLoading, busy: actionLoading }}
+            onPress={addRecording}
+            disabled={actionLoading}
+          >
             {actionLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.primaryBtnText}>{editingRecordingId ? 'Update Recording' : 'Add Recording'}</Text>}
           </TouchableOpacity>
           {editingRecordingId ? (
-            <TouchableOpacity style={styles.secondaryBtn} onPress={clearRecordingForm}>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel recording edit"
+              onPress={clearRecordingForm}
+            >
               <Text style={styles.secondaryBtnText}>Cancel Recording Edit</Text>
             </TouchableOpacity>
           ) : null}
@@ -2434,8 +2105,22 @@ export default function ManageAcademicsScreen() {
                   <Text style={styles.itemMeta}>Lesson: {lessons.find((l) => l.id === recording.lesson_id)?.title || 'Unknown lesson'}</Text>
                 ) : null}
               </View>
-              <TouchableOpacity onPress={() => startEditRecording(recording)} style={styles.smallBtn}><Text style={styles.smallBtnText}>Edit</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => deleteRecording(recording)} style={[styles.smallBtn, styles.deleteSmallBtn]}><Text style={[styles.smallBtnText, { color: COLORS.error }]}>Delete</Text></TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Edit recording ${recording.title || 'Recording'}`}
+                onPress={() => startEditRecording(recording)}
+                style={styles.smallBtn}
+              >
+                <Text style={styles.smallBtnText}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Delete recording ${recording.title || 'Recording'}`}
+                onPress={() => deleteRecording(recording)}
+                style={[styles.smallBtn, styles.deleteSmallBtn]}
+              >
+                <Text style={[styles.smallBtnText, { color: COLORS.error }]}>Delete</Text>
+              </TouchableOpacity>
             </View>
           ))}
         </View>
@@ -2516,7 +2201,6 @@ const styles = StyleSheet.create({
     color: COLORS.textMain,
     fontSize: 14,
   },
-  textArea: { minHeight: 80, textAlignVertical: 'top' },
   primaryBtn: {
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.lg,
@@ -2662,95 +2346,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.primary,
   },
-  subSectionBox: {
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  subSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  subSectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.textMain,
-  },
-  subjectDraftItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLORS.surface,
-    padding: 8,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  subjectDraftName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.textMain,
-  },
-  subjectDraftMeta: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
-  subjectDraftRemoveBtn: {
-    padding: 6,
-  },
-  subjectAddRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    marginVertical: 4,
-  },
-  teacherChipSmall: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-  },
-  teacherChipSmallSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  teacherChipSmallText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  teacherChipSmallTextSelected: {
-    color: '#FFF',
-    fontWeight: '700',
-  },
-  addSubjectBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(15,169,88,0.4)',
-    backgroundColor: 'rgba(15,169,88,0.08)',
-    borderRadius: RADIUS.md,
-    paddingVertical: 8,
-    marginTop: 6,
-  },
-  addSubjectBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
   rosterCard: {
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
@@ -2877,88 +2472,6 @@ const styles = StyleSheet.create({
     color: '#E2E8F0',
     marginTop: 2,
     lineHeight: 15,
-  },
-  // ── Teacher Picker Chip Styles ──
-  teacherPickerChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.surface,
-    ...SHADOWS.card,
-  },
-  teacherPickerChipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  teacherPickerName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  teacherPickerNameSelected: {
-    color: '#FFFFFF',
-  },
-  teacherPickerTitle: {
-    fontSize: 10,
-    color: COLORS.textMuted,
-    marginTop: 1,
-    maxWidth: 140,
-  },
-  teacherSelectedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginTop: 8,
-  },
-  teacherSelectedBadgeText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#065F46',
-  },
-  statusToggleBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-  },
-  statusToggleBtnActive: {
-    backgroundColor: '#059669',
-    borderColor: '#059669',
-  },
-  statusToggleBtnInactive: {
-    backgroundColor: '#D97706',
-    borderColor: '#D97706',
-  },
-  statusToggleBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  statusToggleBtnTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  statusToggleBtnTextInactive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   statusPill: {
     paddingHorizontal: 6,

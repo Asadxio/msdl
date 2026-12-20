@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Image,
   Dimensions,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -172,6 +172,8 @@ export default function FeatureRequestsPortalScreen() {
             style={styles.ctaButton}
             onPress={() => router.push('/feature-requests/new' as any)}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Submit a new feature idea"
           >
             <Ionicons name="bulb-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
             <Text style={styles.ctaButtonText}>Submit Idea</Text>
@@ -188,9 +190,10 @@ export default function FeatureRequestsPortalScreen() {
             value={searchQuery}
             onChangeText={setSearchQuery}
             clearButtonMode="while-editing"
+            accessibilityLabel="Search feature requests"
           />
           {searchQuery.trim().length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear feature request search">
               <Ionicons name="close-circle" size={18} color={COLORS.textTertiary} />
             </TouchableOpacity>
           )}
@@ -205,6 +208,9 @@ export default function FeatureRequestsPortalScreen() {
           <TouchableOpacity
             style={[styles.filterChip, statusFilter === 'all' && styles.filterChipActive]}
             onPress={() => setStatusFilter('all')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter by all statuses"
+            accessibilityState={{ selected: statusFilter === 'all' }}
           >
             <Text style={[styles.filterChipText, statusFilter === 'all' && styles.filterChipTextActive]}>
               All Statuses
@@ -221,6 +227,9 @@ export default function FeatureRequestsPortalScreen() {
                   active && { backgroundColor: meta.bg, borderColor: meta.color },
                 ]}
                 onPress={() => setStatusFilter(active ? 'all' : st)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter by status ${meta.en}`}
+                accessibilityState={{ selected: active }}
               >
                 <View style={[styles.statusDot, { backgroundColor: meta.color }]} />
                 <Text style={[styles.filterChipText, active && { color: meta.color, fontWeight: '700' }]}>
@@ -240,6 +249,9 @@ export default function FeatureRequestsPortalScreen() {
           <TouchableOpacity
             style={[styles.catChip, categoryFilter === 'all' && styles.catChipActive]}
             onPress={() => setCategoryFilter('all')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter by all categories"
+            accessibilityState={{ selected: categoryFilter === 'all' }}
           >
             <Text style={[styles.catChipText, categoryFilter === 'all' && styles.catChipTextActive]}>
               All Categories
@@ -252,6 +264,9 @@ export default function FeatureRequestsPortalScreen() {
                 key={cat}
                 style={[styles.catChip, active && styles.catChipActive]}
                 onPress={() => setCategoryFilter(active ? 'all' : cat)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter by category ${cat}`}
+                accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
                   {cat}
@@ -281,6 +296,8 @@ export default function FeatureRequestsPortalScreen() {
             <TouchableOpacity
               style={styles.emptyCta}
               onPress={() => router.push('/feature-requests/new' as any)}
+              accessibilityRole="button"
+              accessibilityLabel="Create new feature request"
             >
               <Ionicons name="add-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
               <Text style={styles.emptyCtaText}>Create New Request</Text>
@@ -377,7 +394,9 @@ export default function FeatureRequestsPortalScreen() {
                             <Image
                               source={{ uri: url }}
                               style={styles.screenshotImg}
-                              resizeMode="cover"
+                              contentFit="cover"
+                              cachePolicy="memory-disk"
+                              accessibilityLabel="Feature request screenshot"
                             />
                           </View>
                         ))}
@@ -401,6 +420,9 @@ export default function FeatureRequestsPortalScreen() {
                   <TouchableOpacity
                     style={styles.expandToggle}
                     onPress={() => setExpandedId(isExpanded ? null : req.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isExpanded ? `Collapse details for ${req.title}` : `View full details for ${req.title}`}
+                    accessibilityState={{ expanded: isExpanded }}
                   >
                     <Text style={styles.expandToggleText}>
                       {isExpanded ? 'Show Less' : 'View Full Details'}

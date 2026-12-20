@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, StatusBar, TouchableOpacity, ActivityIndicator,
-  FlatList, Alert, Linking, TextInput, ScrollView, Modal, Dimensions,
+  FlatList, Alert, TextInput, ScrollView, Modal, Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, updateDoc, where } from 'firebase/firestore';
-import { Audio, type AVPlaybackStatus } from 'expo-av';
+import { Audio, type AudioSound, type AVPlaybackStatus } from '@/lib/audioEngine';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { useToast } from '@/components/ui/ToastProvider';
+import { RecordingsFilterBar } from '@/components/recordings/RecordingsFilterBar';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -127,6 +130,8 @@ type CourseMap = Record<string, string>;
 export default function RecordingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors, isDark } = useDesignTokens();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId, isDefaultOrg } = useActiveOrganization();
   const { currentTrack, stopTrack: stopGlobalTrack } = useGlobalAudio();
@@ -148,7 +153,7 @@ export default function RecordingsScreen() {
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
 
   // Audio Playback State
-  const [soundObj, setSoundObj] = useState<Audio.Sound | null>(null);
+  const [soundObj, setSoundObj] = useState<AudioSound | null>(null);
   const [activePlayingId, setActivePlayingId] = useState<string | null>(null);
   const [activePlayingItem, setActivePlayingItem] = useState<RecordingItem | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -560,7 +565,7 @@ export default function RecordingsScreen() {
         setDownloadProgressMap((prev) => ({ ...prev, [item.id]: percent }));
       });
       setOfflineMap((prev) => ({ ...prev, [item.id]: true }));
-      Alert.alert('Saved for Offline ✓', `"${item.title}" is saved on your device. You can listen without internet.`);
+      showToast({ type: 'success', message: `"${item.title}" saved for offline listening.` });
     } catch (err: any) {
       Alert.alert('Download Error', err?.message || 'Could not download audio.');
     } finally {
@@ -587,23 +592,7 @@ export default function RecordingsScreen() {
     ]);
   };
 
-  const safeOpenExternal = async (rawUrl: string) => {
-    const url = prepareExternalUrl(rawUrl);
-    if (!url) {
-      Alert.alert('Invalid URL', 'Recording URL is missing or invalid.');
-      return;
-    }
-    try {
-      const canOpen = await Linking.canOpenURL(url);
-      if (canOpen) {
-        await Linking.openURL(url);
-      } else {
-        Alert.alert('Open Unavailable', 'No external app available to open this audio file.');
-      }
-    } catch {
-      Alert.alert('Open Failed', 'Could not open recording.');
-    }
-  };
+  // Purdah & OD-06: External URL launching is disabled for private Dars recordings (in-app / app-sandboxed offline only).
 
   const handleUploadToCloud = async (item: RecordingItem) => {
     try {
@@ -674,7 +663,7 @@ export default function RecordingsScreen() {
                     : it
                 )
               );
-              Alert.alert('Status Updated ✓', newStatus ? 'Recording is now published for enrolled students.' : 'Recording unpublished.');
+              showToast({ type: 'success', message: newStatus ? 'Recording published for enrolled students.' : 'Recording unpublished.' });
             } catch (err: any) {
               Alert.alert('Update Failed', err?.message || 'Could not change publication status.');
             } finally {
@@ -741,7 +730,7 @@ export default function RecordingsScreen() {
       }
       setEditingDetailsModal(false);
       setEditingItem(null);
-      Alert.alert('Details Saved ✓', 'Recording title and information updated.');
+      showToast({ type: 'success', message: 'Recording title and details saved.' });
     } catch (err: any) {
       Alert.alert('Save Failed', err?.message || 'Could not save details.');
     } finally {
@@ -780,7 +769,7 @@ export default function RecordingsScreen() {
               await deleteCloudClassRecording(item.id, item.storage_path);
             }
             setItems((prev) => prev.filter((it) => it.id !== item.id));
-            Alert.alert('Deleted ✓', 'Recording removed successfully.');
+            showToast({ type: 'success', message: 'Recording removed.' });
           } catch (error: unknown) {
             logFirestoreFailure(
               {
@@ -867,18 +856,28 @@ export default function RecordingsScreen() {
   const totalDurSec = Math.floor(playbackDurationMs / 1000);
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => goBackOrReplace(router, '/more')}>
-          <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt }]}
+          onPress={() => goBackOrReplace(router, '/more')}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Class Recordings</Text>
-          <Text style={styles.subtitle}>Listen, revise & download Dars sessions</Text>
+          <Text style={[styles.title, { color: colors.textMain }]}>Class Recordings</Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>Listen, revise &amp; download Dars sessions</Text>
         </View>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => fetchRecordings()}>
-          <Ionicons name="refresh" size={18} color={COLORS.primary} />
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: colors.surfaceAlt }]}
+          onPress={() => fetchRecordings()}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh recordings"
+        >
+          <Ionicons name="refresh" size={18} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -912,83 +911,18 @@ export default function RecordingsScreen() {
             </View>
           )}
 
-          {/* Search + Course filter */}
-          <View style={styles.filterArea}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search recordings by title, teacher, or course…"
-              placeholderTextColor={COLORS.textMuted}
-              value={search}
-              onChangeText={setSearch}
-            />
-            {courseOptions.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.courseFilterRow}
-              >
-                <TouchableOpacity
-                  style={[styles.courseChip, !selectedCourseId && styles.courseChipActive]}
-                  onPress={() => setSelectedCourseId('')}
-                >
-                  <Text style={[styles.courseChipText, !selectedCourseId && styles.courseChipTextActive]}>All</Text>
-                </TouchableOpacity>
-                {courseOptions.map((c) => (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={[styles.courseChip, selectedCourseId === c.id && styles.courseChipActive]}
-                    onPress={() => setSelectedCourseId(c.id)}
-                  >
-                    <Text style={[styles.courseChipText, selectedCourseId === c.id && styles.courseChipTextActive]}>
-                      {c.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-
-            {/* Date-wise Filter & Sort Toggle Bar */}
-            <View style={styles.subFilterBar}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.dateFilterRow}
-              >
-                {DATE_FILTERS.map((df) => (
-                  <TouchableOpacity
-                    key={df.key}
-                    style={[styles.dateChip, selectedDateFilter === df.key && styles.dateChipActive]}
-                    onPress={() => setSelectedDateFilter(df.key)}
-                  >
-                    <Ionicons
-                      name={df.icon as any}
-                      size={12}
-                      color={selectedDateFilter === df.key ? '#FFFFFF' : COLORS.textSecondary}
-                      style={{ marginRight: 4 }}
-                    />
-                    <Text style={[styles.dateChipText, selectedDateFilter === df.key && styles.dateChipTextActive]}>
-                      {df.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              <TouchableOpacity
-                style={styles.sortToggleBtn}
-                onPress={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-                accessibilityLabel={`Sort by date: ${sortOrder === 'desc' ? 'newest first' : 'oldest first'}`}
-              >
-                <Ionicons
-                  name={sortOrder === 'desc' ? 'arrow-down' : 'arrow-up'}
-                  size={13}
-                  color={COLORS.primary}
-                />
-                <Text style={styles.sortToggleText}>
-                  {sortOrder === 'desc' ? 'Newest' : 'Oldest'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          {/* Search + Course filter + Date filter bar */}
+          <RecordingsFilterBar
+            search={search}
+            onChangeSearch={setSearch}
+            courseOptions={courseOptions}
+            selectedCourseId={selectedCourseId}
+            onSelectCourseId={setSelectedCourseId}
+            selectedDateFilter={selectedDateFilter}
+            onSelectDateFilter={setSelectedDateFilter}
+            sortOrder={sortOrder}
+            onToggleSortOrder={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+          />
 
           <FlatList
             removeClippedSubviews
@@ -1083,6 +1017,8 @@ export default function RecordingsScreen() {
                       style={[styles.playBtn, isThisPlaying && styles.playBtnActive]}
                       onPress={() => void handleTogglePlayback(item)}
                       disabled={isLoadingThis}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${isThisPlaying ? 'Pause' : isThisLoaded ? 'Resume' : 'Play'} ${item.title || 'recording'}`}
                     >
                       {isLoadingThis ? (
                         <ActivityIndicator size="small" color="#fff" />
@@ -1111,6 +1047,8 @@ export default function RecordingsScreen() {
                         <TouchableOpacity
                           style={styles.cloudUploadBtn}
                           onPress={() => void handleUploadToCloud(item)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Upload ${item.title || 'recording'} to cloud`}
                         >
                           <Ionicons name="cloud-upload-outline" size={14} color="#fff" />
                           <Text style={styles.cloudUploadBtnText}>Upload ☁️</Text>
@@ -1124,6 +1062,8 @@ export default function RecordingsScreen() {
                         style={[styles.publishToggleBtn, item.is_published && styles.unpublishBtn]}
                         onPress={() => handleTogglePublish(item)}
                         disabled={updatingId === item.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.is_published ? 'Unpublish' : 'Publish'} ${item.title || 'recording'}`}
                       >
                         <Ionicons
                           name={item.is_published ? 'eye-off-outline' : 'share-outline'}
@@ -1141,6 +1081,9 @@ export default function RecordingsScreen() {
                       <TouchableOpacity
                         style={styles.editBtn}
                         onPress={() => handleOpenEditDetails(item)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit details for ${item.title || 'recording'}`}
                       >
                         <Ionicons name="pencil-outline" size={15} color={COLORS.primary} />
                       </TouchableOpacity>
@@ -1157,6 +1100,9 @@ export default function RecordingsScreen() {
                         <TouchableOpacity
                           style={styles.cachedBtn}
                           onPress={() => void handleDeleteOffline(item)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove offline copy of ${item.title || 'recording'}`}
                         >
                           <Ionicons name="cloud-done" size={16} color={COLORS.success} />
                         </TouchableOpacity>
@@ -1164,6 +1110,9 @@ export default function RecordingsScreen() {
                         <TouchableOpacity
                           style={styles.downloadBtn}
                           onPress={() => void handleDownloadOffline(item)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Download ${item.title || 'recording'} for offline listening`}
                         >
                           <Ionicons name="download-outline" size={16} color={COLORS.primary} />
                         </TouchableOpacity>
@@ -1175,6 +1124,9 @@ export default function RecordingsScreen() {
                         style={styles.deleteBtn}
                         onPress={() => handleDeleteRecording(item)}
                         disabled={updatingId === item.id}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete ${item.title || 'recording'}`}
                       >
                         {updatingId === item.id ? (
                           <ActivityIndicator size="small" color={COLORS.error} />
@@ -1215,6 +1167,8 @@ export default function RecordingsScreen() {
                   const ratio = Math.max(0, Math.min(1, x / width));
                   void handleSeekByRatio(ratio);
                 }}
+                accessibilityRole="adjustable"
+                accessibilityLabel={`Recording playback progress ${Math.round(progressRatio * 100)} percent`}
               >
                 <View style={styles.scrubberTrack}>
                   <View style={[styles.scrubberProgress, { width: `${progressRatio * 100}%` }]} />
@@ -1226,6 +1180,8 @@ export default function RecordingsScreen() {
                 {/* Expand Player Sheet Button */}
                 <TouchableOpacity
                   style={styles.miniPlayerDetails}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Expand full audio player for ${activePlayingItem.title || 'playing recording'}`}
                   onPress={() => setFullPlayerVisible(true)}
                   activeOpacity={0.8}
                 >
@@ -1250,6 +1206,9 @@ export default function RecordingsScreen() {
                   <TouchableOpacity
                     style={styles.skipBtn}
                     onPress={() => void handleSkipSeconds(-10)}
+                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Rewind 10 seconds"
                   >
                     <Ionicons name="play-back" size={16} color={COLORS.primary} />
                     <Text style={styles.skipBtnText}>10s</Text>
@@ -1258,6 +1217,9 @@ export default function RecordingsScreen() {
                   <TouchableOpacity
                     style={styles.miniPlayerPlayBtn}
                     onPress={() => void handleTogglePlayback(activePlayingItem)}
+                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isPlaying ? 'Pause recording' : 'Play recording'}
                   >
                     <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color="#fff" />
                   </TouchableOpacity>
@@ -1265,6 +1227,9 @@ export default function RecordingsScreen() {
                   <TouchableOpacity
                     style={styles.skipBtn}
                     onPress={() => void handleSkipSeconds(10)}
+                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Forward 10 seconds"
                   >
                     <Ionicons name="play-forward" size={16} color={COLORS.primary} />
                     <Text style={styles.skipBtnText}>10s</Text>
@@ -1272,6 +1237,8 @@ export default function RecordingsScreen() {
 
                   <TouchableOpacity
                     style={styles.speedPill}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Playback speed ${playbackSpeed}x. Tap to change`}
                     onPress={() => {
                       const nextIdx = (PLAYBACK_SPEEDS.indexOf(playbackSpeed) + 1) % PLAYBACK_SPEEDS.length;
                       void handleSetSpeed(PLAYBACK_SPEEDS[nextIdx]);
@@ -1280,7 +1247,13 @@ export default function RecordingsScreen() {
                     <Text style={styles.speedPillText}>{playbackSpeed}x</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.miniPlayerCloseBtn} onPress={() => void stopActiveSound()}>
+                  <TouchableOpacity
+                    style={styles.miniPlayerCloseBtn}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close audio player"
+                    onPress={() => void stopActiveSound()}
+                  >
                     <Ionicons name="close" size={18} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 </View>
@@ -1303,6 +1276,9 @@ export default function RecordingsScreen() {
                     <View style={styles.modalGrabber} />
                     <TouchableOpacity
                       style={styles.modalCloseBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Collapse audio player"
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => setFullPlayerVisible(false)}
                     >
                       <Ionicons name="chevron-down" size={24} color={COLORS.textMain} />
@@ -1336,6 +1312,8 @@ export default function RecordingsScreen() {
                     <TouchableOpacity
                       activeOpacity={1}
                       style={styles.modalScrubberTouchArea}
+                      accessibilityRole="adjustable"
+                      accessibilityLabel={`Playback position ${formatDuration(currentPosSec)} of ${formatDuration(totalDurSec || activePlayingItem.duration_sec || 0)}`}
                       onPress={(e) => {
                         const x = e.nativeEvent.locationX;
                         const width = Dimensions.get('window').width - 48;
@@ -1360,6 +1338,8 @@ export default function RecordingsScreen() {
                   <View style={styles.modalControlsRow}>
                     <TouchableOpacity
                       style={styles.modalSkipBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Rewind 10 seconds"
                       onPress={() => void handleSkipSeconds(-10)}
                     >
                       <Ionicons name="play-back" size={24} color={COLORS.primary} />
@@ -1368,6 +1348,8 @@ export default function RecordingsScreen() {
 
                     <TouchableOpacity
                       style={styles.modalMainPlayBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={isPlaying ? 'Pause recording' : 'Play recording'}
                       onPress={() => void handleTogglePlayback(activePlayingItem)}
                     >
                       <Ionicons name={isPlaying ? 'pause' : 'play'} size={32} color="#fff" />
@@ -1375,6 +1357,8 @@ export default function RecordingsScreen() {
 
                     <TouchableOpacity
                       style={styles.modalSkipBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Forward 10 seconds"
                       onPress={() => void handleSkipSeconds(10)}
                     >
                       <Ionicons name="play-forward" size={24} color={COLORS.primary} />
@@ -1389,6 +1373,9 @@ export default function RecordingsScreen() {
                       {PLAYBACK_SPEEDS.map((spd) => (
                         <TouchableOpacity
                           key={spd}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`Playback speed ${spd}x`}
+                          accessibilityState={{ selected: playbackSpeed === spd }}
                           style={[
                             styles.modalSpeedChoice,
                             playbackSpeed === spd && styles.modalSpeedChoiceActive,
@@ -1418,6 +1405,8 @@ export default function RecordingsScreen() {
                       {(isAdmin || (isTeacher && activePlayingItem.teacher_id === user?.uid)) && (
                         <TouchableOpacity
                           style={styles.editNotesBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={activePlayingItem.notes_text ? 'Edit Dars notes' : 'Add Dars notes'}
                           onPress={() => {
                             setNotesInput(activePlayingItem.notes_text || '');
                             setEditingNotesModal(true);
@@ -1460,7 +1449,12 @@ export default function RecordingsScreen() {
                 <View style={styles.notesModalCard}>
                   <View style={styles.notesModalHeader}>
                     <Text style={styles.notesModalTitle}>Edit Dars Notes</Text>
-                    <TouchableOpacity onPress={() => setEditingNotesModal(false)}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Close edit Dars notes modal"
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={() => setEditingNotesModal(false)}
+                    >
                       <Ionicons name="close" size={20} color={COLORS.textSecondary} />
                     </TouchableOpacity>
                   </View>
@@ -1480,12 +1474,17 @@ export default function RecordingsScreen() {
                   <View style={styles.notesModalActions}>
                     <TouchableOpacity
                       style={styles.notesCancelBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancel editing Dars notes"
                       onPress={() => setEditingNotesModal(false)}
                     >
                       <Text style={styles.notesCancelText}>Cancel</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.notesSaveBtn, savingNotes && { opacity: 0.7 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Save Dars notes"
+                      accessibilityState={{ disabled: savingNotes, busy: savingNotes }}
                       onPress={async () => {
                         if (!activePlayingItem) return;
                         setSavingNotes(true);
@@ -1504,7 +1503,7 @@ export default function RecordingsScreen() {
                             )
                           );
                           setEditingNotesModal(false);
-                          Alert.alert('Notes Saved ✓', 'Dars notes updated successfully.');
+                          showToast({ type: 'success', message: 'Dars notes saved.' });
                         } catch (err: any) {
                           Alert.alert('Save Failed', err?.message || 'Could not save notes.');
                         } finally {
@@ -1540,6 +1539,9 @@ export default function RecordingsScreen() {
                 <View style={styles.notesModalHeader}>
                   <Text style={styles.notesModalTitle}>Edit Recording Details</Text>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Close edit recording details modal"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     onPress={() => {
                       setEditingDetailsModal(false);
                       setEditingItem(null);
@@ -1582,6 +1584,8 @@ export default function RecordingsScreen() {
                 <View style={styles.notesModalActions}>
                   <TouchableOpacity
                     style={styles.notesCancelBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel recording detail changes"
                     onPress={() => {
                       setEditingDetailsModal(false);
                       setEditingItem(null);
@@ -1591,6 +1595,9 @@ export default function RecordingsScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.notesSaveBtn, savingDetails && { opacity: 0.7 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save recording details"
+                    accessibilityState={{ disabled: savingDetails, busy: savingDetails }}
                     onPress={handleSaveRecordingDetails}
                     disabled={savingDetails}
                   >

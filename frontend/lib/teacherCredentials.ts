@@ -31,6 +31,8 @@ import {
   getDownloadURL,
   deleteObject,
 } from 'firebase/storage';
+import { httpsCallable } from 'firebase/functions';
+import * as FirebaseConfig from '@/lib/firebase';
 import { db, storage } from '@/lib/firebase';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -139,10 +141,25 @@ export async function listTeacherCredentials(
     const data = docSnap.data() as TeacherCredentialDoc;
     let downloadUrl: string | undefined;
     try {
-      const fileRef = ref(storage, data.storage_path);
-      downloadUrl = await getDownloadURL(fileRef);
+      const functionsInstance = (FirebaseConfig as any).functions;
+      if (functionsInstance && data.storage_path) {
+        const resolveFn = httpsCallable<
+          { mediaType: string; resourceId: string; storagePath: string },
+          { url?: string }
+        >(functionsInstance, 'getProtectedMediaUrl');
+        const res = await resolveFn({
+          mediaType: 'credential',
+          resourceId: teacherUid,
+          storagePath: data.storage_path,
+        });
+        downloadUrl = res?.data?.url || undefined;
+      }
+      if (!downloadUrl) {
+        const fileRef = ref(storage, data.storage_path);
+        downloadUrl = await getDownloadURL(fileRef);
+      }
     } catch {
-      downloadUrl = undefined; // File may have been removed
+      downloadUrl = undefined; // File may have been removed or unauthorized
     }
     results.push({
       ...data,

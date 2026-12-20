@@ -152,7 +152,7 @@ export default function IslamicDashboardWidget() {
           <Text style={styles.eyebrow}>Islamic Dashboard</Text>
           <Text style={styles.title}>{hijri(now)}</Text>
         </View>
-        <TouchableOpacity style={[styles.theme, { borderColor: theme.accent }]} onPress={() => setThemeIndex((i) => i + 1)}>
+        <TouchableOpacity style={[styles.theme, { borderColor: theme.accent }]} onPress={() => setThemeIndex((i) => i + 1)} accessibilityRole="button" accessibilityLabel="Change prayer widget theme">
           <Ionicons name="color-palette-outline" size={16} color={theme.accent} />
           <Text style={[styles.themeTxt, { color: theme.accent }]}>Change Theme</Text>
         </TouchableOpacity>
@@ -177,7 +177,7 @@ export default function IslamicDashboardWidget() {
             {settings.state} • {settings.country}
           </Text>
           {settings.locationMode === "auto" && settings.city === "Location unavailable" ? (
-            <TouchableOpacity style={styles.locBtn} onPress={requestLocation}>
+            <TouchableOpacity style={styles.locBtn} onPress={requestLocation} accessibilityRole="button" accessibilityLabel="Enable location for prayer times">
               {requesting ? <ActivityIndicator color="#fff" /> : <Text style={styles.locBtnTxt}>Enable location</Text>}
             </TouchableOpacity>
           ) : null}

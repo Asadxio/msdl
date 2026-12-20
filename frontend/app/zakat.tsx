@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
+import { EducationalNoticeBanner } from '@/components/deen/EducationalNoticeBanner';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   CURRENCY_OPTIONS,
@@ -281,6 +282,8 @@ export default function ZakatCalculatorScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <EducationalNoticeBanner topic="Zakat & Nisab calculation" compact />
+
           {/* Hero Zakat Summary Card */}
           <View style={[styles.heroCard, { backgroundColor: heroBg }]}>
             <View style={styles.heroTopRow}>
@@ -683,8 +686,8 @@ export default function ZakatCalculatorScreen() {
         animationType="slide"
         onRequestClose={() => setShowGuideModal(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowGuideModal(false)}>
-          <Pressable
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowGuideModal(false)} accessibilityRole="button" accessibilityLabel="Close Zakat guide">
+          <View
             style={[
               styles.modalSheet,
               {
@@ -692,7 +695,7 @@ export default function ZakatCalculatorScreen() {
                 paddingBottom: Math.max(insets.bottom, SPACING.lg),
               },
             ]}
-            onPress={() => {}}
+            onStartShouldSetResponder={() => true}
           >
             <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
 
@@ -737,6 +740,9 @@ export default function ZakatCalculatorScreen() {
                         if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
                         updateField('weightStandard', mode);
                       }}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Select Nisab weight standard ${meta.label}`}
+                      accessibilityState={{ selected }}
                     >
                       <View style={{ flex: 1 }}>
                         <Text
@@ -783,6 +789,9 @@ export default function ZakatCalculatorScreen() {
                         if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
                         updateField('currency', curr.code as CurrencyCode);
                       }}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Display currency ${curr.label}`}
+                      accessibilityState={{ selected: active }}
                     >
                       <Text
                         style={[
@@ -823,6 +832,8 @@ export default function ZakatCalculatorScreen() {
                   setShowGuideModal(false);
                   router.push('/fatawa' as any);
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Ask Zakat question in Dar-ul-Iftaa"
               >
                 <Ionicons name="ribbon-outline" size={18} color={accentColor} />
                 <Text style={[styles.askMuftiText, { color: accentColor }]}>
@@ -830,7 +841,7 @@ export default function ZakatCalculatorScreen() {
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </Pressable>
+          </View>
         </Pressable>
       </Modal>
     </View>

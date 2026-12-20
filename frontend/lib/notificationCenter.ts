@@ -25,14 +25,68 @@ export type AppNotificationType =
   | 'attendance_alert'
   | 'announcement';
 
+export type QuietHoursPreferences = {
+  enabled: boolean;
+  start_minute: number;
+  end_minute: number;
+  timezone: string;
+};
+
 export type NotificationPreferences = {
   channels: Record<NotificationChannel, boolean>;
   muted_chat_ids: string[];
-  quiet_hours: { enabled: boolean; start_minute: number; end_minute: number };
+  quiet_hours: QuietHoursPreferences;
   sound_enabled: boolean;
   vibration_enabled: boolean;
   updated_at_ms: number;
 };
+
+export const DEFAULT_NOTIFICATION_TIMEZONE = 'Asia/Kolkata';
+
+export function resolveDeviceTimeZone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (isValidTimeZone(tz)) return tz;
+  } catch {
+    // Fallback below
+  }
+  return DEFAULT_NOTIFICATION_TIMEZONE;
+}
+
+export function isValidMinuteOfDay(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1439;
+}
+
+export function isValidTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const tz = value.trim();
+  if (!tz || tz.length > 64) return false;
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function formatMinuteOfDay(minute: number): string {
+  const safe = isValidMinuteOfDay(minute) ? minute : 0;
+  const h24 = Math.floor(safe / 60);
+  const m = safe % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+export function normalizeQuietHours(raw: unknown): QuietHoursPreferences {
+  const qh = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    enabled: Boolean(qh.enabled),
+    start_minute: isValidMinuteOfDay(qh.start_minute) ? qh.start_minute : 1320,
+    end_minute: isValidMinuteOfDay(qh.end_minute) ? qh.end_minute : 360,
+    timezone: isValidTimeZone(qh.timezone) ? qh.timezone.trim() : resolveDeviceTimeZone(),
+  };
+}
 
 const DEFAULT_PREFS: NotificationPreferences = {
   channels: {
@@ -46,7 +100,7 @@ const DEFAULT_PREFS: NotificationPreferences = {
     admin: true,
   },
   muted_chat_ids: [],
-  quiet_hours: { enabled: false, start_minute: 1320, end_minute: 420 },
+  quiet_hours: { enabled: false, start_minute: 1320, end_minute: 360, timezone: DEFAULT_NOTIFICATION_TIMEZONE },
   sound_enabled: true,
   vibration_enabled: true,
   updated_at_ms: Date.now(),
@@ -125,34 +179,99 @@ export function resolveRouteFromNotificationData(data: Record<string, unknown>):
 }
 
 
-export async function getNotificationPreferences(userId: string): Promise<NotificationPreferences> {
-  const uid = String(userId || '').trim();
-  if (!uid) return { ...DEFAULT_PREFS };
-  const snap = await getDoc(doc(db, 'user_notification_settings', uid)).catch(() => null);
-  if (!snap?.exists()) return { ...DEFAULT_PREFS };
-  const data = snap.data() as any;
+function notificationPrefDocRef(uid: string) {
+  return doc(db, 'users', uid, 'preferences', 'notifications');
+}
+
+function hydratePreferences(data: Record<string, any> | null | undefined): NotificationPreferences {
+  if (!data || typeof data !== 'object') {
+    return {
+      ...DEFAULT_PREFS,
+      channels: { ...DEFAULT_PREFS.channels },
+      muted_chat_ids: [],
+      quiet_hours: normalizeQuietHours(null),
+      updated_at_ms: Date.now(),
+    };
+  }
   return {
     channels: { ...DEFAULT_PREFS.channels, ...(data.channels || {}) },
-    muted_chat_ids: Array.isArray(data.muted_chat_ids) ? data.muted_chat_ids.filter((v: unknown) => typeof v === 'string') : [],
-    quiet_hours: {
-      enabled: Boolean(data.quiet_hours?.enabled),
-      start_minute: Number(data.quiet_hours?.start_minute ?? DEFAULT_PREFS.quiet_hours.start_minute),
-      end_minute: Number(data.quiet_hours?.end_minute ?? DEFAULT_PREFS.quiet_hours.end_minute),
-    },
+    muted_chat_ids: Array.isArray(data.muted_chat_ids)
+      ? data.muted_chat_ids.filter((v: unknown) => typeof v === 'string').slice(0, 200)
+      : [],
+    quiet_hours: normalizeQuietHours(data.quiet_hours),
     sound_enabled: data.sound_enabled !== false,
     vibration_enabled: data.vibration_enabled !== false,
     updated_at_ms: Number(data.updated_at_ms || 0) || Date.now(),
   };
 }
 
+export async function getNotificationPreferences(userId: string): Promise<NotificationPreferences> {
+  const uid = String(userId || '').trim();
+  if (!uid) return hydratePreferences(null);
+
+  // 1. Canonical path: users/{uid}/preferences/notifications
+  const canonicalSnap = await getDoc(notificationPrefDocRef(uid)).catch(() => null);
+  if (canonicalSnap?.exists()) {
+    return hydratePreferences(canonicalSnap.data() as Record<string, any>);
+  }
+
+  // 2. Legacy fallback: user_notification_settings/{uid}
+  const legacySnap = await getDoc(doc(db, 'user_notification_settings', uid)).catch(() => null);
+  if (legacySnap?.exists()) {
+    return hydratePreferences(legacySnap.data() as Record<string, any>);
+  }
+
+  return hydratePreferences(null);
+}
+
 export async function updateNotificationPreferences(userId: string, patch: Partial<NotificationPreferences>): Promise<void> {
   const uid = String(userId || '').trim();
   if (!uid) return;
-  await setDoc(doc(db, 'user_notification_settings', uid), {
-    ...patch,
+
+  const validatedPatch: Record<string, unknown> = {};
+  if (patch.channels !== undefined) {
+    validatedPatch.channels = patch.channels;
+  }
+  if (patch.muted_chat_ids !== undefined) {
+    validatedPatch.muted_chat_ids = Array.isArray(patch.muted_chat_ids)
+      ? patch.muted_chat_ids.filter((v) => typeof v === 'string' && v.trim().length > 0).slice(0, 200)
+      : [];
+  }
+  if (patch.quiet_hours !== undefined) {
+    const start = patch.quiet_hours.start_minute;
+    const end = patch.quiet_hours.end_minute;
+    const tz = patch.quiet_hours.timezone;
+    if (!isValidMinuteOfDay(start) || !isValidMinuteOfDay(end)) {
+      throw new Error('Quiet hours start and end times must be valid minutes between 0 and 1439.');
+    }
+    if (!isValidTimeZone(tz)) {
+      throw new Error('Quiet hours timezone must be a valid IANA timezone.');
+    }
+    validatedPatch.quiet_hours = {
+      enabled: Boolean(patch.quiet_hours.enabled),
+      start_minute: start,
+      end_minute: end,
+      timezone: tz.trim(),
+    };
+  }
+  if (typeof patch.sound_enabled === 'boolean') {
+    validatedPatch.sound_enabled = patch.sound_enabled;
+  }
+  if (typeof patch.vibration_enabled === 'boolean') {
+    validatedPatch.vibration_enabled = patch.vibration_enabled;
+  }
+
+  const payload = {
+    ...validatedPatch,
     updated_at_ms: Date.now(),
     updated_at: serverTimestamp(),
-  }, { merge: true });
+  };
+
+  // Canonical owner-only write
+  await setDoc(notificationPrefDocRef(uid), payload, { merge: true });
+
+  // Best-effort mirror to legacy collection for backward compatibility with older app versions
+  await setDoc(doc(db, 'user_notification_settings', uid), payload, { merge: true }).catch(() => {});
 }
 
 export async function shouldDeliverNotification(userId: string, channel: NotificationChannel, data: Record<string, unknown> = {}): Promise<boolean> {
@@ -161,12 +280,27 @@ export async function shouldDeliverNotification(userId: string, channel: Notific
   const chatId = String(data.chat_id || '').trim();
   if (chatId && prefs.muted_chat_ids.includes(chatId)) return false;
   if (prefs.quiet_hours.enabled) {
-    const now = new Date();
-    const minutes = now.getHours() * 60 + now.getMinutes();
     const start = prefs.quiet_hours.start_minute;
     const end = prefs.quiet_hours.end_minute;
-    const inQuiet = start <= end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
-    if (inQuiet && channel !== 'calls') return false;
+    if (start !== end) {
+      let minutes: number;
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: isValidTimeZone(prefs.quiet_hours.timezone) ? prefs.quiet_hours.timezone : DEFAULT_NOTIFICATION_TIMEZONE,
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).formatToParts(new Date());
+        const hourRaw = Number(parts.find((p) => p.type === 'hour')?.value ?? '0');
+        const minRaw = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+        minutes = (hourRaw === 24 ? 0 : hourRaw) * 60 + minRaw;
+      } catch {
+        const now = new Date();
+        minutes = now.getHours() * 60 + now.getMinutes();
+      }
+      const inQuiet = start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
+      if (inQuiet && channel !== 'calls') return false;
+    }
   }
   return true;
 }

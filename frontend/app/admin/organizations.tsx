@@ -23,6 +23,7 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { Organization, setActiveOrganizationId, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { goBackOrReplace } from '@/lib/navigation';
 
 interface MadrasaLead {
@@ -45,6 +46,7 @@ interface MadrasaLead {
 export default function SuperAdminOrganizationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
 
   const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(user?.email || '');
@@ -126,7 +128,7 @@ export default function SuperAdminOrganizationsScreen() {
         reason: actionReason.trim() || undefined,
       });
 
-      Alert.alert('Status Updated', `Organization '${selectedOrg.name}' is now ${newStatus}.`);
+      showToast({ type: 'success', message: `Organization '${selectedOrg.name}' is now ${newStatus}.` });
       setActionModalVisible(false);
       setSelectedOrg(null);
       setActionReason('');
@@ -166,12 +168,13 @@ export default function SuperAdminOrganizationsScreen() {
         activate_now: paymentStatusChoice !== 'pending',
       });
 
-      Alert.alert(
-        paymentStatusChoice === 'pending' ? 'Marked Fee Pending' : 'Payment Recorded & Activated',
-        paymentStatusChoice === 'pending'
-          ? `'${selectedOrg.name}' will now see fee payment reminders.`
-          : `'${selectedOrg.name}' is marked paid (${paymentStatusChoice}) and activated cleanly.`
-      );
+      showToast({
+        type: paymentStatusChoice === 'pending' ? 'info' : 'success',
+        message:
+          paymentStatusChoice === 'pending'
+            ? `'${selectedOrg.name}' marked fee pending.`
+            : `'${selectedOrg.name}' marked paid (${paymentStatusChoice}) and activated.`,
+      });
       setPaymentModalVisible(false);
       setSelectedOrg(null);
       await fetchOrganizations();
@@ -266,11 +269,23 @@ export default function SuperAdminOrganizationsScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Top Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => goBackOrReplace(router, '/(tabs)/about')}
+        >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Owner Madrasa Control</Text>
-        <TouchableOpacity style={styles.refreshBtn} onPress={onRefresh}>
+        <TouchableOpacity
+          style={styles.refreshBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh organizations"
+          onPress={onRefresh}
+        >
           <Ionicons name="refresh" size={20} color={COLORS.primary} />
         </TouchableOpacity>
       </View>
@@ -278,6 +293,9 @@ export default function SuperAdminOrganizationsScreen() {
       {/* Owner Section Tabs: Madrasas vs Website Leads */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel={`Madrasas, ${organizations.length}`}
+          accessibilityState={{ selected: activeTab === 'organizations' }}
           onPress={() => setActiveTab('organizations')}
           style={{
             flex: 1,
@@ -294,6 +312,9 @@ export default function SuperAdminOrganizationsScreen() {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel={`Website Leads, ${leads.filter((l) => (l.status || 'new') === 'new').length} new`}
+          accessibilityState={{ selected: activeTab === 'leads' }}
           onPress={() => setActiveTab('leads')}
           style={{
             flex: 1,
@@ -343,7 +364,12 @@ export default function SuperAdminOrganizationsScreen() {
             onChangeText={setSearch}
           />
           {search ? (
-            <TouchableOpacity onPress={() => setSearch('')}>
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
               <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>
           ) : null}
@@ -354,6 +380,9 @@ export default function SuperAdminOrganizationsScreen() {
           {(['all', 'pending_fee', 'active', 'suspended', 'archived'] as const).map((s) => (
             <TouchableOpacity
               key={s}
+              accessibilityRole="tab"
+              accessibilityLabel={`Filter organizations: ${s === 'pending_fee' ? 'Fee Pending' : s}`}
+              accessibilityState={{ selected: statusFilter === s }}
               style={[styles.chip, statusFilter === s && styles.chipActive]}
               onPress={() => setStatusFilter(s)}
             >
@@ -432,6 +461,8 @@ export default function SuperAdminOrganizationsScreen() {
                 <View style={styles.cardActions}>
                   <TouchableOpacity
                     style={styles.switchTenantBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Message lead ${item.madrasa_name} on WhatsApp`}
                     onPress={() =>
                       void openWhatsAppMessage(
                         item.whatsapp_digits || item.whatsapp_number,
@@ -445,6 +476,8 @@ export default function SuperAdminOrganizationsScreen() {
                   {leadStatus !== 'contacted' && leadStatus !== 'converted' ? (
                     <TouchableOpacity
                       style={[styles.manageStatusBtn, { backgroundColor: '#EFF6FF', marginRight: 6 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mark ${item.madrasa_name} lead as contacted`}
                       onPress={() => void handleUpdateLeadStatus(item, 'contacted')}
                     >
                       <Text style={[styles.manageStatusText, { color: '#1D4ED8' }]}>Contacted</Text>
@@ -453,6 +486,8 @@ export default function SuperAdminOrganizationsScreen() {
                   {leadStatus !== 'converted' ? (
                     <TouchableOpacity
                       style={[styles.manageStatusBtn, { backgroundColor: '#ECFDF5' }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mark ${item.madrasa_name} lead as converted`}
                       onPress={() => void handleUpdateLeadStatus(item, 'converted')}
                     >
                       <Text style={[styles.manageStatusText, { color: '#059669' }]}>Converted</Text>
@@ -524,6 +559,8 @@ export default function SuperAdminOrganizationsScreen() {
                 <View style={styles.cardActions}>
                   <TouchableOpacity
                     style={styles.switchTenantBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Switch workspace to ${item.name}`}
                     onPress={() => handleSwitchTenant(item)}
                   >
                     <Ionicons name="enter-outline" size={16} color="#FFFFFF" />
@@ -532,6 +569,8 @@ export default function SuperAdminOrganizationsScreen() {
 
                   <TouchableOpacity
                     style={[styles.manageStatusBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', marginRight: 6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${isOrgPendingFee(item) ? 'Activate or record payment for' : 'Manage payment for'} ${item.name}`}
                     onPress={() => handleOpenPaymentModal(item)}
                   >
                     <Ionicons name="card-outline" size={16} color="#059669" />
@@ -542,6 +581,8 @@ export default function SuperAdminOrganizationsScreen() {
 
                   <TouchableOpacity
                     style={[styles.manageStatusBtn, { backgroundColor: '#F0FDF4', marginRight: 6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Contact ${item.name} admin on WhatsApp`}
                     onPress={() => void handleContactOrgAdmin(item)}
                   >
                     <Ionicons name="logo-whatsapp" size={16} color="#16A34A" />
@@ -549,6 +590,8 @@ export default function SuperAdminOrganizationsScreen() {
 
                   <TouchableOpacity
                     style={styles.manageStatusBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Manage governance status for ${item.name}`}
                     onPress={() => {
                       setSelectedOrg(item);
                       setActionModalVisible(true);
@@ -582,6 +625,9 @@ export default function SuperAdminOrganizationsScreen() {
             <View style={styles.modalActionButtons}>
               <TouchableOpacity
                 style={[styles.modalActionBtn, { backgroundColor: '#10B981' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Reactivate or set organization active"
+                accessibilityState={{ disabled: actionLoading }}
                 onPress={() => handleUpdateStatus('active')}
                 disabled={actionLoading}
               >
@@ -590,6 +636,9 @@ export default function SuperAdminOrganizationsScreen() {
 
               <TouchableOpacity
                 style={[styles.modalActionBtn, { backgroundColor: '#F59E0B' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Suspend organization access"
+                accessibilityState={{ disabled: actionLoading }}
                 onPress={() => handleUpdateStatus('suspended')}
                 disabled={actionLoading}
               >
@@ -598,6 +647,9 @@ export default function SuperAdminOrganizationsScreen() {
 
               <TouchableOpacity
                 style={[styles.modalActionBtn, { backgroundColor: '#EF4444' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Archive madrasa"
+                accessibilityState={{ disabled: actionLoading }}
                 onPress={() => handleUpdateStatus('archived')}
                 disabled={actionLoading}
               >
@@ -607,6 +659,8 @@ export default function SuperAdminOrganizationsScreen() {
 
             <TouchableOpacity
               style={styles.modalCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel governance status change"
               onPress={() => {
                 setActionModalVisible(false);
                 setSelectedOrg(null);
@@ -631,6 +685,9 @@ export default function SuperAdminOrganizationsScreen() {
               {(['received', 'waived', 'pending'] as const).map((choice) => (
                 <TouchableOpacity
                   key={choice}
+                  accessibilityRole="radio"
+                  accessibilityLabel={choice === 'received' ? 'Fee Paid' : choice === 'waived' ? 'Waive Fee' : 'Set Pending'}
+                  accessibilityState={{ selected: paymentStatusChoice === choice }}
                   onPress={() => setPaymentStatusChoice(choice)}
                   style={{
                     flex: 1,
@@ -682,6 +739,9 @@ export default function SuperAdminOrganizationsScreen() {
             <View style={styles.modalActionButtons}>
               <TouchableOpacity
                 style={[styles.modalActionBtn, { backgroundColor: '#10B981' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm payment and activate organization"
+                accessibilityState={{ disabled: paymentActionLoading, busy: paymentActionLoading }}
                 onPress={handleRecordPayment}
                 disabled={paymentActionLoading}
               >
@@ -695,6 +755,8 @@ export default function SuperAdminOrganizationsScreen() {
 
             <TouchableOpacity
               style={styles.modalCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel payment and activation"
               onPress={() => {
                 setPaymentModalVisible(false);
                 setSelectedOrg(null);

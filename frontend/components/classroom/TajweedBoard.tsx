@@ -75,6 +75,9 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
           style={[styles.modeTab, viewMode === 'mushaf' && styles.modeTabActive]}
           onPress={() => isTeacher && onViewModeChange?.('mushaf')}
           disabled={!isTeacher}
+          accessibilityRole="tab"
+          accessibilityLabel="Mushaf page view"
+          accessibilityState={{ selected: viewMode === 'mushaf', disabled: !isTeacher }}
         >
           <Ionicons name="book-outline" size={14} color={viewMode === 'mushaf' ? COLORS.primary : COLORS.textSecondary} />
           <Text style={[styles.modeTabText, viewMode === 'mushaf' && styles.modeTabTextActive]}>Mushaf Page</Text>
@@ -84,6 +87,9 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
           style={[styles.modeTab, viewMode === 'makharij' && styles.modeTabActive]}
           onPress={() => isTeacher && onViewModeChange?.('makharij')}
           disabled={!isTeacher}
+          accessibilityRole="tab"
+          accessibilityLabel="Makharij diagram view"
+          accessibilityState={{ selected: viewMode === 'makharij', disabled: !isTeacher }}
         >
           <Ionicons name="mic-circle-outline" size={14} color={viewMode === 'makharij' ? COLORS.primary : COLORS.textSecondary} />
           <Text style={[styles.modeTabText, viewMode === 'makharij' && styles.modeTabTextActive]}>Makhārij Diagram</Text>
@@ -93,6 +99,9 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
           style={[styles.modeTab, viewMode === 'whiteboard' && styles.modeTabActive]}
           onPress={() => isTeacher && onViewModeChange?.('whiteboard')}
           disabled={!isTeacher}
+          accessibilityRole="tab"
+          accessibilityLabel="Tajweed notes view"
+          accessibilityState={{ selected: viewMode === 'whiteboard', disabled: !isTeacher }}
         >
           <Ionicons name="easel-outline" size={14} color={viewMode === 'whiteboard' ? COLORS.primary : COLORS.textSecondary} />
           <Text style={[styles.modeTabText, viewMode === 'whiteboard' && styles.modeTabTextActive]}>Tajweed Notes</Text>
@@ -123,6 +132,9 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
                       ]}
                       onPress={() => setActiveRuleId(rule.id)}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select Tajweed rule ${rule.label}`}
+                      accessibilityState={{ selected: isActive }}
                     >
                       <View style={[styles.paletteDot, { backgroundColor: isActive ? '#FFFFFF' : rule.color }]} />
                       <Text style={[styles.paletteChipText, isActive ? { color: '#FFFFFF' } : { color: rule.color }]}>
@@ -148,6 +160,9 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
                   onPress={() => isTeacher && onToggleHighlight?.(w.text)}
                   disabled={!isTeacher}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={isHigh ? `Highlighted Arabic word ${w.text}` : `Arabic word ${w.text}`}
+                  accessibilityState={{ selected: isHigh, disabled: !isTeacher }}
                 >
                   <Text style={[styles.arabicText, isHigh && styles.arabicTextHighlighted]}>{w.text}</Text>
                 </TouchableOpacity>
@@ -182,6 +197,9 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
               style={[styles.makhrajCard, { borderLeftColor: r.color }]}
               onPress={() => isTeacher && onSelectMakhraj?.(r.id)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Articulation region ${r.name}`}
+              accessibilityState={{ disabled: !isTeacher }}
             >
               <View style={styles.makhrajHeader}>
                 <Text style={[styles.makhrajName, { color: r.color }]}>{r.name}</Text>
@@ -208,13 +226,13 @@ export const TajweedBoard: React.FC<TajweedBoardProps> = ({
           <View style={styles.noteItem}>
             <Text style={styles.noteBullet}>•</Text>
             <Text style={styles.noteText}>
-              <Text style={{ fontWeight: '700' }}>Tilawat Protocol:</Text> Students tap "Raise Hand for Tilawat" to enter the recitation queue. The Ustaadha grants individual turn.
+              <Text style={{ fontWeight: '700' }}>Tilawat Protocol:</Text> Students tap &quot;Raise Hand for Tilawat&quot; to enter the recitation queue. The Ustaadha grants individual turn.
             </Text>
           </View>
           <View style={styles.noteItem}>
             <Text style={styles.noteBullet}>•</Text>
             <Text style={styles.noteText}>
-              <Text style={{ fontWeight: '700' }}>Makhraj Precision:</Text> Focus on throat articulation (Al-Halq) and tongue elevation (Isti'la) during today's session.
+              <Text style={{ fontWeight: '700' }}>Makhraj Precision:</Text> Focus on throat articulation (Al-Halq) and tongue elevation (Isti&apos;la) during today&apos;s session.
             </Text>
           </View>
         </View>

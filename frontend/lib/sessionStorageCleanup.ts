@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '@/lib/logger';
 import { purgeAllCachedRecordings } from '@/lib/offlineAudioCache';
+import { clearProtectedMediaCache } from '@/lib/protectedMediaCache';
 
 /**
  * Deterministic allowlist of app-global and device-level preferences that MUST survive logout.
@@ -64,6 +65,8 @@ export async function cleanupSessionStorageOnSignOut(currentUid?: string | null)
   removedCount: number;
   preservedCount: number;
 }> {
+  // Immediately purge in-memory signed media URLs before any async storage step.
+  clearProtectedMediaCache();
   try {
     const allKeys = await AsyncStorage.getAllKeys();
     const keysToRemove: string[] = [];

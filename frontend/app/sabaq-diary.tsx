@@ -21,6 +21,7 @@ import { collection, query, where, limit, onSnapshot, getDocs } from 'firebase/f
 import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SPACING, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
 import { ScreenRefreshControl } from '@/components/ui';
+import { useToast } from '@/components/ui/ToastProvider';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -43,6 +44,7 @@ const GRADES: SabaqGrade[] = ['Mumtaz', 'Jayyid Jiddan', 'Jayyid', 'Maqbool', 'D
 export default function SabaqDiaryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId, activeOrg } = useActiveOrganization();
 
@@ -336,14 +338,11 @@ export default function SabaqDiaryScreen() {
         await Linking.openURL(url);
       } else {
         await Clipboard.setStringAsync(message);
-        Alert.alert(
-          'Copied to Clipboard',
-          'WhatsApp report text has been copied to your clipboard. You can paste it into any chat.'
-        );
+        showToast({ type: 'success', message: 'WhatsApp report copied to clipboard.' });
       }
     } catch {
       await Clipboard.setStringAsync(message);
-      Alert.alert('Report Copied', 'Report has been copied to clipboard.');
+      showToast({ type: 'success', message: 'Report copied to clipboard.' });
     }
   };
 
@@ -405,6 +404,9 @@ export default function SabaqDiaryScreen() {
                 return (
                   <TouchableOpacity
                     key={st.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Select student ${st.name}`}
+                    accessibilityState={{ selected: isSelected }}
                     style={[styles.halqaChip, isSelected && styles.halqaChipSelected]}
                     onPress={() => {
                       setStudentId(st.id);
@@ -453,9 +455,14 @@ export default function SabaqDiaryScreen() {
                 : 'Your teacher has not recorded an entry for today yet. Entries will appear here once graded.'}
             </Text>
             {isTeacherOrAdmin && (
-              <TouchableOpacity style={styles.emptyActionBtn} onPress={handleOpenModal}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Record today's sabaq entry"
+                style={styles.emptyActionBtn}
+                onPress={handleOpenModal}
+              >
                 <Ionicons name="add" size={18} color="#FFFFFF" />
-                <Text style={styles.emptyActionText}>Record Today's Entry</Text>
+                <Text style={styles.emptyActionText}>Record Today&apos;s Entry</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -466,7 +473,7 @@ export default function SabaqDiaryScreen() {
               <View style={styles.todayCard}>
                 <View style={styles.todayCardHeader}>
                   <View>
-                    <Text style={styles.todayBadge}>TODAY'S EVALUATION</Text>
+                    <Text style={styles.todayBadge}>TODAY&apos;S EVALUATION</Text>
                     <Text style={styles.todayStudentName}>{todayEntry.student_name}</Text>
                     <Text style={styles.todayDateText}>
                       📅 {todayEntry.date} • {todayEntry.status === 'present' ? '✅ حاضر (Present)' : '❌ غیر حاضر'}
@@ -474,6 +481,8 @@ export default function SabaqDiaryScreen() {
                   </View>
                   <TouchableOpacity
                     style={styles.whatsAppShareBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share ${todayEntry.student_name}'s sabaq report on WhatsApp`}
                     onPress={() => handleShareWhatsApp(todayEntry)}
                     activeOpacity={0.8}
                   >
@@ -602,6 +611,8 @@ export default function SabaqDiaryScreen() {
                   <Text style={styles.historyDate}>{item.date}</Text>
                   <TouchableOpacity
                     style={styles.historyShareBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share sabaq report from ${item.date} on WhatsApp`}
                     onPress={() => handleShareWhatsApp(item)}
                   >
                     <Ionicons name="logo-whatsapp" size={14} color="#16A34A" />
@@ -641,7 +652,13 @@ export default function SabaqDiaryScreen() {
                 <Text style={styles.modalTitle}>Record Daily Sabaq (نیا سبق)</Text>
                 <Text style={styles.modalSubtitle}>{activeOrg?.name || 'Madrasa Campus'}</Text>
               </View>
-              <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalCloseBtn}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close record sabaq modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setModalVisible(false)}
+                style={styles.modalCloseBtn}
+              >
                 <Ionicons name="close" size={20} color={COLORS.text} />
               </TouchableOpacity>
             </View>
@@ -673,6 +690,9 @@ export default function SabaqDiaryScreen() {
                         return (
                           <TouchableOpacity
                             key={st.id}
+                            accessibilityRole="radio"
+                            accessibilityLabel={`Select taliba ${st.name}`}
+                            accessibilityState={{ selected: isSelected }}
                             style={[styles.pickerStudentChip, isSelected && styles.pickerStudentChipSelected]}
                             onPress={() => {
                               setStudentId(st.id);
@@ -720,6 +740,9 @@ export default function SabaqDiaryScreen() {
                     {(['present', 'absent', 'leave'] as const).map((st) => (
                       <TouchableOpacity
                         key={st}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Attendance status ${st}`}
+                        accessibilityState={{ selected: entryStatus === st }}
                         style={[styles.statusChip, entryStatus === st && styles.statusChipActive]}
                         onPress={() => setEntryStatus(st)}
                       >
@@ -746,6 +769,9 @@ export default function SabaqDiaryScreen() {
                   {GRADES.map((g) => (
                     <TouchableOpacity
                       key={g}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Sabaq grade ${g}`}
+                      accessibilityState={{ selected: sabaqGrade === g }}
                       style={[styles.gradeChip, sabaqGrade === g && styles.gradeChipActive]}
                       onPress={() => setSabaqGrade(g)}
                     >
@@ -778,6 +804,9 @@ export default function SabaqDiaryScreen() {
                   {GRADES.map((g) => (
                     <TouchableOpacity
                       key={g}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Sabqi grade ${g}`}
+                      accessibilityState={{ selected: sabqiGrade === g }}
                       style={[styles.gradeChip, sabqiGrade === g && styles.gradeChipActive]}
                       onPress={() => setSabqiGrade(g)}
                     >
@@ -830,6 +859,9 @@ export default function SabaqDiaryScreen() {
                   {GRADES.map((g) => (
                     <TouchableOpacity
                       key={g}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Manzil grade ${g}`}
+                      accessibilityState={{ selected: manzilGrade === g }}
                       style={[styles.gradeChip, manzilGrade === g && styles.gradeChipActive]}
                       onPress={() => setManzilGrade(g)}
                     >
@@ -853,6 +885,9 @@ export default function SabaqDiaryScreen() {
 
               {/* Submit Button */}
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Save sabaq entry and generate report"
+                accessibilityState={{ disabled: saving, busy: saving }}
                 style={[styles.saveBtn, saving && { opacity: 0.7 }]}
                 onPress={handleSaveEntry}
                 disabled={saving}

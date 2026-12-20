@@ -6,6 +6,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   View,
   Text,
@@ -32,6 +33,7 @@ import {
   isLockedOut,
   getRemainingLockoutSeconds,
   disableAppLock,
+  hydrateAppLockSecurityState,
 } from '@/lib/appLock';
 import { useAuth } from '@/context/AuthContext';
 
@@ -48,17 +50,29 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
   const [lockoutSecs, setLockoutSecs] = useState(0);
   const [hasBiometrics, setHasBiometrics] = useState(false);
   const [inputMode, setInputMode] = useState<'keypad' | 'dial'>('keypad');
+  const [verifyingPin, setVerifyingPin] = useState(false);
   const [unlockingVault, setUnlockingVault] = useState(false);
+  const verifyingPinRef = useRef(false);
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const vaultScaleAnim = useRef(new Animated.Value(1)).current;
   const vaultOpacityAnim = useRef(new Animated.Value(1)).current;
 
-  // Check biometric capability
+  // Check biometric capability and hydrate persistent lockout on open
   useEffect(() => {
     if (!visible) return;
+    let active = true;
 
-    checkBiometricCapabilities().then(async (caps) => {
+    hydrateAppLockSecurityState().then(async () => {
+      if (!active) return;
+      if (isLockedOut()) {
+        const secs = getRemainingLockoutSeconds();
+        setLockoutSecs(secs);
+        setErrorMessage(`Too many failed attempts. Try again in ${secs}s.`);
+      }
+      const caps = await checkBiometricCapabilities();
+      if (!active) return;
       const bioEnabled = await isBiometricEnabled();
+      if (!active) return;
       const available = caps.hasHardware && caps.isEnrolled && bioEnabled;
       setHasBiometrics(available);
 
@@ -67,6 +81,10 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
         triggerBiometricAuth();
       }
     });
+
+    return () => {
+      active = false;
+    };
   }, [visible]);
 
   // Handle countdown if locked out
@@ -140,7 +158,7 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
   }, [onUnlock, reduceMotion, vaultOpacityAnim, vaultScaleAnim]);
 
   const triggerBiometricAuth = useCallback(async () => {
-    if (isLockedOut() || unlockingVault) return;
+    if (isLockedOut() || unlockingVault || verifyingPinRef.current) return;
 
     const res = await authenticateWithBiometrics(
       'Scan your fingerprint to unlock Suffah'
@@ -151,7 +169,7 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
   }, [completeAuthorizedUnlock, unlockingVault]);
 
   const handleKeyPress = async (key: string) => {
-    if (isLockedOut() || unlockingVault) return;
+    if (isLockedOut() || unlockingVault || verifyingPinRef.current) return;
     if (pin.length >= 4) return;
 
     const nextPin = pin + key;
@@ -159,24 +177,31 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
     setErrorMessage('');
 
     if (nextPin.length === 4) {
-      const isValid = await verifyAppPin(nextPin);
-      if (isValid) {
-        completeAuthorizedUnlock();
-      } else {
-        triggerErrorHaptic();
-        triggerShake();
-        setPin('');
-        if (isLockedOut()) {
-          setErrorMessage(`Too many failed attempts. Try again in ${getRemainingLockoutSeconds()}s.`);
+      verifyingPinRef.current = true;
+      setVerifyingPin(true);
+      try {
+        const isValid = await verifyAppPin(nextPin);
+        if (isValid) {
+          completeAuthorizedUnlock();
         } else {
-          setErrorMessage('Incorrect Security PIN. Please try again.');
+          triggerErrorHaptic();
+          triggerShake();
+          setPin('');
+          if (isLockedOut()) {
+            setErrorMessage(`Too many failed attempts. Try again in ${getRemainingLockoutSeconds()}s.`);
+          } else {
+            setErrorMessage('Incorrect Security PIN. Please try again.');
+          }
         }
+      } finally {
+        verifyingPinRef.current = false;
+        setVerifyingPin(false);
       }
     }
   };
 
   const handleDelete = () => {
-    if (isLockedOut()) return;
+    if (isLockedOut() || unlockingVault || verifyingPinRef.current) return;
     setPin((prev) => prev.slice(0, -1));
     setErrorMessage('');
   };
@@ -237,7 +262,8 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
           <TouchableOpacity
             style={[styles.modeBtn, inputMode === 'keypad' && { backgroundColor: colors.primary }]}
             onPress={() => setInputMode('keypad')}
-            accessibilityRole="button"
+            accessibilityRole="tab"
+            accessibilityLabel="Keypad input mode"
             accessibilityState={{ selected: inputMode === 'keypad' }}
           >
             <Ionicons name="keypad-outline" size={14} color={inputMode === 'keypad' ? colors.white : colors.textSecondary} />
@@ -248,7 +274,8 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
           <TouchableOpacity
             style={[styles.modeBtn, inputMode === 'dial' && { backgroundColor: colors.primary }]}
             onPress={() => setInputMode('dial')}
-            accessibilityRole="button"
+            accessibilityRole="tab"
+            accessibilityLabel="Safe dial input mode"
             accessibilityState={{ selected: inputMode === 'dial' }}
           >
             <Ionicons name="disc-outline" size={14} color={inputMode === 'dial' ? colors.white : colors.textSecondary} />
@@ -275,9 +302,14 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
           })}
         </Animated.View>
 
-        {/* Error / Lockout Message */}
-        <View style={styles.messageBox}>
-          {lockoutSecs > 0 ? (
+        {/* Error / Lockout / Verifying Message */}
+        <View style={styles.messageBox} accessibilityLiveRegion="polite">
+          {verifyingPin ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.promptText}>Verifying PIN...</Text>
+            </View>
+          ) : lockoutSecs > 0 ? (
             <Text style={styles.errorText}>
               Security lockout: Try again in {lockoutSecs} seconds
             </Text>
@@ -291,14 +323,14 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
         {/* Keypad Grid OR Tactile Safe Dial */}
         {inputMode === 'dial' ? (
           <SafeDialPad
-            disabled={lockoutSecs > 0 || unlockingVault}
+            disabled={lockoutSecs > 0 || unlockingVault || verifyingPin}
             onSelectDigit={(d) => {
               void handleKeyPress(d);
             }}
             onDelete={handleDelete}
             onBiometricPress={triggerBiometricAuth}
             hasBiometrics={hasBiometrics}
-            canDelete={pin.length > 0}
+            canDelete={pin.length > 0 && !verifyingPin}
           />
         ) : (
           <View style={styles.keypad}>
@@ -311,9 +343,12 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
                 {row.map((num) => (
                   <TouchableOpacity
                     key={num}
-                    style={styles.keyButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Digit ${num}`}
+                    accessibilityState={{ disabled: lockoutSecs > 0 || unlockingVault || verifyingPin }}
+                    style={[styles.keyButton, verifyingPin && { opacity: 0.6 }]}
                     onPress={() => handleKeyPress(num)}
-                    disabled={lockoutSecs > 0 || unlockingVault}
+                    disabled={lockoutSecs > 0 || unlockingVault || verifyingPin}
                     activeOpacity={0.65}
                   >
                     <Text style={styles.keyText}>{num}</Text>
@@ -326,9 +361,12 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
             <View style={styles.keypadRow}>
               {hasBiometrics ? (
                 <TouchableOpacity
-                  style={[styles.keyButton, styles.bioButton]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Unlock with biometrics"
+                  accessibilityState={{ disabled: lockoutSecs > 0 || unlockingVault || verifyingPin }}
+                  style={[styles.keyButton, styles.bioButton, verifyingPin && { opacity: 0.6 }]}
                   onPress={triggerBiometricAuth}
-                  disabled={lockoutSecs > 0 || unlockingVault}
+                  disabled={lockoutSecs > 0 || unlockingVault || verifyingPin}
                   activeOpacity={0.65}
                 >
                   <Ionicons name="finger-print" size={28} color={COLORS.primary} />
@@ -338,28 +376,40 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
               )}
 
               <TouchableOpacity
-                style={styles.keyButton}
+                accessibilityRole="button"
+                accessibilityLabel="Digit 0"
+                accessibilityState={{ disabled: lockoutSecs > 0 || unlockingVault || verifyingPin }}
+                style={[styles.keyButton, verifyingPin && { opacity: 0.6 }]}
                 onPress={() => handleKeyPress('0')}
-                disabled={lockoutSecs > 0 || unlockingVault}
+                disabled={lockoutSecs > 0 || unlockingVault || verifyingPin}
                 activeOpacity={0.65}
               >
                 <Text style={styles.keyText}>0</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.keyButton, styles.deleteButton]}
+                accessibilityRole="button"
+                accessibilityLabel="Delete last PIN digit"
+                accessibilityState={{ disabled: lockoutSecs > 0 || unlockingVault || verifyingPin || pin.length === 0 }}
+                style={[styles.keyButton, styles.deleteButton, verifyingPin && { opacity: 0.6 }]}
                 onPress={handleDelete}
-                disabled={lockoutSecs > 0 || unlockingVault || pin.length === 0}
+                disabled={lockoutSecs > 0 || unlockingVault || verifyingPin || pin.length === 0}
                 activeOpacity={0.65}
               >
-                <Ionicons name="backspace-outline" size={24} color={pin.length > 0 ? COLORS.textMain : '#CBD5E1'} />
+                <Ionicons name="backspace-outline" size={24} color={pin.length > 0 && !verifyingPin ? COLORS.textMain : '#CBD5E1'} />
               </TouchableOpacity>
             </View>
           </View>
         )}
 
         {/* Forgot PIN Action */}
-        <TouchableOpacity style={styles.forgotBtn} onPress={handleForgotPin} activeOpacity={0.7}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Forgot PIN"
+          style={styles.forgotBtn}
+          onPress={handleForgotPin}
+          activeOpacity={0.7}
+        >
           <Text style={styles.forgotText}>Forgot PIN?</Text>
         </TouchableOpacity>
       </Animated.View>

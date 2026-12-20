@@ -63,7 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
               ہم نے خودکار طور پر اس تکنیکی مسئلے کی رپورٹ ایڈمن کو ارسال کر دی ہے۔ برائے مہربانی دوبارہ کوشش فرمائیں۔
             </Text>
 
-            <TouchableOpacity style={styles.reloadBtn} onPress={this.handleReload} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.reloadBtn} onPress={this.handleReload} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Reload app">
               <Ionicons name="reload" size={18} color="#FFFFFF" />
               <Text style={styles.reloadBtnText}>دوبارہ لوڈ کریں (Reload App)</Text>
             </TouchableOpacity>

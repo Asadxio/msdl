@@ -221,7 +221,7 @@ export default function StartMadrasaScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={handlePrevStep}>
+        <TouchableOpacity style={styles.backBtn} onPress={handlePrevStep} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Previous onboarding step">
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Start a Madrasa</Text>
@@ -476,7 +476,7 @@ export default function StartMadrasaScreen() {
         {/* Controls */}
         <View style={styles.actionsRow}>
           {currentStep < totalSteps ? (
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleNextStep}>
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleNextStep} accessibilityRole="button" accessibilityLabel="Continue to next onboarding step">
               <Text style={styles.primaryBtnText}>Continue</Text>
               <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
             </TouchableOpacity>
@@ -485,6 +485,9 @@ export default function StartMadrasaScreen() {
               style={[styles.primaryBtn, { backgroundColor: COLORS.primary }]}
               onPress={handleFinishOnboarding}
               disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel="Launch madrasa workspace"
+              accessibilityState={{ disabled: loading, busy: loading }}
             >
               {loading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { ScreenRefreshControl } from "@/components/ui";
+import { ScreenRefreshControl, FeedbackBanner, ScalePressable, SkeletonCard } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { stableQueryKey, subscribeDeduped } from '@/lib/queryPerformance';
@@ -23,11 +23,11 @@ import { buildScopedNotificationQueries } from '@/lib/notificationQueries';
 import type { AppRole } from '@/lib/roles';
 import { createNotificationAsAdmin } from '@/lib/notifications';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
-import { FeedbackBanner, ScalePressable, SkeletonCard } from '@/components/ui';
 import { registerPerformanceSurface, scheduleLowPriorityTask, throttleRealtimeUpdates, trackPerformanceMetric } from '@/lib/performanceEngine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Swipeable } from 'react-native-gesture-handler';
 import { registerDevicePushToken, requestNotificationPermission } from '@/lib/pushNotifications';
+import { useToast } from '@/components/ui/ToastProvider';
 
 type NotificationItem = {
   id: string;
@@ -82,6 +82,7 @@ function formatRelativeTime(item: NotificationItem): string {
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
@@ -127,7 +128,6 @@ export default function NotificationsScreen() {
     await new Promise(r => setTimeout(r, 600));
   });
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!user?.uid) return;
     setLoadError('');
@@ -379,7 +379,7 @@ export default function NotificationsScreen() {
         setMessage('');
         setUserId('all');
         setFeedback({ type: 'success', text: 'Notification sent successfully.' });
-        Alert.alert('Success', 'Notification sent.');
+        showToast({ type: 'success', message: 'Notification sent.' });
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to send notification.';
@@ -411,7 +411,7 @@ export default function NotificationsScreen() {
         category,
         sound: 'default',
       });
-      Alert.alert('Updated', 'Notification was updated successfully.');
+      showToast({ type: 'success', message: 'Notification updated.' });
       setEditingId('');
       setEditingTitle('');
       setEditingMessage('');
@@ -505,7 +505,13 @@ export default function NotificationsScreen() {
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear notification search"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={() => setSearchQuery('')}
+              style={{ padding: 4 }}
+            >
               <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -515,6 +521,9 @@ export default function NotificationsScreen() {
           {['All', 'Unread', 'Read'].map((segment) => (
             <TouchableOpacity
               key={segment}
+              accessibilityRole="tab"
+              accessibilityLabel={`Show ${segment} notifications`}
+              accessibilityState={{ selected: readSegment === segment }}
               style={[styles.segmentBtn, readSegment === segment && styles.segmentBtnActive]}
               onPress={() => setReadSegment(segment as any)}
             >
@@ -543,7 +552,10 @@ export default function NotificationsScreen() {
             ]}
             keyExtractor={item => item}
             renderItem={({ item }) => (
-              <TouchableOpacity 
+              <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter category ${item}`}
+                accessibilityState={{ selected: activeCategory === item }}
                 style={[styles.categoryChip, activeCategory === item && styles.categoryChipActive]}
                 onPress={() => setActiveCategory(item)}
               >
@@ -606,6 +618,8 @@ export default function NotificationsScreen() {
           <View style={styles.quickRow}>
             <TouchableOpacity
               style={styles.quickBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Fill announcement template"
               onPress={() => {
                 setTitle('New Announcement');
                 setMessage('A new announcement has been posted. Please check the app for details.');
@@ -616,6 +630,8 @@ export default function NotificationsScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.quickBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Fill 10-minute class reminder template"
               onPress={() => {
                 setTitle('Class Reminder');
                 setMessage('Your class starts in 10 minutes. Please join on time.');
@@ -629,6 +645,9 @@ export default function NotificationsScreen() {
               style={[styles.sendBtn, sending && { opacity: 0.6 }]}
               onPress={sendNotification}
               disabled={sending || !title.trim() || !message.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send announcement notification"
+              accessibilityState={{ disabled: sending || !title.trim() || !message.trim(), busy: sending }}
             >
               {sending ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.sendBtnText}>Send</Text>}
             </ScalePressable>
@@ -656,7 +675,12 @@ export default function NotificationsScreen() {
               <Ionicons name="mail-open-outline" size={64} color={COLORS.border} />
               <Text style={styles.emptyTitle}>No Notifications Yet</Text>
               <Text style={styles.emptyText}>You&apos;re all caught up! Important updates, payments, and class reminders will appear here.</Text>
-              <TouchableOpacity style={styles.emptyRefreshBtn} onPress={onRefresh}>
+              <TouchableOpacity
+                style={styles.emptyRefreshBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh notifications"
+                onPress={onRefresh}
+              >
                 <Ionicons name="refresh" size={16} color={COLORS.primary} />
                 <Text style={styles.emptyRefreshText}>Refresh</Text>
               </TouchableOpacity>
@@ -670,6 +694,8 @@ export default function NotificationsScreen() {
             const renderRightActions = () => (
               <TouchableOpacity
                 style={styles.swipeActionRight}
+                accessibilityRole="button"
+                accessibilityLabel={isUnread ? `Mark ${item.title} as read` : `Mark ${item.title} as unread`}
                 onPress={() => isUnread ? markAsRead(item) : markAsUnread(item)}
               >
                 <Ionicons name={isUnread ? 'checkmark-done' : 'mail-unread'} size={24} color="#fff" />
@@ -678,7 +704,12 @@ export default function NotificationsScreen() {
             );
 
             const renderLeftActions = () => (
-              <TouchableOpacity style={styles.swipeActionLeft} onPress={() => deleteNotification(item)}>
+              <TouchableOpacity
+                style={styles.swipeActionLeft}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete notification ${item.title}`}
+                onPress={() => deleteNotification(item)}
+              >
                 <Ionicons name="trash" size={24} color="#fff" />
                 <Text style={styles.swipeActionText}>Delete</Text>
               </TouchableOpacity>
@@ -695,6 +726,9 @@ export default function NotificationsScreen() {
                   testID={`notification-${item.id}`}
                   onPress={() => handlePressNotificationItem(item)}
                   onLongPress={() => togglePin(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${isUnread ? 'Unread ' : ''}${item.title || 'Notification'}`}
+                  accessibilityHint="Long press to pin or unpin"
                 >
                   {isUnread && <View style={[styles.unreadLeftBar, { backgroundColor: catInfo.color }]} />}
                   <View style={styles.cardTop}>
@@ -720,7 +754,13 @@ export default function NotificationsScreen() {
                   </View>
                   <View style={styles.adminActions}>
                     {isAdmin ? (
-                      <TouchableOpacity onPress={() => startEditNotification(item)} style={{ padding: 4 }}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit notification ${item.title}`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => startEditNotification(item)}
+                        style={{ padding: 4 }}
+                      >
                         <Text style={styles.editActionText}>Edit</Text>
                       </TouchableOpacity>
                     ) : null}
@@ -759,6 +799,8 @@ export default function NotificationsScreen() {
             <View style={styles.editActions}>
               <TouchableOpacity
                 style={styles.editCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel notification edit"
                 onPress={() => {
                   setShowEditModal(false);
                   setEditingId('');
@@ -768,6 +810,9 @@ export default function NotificationsScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.sendBtn, styles.editSaveBtn, updating && { opacity: 0.6 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Save notification update"
+                accessibilityState={{ disabled: updating || !editingTitle.trim() || !editingMessage.trim(), busy: updating }}
                 onPress={saveNotificationEdit}
                 disabled={updating || !editingTitle.trim() || !editingMessage.trim()}
               >

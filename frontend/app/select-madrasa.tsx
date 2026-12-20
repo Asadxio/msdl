@@ -8,10 +8,10 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
-  Image,
   Modal,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -92,6 +92,9 @@ export default function SelectMadrasaScreen() {
 
     return (
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Select madrasa ${item.name}${item.city ? `, ${item.city}` : ''}${isFlagship ? ', flagship campus' : ''}`}
+        accessibilityState={{ selected: isSelected }}
         activeOpacity={0.85}
         onPress={() => handleSelectMadrasa(item)}
         style={[
@@ -102,7 +105,7 @@ export default function SelectMadrasaScreen() {
       >
         <View style={styles.cardHeader}>
           {item.logo_url ? (
-            <Image source={{ uri: item.logo_url }} style={styles.cardLogo} />
+            <Image source={{ uri: item.logo_url }} style={styles.cardLogo} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel={`${item.name || 'Madrasa'} logo`} />
           ) : (
             <View
               style={[
@@ -202,7 +205,12 @@ export default function SelectMadrasaScreen() {
             autoCorrect={false}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear madrasa search"
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+            >
               <Ionicons name="close-circle" size={18} color={COLORS.textSecondary} />
             </TouchableOpacity>
           )}
@@ -213,6 +221,8 @@ export default function SelectMadrasaScreen() {
       <View style={styles.listWrapper}>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Start a new madrasa"
             onPress={handleRegisterNewMadrasa}
             activeOpacity={0.85}
             style={{
@@ -233,6 +243,8 @@ export default function SelectMadrasaScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open free Islamic tools"
             onPress={() => router.push('/guest-tools' as any)}
             activeOpacity={0.85}
             style={{
@@ -285,7 +297,7 @@ export default function SelectMadrasaScreen() {
                 <Ionicons name="search-outline" size={48} color={COLORS.textSecondary} />
                 <Text style={styles.emptyTitle}>No Madrasas Found</Text>
                 <Text style={styles.emptyText}>
-                  We could not find any madrasa matching "{searchQuery}".
+                  We could not find any madrasa matching &quot;{searchQuery}&quot;.
                 </Text>
               </View>
             }
@@ -301,6 +313,8 @@ export default function SelectMadrasaScreen() {
             <Text style={styles.footerSubtitle}>نیا مدرسہ رجسٹر کرنا چاہتے ہیں؟</Text>
           </View>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Register your madrasa"
             style={styles.registerButton}
             activeOpacity={0.85}
             onPress={handleRegisterNewMadrasa}
@@ -328,6 +342,8 @@ export default function SelectMadrasaScreen() {
             </Text>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Create student account for ${chosenOrgModal?.name || 'selected madrasa'}`}
               style={styles.choicePrimaryBtn}
               onPress={() => {
                 const org = chosenOrgModal;
@@ -344,6 +360,8 @@ export default function SelectMadrasaScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Join ${chosenOrgModal?.name || 'selected madrasa'} as teacher with code`}
               style={styles.choiceTeacherBtn}
               onPress={() => {
                 const org = chosenOrgModal;
@@ -360,6 +378,8 @@ export default function SelectMadrasaScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Sign in to ${chosenOrgModal?.name || 'selected madrasa'}`}
               style={styles.choiceLoginBtn}
               onPress={() => {
                 const org = chosenOrgModal;
@@ -375,7 +395,12 @@ export default function SelectMadrasaScreen() {
               <Text style={styles.choiceLoginText}>Sign In (Already Have an Account)</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.choiceCancelBtn} onPress={() => setChosenOrgModal(null)}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Choose another madrasa"
+              style={styles.choiceCancelBtn}
+              onPress={() => setChosenOrgModal(null)}
+            >
               <Text style={styles.choiceCancelText}>Choose Another Madrasa</Text>
             </TouchableOpacity>
           </View>

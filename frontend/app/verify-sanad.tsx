@@ -117,6 +117,9 @@ export default function VerifySanadScreen() {
               onPress={() => handleVerify()}
               disabled={loading}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Verify Sanad certificate"
+              accessibilityState={{ disabled: loading, busy: loading }}
             >
               {loading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -198,6 +201,8 @@ export default function VerifySanadScreen() {
               style={styles.shareVerificationBtn}
               onPress={handleShareVerification}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Share certificate verification link"
             >
               <Ionicons name="share-social" size={18} color="#FFFFFF" />
               <Text style={styles.shareVerificationBtnText}>Share Verification Link</Text>

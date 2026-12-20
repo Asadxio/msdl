@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
   Modal,
   ActivityIndicator,
   Alert,
@@ -462,14 +461,26 @@ export default function AdminSendPushScreen() {
   return (
     <View style={styles.mainContainer}>
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          onPress={() => goBackOrReplace(router, '/more')}
+        >
           <Ionicons name="arrow-back" size={24} color={COLORS.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.headerTitle}>Enterprise Broadcasts</Text>
           <Text style={styles.headerSubtitle}>Instant Push Notifications & Madrasa Alerts</Text>
         </View>
-        <TouchableOpacity style={styles.previewIconBtn} onPress={() => setPreviewVisible(true)}>
+        <TouchableOpacity
+          style={styles.previewIconBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Preview push notification"
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          onPress={() => setPreviewVisible(true)}
+        >
           <Ionicons name="eye-outline" size={22} color={COLORS.primary} />
         </TouchableOpacity>
       </View>
@@ -522,6 +533,9 @@ export default function AdminSendPushScreen() {
             <TouchableOpacity
               style={[styles.targetChip, targetMode === 'all' && styles.targetChipActive]}
               onPress={() => setTargetMode('all')}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: targetMode === 'all' }}
+              accessibilityLabel="All students and staff in this madrasa"
             >
               <Ionicons name="globe-outline" size={16} color={targetMode === 'all' ? '#FFF' : COLORS.textMuted} />
               <Text style={[styles.targetChipText, targetMode === 'all' && styles.targetChipTextActive]}>
@@ -532,6 +546,9 @@ export default function AdminSendPushScreen() {
             <TouchableOpacity
               style={[styles.targetChip, targetMode === 'class' && styles.targetChipActive]}
               onPress={() => setTargetMode('class')}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: targetMode === 'class' }}
+              accessibilityLabel="Specific class"
             >
               <Ionicons name="school-outline" size={16} color={targetMode === 'class' ? '#FFF' : COLORS.textMuted} />
               <Text style={[styles.targetChipText, targetMode === 'class' && styles.targetChipTextActive]}>
@@ -542,6 +559,9 @@ export default function AdminSendPushScreen() {
             <TouchableOpacity
               style={[styles.targetChip, targetMode === 'teachers' && styles.targetChipActive]}
               onPress={() => setTargetMode('teachers')}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: targetMode === 'teachers' }}
+              accessibilityLabel="Teachers only"
             >
               <Ionicons name="people-outline" size={16} color={targetMode === 'teachers' ? '#FFF' : COLORS.textMuted} />
               <Text style={[styles.targetChipText, targetMode === 'teachers' && styles.targetChipTextActive]}>
@@ -552,6 +572,9 @@ export default function AdminSendPushScreen() {
             <TouchableOpacity
               style={[styles.targetChip, targetMode === 'custom' && styles.targetChipActive]}
               onPress={() => setTargetMode('custom')}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: targetMode === 'custom' }}
+              accessibilityLabel="Custom users"
             >
               <Ionicons name="person-add-outline" size={16} color={targetMode === 'custom' ? '#FFF' : COLORS.textMuted} />
               <Text style={[styles.targetChipText, targetMode === 'custom' && styles.targetChipTextActive]}>
@@ -581,6 +604,9 @@ export default function AdminSendPushScreen() {
                   return (
                     <TouchableOpacity
                       key={course.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Select class ${course.name}`}
+                      accessibilityState={{ selected: isSelected }}
                       style={[styles.courseChip, isSelected && styles.courseChipSelected]}
                       onPress={() => setSelectedCourseId(course.id)}
                     >
@@ -612,6 +638,9 @@ export default function AdminSendPushScreen() {
                     return (
                       <TouchableOpacity
                         key={item.id}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={`${item.name}${item.email ? `, ${item.email}` : ''}`}
+                        accessibilityState={{ checked: selected }}
                         style={styles.searchItem}
                         onPress={() => {
                           setSelectedIds((prev) =>
@@ -642,7 +671,12 @@ export default function AdminSendPushScreen() {
                   {selectedUsers.map((u) => (
                     <View key={u.id} style={styles.userChip}>
                       <Text style={styles.userChipText}>{u.name}</Text>
-                      <TouchableOpacity onPress={() => setSelectedIds((prev) => prev.filter((p) => p !== u.id))}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${u.name} from selected recipients`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => setSelectedIds((prev) => prev.filter((p) => p !== u.id))}
+                      >
                         <Ionicons name="close-circle" size={16} color="#065F46" />
                       </TouchableOpacity>
                     </View>
@@ -674,6 +708,8 @@ export default function AdminSendPushScreen() {
             {QUICK_TEMPLATES.map((tmpl) => (
               <TouchableOpacity
                 key={tmpl.label}
+                accessibilityRole="button"
+                accessibilityLabel={`Use template: ${tmpl.label}`}
                 style={styles.templateChip}
                 onPress={() => {
                   setTitle(tmpl.title);
@@ -691,7 +727,12 @@ export default function AdminSendPushScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>3. Compose Message</Text>
-            <TouchableOpacity style={styles.previewBtnSmall} onPress={() => setPreviewVisible(true)}>
+            <TouchableOpacity
+              style={styles.previewBtnSmall}
+              accessibilityRole="button"
+              accessibilityLabel="Live lockscreen push preview"
+              onPress={() => setPreviewVisible(true)}
+            >
               <Ionicons name="eye" size={14} color="#2563EB" />
               <Text style={styles.previewBtnText}>Live Preview</Text>
             </TouchableOpacity>
@@ -724,6 +765,9 @@ export default function AdminSendPushScreen() {
           <View style={styles.priorityBox}>
             <TouchableOpacity
               style={styles.priorityRow}
+              accessibilityRole="checkbox"
+              accessibilityLabel="High priority broadcast"
+              accessibilityState={{ checked: highPriority }}
               onPress={() => setHighPriority(!highPriority)}
             >
               <Ionicons
@@ -743,7 +787,14 @@ export default function AdminSendPushScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>4. Recent Broadcasts</Text>
-            <TouchableOpacity onPress={fetchHistory} disabled={loadingHistory}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Refresh recent broadcasts"
+              accessibilityState={{ disabled: loadingHistory, busy: loadingHistory }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={fetchHistory}
+              disabled={loadingHistory}
+            >
               <Ionicons name="refresh" size={18} color={COLORS.primary} />
             </TouchableOpacity>
           </View>
@@ -778,6 +829,9 @@ export default function AdminSendPushScreen() {
       <View style={[styles.bottomStickyBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <TouchableOpacity
           style={styles.btnSecondary}
+          accessibilityRole="button"
+          accessibilityLabel="Preview push notification"
+          accessibilityState={{ disabled: sending }}
           onPress={() => setPreviewVisible(true)}
           disabled={sending}
         >
@@ -787,6 +841,9 @@ export default function AdminSendPushScreen() {
 
         <TouchableOpacity
           style={styles.btnWhatsApp}
+          accessibilityRole="button"
+          accessibilityLabel="Open WhatsApp batch messaging"
+          accessibilityState={{ disabled: sending }}
           onPress={handleOpenWhatsAppModal}
           disabled={sending}
         >
@@ -796,6 +853,9 @@ export default function AdminSendPushScreen() {
 
         <TouchableOpacity
           style={[styles.btnPrimary, (!isFormValid || sending) && styles.btnPrimaryDisabled]}
+          accessibilityRole="button"
+          accessibilityLabel="Send push broadcast"
+          accessibilityState={{ disabled: sending || !isFormValid, busy: sending }}
           onPress={handleInitiateSend}
           disabled={sending || !isFormValid}
         >
@@ -819,13 +879,18 @@ export default function AdminSendPushScreen() {
           <View style={styles.previewModalBox}>
             <View style={styles.previewModalHeader}>
               <Text style={styles.previewModalTitle}>Lockscreen Push Preview</Text>
-              <TouchableOpacity onPress={() => setPreviewVisible(false)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close preview modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setPreviewVisible(false)}
+              >
                 <Ionicons name="close" size={24} color={COLORS.text} />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.previewHelpText}>
-              This is how your broadcast will appear on students' mobile lockscreens:
+              This is how your broadcast will appear on students&apos; mobile lockscreens:
             </Text>
 
             <View style={styles.pushBannerCard}>
@@ -842,7 +907,12 @@ export default function AdminSendPushScreen() {
               </Text>
             </View>
 
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setPreviewVisible(false)}>
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close preview"
+              onPress={() => setPreviewVisible(false)}
+            >
               <Text style={styles.modalCloseBtnText}>Close Preview</Text>
             </TouchableOpacity>
           </View>
@@ -877,10 +947,20 @@ export default function AdminSendPushScreen() {
             </View>
 
             <View style={styles.confirmActionsRow}>
-              <TouchableOpacity style={styles.confirmCancelBtn} onPress={() => setConfirmVisible(false)}>
+              <TouchableOpacity
+                style={styles.confirmCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel broadcast"
+                onPress={() => setConfirmVisible(false)}
+              >
                 <Text style={styles.confirmCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.confirmProceedBtn} onPress={handleConfirmSend}>
+              <TouchableOpacity
+                style={styles.confirmProceedBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm and send broadcast now"
+                onPress={handleConfirmSend}
+              >
                 <Text style={styles.confirmProceedText}>Confirm & Send Now</Text>
               </TouchableOpacity>
             </View>
@@ -943,6 +1023,8 @@ export default function AdminSendPushScreen() {
 
             <TouchableOpacity
               style={[styles.confirmProceedBtn, { width: '100%', marginTop: 16 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Done, close dispatch result"
               onPress={() => setSuccessModalVisible(false)}
             >
               <Text style={styles.confirmProceedText}>Done</Text>
@@ -1015,6 +1097,8 @@ export default function AdminSendPushScreen() {
                         {(contact.phone || contact.guardianPhone) && (
                           <TouchableOpacity
                             style={styles.directWaBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Message ${contact.name} on WhatsApp`}
                             onPress={() => {
                               const p = contact.phone || contact.guardianPhone || '';
                               void openWhatsAppDirectStudent(p, getComputedWhatsAppNotice());
@@ -1033,19 +1117,34 @@ export default function AdminSendPushScreen() {
 
             {/* Actions: Broadcast to Group / Copy Message */}
             <View style={{ width: '100%', gap: 8, marginTop: 8 }}>
-              <TouchableOpacity style={styles.waBroadcastBtn} onPress={handleTriggerWhatsAppBroadcast}>
+              <TouchableOpacity
+                style={styles.waBroadcastBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Open notice in WhatsApp or share to group"
+                onPress={handleTriggerWhatsAppBroadcast}
+              >
                 <Ionicons name="logo-whatsapp" size={20} color="#FFF" />
                 <Text style={styles.waBroadcastBtnText}>Open in WhatsApp / Share to Group</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.waCopyBtn} onPress={handleCopyWhatsAppNotice}>
+              <TouchableOpacity
+                style={styles.waCopyBtn}
+                accessibilityRole="button"
+                accessibilityLabel={copiedNotice ? 'Formatted notice copied' : 'Copy formatted notice'}
+                onPress={handleCopyWhatsAppNotice}
+              >
                 <Ionicons name={copiedNotice ? "checkmark-circle" : "copy-outline"} size={18} color={COLORS.primary} />
                 <Text style={styles.waCopyBtnText}>
                   {copiedNotice ? 'Copied to Clipboard!' : 'Copy Formatted Notice'}
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.confirmCancelBtn} onPress={() => setWhatsappModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.confirmCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close WhatsApp messaging modal"
+                onPress={() => setWhatsappModalVisible(false)}
+              >
                 <Text style={styles.confirmCancelText}>Close</Text>
               </TouchableOpacity>
             </View>

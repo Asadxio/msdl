@@ -85,6 +85,7 @@ async function runPhase73_1Suite() {
 
   const adminContext = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, {
     email: REAL_DATA.ADMIN_EMAIL,
+    email_verified: true,
     role: 'admin',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -92,6 +93,7 @@ async function runPhase73_1Suite() {
 
   const teacherContext = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID, {
     email: REAL_DATA.TEACHER_EMAIL,
+    email_verified: true,
     role: 'teacher',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -99,6 +101,7 @@ async function runPhase73_1Suite() {
 
   const studentContext = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, {
     email: REAL_DATA.STUDENT_EMAIL,
+    email_verified: true,
     role: 'student',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -106,6 +109,7 @@ async function runPhase73_1Suite() {
 
   const foreignAdminContext = testEnv.authenticatedContext(REAL_DATA.FOREIGN_ADMIN_UID, {
     email: 'foreign_admin@test.org',
+    email_verified: true,
     role: 'admin',
     organization_id: REAL_DATA.FOREIGN_ORG_ID,
   });
@@ -299,6 +303,7 @@ async function runPhase73_1Suite() {
       // 8. Attendance
       await rawDb.collection('attendance').add({
         course_id: testCourseId,
+        organization_id: REAL_DATA.ORGANIZATION_ID,
         student_id: studentUid,
         date: '2026-09-30',
         status: 'present',
@@ -307,6 +312,7 @@ async function runPhase73_1Suite() {
       // 9. Live class
       await rawDb.collection('live_classes').add({
         course_id: testCourseId,
+        organization_id: REAL_DATA.ORGANIZATION_ID,
         title: 'Live Class Session 1',
         meet_link: 'https://meet.google.com/test-p731',
         status: 'scheduled',
@@ -315,6 +321,7 @@ async function runPhase73_1Suite() {
       // 10. Recording
       await rawDb.collection('recordings').add({
         course_id: testCourseId,
+        organization_id: REAL_DATA.ORGANIZATION_ID,
         title: 'Lecture Recording 1',
         file_url: 'https://example.com/recording.mp4',
       });
@@ -322,6 +329,7 @@ async function runPhase73_1Suite() {
       // 11. Certificate
       await rawDb.collection('certificates').add({
         course_id: testCourseId,
+        organization_id: REAL_DATA.ORGANIZATION_ID,
         user_id: studentUid,
         student_name: 'Amina Bano',
         issue_date: new Date(),
@@ -335,10 +343,10 @@ async function runPhase73_1Suite() {
     const depCheckAssignments = await adminDb.collection('assignments').where('course_id', '==', testCourseId).get();
     const depCheckSubmissions = await adminDb.collection('submissions').where('course_id', '==', testCourseId).get();
     const depCheckQuizzes = await adminDb.collection('quiz_results').where('course_id', '==', testCourseId).get();
-    const depCheckAttendance = await adminDb.collection('attendance').where('course_id', '==', testCourseId).get();
-    const depCheckLive = await adminDb.collection('live_classes').where('course_id', '==', testCourseId).get();
-    const depCheckRecordings = await adminDb.collection('recordings').where('course_id', '==', testCourseId).get();
-    const depCheckCerts = await adminDb.collection('certificates').where('course_id', '==', testCourseId).get();
+    const depCheckAttendance = await adminDb.collection('attendance').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
+    const depCheckLive = await adminDb.collection('live_classes').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
+    const depCheckRecordings = await adminDb.collection('recordings').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
+    const depCheckCerts = await adminDb.collection('certificates').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
 
     assert.strictEqual(depCheckEnrollments.size, 2, '2 enrollments must exist');
     assert.strictEqual(depCheckLessons.size, 1, '1 lesson must exist');
@@ -357,8 +365,11 @@ async function runPhase73_1Suite() {
       await context.firestore().collection('courses').doc(testCourseId).delete();
     });
 
-    // Verify course document is gone
-    const courseDocPostDelete = await adminDb.collection('courses').doc(testCourseId).get();
+    // Verify course document is gone (Admin SDK read; client get on deleted doc hits resource.data null check)
+    let courseDocPostDelete;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      courseDocPostDelete = await context.firestore().collection('courses').doc(testCourseId).get();
+    });
     assert.strictEqual(courseDocPostDelete.exists, false, 'Course doc was deleted');
 
     // Verify orphan records persist across all 10 collections
@@ -367,10 +378,10 @@ async function runPhase73_1Suite() {
     const postOrphanAssignments = await adminDb.collection('assignments').where('course_id', '==', testCourseId).get();
     const postOrphanSubmissions = await adminDb.collection('submissions').where('course_id', '==', testCourseId).get();
     const postOrphanQuizzes = await adminDb.collection('quiz_results').where('course_id', '==', testCourseId).get();
-    const postOrphanAttendance = await adminDb.collection('attendance').where('course_id', '==', testCourseId).get();
-    const postOrphanLive = await adminDb.collection('live_classes').where('course_id', '==', testCourseId).get();
-    const postOrphanRecordings = await adminDb.collection('recordings').where('course_id', '==', testCourseId).get();
-    const postOrphanCerts = await adminDb.collection('certificates').where('course_id', '==', testCourseId).get();
+    const postOrphanAttendance = await adminDb.collection('attendance').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
+    const postOrphanLive = await adminDb.collection('live_classes').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
+    const postOrphanRecordings = await adminDb.collection('recordings').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
+    const postOrphanCerts = await adminDb.collection('certificates').where('organization_id', '==', REAL_DATA.ORGANIZATION_ID).where('course_id', '==', testCourseId).get();
 
     assert.strictEqual(postOrphanEnrollments.size, 2, 'Orphan enrollments remained intact');
     assert.strictEqual(postOrphanLessons.size, 1, 'Orphan lesson remained intact');

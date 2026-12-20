@@ -37,6 +37,7 @@ import { QUIZ_CATEGORIES } from '@/constants/quizCategories';
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
 import { goBackOrReplace } from '@/lib/navigation';
+import { useToast } from '@/components/ui/ToastProvider';
 import { clearQuizCounts } from '@/lib/lmsHardening';
 import { useActiveOrganization } from '@/lib/tenantContext';
 
@@ -54,6 +55,7 @@ interface QuizDoc {
 export default function AdminManageQuizzesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { profile } = useAuth();
   const { activeOrg, activeOrgId: ctxOrgId } = useActiveOrganization();
   const activeOrgId = (ctxOrgId || activeOrg?.id || profile?.organization_id || 'mslb-main').trim();
@@ -157,7 +159,7 @@ export default function AdminManageQuizzesScreen() {
               await deleteDoc(doc(db, 'quizzes', item.id));
               await clearQuizCounts(activeOrgId).catch(() => {});
               setQuestions((prev) => prev.filter((q) => q.id !== item.id));
-              Alert.alert('Deleted', 'Question deleted successfully from Firestore.');
+              showToast({ type: 'success', message: 'Question deleted.' });
             } catch (err: any) {
               Alert.alert('Error', err?.message || 'Failed to delete question.');
             }
@@ -194,7 +196,7 @@ export default function AdminManageQuizzesScreen() {
               }
               await clearQuizCounts(activeOrgId).catch(() => {});
               setQuestions([]);
-              Alert.alert('Deleted!', `All questions under "${selectedCategory}" have been deleted.`);
+              showToast({ type: 'success', message: `Deleted all questions under "${selectedCategory}".` });
             } catch (err: any) {
               Alert.alert('Error', err?.message || 'Failed to delete all questions.');
             } finally {
@@ -280,7 +282,7 @@ export default function AdminManageQuizzesScreen() {
           ...prev,
         ]);
         closeQuestionModal();
-        Alert.alert('Added! ✨', 'New question published to your quiz bank.');
+        showToast({ type: 'success', message: 'New question published to quiz bank.' });
       } else if (editingQuestion) {
         await updateDoc(doc(db, 'quizzes', editingQuestion.id), {
           question: editQText.trim(),
@@ -307,7 +309,7 @@ export default function AdminManageQuizzesScreen() {
           )
         );
         closeQuestionModal();
-        Alert.alert('Updated! ✨', 'Question updated successfully in Firestore.');
+        showToast({ type: 'success', message: 'Question updated.' });
       }
     } catch (err: any) {
       Alert.alert(isCreatingQuestion ? 'Add Error' : 'Update Error', err?.message || 'Failed to save question.');
@@ -384,6 +386,8 @@ export default function AdminManageQuizzesScreen() {
           You do not have permission to manage quizzes.
         </Text>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back to quizzes"
           style={{ marginTop: SPACING.lg, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: COLORS.primary, borderRadius: RADIUS.md }}
           onPress={() => goBackOrReplace(router, '/(tabs)/quiz')}
         >
@@ -458,7 +462,12 @@ export default function AdminManageQuizzesScreen() {
           onChangeText={setSearch}
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear question search"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={() => setSearch('')}
+          >
             <Ionicons name="close-circle" size={16} color="#94A3B8" />
           </TouchableOpacity>
         )}
@@ -468,6 +477,9 @@ export default function AdminManageQuizzesScreen() {
       <View style={styles.chipsSection}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityLabel="Filter by all categories"
+            accessibilityState={{ selected: selectedCategory === 'all' }}
             style={[styles.chip, selectedCategory === 'all' && styles.chipActive]}
             onPress={() => setSelectedCategory('all')}
           >
@@ -481,6 +493,9 @@ export default function AdminManageQuizzesScreen() {
           ).map((cat) => (
             <TouchableOpacity
               key={cat}
+              accessibilityRole="tab"
+              accessibilityLabel={`Filter by category ${cat}`}
+              accessibilityState={{ selected: selectedCategory === cat }}
               style={[styles.chip, selectedCategory === cat && styles.chipActive]}
               onPress={() => setSelectedCategory(cat)}
             >
@@ -498,7 +513,12 @@ export default function AdminManageQuizzesScreen() {
           <Text style={styles.bulkActionText}>
             Category: <Text style={{ fontWeight: '800' }}>{selectedCategory}</Text> ({questions.length} Qs)
           </Text>
-          <TouchableOpacity style={styles.bulkDeleteBtn} onPress={handleBulkDeleteCategory}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Delete all questions in ${selectedCategory}`}
+            style={styles.bulkDeleteBtn}
+            onPress={handleBulkDeleteCategory}
+          >
             <Ionicons name="trash-bin-outline" size={14} color="#DC2626" />
             <Text style={styles.bulkDeleteBtnText}>Delete All in {selectedCategory}</Text>
           </TouchableOpacity>
@@ -522,6 +542,8 @@ export default function AdminManageQuizzesScreen() {
           </Text>
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Add question manually"
               style={[styles.createNowBtn, { backgroundColor: '#005F46' }]}
               onPress={openCreateModal}
             >
@@ -529,6 +551,8 @@ export default function AdminManageQuizzesScreen() {
               <Text style={[styles.createNowBtnText, { color: '#FFFFFF' }]}>Add Question Manually</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Generate quiz questions with AI"
               style={styles.createNowBtn}
               onPress={() => router.push('/admin/ai-quiz-maker' as any)}
             >
@@ -554,7 +578,12 @@ export default function AdminManageQuizzesScreen() {
           <View style={[styles.modalCard, { maxHeight: '90%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{isCreatingQuestion ? 'Add New Question' : 'Edit Question'}</Text>
-              <TouchableOpacity onPress={closeQuestionModal}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close question editor"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                onPress={closeQuestionModal}
+              >
                 <Ionicons name="close" size={22} color="#0F172A" />
               </TouchableOpacity>
             </View>
@@ -576,6 +605,9 @@ export default function AdminManageQuizzesScreen() {
                   return (
                     <TouchableOpacity
                       key={cat}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Category ${cat}`}
+                      accessibilityState={{ selected: sel }}
                       style={[styles.chip, sel && styles.chipActive]}
                       onPress={() => setEditCategory(cat)}
                     >
@@ -597,6 +629,10 @@ export default function AdminManageQuizzesScreen() {
                 return (
                   <View key={idx} style={[styles.modalOptRow, isSelected && styles.modalOptRowSelected]}>
                     <TouchableOpacity
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Mark option ${idx + 1} as correct answer`}
+                      accessibilityState={{ selected: isSelected }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       style={[styles.modalRadio, isSelected && styles.modalRadioSelected]}
                       onPress={() => setEditCorrect(opt)}
                     >
@@ -628,6 +664,9 @@ export default function AdminManageQuizzesScreen() {
               />
 
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={isCreatingQuestion ? 'Publish question' : 'Save question changes'}
+                accessibilityState={{ disabled: savingEdit, busy: savingEdit }}
                 style={[styles.saveModalBtn, savingEdit && { opacity: 0.7 }]}
                 onPress={saveEditModal}
                 disabled={savingEdit}

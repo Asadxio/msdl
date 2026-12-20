@@ -2,6 +2,25 @@ import fs from 'fs';
 import path from 'path';
 
 const mockStore: Record<string, string> = {};
+const mockSecureStore: Record<string, string> = {};
+
+jest.mock('expo-secure-store', () => ({
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 6,
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  getItemAsync: jest.fn((key: string) => Promise.resolve(mockSecureStore[key] ?? null)),
+  setItemAsync: jest.fn((key: string, val: string) => {
+    mockSecureStore[key] = val;
+    return Promise.resolve();
+  }),
+  deleteItemAsync: jest.fn((key: string) => {
+    delete mockSecureStore[key];
+    return Promise.resolve();
+  }),
+}));
+
+jest.mock('expo-crypto', () => ({
+  getRandomBytesAsync: jest.fn(async (n: number) => crypto.getRandomValues(new Uint8Array(n))),
+}));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn((key: string) => Promise.resolve(mockStore[key] ?? null)),
@@ -45,11 +64,14 @@ import {
   setTaharatPin,
   verifyTaharatPin,
   TAHARAT_PIN_STORAGE_KEY,
+  TAHARAT_SECURE_PIN_KEY,
+  resetTaharatFailedAttempts,
 } from './taharatStorage';
 import {
   saveAppLockConfig,
   verifyAppPin,
   APP_LOCK_PIN_KEY,
+  APP_LOCK_SECURE_PIN_KEY,
   resetFailedAttempts,
 } from './appLock';
 
@@ -62,7 +84,9 @@ const readRepo = (rel: string) =>
 describe('Phase 3 Master Remediation Verification (WS06, WS09, WS11)', () => {
   beforeEach(() => {
     Object.keys(mockStore).forEach((k) => delete mockStore[k]);
+    Object.keys(mockSecureStore).forEach((k) => delete mockSecureStore[k]);
     resetFailedAttempts();
+    resetTaharatFailedAttempts();
     jest.clearAllMocks();
   });
 
@@ -156,12 +180,15 @@ describe('Phase 3 Master Remediation Verification (WS06, WS09, WS11)', () => {
       expect(status.expectedGhuslDate).toBe(expectedForty);
     });
 
-    it('stores Taharat PIN as a SHA-256 digest rather than plaintext and verifies correctly', async () => {
+    it('stores Taharat PIN as a salted PBKDF2-SHA256 record in SecureStore rather than plaintext or AsyncStorage', async () => {
       await setTaharatPin('7860');
-      const rawStored = mockStore[TAHARAT_PIN_STORAGE_KEY];
+      expect(mockStore[TAHARAT_PIN_STORAGE_KEY]).toBeUndefined();
+      const rawStored = mockSecureStore[TAHARAT_SECURE_PIN_KEY];
       expect(rawStored).toBeDefined();
       expect(rawStored).not.toBe('7860');
-      expect(rawStored.startsWith('sha256:')).toBe(true);
+      const parsed = JSON.parse(rawStored);
+      expect(parsed.alg).toBe('pbkdf2-sha256');
+      expect(parsed.salt).toMatch(/^[0-9a-f]{32}$/);
 
       expect(await verifyTaharatPin('7860')).toBe(true);
       expect(await verifyTaharatPin('0000')).toBe(false);
@@ -177,18 +204,21 @@ describe('Phase 3 Master Remediation Verification (WS06, WS09, WS11)', () => {
   });
 
   describe('WS11: Settings App Lock SHA-256 PIN & Real Subsystem Sync', () => {
-    it('hashes App Lock PIN on save and migrates legacy plaintext PIN on verify', async () => {
+    it('hashes App Lock PIN into SecureStore PBKDF2-SHA256 on save and migrates legacy plaintext PIN on verify', async () => {
       await saveAppLockConfig('4826', true, 0);
-      const stored = mockStore[APP_LOCK_PIN_KEY];
+      expect(mockStore[APP_LOCK_PIN_KEY]).toBeUndefined();
+      const stored = mockSecureStore[APP_LOCK_SECURE_PIN_KEY];
       expect(stored).toBeDefined();
       expect(stored).not.toBe('4826');
-      expect(stored.startsWith('sha256:')).toBe(true);
+      expect(JSON.parse(stored).alg).toBe('pbkdf2-sha256');
       expect(await verifyAppPin('4826')).toBe(true);
 
-      // Legacy plaintext PIN seamlessly upgraded on successful verify
+      // Legacy plaintext PIN seamlessly migrated into SecureStore on successful verify and deleted from AsyncStorage
+      delete mockSecureStore[APP_LOCK_SECURE_PIN_KEY];
       mockStore[APP_LOCK_PIN_KEY] = '9152';
       expect(await verifyAppPin('9152')).toBe(true);
-      expect(mockStore[APP_LOCK_PIN_KEY].startsWith('sha256:')).toBe(true);
+      expect(mockStore[APP_LOCK_PIN_KEY]).toBeUndefined();
+      expect(JSON.parse(mockSecureStore[APP_LOCK_SECURE_PIN_KEY]).alg).toBe('pbkdf2-sha256');
     });
 
     it('eliminates hardcoded 1234 PIN bypass and syncs prayer/storage/notification engines', () => {

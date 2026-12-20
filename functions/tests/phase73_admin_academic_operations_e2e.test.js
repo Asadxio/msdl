@@ -282,6 +282,7 @@ async function runPhase73Suite() {
 
   const adminContext = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, {
     email: REAL_DATA.ADMIN_EMAIL,
+    email_verified: true,
     role: 'admin',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -289,6 +290,7 @@ async function runPhase73Suite() {
 
   const studentContext = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, {
     email: REAL_DATA.STUDENT_EMAIL,
+    email_verified: true,
     role: 'student',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -296,6 +298,7 @@ async function runPhase73Suite() {
 
   const teacherContext = testEnv.authenticatedContext(REAL_DATA.TEACHER_SUMRA.uid, {
     email: REAL_DATA.TEACHER_SUMRA.email,
+    email_verified: true,
     role: 'teacher',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -303,6 +306,7 @@ async function runPhase73Suite() {
 
   const attackerContext = testEnv.authenticatedContext(REAL_DATA.ATTACKER_STUDENT_UID, {
     email: 'attacker@mslb.edu',
+    email_verified: true,
     role: 'student',
     organization_id: REAL_DATA.ORGANIZATION_ID,
   });
@@ -310,6 +314,7 @@ async function runPhase73Suite() {
 
   const crossTenantAdminContext = testEnv.authenticatedContext(REAL_DATA.CROSS_TENANT_ADMIN_UID, {
     email: 'admin@other.edu',
+    email_verified: true,
     role: 'admin',
     organization_id: REAL_DATA.CROSS_TENANT_ORG,
   });
@@ -645,8 +650,6 @@ async function runPhase73Suite() {
         course_id: 'course_ula',
         organization_id: REAL_DATA.ORGANIZATION_ID,
         status: 'active',
-        user_name: REAL_DATA.STUDENT_NAME,
-        user_email: REAL_DATA.STUDENT_EMAIL,
         course_name: 'Ula',
         enrolled_at: new Date(),
         created_at: new Date(),
@@ -697,10 +700,14 @@ async function runPhase73Suite() {
       });
     });
 
-    const failedEnrollment = await adminDb
-      .collection('enrollments')
-      .doc(`${failedStudentUid}:course_khamsa`)
-      .get();
+    let failedEnrollment;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      failedEnrollment = await context
+        .firestore()
+        .collection('enrollments')
+        .doc(`${failedStudentUid}:course_khamsa`)
+        .get();
+    });
     assert.strictEqual(failedEnrollment.exists, false, 'Failed payment must not grant enrollment');
     report('8.1', 'Failed payment does NOT grant course enrollment', 'PASS');
 

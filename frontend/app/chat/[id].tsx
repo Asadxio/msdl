@@ -3,15 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, StatusBar, TextInput, AppState,
-  KeyboardAvoidingView, Platform, FlatList, ActivityIndicator, Alert, Image, Modal,
-  PanResponder, Animated, Linking,
+  KeyboardAvoidingView, Platform, FlatList, ActivityIndicator, Alert, Modal,
+  Animated, Linking,
 } from 'react-native';
+import { Image } from 'expo-image';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import {
   arrayRemove, arrayUnion, collection, deleteField, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, startAfter, updateDoc, where,
 } from 'firebase/firestore';
@@ -20,8 +20,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { Audio, type AVPlaybackStatus } from 'expo-av';
+import { Audio, type AudioRecording } from '@/lib/audioEngine';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
+import { ChatModals } from '@/components/chat/ChatModals';
+import { VoiceNotePlayer } from '@/components/chat/VoiceNotePlayer';
+import { SwipeableMessageRow } from '@/components/chat/SwipeableMessageRow';
+import { useDesignTokens } from '@/theme/designSystem';
 import { db, functions } from '@/lib/firebase';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '@/context/AuthContext';
@@ -32,6 +36,8 @@ import * as Network from 'expo-network';
 import { completeItem, enqueue, lockReadyItems, nextBackoffMs, patchItem, type QueueItem } from '@/lib/chatReliability';
 import { dedupeMessages, mergeServerAndLocal } from '@/lib/chatReconciliation';
 import { logChatMetric } from '@/lib/chatTelemetry';
+import { useProtectedChatMediaUrl } from '@/hooks/useProtectedChatMediaUrl';
+import { invalidateProtectedMediaUrl, resolveProtectedMediaUrl } from '@/lib/protectedMediaCache';
 import { ReportReasonModal } from '@/components/ReportReasonModal';
 import { submitUgcReport, type ReportReason } from '@/lib/ugcReports';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
@@ -84,7 +90,9 @@ type MessageItem = {
   deleted_for?: string[];
   message_type?: 'text' | 'image' | 'video' | 'audio' | 'document';
   media_url?: string;
+  media_path?: string;
   media_name?: string;
+  mime_type?: string;
   reply_to?: string;
   reply_snippet?: string;
   media_size?: number;
@@ -142,7 +150,9 @@ function normalizeMessage(id: string, raw: any): MessageItem {
     deleted_for: toUidArray(safe.deleted_for),
     message_type: safe.message_type === 'image' || safe.message_type === 'video' || safe.message_type === 'audio' || safe.message_type === 'document' ? safe.message_type : 'text',
     media_url: isDeleted ? undefined : (typeof safe.media_url === 'string' ? safe.media_url : undefined),
+    media_path: isDeleted ? undefined : (typeof safe.media_path === 'string' ? safe.media_path : undefined),
     media_name: isDeleted ? undefined : (typeof safe.media_name === 'string' ? safe.media_name : undefined),
+    mime_type: isDeleted ? undefined : (typeof safe.mime_type === 'string' ? safe.mime_type : undefined),
     media_size: typeof safe.media_size === 'number' ? safe.media_size : undefined,
     reply_to: typeof safe.reply_to === 'string' ? safe.reply_to : undefined,
     reply_snippet: typeof safe.reply_snippet === 'string' ? safe.reply_snippet : undefined,
@@ -196,263 +206,11 @@ function formatFileSize(bytes?: number): string {
 }
 
 
-function VoiceNotePlayer({
-  mediaUrl,
-  durationSec,
-  mine,
-  isUploading,
-  playThroughEarpiece,
-}: {
-  mediaUrl?: string;
-  durationSec?: number;
-  mine: boolean;
-  isUploading?: boolean;
-  playThroughEarpiece?: boolean;
-}) {
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [positionMs, setPositionMs] = useState(0);
-  const [durationMs, setDurationMs] = useState((durationSec || 0) * 1000);
-
-  useEffect(() => {
-    return () => {
-      if (sound) {
-        sound.unloadAsync().catch(() => {});
-      }
-    };
-  }, [sound]);
-
-  const togglePlayback = async () => {
-    if (!mediaUrl || isUploading) return;
-
-    if (sound) {
-      if (isPlaying) {
-        await sound.pauseAsync().catch(() => {});
-        setIsPlaying(false);
-      } else {
-        await sound.playAsync().catch(() => {});
-        setIsPlaying(true);
-      }
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      await Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: false,
-        playThroughEarpieceAndroid: !!playThroughEarpiece,
-      });
-
-      const { sound: newSound } = await Audio.Sound.createAsync(
-        { uri: mediaUrl },
-        { shouldPlay: true },
-        (status: AVPlaybackStatus) => {
-          if (!status.isLoaded) {
-            if (status.error) {
-              setIsPlaying(false);
-              setIsLoading(false);
-            }
-            return;
-          }
-          setPositionMs(status.positionMillis || 0);
-          if (status.durationMillis) {
-            setDurationMs(status.durationMillis);
-          }
-          setIsPlaying(status.isPlaying);
-          if (status.didJustFinish) {
-            setIsPlaying(false);
-            setPositionMs(0);
-          }
-        }
-      );
-
-      setSound(newSound);
-      setIsPlaying(true);
-    } catch {
-      Alert.alert('Playback Error', 'Could not play voice note.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleSeek = async (ratio: number) => {
-    if (!sound || !durationMs) return;
-    const seekTo = Math.max(0, Math.min(durationMs, durationMs * ratio));
-    await sound.setPositionAsync(seekTo).catch(() => {});
-    setPositionMs(seekTo);
-  };
-
-  const formatSec = (ms: number) => {
-    const totalSec = Math.floor(ms / 1000);
-    const m = Math.floor(totalSec / 60);
-    const s = totalSec % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const progressPercent = durationMs > 0 ? Math.min(100, Math.max(0, (positionMs / durationMs) * 100)) : 0;
-
-  return (
-    <View style={[styles.voiceNoteWrap, mine && styles.voiceNoteWrapMine]}>
-      <TouchableOpacity
-        style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}
-        onPress={togglePlayback}
-        activeOpacity={0.7}
-        disabled={isUploading || isLoading}
-      >
-        {isLoading ? (
-          <ActivityIndicator size="small" color={mine ? '#fff' : COLORS.primary} />
-        ) : (
-          <Ionicons
-            name={isPlaying ? 'pause' : 'play'}
-            size={20}
-            color={mine ? '#fff' : COLORS.primary}
-          />
-        )}
-      </TouchableOpacity>
-
-      <View style={styles.voiceProgressWrap}>
-        <TouchableOpacity
-          activeOpacity={1}
-          style={styles.voiceBarTrack}
-          onPress={(e) => {
-            const width = 140;
-            const x = Math.max(0, Math.min(width, e.nativeEvent.locationX));
-            handleSeek(x / width);
-          }}
-        >
-          <View
-            style={[
-              styles.voiceBarFill,
-              mine && styles.voiceBarFillMine,
-              { width: `${progressPercent}%` },
-            ]}
-          />
-        </TouchableOpacity>
-
-        <View style={styles.voiceTimeRow}>
-          <Text style={[styles.voiceTimeText, mine && { color: 'rgba(255,255,255,0.85)' }]}>
-            {isPlaying || positionMs > 0 ? formatSec(positionMs) : (durationMs > 0 ? formatSec(durationMs) : '0:00')}
-          </Text>
-          <Ionicons
-            name="mic"
-            size={12}
-            color={mine ? 'rgba(255,255,255,0.7)' : COLORS.textMuted}
-          />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/**
- * Swipeable Message Container for Swipe-to-Reply
- */
-const SwipeableMessageRow = React.memo(function SwipeableMessageRow({
-  children,
-  onSwipeReply,
-  onLongPress,
-  disabled,
-}: {
-  children: React.ReactNode;
-  onSwipeReply: () => void;
-  onLongPress: () => void;
-  disabled?: boolean;
-}) {
-  const panX = useRef(new Animated.Value(0)).current;
-  const replyTriggeredRef = useRef(false);
-
-  const panResponder = useMemo(() => {
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        if (disabled) return false;
-        // Only horizontal swipe to right (dx > 12) without major vertical displacement
-        return gestureState.dx > 12 && Math.abs(gestureState.dy) < 18;
-      },
-      onPanResponderMove: (_, gestureState) => {
-        if (disabled) return;
-        if (gestureState.dx > 0) {
-          const clamped = Math.min(gestureState.dx, 70);
-          panX.setValue(clamped);
-          if (clamped >= 50 && !replyTriggeredRef.current) {
-            replyTriggeredRef.current = true;
-            try {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            } catch {}
-          }
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (disabled) return;
-        if (gestureState.dx >= 50 || replyTriggeredRef.current) {
-          onSwipeReply();
-        }
-        replyTriggeredRef.current = false;
-        Animated.spring(panX, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 4,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        replyTriggeredRef.current = false;
-        Animated.spring(panX, {
-          toValue: 0,
-          useNativeDriver: true,
-        }).start();
-      },
-    });
-  }, [disabled, onSwipeReply, panX]);
-
-  const replyIconOpacity = panX.interpolate({
-    inputRange: [0, 25, 50],
-    outputRange: [0, 0.4, 1],
-    extrapolate: 'clamp',
-  });
-
-  const replyIconScale = panX.interpolate({
-    inputRange: [0, 40, 55],
-    outputRange: [0.6, 0.9, 1.15],
-    extrapolate: 'clamp',
-  });
-
-  return (
-    <View style={styles.swipeableContainer}>
-      <Animated.View
-        style={[
-          styles.swipeReplyIconWrap,
-          {
-            opacity: replyIconOpacity,
-            transform: [{ scale: replyIconScale }],
-          },
-        ]}
-      >
-        <View style={styles.swipeReplyCircle}>
-          <Ionicons name="arrow-undo" size={16} color="#fff" />
-        </View>
-      </Animated.View>
-
-      <Animated.View
-        {...panResponder.panHandlers}
-        style={{ transform: [{ translateX: panX }] }}
-      >
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onLongPress={onLongPress}
-          delayLongPress={260}
-        >
-          {children}
-        </TouchableOpacity>
-      </Animated.View>
-    </View>
-  );
-});
-
 const MessageBubble = React.memo(function MessageBubble({
   isBroadcast,
   canViewBroadcastReceipts,
+  chatId,
+  viewerUid,
   item,
   mine,
   showSender,
@@ -468,6 +226,8 @@ const MessageBubble = React.memo(function MessageBubble({
 }: {
   isBroadcast?: boolean;
   canViewBroadcastReceipts?: boolean;
+  chatId?: string;
+  viewerUid?: string;
   item: MessageItem;
   mine: boolean;
   showSender: boolean;
@@ -495,6 +255,21 @@ const MessageBubble = React.memo(function MessageBubble({
 
   const isUploading = item.status === 'uploading';
   const isFailed = item.failed || item.status === 'failed';
+  const useProtectedImg = item.message_type === 'image' && !isUploading && Boolean(item.media_path);
+  const protectedImage = useProtectedChatMediaUrl({
+    chatId,
+    mediaPath: useProtectedImg ? item.media_path : undefined,
+    fallbackUrl: item.media_url,
+    viewerUid,
+    enabled: useProtectedImg,
+  });
+  const retriedImagePathRef = useRef<string>('');
+  useEffect(() => {
+    if (retriedImagePathRef.current && retriedImagePathRef.current !== (item.media_path || '')) {
+      retriedImagePathRef.current = '';
+    }
+  }, [item.media_path]);
+  const effectiveImageUri = useProtectedImg ? protectedImage.url : (item.media_url || '');
 
   const tickIcon = useMemo(() => {
     if (isFailed) return 'alert-circle';
@@ -516,6 +291,8 @@ const MessageBubble = React.memo(function MessageBubble({
             style={[styles.bubbleReply, mine && styles.bubbleReplyMine]}
             onPress={() => onReplySnippetPress?.(item.reply_to)}
             activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={`Jump to replied message: ${item.reply_snippet}`}
           >
             <View style={[styles.bubbleReplyBar, mine && styles.bubbleReplyBarMine]} />
             <View style={{ flex: 1 }}>
@@ -537,30 +314,69 @@ const MessageBubble = React.memo(function MessageBubble({
         ) : null}
 
         {/* Image Attachment with WhatsApp-style aspect ratio & upload indicator */}
-        {item.message_type === 'image' && item.media_url ? (
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => {
-              if (!isUploading && item.media_url) {
-                onImagePress?.(item.media_url);
-              }
-            }}
-            style={styles.imageContainer}
-          >
-            <Image source={{ uri: item.media_url }} style={styles.msgImage} resizeMode="cover" />
-            {isUploading && (
-              <View style={styles.imageUploadingOverlay}>
-                <ActivityIndicator size="small" color="#fff" />
-                <Text style={styles.imageUploadingText}>Uploading...</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+        {item.message_type === 'image' && (item.media_url || item.media_path) ? (
+          protectedImage.denied ? (
+            <View style={[styles.imageContainer, { alignItems: 'center', justifyContent: 'center', padding: 16 }]}>
+              <Ionicons name="lock-closed-outline" size={20} color={mine ? '#fff' : COLORS.textMuted} />
+              <Text style={{ fontSize: 12, color: mine ? '#fff' : COLORS.textMuted, marginTop: 4 }}>
+                Attachment access unavailable
+              </Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => {
+                if (!isUploading && effectiveImageUri) {
+                  onImagePress?.(effectiveImageUri);
+                }
+              }}
+              style={styles.imageContainer}
+              accessibilityRole="button"
+              accessibilityLabel="View photo attachment"
+            >
+              {effectiveImageUri ? (
+                <Image
+                  source={{
+                    uri: effectiveImageUri,
+                    cacheKey: item.media_path || item.media_url,
+                  }}
+                  style={styles.msgImage}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  onError={() => {
+                    if (
+                      useProtectedImg &&
+                      item.media_path &&
+                      retriedImagePathRef.current !== item.media_path
+                    ) {
+                      retriedImagePathRef.current = item.media_path;
+                      void protectedImage.refresh();
+                    }
+                  }}
+                  accessibilityLabel="Chat photo attachment"
+                />
+              ) : (
+                <View style={[styles.msgImage, { alignItems: 'center', justifyContent: 'center' }]}>
+                  <ActivityIndicator size="small" color={mine ? '#fff' : COLORS.primary} />
+                </View>
+              )}
+              {isUploading && (
+                <View style={styles.imageUploadingOverlay}>
+                  <ActivityIndicator size="small" color="#fff" />
+                  <Text style={styles.imageUploadingText}>Uploading...</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          )
         ) : null}
 
                 {/* Voice Note / Audio Player */}
-        {item.message_type === 'audio' && item.media_url ? (
+        {item.message_type === 'audio' && (item.media_url || item.media_path) ? (
           <VoiceNotePlayer
             mediaUrl={item.media_url}
+            mediaPath={item.media_path}
+            chatId={chatId}
+            viewerUid={viewerUid}
             durationSec={item.media_size}
             mine={mine}
             isUploading={isUploading}
@@ -569,12 +385,13 @@ const MessageBubble = React.memo(function MessageBubble({
         ) : null}
 
         {/* Document Attachment Card */}
-        {item.message_type === 'document' && item.media_url ? (
+        {item.message_type === 'document' && (item.media_url || item.media_path) ? (
           <TouchableOpacity
             style={[styles.documentCard, mine && styles.documentCardMine]}
             activeOpacity={0.75}
             disabled={isUploading}
             onPress={() => onDocumentPress?.(item)}
+            accessibilityRole="button"
             accessibilityLabel={`Open document ${item.media_name || 'Document'}`}
           >
             <View style={[styles.documentIconWrap, mine && styles.documentIconWrapMine]}>
@@ -602,6 +419,8 @@ const MessageBubble = React.memo(function MessageBubble({
             style={styles.retryRow}
             onPress={() => onRetry?.()}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Retry sending failed message"
           >
             <Ionicons name="refresh-circle" size={16} color={mine ? '#FDE047' : '#B3261E'} />
             <Text style={[styles.retryText, mine && { color: '#FDE047' }]}>Failed. Tap to retry</Text>
@@ -638,6 +457,8 @@ const MessageBubble = React.memo(function MessageBubble({
               style={styles.reactionPill}
               onPress={() => onReactionPress?.(emoji)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Toggle ${emoji} reaction, ${count} ${count === 1 ? 'reaction' : 'reactions'}`}
             >
               <Text style={styles.reactionEmoji}>{emoji}</Text>
               {count > 1 && <Text style={styles.reactionCount}>{count}</Text>}
@@ -697,6 +518,7 @@ export default function ChatDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, isDark } = useDesignTokens();
   const { user, profile } = useAuth();
 
   const [chat, setChat] = useState<ChatMeta | null>(null);
@@ -723,7 +545,8 @@ export default function ChatDetailScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const recordingRef = useRef<AudioRecording | null>(null);
+  const flushOutboxRef = useRef<(() => Promise<void>) | null>(null);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [targetProfile, setTargetProfile] = useState<{ name: string; avatar: string; photo_url?: string; role?: string } | null>(null);
   const [chatNotFound, setChatNotFound] = useState(false);
@@ -1391,6 +1214,9 @@ export default function ChatDetailScreen() {
 
     // Background upload pipeline (independent of text input)
     (async () => {
+      let uploadedStoragePath = '';
+      let uploadedDownloadUrl = '';
+      const resolvedContentType = mimeType || (type === 'image' ? 'image/jpeg' : type === 'audio' ? 'audio/m4a' : 'application/pdf');
       try {
         // 1. MUST ensure parent chat doc exists BEFORE Storage upload to satisfy Storage rules!
         await ensureParentChatDoc();
@@ -1401,7 +1227,6 @@ export default function ChatDetailScreen() {
         const cleanName = fileName.replace(/[^A-Za-z0-9._-]/g, '_').slice(-60);
         const storagePath = `chat_media/${id}/${user.uid}/${Date.now()}_${cleanName}`;
         const storageRefObj = storageRef(getStorage(), storagePath);
-        const resolvedContentType = mimeType || (type === 'image' ? 'image/jpeg' : 'application/pdf');
 
         // 3. Upload to Storage with timeout protection (45s upload, 15s downloadUrl)
         await withTimeout(
@@ -1409,11 +1234,13 @@ export default function ChatDetailScreen() {
           45000,
           'Chat media upload timed out. Please check your network connection.'
         );
+        uploadedStoragePath = storagePath;
         const downloadUrl = await withTimeout(
           getDownloadURL(storageRefObj),
           15000,
           'Failed to retrieve chat media URL.'
         );
+        uploadedDownloadUrl = downloadUrl;
 
         // 4. Outbox enqueue & Firestore message write
         const resolvedOrgId = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
@@ -1427,6 +1254,7 @@ export default function ChatDetailScreen() {
           next_retry_at_ms: Date.now(),
           message_type: type,
           media_url: downloadUrl,
+          media_path: storagePath,
           media_name: fileName,
           media_size: fileSize,
           mime_type: resolvedContentType,
@@ -1449,6 +1277,7 @@ export default function ChatDetailScreen() {
           text: '',
           message_type: type,
           media_url: downloadUrl,
+          media_path: storagePath,
           media_name: fileName,
           media_size: fileSize,
           reply_to: curReply?.id,
@@ -1461,7 +1290,7 @@ export default function ChatDetailScreen() {
         setMessages((prev) =>
           prev.map((m) =>
             m.client_id === clientId || m.id === `${id}_${clientId}`
-              ? { ...m, media_url: downloadUrl, status: 'sent', localOnly: false, failed: false }
+              ? { ...m, media_url: downloadUrl, media_path: storagePath, status: 'sent', localOnly: false, failed: false }
               : m
           )
         );
@@ -1483,6 +1312,7 @@ export default function ChatDetailScreen() {
               is_deleted: false,
               message_type: type,
               media_url: downloadUrl,
+              media_path: storagePath,
               media_name: fileName,
               media_size: fileSize,
               mime_type: resolvedContentType,
@@ -1508,12 +1338,31 @@ export default function ChatDetailScreen() {
             await completeItem(id, outboxItem.id).catch(() => {});
           } catch (archiveErr) {
             console.warn('[Chat] Firestore media archival deferred to outbox retry:', archiveErr);
-            await patchItem(id, outboxItem.id, { status: 'retrying', next_retry_at_ms: Date.now() + 2500 }).catch(() => {});
+            await patchItem(id, outboxItem.id, {
+              status: 'retrying',
+              next_retry_at_ms: Date.now() + 2500,
+              media_path: storagePath,
+              media_url: downloadUrl,
+            }).catch(() => {});
           }
         })();
       } catch (err: unknown) {
         logFirestoreFailure({ collection: 'messages', operation: 'set', query: `upload ${type} chat media` }, err);
-        setMessages((prev) => prev.map((m) => (m.client_id === clientId ? { ...m, failed: true, status: 'failed', localOnly: true } : m)));
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.client_id === clientId
+              ? {
+                  ...m,
+                  failed: true,
+                  status: 'failed',
+                  localOnly: true,
+                  mime_type: resolvedContentType,
+                  ...(uploadedStoragePath ? { media_path: uploadedStoragePath } : {}),
+                  ...(uploadedDownloadUrl ? { media_url: uploadedDownloadUrl } : {}),
+                }
+              : m
+          )
+        );
         setSendError(type === 'image' ? "Photo couldn't be uploaded. Check your connection and retry." : "Document couldn't be uploaded. Tap to retry.");
       } finally {
         setUploadingMedia(false);
@@ -1524,15 +1373,56 @@ export default function ChatDetailScreen() {
   const retryMessage = useCallback(async (msgItem: MessageItem) => {
     if (!id || !user?.uid) return;
     if (msgItem.message_type === 'image' || msgItem.message_type === 'document' || msgItem.message_type === 'audio') {
-      if (msgItem.media_url) {
-        await uploadAndSendMessage(msgItem.media_url, msgItem.message_type, msgItem.media_name || 'file', msgItem.media_size || 0);
+      const isRemoteUrl = Boolean(msgItem.media_url && /^https?:\/\//i.test(msgItem.media_url));
+      if (isRemoteUrl && msgItem.media_path) {
+        const retryClientId = msgItem.client_id || msgItem.id.replace(`${id}_`, '');
+        const resolvedOrgId = chat?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID;
+        const retryItem: QueueItem = {
+          id: msgItem.id,
+          chat_id: id,
+          organization_id: resolvedOrgId,
+          created_at_ms: Date.now(),
+          status: 'retrying',
+          retry_count: 0,
+          next_retry_at_ms: Date.now(),
+          message_type: msgItem.message_type,
+          media_url: msgItem.media_url,
+          media_path: msgItem.media_path,
+          media_name: msgItem.media_name || 'file',
+          media_size: msgItem.media_size || 0,
+          ...(msgItem.mime_type ? { mime_type: msgItem.mime_type } : {}),
+          text: msgItem.text || '',
+          sender_id: user.uid,
+          sender_name: profile?.name || user.email || 'User',
+          read_by: [user.uid],
+          ...(msgItem.reply_to ? { reply_to: msgItem.reply_to, reply_snippet: msgItem.reply_snippet || '' } : {}),
+          push_dedupe_id: `chat:${id}:${retryClientId}`,
+        };
+        await enqueue(id, retryItem).catch(() => {});
+        await patchItem(id, retryItem.id, {
+          status: 'retrying',
+          next_retry_at_ms: Date.now(),
+          locked_until_ms: 0,
+          media_path: msgItem.media_path,
+          media_url: msgItem.media_url,
+        }).catch(() => {});
+        setMessages((prev) => prev.map((m) => (m.id === msgItem.id ? { ...m, failed: false, status: 'retrying' } : m)));
+        void flushOutboxRef.current?.();
+      } else if (msgItem.media_url && !isRemoteUrl) {
+        await uploadAndSendMessage(
+          msgItem.media_url,
+          msgItem.message_type,
+          msgItem.media_name || 'file',
+          msgItem.media_size || 0,
+          msgItem.mime_type
+        );
       }
     } else if (msgItem.text) {
       setSendError('');
       setText(msgItem.text);
       setMessages((prev) => prev.filter((m) => m.id !== msgItem.id));
     }
-  }, [id, uploadAndSendMessage, user?.uid]);
+  }, [chat?.organization_id, id, profile?.name, profile?.organization_id, uploadAndSendMessage, user?.email, user?.uid]);
 
   const pickImage = async () => {
     setShowAttachments(false);
@@ -1726,6 +1616,7 @@ export default function ChatDetailScreen() {
             is_deleted: false,
             message_type: item.message_type,
             media_url: item.media_url || '',
+            ...(item.media_path ? { media_path: item.media_path } : {}),
             media_name: item.media_name || '',
             media_size: item.media_size || 0,
             ...(item.mime_type ? { mime_type: item.mime_type } : {}),
@@ -1784,6 +1675,10 @@ export default function ChatDetailScreen() {
       flushingRef.current = false;
     }
   }, [chat?.organization_id, chat?.type, chatParticipants, directParticipants, ensureParentChatDoc, id, profile?.organization_id, user?.uid]);
+
+  useEffect(() => {
+    flushOutboxRef.current = flushOutbox;
+  }, [flushOutbox]);
 
   useEffect(() => {
     if (!id) return;
@@ -1906,10 +1801,18 @@ export default function ChatDetailScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              if (id && message.media_path) {
+                // Wildcard invalidation clears any cached viewer key for this deleted path on device.
+                invalidateProtectedMediaUrl({
+                  mediaType: 'chat_media',
+                  resourceId: id,
+                  storagePath: message.media_path,
+                });
+              }
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === message.id
-                    ? { ...m, text: '🚫 This message was deleted', deleted_for_everyone: true, is_deleted: true, media_url: undefined, media_name: undefined }
+                    ? { ...m, text: '🚫 This message was deleted', deleted_for_everyone: true, is_deleted: true, media_url: undefined, media_path: undefined, media_name: undefined }
                     : m
                 )
               );
@@ -1922,6 +1825,7 @@ export default function ChatDetailScreen() {
                     unsent_by: user.uid,
                     unsent_at: serverTimestamp(),
                     media_url: '',
+                    media_path: '',
                     media_name: '',
                   }),
                   8000,
@@ -2086,13 +1990,25 @@ export default function ChatDetailScreen() {
   }, [visibleMessages]);
 
   const openDocumentAttachment = useCallback(async (item: MessageItem) => {
-    if (!item.media_url) return;
     try {
-      await Linking.openURL(item.media_url);
+      const resolved = await resolveProtectedMediaUrl({
+        mediaType: 'chat_media',
+        resourceId: id || '',
+        storagePath: item.media_path || '',
+        viewerUid: user?.uid,
+        functionsInstance: functions,
+        fallbackUrl: item.media_url,
+      });
+      if (resolved.source === 'denied') {
+        Alert.alert('Access Denied', 'You are no longer authorized to open this attachment.');
+        return;
+      }
+      if (!resolved.url) return;
+      await Linking.openURL(resolved.url);
     } catch {
       Alert.alert('Unable to Open Document', 'Could not open this attachment on your device.');
     }
-  }, []);
+  }, [id, user?.uid]);
 
   const renderMessage = useCallback(({ item, index }: { item: MessageItem; index: number }) => {
     const mine = item.sender_id === user?.uid;
@@ -2139,6 +2055,8 @@ export default function ChatDetailScreen() {
           <MessageBubble
             isBroadcast={chat?.type === 'broadcast'}
             canViewBroadcastReceipts={isAdmin || isTeacher}
+            chatId={id}
+            viewerUid={user?.uid}
             item={{ ...item, text: item.deleted_for_everyone ? '🚫 This message was deleted' : item.text }}
             mine={mine}
             showSender={!mine && chat?.type !== 'direct'}
@@ -2173,7 +2091,7 @@ export default function ChatDetailScreen() {
         <Ionicons name="lock-closed-outline" size={48} color={COLORS.primary} style={{ marginBottom: SPACING.md }} />
         <Text style={styles.blockedTitle}>Authentication Required</Text>
         <Text style={styles.blockedText}>Please sign in to access messages.</Text>
-        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/chats')} style={styles.backPlainBtn}>
+        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/chats')} style={styles.backPlainBtn} accessibilityRole="button" accessibilityLabel="Go back to chats">
           <Text style={styles.backPlainText}>Go back</Text>
         </TouchableOpacity>
       </View>
@@ -2186,7 +2104,7 @@ export default function ChatDetailScreen() {
         <Ionicons name="shield-outline" size={48} color="#B3261E" style={{ marginBottom: SPACING.md }} />
         <Text style={styles.blockedTitle}>Access Restricted</Text>
         <Text style={styles.blockedText}>You do not have permission to view this conversation.</Text>
-        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/chats')} style={styles.backPlainBtn}>
+        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/chats')} style={styles.backPlainBtn} accessibilityRole="button" accessibilityLabel="Go back to chats">
           <Text style={styles.backPlainText}>Go back</Text>
         </TouchableOpacity>
       </View>
@@ -2199,7 +2117,7 @@ export default function ChatDetailScreen() {
         <Ionicons name="chatbubbles-outline" size={48} color={COLORS.textMuted} style={{ marginBottom: SPACING.md }} />
         <Text style={styles.blockedTitle}>Chat Unavailable</Text>
         <Text style={styles.blockedText}>This conversation does not exist or has been removed.</Text>
-        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/chats')} style={styles.backPlainBtn}>
+        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/chats')} style={styles.backPlainBtn} accessibilityRole="button" accessibilityLabel="Go back to chats">
           <Text style={styles.backPlainText}>Go back</Text>
         </TouchableOpacity>
       </View>
@@ -2212,17 +2130,22 @@ export default function ChatDetailScreen() {
   const otherRole = targetProfile?.role;
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <ScalePressable style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/chats')}>
-          <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={[styles.topBar, { paddingTop: insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <ScalePressable
+          style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]}
+          onPress={() => goBackOrReplace(router, '/(tabs)/chats')}
+          accessibilityRole="button"
+          accessibilityLabel="Back to chats"
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.textMain} />
         </ScalePressable>
         
         {chat?.type === 'direct' && otherUid && (
           <View style={styles.headerAvatarWrap}>
             {targetProfile?.photo_url ? (
-              <Image source={{ uri: targetProfile.photo_url }} style={styles.headerAvatar} />
+              <Image source={{ uri: targetProfile.photo_url }} style={styles.headerAvatar} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel={`${targetProfile.name || 'Contact'} avatar`} />
             ) : (
               <View style={styles.headerAvatarFallback}>
                 <Ionicons name="person" size={16} color={COLORS.primary} />
@@ -2234,7 +2157,7 @@ export default function ChatDetailScreen() {
 
         <View style={{ flex: 1, minWidth: 0, marginLeft: chat?.type === 'direct' ? 4 : 0, justifyContent: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={styles.topTitle} numberOfLines={1}>{title}</Text>
+            <Text style={[styles.topTitle, { color: colors.textMain }]} numberOfLines={1}>{title}</Text>
             {chat?.type === 'direct' && otherRole ? (
               <View style={[
                 styles.headerRoleBadge,
@@ -2272,7 +2195,9 @@ export default function ChatDetailScreen() {
               return !prev;
             });
           }}
+          accessibilityRole="button"
           accessibilityLabel="Search messages"
+          accessibilityState={{ expanded: isSearchOpen }}
         >
           <Ionicons name="search-outline" size={18} color={isSearchOpen ? '#fff' : COLORS.primary} />
         </ScalePressable>
@@ -2280,7 +2205,8 @@ export default function ChatDetailScreen() {
         <ScalePressable
           style={styles.backBtn}
           onPress={() => setShowChatOptions(true)}
-          accessibilityLabel="More options"
+          accessibilityRole="button"
+          accessibilityLabel="More chat options"
         >
           <Ionicons name="ellipsis-vertical" size={18} color={COLORS.primary} />
         </ScalePressable>
@@ -2297,6 +2223,7 @@ export default function ChatDetailScreen() {
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoFocus
+            accessibilityLabel="Search messages"
           />
           {searchQuery.trim().length > 0 && (
             <View style={styles.searchCountBadge}>
@@ -2306,7 +2233,7 @@ export default function ChatDetailScreen() {
             </View>
           )}
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Clear message search">
               <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -2344,231 +2271,45 @@ export default function ChatDetailScreen() {
         onSelectReason={(reason) => { void submitMessageReport(reason); }}
       />
 
-      {/* Chat Options Overflow Modal */}
-      <Modal
-        visible={showChatOptions}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowChatOptions(false)}
-      >
-        <TouchableOpacity
-          style={styles.menuModalBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowChatOptions(false)}
-        >
-          <View style={[styles.menuModalContent, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <View style={styles.menuModalHandle} />
-            <Text style={styles.menuModalTitle}>Chat Options</Text>
-
-            <TouchableOpacity
-              style={styles.menuOptionRow}
-              onPress={() => {
-                setShowChatOptions(false);
-                refreshMessages();
-              }}
-            >
-              <Ionicons name="refresh" size={20} color={COLORS.primary} style={styles.menuOptionIcon} />
-              <Text style={styles.menuOptionText}>Refresh Messages</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuOptionRow}
-              onPress={() => {
-                setShowChatOptions(false);
-                void toggleMuteChat();
-              }}
-            >
-              <Ionicons
-                name={(chat?.muted_by || []).includes(user?.uid || '') ? 'notifications-off-outline' : 'notifications-outline'}
-                size={20}
-                color={COLORS.primary}
-                style={styles.menuOptionIcon}
-              />
-              <Text style={styles.menuOptionText}>
-                {(chat?.muted_by || []).includes(user?.uid || '') ? 'Unmute Notifications' : 'Mute Notifications'}
-              </Text>
-            </TouchableOpacity>
-
-            {chat?.type === 'direct' && (
-              <TouchableOpacity
-                style={[styles.menuOptionRow, { borderBottomWidth: 0 }]}
-                onPress={() => {
-                  setShowChatOptions(false);
-                  void blockOtherUser();
-                }}
-              >
-                <Ionicons name="ban-outline" size={20} color="#B3261E" style={styles.menuOptionIcon} />
-                <Text style={[styles.menuOptionText, { color: '#B3261E' }]}>Block User</Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={styles.menuCancelBtn}
-              onPress={() => setShowChatOptions(false)}
-            >
-              <Text style={styles.menuCancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Message Action & Reactions Sheet Modal */}
-      <Modal
-        visible={!!actionTarget}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setActionTarget(null)}
-      >
-        <TouchableOpacity
-          style={styles.modalBackdrop}
-          activeOpacity={1}
-          onPress={() => setActionTarget(null)}
-        >
-          <View style={styles.actionSheetContainer}>
-            {/* Quick Reactions Bar */}
-            <View style={styles.reactionsBar}>
-              {['🤲', '❤️', 'جزاک اللہ', 'ماشاء اللہ', 'آمین', 'الحمد للہ', '✅'].map((emoji) => (
-                <TouchableOpacity
-                  key={emoji}
-                  style={styles.reactionBtn}
-                  onPress={() => {
-                    if (actionTarget) {
-                      void toggleReaction(actionTarget, emoji);
-                      setActionTarget(null);
-                    }
-                  }}
-                >
-                  <Text style={styles.reactionBtnEmoji}>{emoji}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Actions List */}
-            <View style={styles.actionOptionsList}>
-              <TouchableOpacity
-                style={styles.actionOptionRow}
-                onPress={() => {
-                  if (actionTarget) setReplyTarget(actionTarget);
-                  setActionTarget(null);
-                }}
-              >
-                <Ionicons name="arrow-undo-outline" size={20} color={COLORS.textMain} />
-                <Text style={styles.actionOptionText}>Reply</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.actionOptionRow}
-                onPress={() => {
-                  if (actionTarget) void deleteForMe(actionTarget);
-                  setActionTarget(null);
-                }}
-              >
-                <Ionicons name="trash-outline" size={20} color={COLORS.textMain} />
-                <Text style={styles.actionOptionText}>Delete for me</Text>
-              </TouchableOpacity>
-
-              {actionTarget && !!actionTarget.text && !actionTarget.is_deleted && (
-                <TouchableOpacity
-                  style={styles.actionOptionRow}
-                  onPress={() => {
-                    const target = actionTarget;
-                    setActionTarget(null);
-                    void copyMessageText(target);
-                  }}
-                >
-                  <Ionicons name="copy-outline" size={20} color={COLORS.textMain} />
-                  <Text style={styles.actionOptionText}>Copy text</Text>
-                </TouchableOpacity>
-              )}
-
-              {actionTarget && (actionTarget.sender_id === user?.uid || isAdmin) && !actionTarget.localOnly && (
-                <TouchableOpacity
-                  style={styles.actionOptionRow}
-                  onPress={() => {
-                    if (actionTarget) void unsendForEveryone(actionTarget);
-                    setActionTarget(null);
-                  }}
-                >
-                  <Ionicons name="trash-bin-outline" size={20} color="#B3261E" />
-                  <Text style={[styles.actionOptionText, { color: '#B3261E' }]}>Delete for everyone</Text>
-                </TouchableOpacity>
-              )}
-
-              {actionTarget && actionTarget.sender_id !== user?.uid && (
-                <TouchableOpacity
-                  style={styles.actionOptionRow}
-                  onPress={() => {
-                    const target = actionTarget;
-                    setActionTarget(null);
-                    setReportTarget(target);
-                  }}
-                >
-                  <Ionicons name="flag-outline" size={20} color="#B3261E" />
-                  <Text style={[styles.actionOptionText, { color: '#B3261E' }]}>Report message</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Attachment Drawer Modal */}
-      <Modal
-        visible={showAttachments}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowAttachments(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalBackdrop}
-          activeOpacity={1}
-          onPress={() => setShowAttachments(false)}
-        >
-          <View style={styles.attachmentDrawer}>
-            <Text style={styles.attachmentDrawerTitle}>Share Content</Text>
-            <View style={styles.attachmentOptionsRow}>
-              <TouchableOpacity style={styles.attachmentOptionBtn} onPress={pickImage}>
-                <View style={[styles.attachmentOptionIcon, { backgroundColor: '#E0E7FF' }]}>
-                  <Ionicons name="images" size={24} color="#4F46E5" />
-                </View>
-                <Text style={styles.attachmentOptionLabel}>Photos</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.attachmentOptionBtn} onPress={pickDocument}>
-                <View style={[styles.attachmentOptionIcon, { backgroundColor: '#FEF3C7' }]}>
-                  <Ionicons name="document-text" size={24} color="#D97706" />
-                </View>
-                <Text style={styles.attachmentOptionLabel}>Document</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Full-screen Image Preview Modal */}
-      <Modal
-        visible={!!previewImageUrl}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreviewImageUrl(null)}
-      >
-        <View style={styles.previewModalBackdrop}>
-          <TouchableOpacity
-            style={styles.previewModalCloseBtn}
-            onPress={() => setPreviewImageUrl(null)}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="close" size={28} color="#fff" />
-          </TouchableOpacity>
-          {previewImageUrl && (
-            <Image
-              source={{ uri: previewImageUrl }}
-              style={styles.previewModalImage}
-              resizeMode="contain"
-            />
-          )}
-        </View>
-      </Modal>
+      <ChatModals
+        showChatOptions={showChatOptions}
+        isMuted={(chat?.muted_by || []).includes(user?.uid || '')}
+        isDirectChat={chat?.type === 'direct'}
+        bottomInset={insets.bottom}
+        onCloseChatOptions={() => setShowChatOptions(false)}
+        onRefreshMessages={refreshMessages}
+        onToggleMute={() => {
+          void toggleMuteChat();
+        }}
+        onBlockUser={() => {
+          void blockOtherUser();
+        }}
+        actionTarget={actionTarget}
+        currentUserId={user?.uid}
+        isAdmin={isAdmin}
+        onCloseActionSheet={() => setActionTarget(null)}
+        onToggleReaction={(target, emoji) => {
+          void toggleReaction(target, emoji);
+        }}
+        onReply={(target) => setReplyTarget(target)}
+        onDeleteForMe={(target) => {
+          void deleteForMe(target);
+        }}
+        onCopyText={(target) => {
+          void copyMessageText(target);
+        }}
+        onUnsendForEveryone={(target) => {
+          void unsendForEveryone(target);
+        }}
+        onReportMessage={(target) => setReportTarget(target)}
+        showAttachments={showAttachments}
+        onCloseAttachments={() => setShowAttachments(false)}
+        onPickImage={pickImage}
+        onPickDocument={pickDocument}
+        previewImageUrl={previewImageUrl}
+        onClosePreviewImage={() => setPreviewImageUrl(null)}
+        styles={styles}
+      />
 
       {/* Composer Area */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -2616,7 +2357,7 @@ export default function ChatDetailScreen() {
                   : (replyTarget.text || 'Message')}
               </Text>
             </View>
-            <TouchableOpacity onPress={() => setReplyTarget(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={() => setReplyTarget(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Cancel reply">
               <Ionicons name="close-circle" size={20} color={COLORS.textMuted} />
             </TouchableOpacity>
           </View>
@@ -2981,61 +2722,6 @@ const styles = StyleSheet.create({
     color: '#059669',
     fontWeight: '600',
   },
-  voiceNoteWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    backgroundColor: COLORS.surfaceAlt,
-    borderRadius: RADIUS.md,
-    marginTop: 4,
-    minWidth: 200,
-  },
-  voiceNoteWrapMine: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  voicePlayBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...SHADOWS.card,
-  },
-  voicePlayBtnMine: {
-    backgroundColor: 'rgba(255,255,255,0.3)',
-  },
-  voiceProgressWrap: {
-    flex: 1,
-    gap: 4,
-  },
-  voiceBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(0,0,0,0.1)',
-    overflow: 'hidden',
-    width: '100%',
-  },
-  voiceBarFill: {
-    height: '100%',
-    borderRadius: 3,
-    backgroundColor: COLORS.primary,
-  },
-  voiceBarFillMine: {
-    backgroundColor: '#fff',
-  },
-  voiceTimeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  voiceTimeText: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    fontWeight: '600',
-  },
   broadcastReceiptTag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3151,28 +2837,6 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontWeight: '600',
     flex: 1,
-  },
-  swipeableContainer: {
-    position: 'relative',
-    width: '100%',
-  },
-  swipeReplyIconWrap: {
-    position: 'absolute',
-    left: 8,
-    top: '50%',
-    marginTop: -16,
-    zIndex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swipeReplyCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...SHADOWS.card,
   },
   menuModalBackdrop: {
     flex: 1,

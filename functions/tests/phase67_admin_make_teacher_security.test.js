@@ -355,7 +355,7 @@ async function run() {
   // TEST 12: Role transition audit log write by Admin -> ALLOW
   await test('TEST 12: Admin writes role_transition_audit_logs -> ALLOW', async () => {
     await assertSucceeds(adminDb.collection('role_transition_audit_logs').add({
-      actor: 'admin67@mslb.edu',
+      actor: ADMIN_UID,
       actor_role: 'admin',
       target_user: S_APPROVED,
       previous_role: 'student',

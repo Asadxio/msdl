@@ -26,24 +26,32 @@ const repoRoot = path.resolve(__dirname, '../../');
 // PART 1: DATA CONTEXT & QUERY PARALLELIZATION
 // ============================================================
 
-test('P16-01: DataContext parallelizes cache loading and Firestore queries using Promise.all', () => {
+test('P16-01: DataContext parallelizes tenant-scoped cache loading and Firestore queries using Promise.all', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'frontend/context/DataContext.tsx'), 'utf8');
-  assert.ok(src.includes('Promise.all([\n        cacheGet<Course[]>(COURSES_CACHE_KEY),\n        cacheGet<Teacher[]>(TEACHERS_CACHE_KEY),\n      ])') || src.includes('Promise.all([\r\n        cacheGet<Course[]>(COURSES_CACHE_KEY),\r\n        cacheGet<Teacher[]>(TEACHERS_CACHE_KEY),\r\n      ])'),
-    'Cache loading must be parallelized with Promise.all');
-  assert.ok(src.includes('Promise.all([\n        withTimeout(getDocs(collection(db, \'courses\'))),\n        withTimeout(getDocs(collection(db, \'teachers\'))),\n      ])') || src.includes('Promise.all([\r\n        withTimeout(getDocs(collection(db, \'courses\'))),\r\n        withTimeout(getDocs(collection(db, \'teachers\'))),\r\n      ])'),
-    'Firestore collection queries must be parallelized with Promise.all');
+  assert.ok(
+    src.includes('Promise.all([') &&
+    src.includes('cacheGet<Course[]>(coursesCacheKey)') &&
+    src.includes('cacheGet<Teacher[]>(teachersCacheKey)'),
+    'Cache loading must be parallelized with Promise.all'
+  );
+  assert.ok(
+    src.includes("collection(db, 'courses'), where('organization_id', '==', activeOrg)") &&
+    src.includes("collection(db, 'teachers'), where('organization_id', '==', activeOrg)"),
+    'Firestore collection queries must be tenant-scoped and parallelized with Promise.all'
+  );
 });
 
 // ============================================================
 // PART 2: RENDER & COMPUTATION MEMOIZATION
 // ============================================================
 
-test('P16-02: HomeScreen memoizes expensive prayer time calculation to prevent recomputing on every render', () => {
-  const src = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
-  assert.ok(src.includes('const prayerWindow = useMemo(() => {') || src.includes('const prayerCalculationData = useMemo(() => {'),
-    'prayer calculation must be wrapped in useMemo');
-  assert.ok(src.includes('}, [prayerSettings, now]);'),
-    'prayer calculation memo dependencies must be [prayerSettings, now]');
+test('P16-02: Prayer time calculation is memoized inside isolated usePrayerSchedule hook', () => {
+  const homeSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
+  const hookSrc = fs.readFileSync(path.join(repoRoot, 'frontend/hooks/usePrayerSchedule.ts'), 'utf8');
+  assert.ok(homeSrc.includes('LivePrayerSection') && hookSrc.includes('useMemo') && hookSrc.includes('getPrayerWindow'),
+    'prayer calculation must be memoized inside usePrayerSchedule');
+  assert.ok(hookSrc.includes('prayerSettings') && hookSrc.includes('now'),
+    'prayer calculation hook must derive state from prayerSettings and now');
 });
 
 // ============================================================

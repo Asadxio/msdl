@@ -564,6 +564,8 @@ export default function CertificateScreen() {
                 style={styles.verifySanadBtn}
                 onPress={() => router.push('/verify-sanad' as any)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Verify any Sanad certificate online"
               >
                 <Ionicons name="shield-checkmark-outline" size={18} color="#005F46" />
                 <Text style={styles.verifySanadBtnText}>🔍 Verify Any Sanad Online</Text>

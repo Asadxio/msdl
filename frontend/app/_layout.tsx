@@ -20,10 +20,13 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { GlobalAudioProvider } from '@/context/GlobalAudioContext';
 import { GlobalAudioMiniPlayer } from '@/components/audio/GlobalAudioMiniPlayer';
 import { LanguageProvider } from '@/context/LanguageContext';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import { DataProvider } from '@/context/DataContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { SUFFAH_FONT_ASSETS } from '@/theme/fonts';
 import { initPushNotifications, registerDevicePushToken } from '@/lib/pushNotifications';
 import { syncAutomatedNotificationSchedules } from '@/lib/scheduledDailyNotifications';
 import { checkAndTriggerInactivityNudge } from '@/lib/inactivityNudge';
@@ -41,7 +44,7 @@ import { FullScreenLoader } from '@/components/ui';
 import { startupLog } from '@/lib/startup';
 import { shouldShowOnboardingEntry } from '@/lib/onboarding';
 import { safeReplace } from '@/lib/navigation';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { TutorialProvider, useTutorial } from '@/context/TutorialContext';
 import { InAppTutorialOverlay } from '@/components/ui/InAppTutorialOverlay';
@@ -51,6 +54,11 @@ import { trackEvent, type AnalyticsEventName } from '@/lib/analytics';
 import { usePresence } from '@/hooks/usePresence';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initCrashReporting, setCrashlyticsUser, logBreadcrumb } from '@/lib/crashlytics';
+import { installProductionLogGuard } from '@/lib/logSanitizer';
+import { ENV } from '@/config/environments';
+
+// Ensure production builds never leak raw PII/secrets via console logs
+installProductionLogGuard(ENV === 'production');
 
 // Initialize production crash reporting early
 initCrashReporting();
@@ -71,7 +79,7 @@ function formatErrorMessage(error: unknown, fallback = 'An unexpected error occu
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { user, profile, profileIssue, authLoading, emailVerified, profileOffline, signupVerificationFlowActive } = useAuth();
+  const { user, profile, profileIssue, authLoading, emailVerified, customClaims, profileOffline, signupVerificationFlowActive } = useAuth();
   usePresence();
   const profileStatus = profile?.status;
   const [needsLegalAcceptance, setNeedsLegalAcceptance] = useState(false);
@@ -326,9 +334,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inRegisterMadrasa = segmentKey === 'register-madrasa' || segments[0] === 'register-madrasa';
     const inJoinRoute = String(segments[0] || '') === 'join';
     const inPublicUtilityRoute = isPublicUtilityPath(pathname);
-    const isFounder = isFounderEmail(profile?.email || user?.email);
-    const isSuperAdminFounder = (profile?.role === 'super_admin' && profile?.founder === true) || isFounder;
-    const isAdmin = isFounder || ((profile?.role === 'admin' || profile?.role === 'super_admin') && profile?.status === 'approved');
+    const isSuperAdminAuth = hasSuperAdminAuthority({
+      emailVerified,
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    });
+    const isSuperAdminFounder = isSuperAdminAuth && (profile?.founder === true || customClaims?.super_admin === true);
+    const isAdmin = isSuperAdminAuth || ((profile?.role === 'admin' || profile?.role === 'super_admin') && profile?.status === 'approved');
     const inAdmin = segments[0] === 'admin';
     const inUnauthorized = segments[0] === 'unauthorized';
     const legalConsentRoutes = ['legal-gate', 'terms', 'privacy', 'community-guidelines'];
@@ -338,7 +351,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     const authDecision = evaluateRouteAuthorization(
       pathname,
-      user ? { uid: user.uid, email: user.email, emailVerified } : null,
+      user ? { uid: user.uid, email: user.email, emailVerified, customClaims: customClaims ?? undefined } : null,
       profile
     );
 
@@ -363,7 +376,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
     } else if (holdingSignupVerificationPrompt || inRegisterMadrasa || inJoinRoute) {
       startupLog('Navigation complete', { route: segmentKey, reason: inRegisterMadrasa ? 'madrasa-registration-flow' : inJoinRoute ? 'campus-join-link' : 'signup-verification-prompt' });
-    } else if (user && !emailVerified && !isFounder) {
+    } else if (user && !emailVerified && !isSuperAdminAuth) {
       if (!inPendingAuthRoute && !inLegalConsentRoute && !inPublicUtilityRoute && segmentKey !== 'auth/verify-redirect') {
         startupLog('Navigation complete', { action: 'replace', route: '/auth/pending?state=verify-email', reason: 'email-verification-required' });
         performReplace('/auth/pending?state=verify-email');
@@ -376,7 +389,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     } else if (legalCheckSettled && !needsLegalAcceptance && inLegalGate) {
       startupLog('Navigation complete', { action: 'replace', route: '/', reason: 'legal-gate-complete' });
       performReplace('/');
-    } else if (inUnauthorized && (profile?.status === 'approved' || isFounder)) {
+    } else if (inUnauthorized && (profile?.status === 'approved' || isSuperAdminAuth)) {
       startupLog('Navigation complete', { action: 'replace', route: '/', reason: 'authorized-user-on-unauthorized' });
       performReplace('/');
     } else if (!authDecision.allowed && authDecision.redirectTo) {
@@ -426,7 +439,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       } else {
         startupLog('Navigation complete', { route: 'auth/pending', reason: 'missing-profile-document' });
       }
-    } else if (profile?.status === 'pending' && !isFounder) {
+    } else if (profile?.status === 'pending' && !isSuperAdminAuth) {
       if (segments.join('/') !== 'auth/pending' && !inPublicUtilityRoute) {
         startupLog('Navigation complete', { action: 'replace', route: '/auth/pending?state=pending', reason: 'approval-pending' });
         performReplace('/auth/pending?state=pending');
@@ -458,7 +471,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       topSegment === 'onboarding-entry' ||
       topSegment === 'register-madrasa' ||
       topSegment === 'unauthorized';
-    const isApproved = profile?.status === 'approved' || isFounderEmail(profile?.email || user?.email);
+    const isApproved = profile?.status === 'approved' || hasSuperAdminAuthority({
+      emailVerified,
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    });
     if (
       !uid ||
       authLoading ||
@@ -692,10 +710,21 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(SUFFAH_FONT_ASSETS);
+
+  useEffect(() => {
+    if (fontError) {
+      console.warn('[Fonts] Offline font load fallback active:', fontError.message);
+    }
+  }, [fontError]);
+
+  void fontsLoaded;
+
   return (
     <ErrorBoundary>
       <ThemeProvider>
       <LanguageProvider>
+      <ToastProvider>
       <AuthProvider>
         <DataProvider>
           <GlobalAudioProvider>
@@ -724,6 +753,7 @@ export default function RootLayout() {
               <Stack.Screen name="guest-tools" options={{ animation: 'fade' }} />
               <Stack.Screen name="guest-quiz" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="recordings" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="offline-downloads" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="timetable" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="privacy" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="terms" options={{ animation: 'slide_from_right' }} />
@@ -792,6 +822,7 @@ export default function RootLayout() {
           </GlobalAudioProvider>
         </DataProvider>
       </AuthProvider>
+      </ToastProvider>
       </LanguageProvider>
       </ThemeProvider>
     </ErrorBoundary>

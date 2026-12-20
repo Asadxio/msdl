@@ -124,6 +124,9 @@ export const CurriculumTemplateModal: React.FC<CurriculumTemplateModalProps> = (
                   onPress={() => handleImport(tmpl)}
                   disabled={importing}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Import ${tmpl.title || 'curriculum template'}`}
+                  accessibilityState={{ disabled: importing, busy: importing }}
                 >
                   {importing ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />

@@ -1,4 +1,4 @@
-import { ScreenRefreshControl } from "@/components/ui";
+import { ScreenRefreshControl, EmptyState, FeedbackBanner, ScalePressable, LibraryBookCardSkeleton, SegmentedControl } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
@@ -32,7 +32,6 @@ import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { EmptyState, FeedbackBanner, ScalePressable, SkeletonCard } from '@/components/ui';
 
 const RECENTLY_VIEWED_KEY = 'library_recently_viewed_v1';
 const MAX_RECENTLY_VIEWED = 10;
@@ -119,6 +118,8 @@ function BookCard({
       ]}
       testID={`book-card-${book.id}`}
       onPress={() => onOpen(book)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open book ${book.title}`}
     >
       <View style={[styles.coverArea, { backgroundColor: catColor.bg }]}>
         <Ionicons name={iconName} size={36} color={catColor.text} />
@@ -456,63 +457,40 @@ export default function LibraryScreen() {
           placeholderTextColor={COLORS.textMuted}
           value={search}
           onChangeText={setSearch}
+          accessibilityLabel="Search library books"
         />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {/* All */}
-          <TouchableOpacity
-            style={[styles.filterChip, selectedFilter === 'all' && styles.filterChipActive]}
-            onPress={() => setSelectedFilter('all')}
-          >
-            <Text style={[styles.filterChipText, selectedFilter === 'all' && styles.filterChipTextActive]}>All</Text>
-          </TouchableOpacity>
-
-          {/* 7.3 Popular Books ranking filter */}
-          <TouchableOpacity
-            style={[styles.filterChip, selectedFilter === 'popular' && styles.filterChipActive, styles.popularChip]}
-            onPress={() => setSelectedFilter('popular')}
-          >
-            <Text style={[styles.filterChipText, selectedFilter === 'popular' && styles.filterChipTextActive]}>
-              🔥 Popular
-            </Text>
-          </TouchableOpacity>
-
-          {/* 7.3 Teacher Recommended filter */}
-          <TouchableOpacity
-            style={[styles.filterChip, selectedFilter === 'recommended' && styles.filterChipActive, styles.recommendedChip]}
-            onPress={() => setSelectedFilter('recommended')}
-          >
-            <Text style={[styles.filterChipText, selectedFilter === 'recommended' && styles.filterChipTextActive]}>
-              ⭐ Recommended
-            </Text>
-          </TouchableOpacity>
-
-          {/* Category Chips */}
-          {categories.map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              style={[styles.filterChip, selectedFilter === cat.id && styles.filterChipActive]}
-              onPress={() => setSelectedFilter(cat.id)}
-            >
-              <Text style={[styles.filterChipText, selectedFilter === cat.id && styles.filterChipTextActive]}>
-                {cat.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <SegmentedControl
+          testID="library-category-segmented"
+          accessibilityLabel="Library category filter"
+          scrollable
+          compact
+          value={selectedFilter}
+          onChange={(val) => setSelectedFilter(val)}
+          options={[
+            { value: 'all', label: 'All', accessibilityLabel: 'Show all books' },
+            { value: 'popular', label: 'Popular', icon: 'flame-outline', accessibilityLabel: 'Filter popular books' },
+            { value: 'recommended', label: 'Recommended', icon: 'star-outline', accessibilityLabel: 'Filter teacher recommended books' },
+            ...categories.map((cat) => ({
+              value: cat.id,
+              label: cat.name,
+              accessibilityLabel: `Filter by ${cat.name} category`,
+            })),
+          ]}
+        />
       </View>
 
       {error ? (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => { refetchBooks(activeOrgId); }}><Text style={styles.retryText}>Retry</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => { refetchBooks(activeOrgId); }} accessibilityRole="button" accessibilityLabel="Retry loading books"><Text style={styles.retryText}>Retry</Text></TouchableOpacity>
         </View>
       ) : null}
 
       {booksLoading ? (
         <View style={styles.loadingList} testID="library-loading">
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={2} />
+          <LibraryBookCardSkeleton />
+          <LibraryBookCardSkeleton />
+          <LibraryBookCardSkeleton />
         </View>
       ) : filteredBooks.length === 0 ? (
         <View style={styles.centerContainer} testID="library-empty">
@@ -522,6 +500,8 @@ export default function LibraryScreen() {
               style={styles.addFirstBtn}
               testID="add-first-book-btn"
               onPress={() => router.push('/admin/add-book')}
+              accessibilityRole="button"
+              accessibilityLabel="Add first book to library"
             >
               <Ionicons name="add" size={20} color="#FFFFFF" />
               <Text style={styles.addFirstBtnText}>Add First Book</Text>
@@ -549,6 +529,8 @@ export default function LibraryScreen() {
                           key={book.id}
                           style={[styles.recentChip, { backgroundColor: catColor.bg }]}
                           onPress={() => { void handleOpenBook(book); }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Open recently viewed book ${book.title}`}
                         >
                           <Ionicons name={BOOK_ICONS[book.category] || 'book'} size={14} color={catColor.text} />
                           <Text style={[styles.recentChipText, { color: catColor.text }]} numberOfLines={1}>
@@ -575,6 +557,8 @@ export default function LibraryScreen() {
                         style={styles.recommendedCard}
                         onPress={() => handleOpenBook(recBook)}
                         activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open recommended book ${recBook.title}, ${recBook.category}`}
                       >
                         <View style={styles.recommendedIconBox}>
                           <Ionicons name="book" size={20} color="#92400E" />

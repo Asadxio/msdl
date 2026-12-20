@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   StyleSheet,
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
+import { OtpCodeInput } from '@/components/ui';
 import {
   CycleEntry,
   UserHabit,
@@ -34,6 +36,8 @@ import {
   saveTaharatHabit,
   verifyTaharatPin,
   setTaharatPin,
+  isTaharatLockedOut,
+  getTaharatRemainingLockoutSeconds,
   DailyNamazRecord,
   NamazPrayerKey,
 } from '@/lib/taharatStorage';
@@ -42,10 +46,13 @@ import {
   cancelGhuslReminder,
 } from '@/lib/taharatNotifications';
 import { goBackOrReplace } from '@/lib/navigation';
+import { EducationalNoticeBanner } from '@/components/deen/EducationalNoticeBanner';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function TaharatTrackerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<'status' | 'qadha' | 'masail'>('status');
   const [entries, setEntries] = useState<CycleEntry[]>([]);
@@ -91,6 +98,10 @@ export default function TaharatTrackerScreen() {
   const [isUnlocked, setIsUnlocked] = useState(true);
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState('');
+  const [isVerifyingPin, setIsVerifyingPin] = useState(false);
+  const [isSavingPrivacy, setIsSavingPrivacy] = useState(false);
+  const pinVerifyInFlightRef = useRef(false);
+  const privacySaveInFlightRef = useRef(false);
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [haizDaysInput, setHaizDaysInput] = useState('7');
   const [tuhrDaysInput, setTuhrDaysInput] = useState('21');
@@ -137,12 +148,12 @@ export default function TaharatTrackerScreen() {
     await setGhuslReminderEnabled(val);
     if (!val) {
       await cancelGhuslReminder();
-      Alert.alert('Ghusl Alert Disabled', 'Morning Ghusl reminder has been turned off.');
+      showToast({ type: 'info', message: 'Morning Ghusl reminder has been turned off.' });
     } else if (activeCycle) {
       const habitDays = activeCycle.type === 'nifas' ? (habit.nifasDays || 40) : habit.haizDays;
       const scheduled = await scheduleExpectedGhuslReminder(activeCycle.startDate, habitDays, true);
       if (scheduled) {
-        Alert.alert('Ghusl Alert Scheduled', 'Morning alert scheduled for 06:00 AM on your expected Paaki day.');
+        showToast({ type: 'success', message: 'Morning Ghusl alert scheduled for 06:00 AM on your expected Paaki day.' });
       }
     }
   };
@@ -180,7 +191,7 @@ export default function TaharatTrackerScreen() {
     setEndDateInput('');
     setNotes('');
     await refreshData();
-    Alert.alert('Record Saved', 'Your Shariah cycle record has been logged successfully.');
+    showToast({ type: 'success', message: 'Cycle record saved privately on your device.' });
   };
 
   const handleEndCycle = async () => {
@@ -196,7 +207,7 @@ export default function TaharatTrackerScreen() {
             await endActiveCycle(activeCycle.id, new Date().toISOString());
             await cancelGhuslReminder();
             await refreshData();
-            Alert.alert('Ghusl Recorded', 'Your state of purity (Taharat) has been updated.');
+            showToast({ type: 'success', message: 'Ghusl recorded — your state of purity (Taharat) has been updated.' });
           },
         },
       ]
@@ -204,21 +215,34 @@ export default function TaharatTrackerScreen() {
   };
 
   const handleSaveHabitAndPin = async () => {
-    const haizVal = Math.min(10, Math.max(3, parseInt(haizDaysInput, 10) || 7));
-    const tuhrVal = Math.max(15, parseInt(tuhrDaysInput, 10) || 21);
-    const nifasVal = Math.min(40, Math.max(1, parseInt(nifasDaysInput, 10) || 40));
-    await saveTaharatHabit({ haizDays: haizVal, tuhrDays: tuhrVal, nifasDays: nifasVal });
-    if (newPinInput.trim().length > 0) {
-      if (newPinInput.trim().length < 4) {
-        Alert.alert('PIN Too Short', 'Please enter at least 4 digits for Taharat privacy PIN.');
-        return;
+    if (privacySaveInFlightRef.current) return;
+    privacySaveInFlightRef.current = true;
+    setIsSavingPrivacy(true);
+    try {
+      const haizVal = Math.min(10, Math.max(3, parseInt(haizDaysInput, 10) || 7));
+      const tuhrVal = Math.max(15, parseInt(tuhrDaysInput, 10) || 21);
+      const nifasVal = Math.min(40, Math.max(1, parseInt(nifasDaysInput, 10) || 40));
+      await saveTaharatHabit({ haizDays: haizVal, tuhrDays: tuhrVal, nifasDays: nifasVal });
+      if (newPinInput.trim().length > 0) {
+        if (newPinInput.trim().length < 4) {
+          Alert.alert('PIN Too Short', 'Please enter at least 4 digits for Taharat privacy PIN.');
+          return;
+        }
+        try {
+          await setTaharatPin(newPinInput.trim());
+          setNewPinInput('');
+        } catch {
+          Alert.alert('Save Failed', 'Unable to save privacy PIN to secure device storage.');
+          return;
+        }
       }
-      await setTaharatPin(newPinInput.trim());
-      setNewPinInput('');
+      setSettingsModalVisible(false);
+      await refreshData();
+      showToast({ type: 'success', message: 'Your habit profile & privacy settings have been updated.' });
+    } finally {
+      privacySaveInFlightRef.current = false;
+      setIsSavingPrivacy(false);
     }
-    setSettingsModalVisible(false);
-    await refreshData();
-    Alert.alert('Saved', 'Your habit profile & privacy settings have been updated.');
   };
 
   const handleDeleteEntry = (id: string) => {
@@ -280,7 +304,7 @@ export default function TaharatTrackerScreen() {
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.arabicHeader}>Taharat & Purity Tracker</Text>
-          <Text style={styles.headerSubtitle}>Women's Islamic Health & Fiqh Guide</Text>
+          <Text style={styles.headerSubtitle}>Women&apos;s Islamic Health & Fiqh Guide</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
@@ -323,6 +347,9 @@ export default function TaharatTrackerScreen() {
           return (
             <TouchableOpacity
               key={tab.id}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label}
+              accessibilityState={{ selected: isSelected }}
               style={[styles.tabBtn, isSelected && styles.tabBtnSelected]}
               onPress={() => setActiveTab(tab.id as any)}
               activeOpacity={0.8}
@@ -341,6 +368,7 @@ export default function TaharatTrackerScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <EducationalNoticeBanner topic="Taharat & Fiqh purity" compact />
         {activeTab === 'status' && (
           <>
             {/* Purity Status Hero Card */}
@@ -378,6 +406,8 @@ export default function TaharatTrackerScreen() {
                 {activeCycle ? (
                   <TouchableOpacity
                     style={[styles.primaryActionBtn, { backgroundColor: '#005F46' }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark bleeding stopped and record Ghusl"
                     onPress={handleEndCycle}
                     activeOpacity={0.88}
                   >
@@ -387,6 +417,8 @@ export default function TaharatTrackerScreen() {
                 ) : (
                   <TouchableOpacity
                     style={[styles.primaryActionBtn, { backgroundColor: '#DC2626' }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Log period or Nifas start"
                     onPress={() => setLogModalVisible(true)}
                     activeOpacity={0.88}
                   >
@@ -415,6 +447,7 @@ export default function TaharatTrackerScreen() {
               <Switch
                 value={ghuslReminderEnabled}
                 onValueChange={handleToggleGhuslReminder}
+                accessibilityLabel="Ghusl morning reminder alert"
                 trackColor={{ false: '#CBD5E1', true: '#10B981' }}
                 thumbColor="#FFFFFF"
               />
@@ -457,6 +490,9 @@ export default function TaharatTrackerScreen() {
                       <TouchableOpacity
                         key={p.key}
                         style={[styles.namazItemBtn, done && styles.namazItemBtnDone]}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={`${p.nameEn} prayer`}
+                        accessibilityState={{ checked: done }}
                         onPress={() => handleTogglePrayer(p.key)}
                         activeOpacity={0.7}
                       >
@@ -523,6 +559,9 @@ export default function TaharatTrackerScreen() {
                       <TouchableOpacity
                         onPress={() => handleDeleteEntry(entry.id)}
                         style={styles.deleteBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete ${entry.type === 'haiz' ? 'Hayd' : entry.type === 'nifas' ? 'Nifas' : 'Istihadha'} record starting ${startStr}`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
                         <Ionicons name="trash-outline" size={16} color="#DC2626" />
                       </TouchableOpacity>
@@ -564,6 +603,9 @@ export default function TaharatTrackerScreen() {
                 style={[styles.markQadhaBtn, (qadhaTotal <= 0 || qadhaDone >= qadhaTotal) && { opacity: 0.5 }]}
                 onPress={handleIncrementQadhaDone}
                 disabled={qadhaTotal <= 0 || qadhaDone >= qadhaTotal}
+                accessibilityRole="button"
+                accessibilityLabel="Mark 1 Qadha fast completed"
+                accessibilityState={{ disabled: qadhaTotal <= 0 || qadhaDone >= qadhaTotal }}
                 activeOpacity={0.85}
               >
                 <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
@@ -577,6 +619,8 @@ export default function TaharatTrackerScreen() {
                     <TouchableOpacity
                       key={num}
                       style={styles.addChip}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add ${num} missed Qadha fast${num > 1 ? 's' : ''}`}
                       onPress={() => handleAddQadhaTotal(num)}
                     >
                       <Text style={styles.addChipText}>+{num} Fasts</Text>
@@ -623,6 +667,8 @@ export default function TaharatTrackerScreen() {
             {/* Ask Muftiah CTA */}
             <TouchableOpacity
               style={styles.askMuftiahCard}
+              accessibilityRole="button"
+              accessibilityLabel="Ask Dar-ul-Iftaa female scholars"
               onPress={() => router.push('/fatawa' as any)}
               activeOpacity={0.88}
             >
@@ -646,7 +692,13 @@ export default function TaharatTrackerScreen() {
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Log Cycle Entry</Text>
-                <TouchableOpacity onPress={() => setLogModalVisible(false)} style={styles.closeBtn}>
+                <TouchableOpacity
+                  onPress={() => setLogModalVisible(false)}
+                  style={styles.closeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close log cycle entry modal"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
                   <Ionicons name="close" size={22} color="#64748B" />
                 </TouchableOpacity>
               </View>
@@ -664,6 +716,9 @@ export default function TaharatTrackerScreen() {
                     <TouchableOpacity
                       key={t.id}
                       style={[styles.typeChip, isSelected && styles.typeChipSelected]}
+                      accessibilityRole="radio"
+                      accessibilityLabel={t.label}
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => setSelectedType(t.id as any)}
                     >
                       <Text style={[styles.typeChipText, isSelected && styles.typeChipTextSelected]}>
@@ -706,6 +761,9 @@ export default function TaharatTrackerScreen() {
                     <TouchableOpacity
                       key={i.id}
                       style={[styles.typeChip, isSelected && styles.typeChipSelected]}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${i.label} flow intensity`}
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => setIntensity(i.id as any)}
                     >
                       <Text style={[styles.typeChipText, isSelected && styles.typeChipTextSelected]}>
@@ -726,7 +784,13 @@ export default function TaharatTrackerScreen() {
                 onChangeText={setNotes}
               />
 
-              <TouchableOpacity style={styles.submitBtn} onPress={handleStartCycle} activeOpacity={0.88}>
+              <TouchableOpacity
+                style={styles.submitBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Save cycle entry"
+                onPress={handleStartCycle}
+                activeOpacity={0.88}
+              >
                 <Text style={styles.submitBtnText}>Save Entry</Text>
               </TouchableOpacity>
             </ScrollView>
@@ -741,7 +805,13 @@ export default function TaharatTrackerScreen() {
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Habit & Privacy Settings</Text>
-                <TouchableOpacity onPress={() => setSettingsModalVisible(false)} style={styles.closeBtn}>
+                <TouchableOpacity
+                  onPress={() => setSettingsModalVisible(false)}
+                  style={styles.closeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close habit and privacy settings"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
                   <Ionicons name="close" size={22} color="#64748B" />
                 </TouchableOpacity>
               </View>
@@ -763,19 +833,48 @@ export default function TaharatTrackerScreen() {
               />
               {hasPin && (
                 <TouchableOpacity
-                  style={{ paddingVertical: 8 }}
+                  style={{ paddingVertical: 8, opacity: isSavingPrivacy ? 0.5 : 1 }}
+                  disabled={isSavingPrivacy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Disable Taharat privacy PIN"
+                  accessibilityState={{ disabled: isSavingPrivacy }}
                   onPress={async () => {
-                    await setTaharatPin(null);
-                    setHasPin(false);
-                    setIsUnlocked(true);
-                    Alert.alert('PIN Removed', 'Taharat tracker PIN lock disabled.');
+                    if (privacySaveInFlightRef.current) return;
+                    privacySaveInFlightRef.current = true;
+                    setIsSavingPrivacy(true);
+                    try {
+                      await setTaharatPin(null);
+                      setHasPin(false);
+                      setIsUnlocked(true);
+                      showToast({ type: 'info', message: 'Taharat tracker PIN lock disabled.' });
+                    } catch {
+                      Alert.alert('Error', 'Unable to disable Taharat privacy PIN.');
+                    } finally {
+                      privacySaveInFlightRef.current = false;
+                      setIsSavingPrivacy(false);
+                    }
                   }}
                 >
                   <Text style={{ color: '#DC2626', fontWeight: '700', fontSize: 13 }}>Disable Privacy PIN</Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={styles.submitBtn} onPress={handleSaveHabitAndPin} activeOpacity={0.88}>
-                <Text style={styles.submitBtnText}>Save Habit & Privacy</Text>
+              <TouchableOpacity
+                style={[styles.submitBtn, isSavingPrivacy && { opacity: 0.7 }]}
+                onPress={handleSaveHabitAndPin}
+                disabled={isSavingPrivacy}
+                accessibilityRole="button"
+                accessibilityLabel="Save habit and privacy settings"
+                accessibilityState={{ disabled: isSavingPrivacy, busy: isSavingPrivacy }}
+                activeOpacity={0.88}
+              >
+                {isSavingPrivacy ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.submitBtnText}>Saving...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.submitBtnText}>Save Habit & Privacy</Text>
+                )}
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -788,40 +887,70 @@ export default function TaharatTrackerScreen() {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Taharat Tracker Locked</Text>
             <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Enter your private PIN to view health records:</Text>
-            <TextInput
-              style={styles.notesInput}
-              keyboardType="number-pad"
-              secureTextEntry
+            <OtpCodeInput
+              testID="taharat-pin-input"
+              mode="pin"
+              masked
+              length={4}
+              maxLength={12}
               value={pinEntry}
+              disabled={isVerifyingPin}
+              status={pinError ? 'error' : 'idle'}
               onChangeText={(v) => {
                 setPinEntry(v);
                 setPinError('');
               }}
-              placeholder="Enter PIN"
-              placeholderTextColor="#94A3B8"
+              accessibilityLabel="Taharat tracker privacy PIN"
+              accessibilityHint="Enter your 4 or more digit private PIN to unlock health records"
+              style={{ marginTop: 6 }}
             />
             {pinError ? <Text style={{ color: '#DC2626', fontSize: 12, marginTop: 6 }}>{pinError}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <TouchableOpacity
-                style={[styles.typeChip, { flex: 1, alignItems: 'center' }]}
+                style={[styles.typeChip, { flex: 1, alignItems: 'center', opacity: isVerifyingPin ? 0.5 : 1 }]}
+                disabled={isVerifyingPin}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                accessibilityState={{ disabled: isVerifyingPin }}
                 onPress={() => goBackOrReplace(router, '/(tabs)')}
               >
                 <Text style={styles.typeChipText}>Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.submitBtn, { flex: 2, marginTop: 0 }]}
+                style={[styles.submitBtn, { flex: 2, marginTop: 0, opacity: isVerifyingPin ? 0.75 : 1 }]}
+                disabled={isVerifyingPin}
+                accessibilityRole="button"
+                accessibilityLabel="Unlock private Taharat tracker"
+                accessibilityState={{ busy: isVerifyingPin, disabled: isVerifyingPin }}
                 onPress={async () => {
-                  const ok = await verifyTaharatPin(pinEntry.trim());
-                  if (ok) {
-                    setPinEntry('');
-                    setPinError('');
-                    setIsUnlocked(true);
-                  } else {
-                    setPinError('Incorrect PIN. Please try again.');
+                  if (pinVerifyInFlightRef.current) return;
+                  pinVerifyInFlightRef.current = true;
+                  setIsVerifyingPin(true);
+                  try {
+                    const ok = await verifyTaharatPin(pinEntry.trim());
+                    if (ok) {
+                      setPinEntry('');
+                      setPinError('');
+                      setIsUnlocked(true);
+                    } else if (isTaharatLockedOut()) {
+                      setPinError(`Too many failed attempts. Please wait ${getTaharatRemainingLockoutSeconds()}s.`);
+                    } else {
+                      setPinError('Incorrect PIN. Please try again.');
+                    }
+                  } finally {
+                    pinVerifyInFlightRef.current = false;
+                    setIsVerifyingPin(false);
                   }
                 }}
               >
-                <Text style={styles.submitBtnText}>Unlock</Text>
+                {isVerifyingPin ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.submitBtnText}>Verifying...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.submitBtnText}>Unlock</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>

@@ -70,7 +70,7 @@ export default function IslamicDashboardScreen() {
       <View style={styles.actionsSection}>
         <Text style={styles.sectionTitle}>Related Applications</Text>
         {DASHBOARD_ACTIONS.map((item) => (
-          <ScalePressable key={item.route} style={styles.actionCard} onPress={() => handleActionPress(item)}>
+          <ScalePressable key={item.route} style={styles.actionCard} onPress={() => handleActionPress(item)} accessibilityRole="button" accessibilityLabel={`${item.label}, ${item.subtitle}`}>
             <View style={styles.actionIcon}>
               <Ionicons name={item.icon} size={22} color={COLORS.primary} />
             </View>

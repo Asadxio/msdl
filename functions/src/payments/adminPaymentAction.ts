@@ -1,34 +1,34 @@
-import { onCall, CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import { db } from '../config/admin';
-import { FieldValue, Transaction } from 'firebase-admin/firestore';
-import { requireAdminUser } from '../auth/verifyAuth';
-import { assertTenantMember } from '../shared/tenantAuth';
-import { invalidArgumentError, internalError } from '../shared/errors';
-import { collections } from '../shared/firestore';
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import { db } from "../config/admin";
+import { FieldValue, Transaction } from "firebase-admin/firestore";
+import { requireAdminUser } from "../auth/verifyAuth";
+import { assertTenantMember } from "../shared/tenantAuth";
+import { invalidArgumentError, internalError } from "../shared/errors";
+import { collections } from "../shared/firestore";
 
 interface AdminPaymentActionRequest {
   paymentId: string;
-  action: 'approve' | 'reject' | 'verify' | 'refund';
+  action: "approve" | "reject" | "verify" | "refund";
   note?: string;
   evidence?: Record<string, any>;
 }
 
 export const adminPaymentAction = onCall(
-  { region: 'us-central1' },
+  { region: "us-central1" },
   async (request: CallableRequest<AdminPaymentActionRequest>) => {
     // 1. Require admin
     const user = await requireAdminUser(request);
     logger.info(`[adminPaymentAction] uid=${user.uid} action=${request.data?.action} paymentId=${request.data?.paymentId}`);
 
-    const { paymentId, action, note = '', evidence = {} } = request.data ?? {};
+    const { paymentId, action, note = "", evidence = {} } = request.data ?? {};
 
-    if (!paymentId) throw invalidArgumentError('paymentId is required');
-    if (!['approve', 'reject', 'verify', 'refund'].includes(action)) {
-      throw invalidArgumentError('Invalid action. Must be approve, reject, verify, or refund.');
+    if (!paymentId) throw invalidArgumentError("paymentId is required");
+    if (!["approve", "reject", "verify", "refund"].includes(action)) {
+      throw invalidArgumentError("Invalid action. Must be approve, reject, verify, or refund.");
     }
     if (!note || note.length < 4) {
-      throw invalidArgumentError('Admin reason/note is required (min 4 chars)');
+      throw invalidArgumentError("Admin reason/note is required (min 4 chars)");
     }
 
     const pRef = collections.payments().doc(paymentId);
@@ -37,27 +37,27 @@ export const adminPaymentAction = onCall(
     const result = await db.runTransaction(async (tx: Transaction) => {
       const snap = await tx.get(pRef);
       if (!snap.exists) {
-        throw invalidArgumentError('Payment not found');
+        throw invalidArgumentError("Payment not found");
       }
 
       const pData = snap.data()!;
-      const currentState = pData.state || pData.status || 'pending';
+      const currentState = pData.state || pData.status || "pending";
       const userId = pData.user_id;
       const courseId = pData.course_id ?? null;
-      const rawPaymentType = pData.type || pData.payment_type || 'fees';
-      const paymentDomain: 'academic_fee' | 'donation' = pData.payment_domain || 
-        (['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'].includes(rawPaymentType) ? 'donation' : 'academic_fee');
-      const isAcademic = paymentDomain === 'academic_fee';
-      const orgId = pData.organization_id || 'mslb-main';
-      await assertTenantMember(user.uid, user.email, orgId, ['admin', 'super_admin']);
+      const rawPaymentType = pData.type || pData.payment_type || "fees";
+      const paymentDomain: "academic_fee" | "donation" = pData.payment_domain || 
+        (["sadqa", "sadqah", "zakat", "fitra", "fitrah", "langar", "donation_other"].includes(rawPaymentType) ? "donation" : "academic_fee");
+      const isAcademic = paymentDomain === "academic_fee";
+      const orgId = pData.organization_id || "mslb-main";
+      await assertTenantMember(user.uid, user.email, orgId, ["admin", "super_admin"]);
 
-      let nextState = '';
-      if (action === 'approve' || action === 'verify') {
-        nextState = 'succeeded';
-      } else if (action === 'reject') {
-        nextState = 'rejected';
-      } else if (action === 'refund') {
-        nextState = 'refunded';
+      let nextState = "";
+      if (action === "approve" || action === "verify") {
+        nextState = "succeeded";
+      } else if (action === "reject") {
+        nextState = "rejected";
+      } else if (action === "refund") {
+        nextState = "refunded";
       }
 
       // Idempotency
@@ -67,12 +67,12 @@ export const adminPaymentAction = onCall(
 
       // Enforce state transition matrix
       let isValidTransition = false;
-      if (nextState === 'succeeded') {
-        isValidTransition = ['pending', 'submitted', 'processing', 'verified'].includes(currentState);
-      } else if (nextState === 'rejected') {
-        isValidTransition = ['pending', 'submitted', 'processing', 'verified'].includes(currentState);
-      } else if (nextState === 'refunded') {
-        isValidTransition = ['succeeded'].includes(currentState);
+      if (nextState === "succeeded") {
+        isValidTransition = ["pending", "submitted", "processing", "verified"].includes(currentState);
+      } else if (nextState === "rejected") {
+        isValidTransition = ["pending", "submitted", "processing", "verified"].includes(currentState);
+      } else if (nextState === "refunded") {
+        isValidTransition = ["succeeded"].includes(currentState);
       }
 
       if (!isValidTransition) {
@@ -94,7 +94,7 @@ export const adminPaymentAction = onCall(
         updated_at_ms: nowMs,
       };
 
-      if (nextState === 'succeeded') {
+      if (nextState === "succeeded") {
         baseUpdate.finalized_at = now;
         baseUpdate.finalized_at_ms = nowMs;
         baseUpdate.finalized_by = user.uid;
@@ -104,8 +104,8 @@ export const adminPaymentAction = onCall(
 
       // Handle entitlements on approve/verify — ONLY for academic fees!
       // A donation approval MUST NEVER grant enrollment or subscription!
-      if (nextState === 'succeeded') {
-        if (!userId) throw internalError('Payment missing user_id');
+      if (nextState === "succeeded") {
+        if (!userId) throw internalError("Payment missing user_id");
 
         const grantsSubscription = isAcademic;
         const grantsCourseAccess = isAcademic && !!courseId;
@@ -117,8 +117,8 @@ export const adminPaymentAction = onCall(
             user_id: userId,
             course_id: courseId,
             organization_id: orgId,
-            status: 'active',
-            source: 'admin_action',
+            status: "active",
+            source: "admin_action",
             payment_id: paymentId,
             created_at: now,
             updated_at: now,
@@ -130,24 +130,24 @@ export const adminPaymentAction = onCall(
           const sRef = collections.subscriptions().doc(userId);
           tx.set(sRef, {
             user_id: userId,
-            status: 'active',
+            status: "active",
             last_payment_id: paymentId,
             updated_at: now,
             activated_at_ms: nowMs,
-            source: 'admin_action',
+            source: "admin_action",
           }, { merge: true });
         }
       }
 
       // Audit log
-      const auditRef = db.collection('payment_processor_audit_logs').doc();
+      const auditRef = db.collection("payment_processor_audit_logs").doc();
       tx.set(auditRef, {
         payment_id: paymentId,
         payment_domain: paymentDomain,
         payment_type: rawPaymentType,
         actor_id: user.uid,
         actor_role: user.role, // role attached by requireAdminUser
-        action: 'state_change',
+        action: "state_change",
         from: currentState,
         to: nextState,
         reason: note.substring(0, 500),

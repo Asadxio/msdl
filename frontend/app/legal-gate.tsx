@@ -50,6 +50,8 @@ export default function LegalGateScreen() {
                 else if (d.key === 'privacy') router.push('/privacy');
                 else router.push('/community-guidelines');
               }}
+              accessibilityRole="button"
+              accessibilityLabel={`Read ${d.key === 'terms' ? 'Terms of Service' : d.key === 'privacy' ? 'Privacy Policy' : 'Community Guidelines'}`}
             >
               <View style={styles.docItemLeft}>
                 <Ionicons

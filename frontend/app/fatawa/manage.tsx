@@ -32,10 +32,12 @@ import {
 } from '@/lib/fatawa';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function TeacherFatawaManageScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId, activeOrg } = useActiveOrganization();
 
@@ -145,7 +147,7 @@ export default function TeacherFatawaManageScreen() {
       });
 
       setSelectedQ(null);
-      Alert.alert('Fatwa Published', 'The answer has been dispatched to the student successfully.');
+      showToast({ type: 'success', message: 'Fatwa published and dispatched to student.' });
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to submit fatwa.');
     } finally {
@@ -158,7 +160,12 @@ export default function TeacherFatawaManageScreen() {
       <View style={[styles.container, styles.center, { paddingTop: insets.top }]}>
         <Ionicons name="lock-closed-outline" size={48} color="#94A3B8" />
         <Text style={styles.notFoundText}>This portal is restricted to authorized faculty scholars only.</Text>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/fatawa')}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={styles.backBtn}
+          onPress={() => goBackOrReplace(router, '/fatawa')}
+        >
           <Text style={styles.backBtnText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -232,6 +239,9 @@ export default function TeacherFatawaManageScreen() {
       {/* Filter Tabs: Pending (Default), Answered, All */}
       <View style={styles.tabsContainer}>
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel={`Pending inquiries${pendingCount > 0 ? `, ${pendingCount}` : ''}`}
+          accessibilityState={{ selected: statusFilter === 'pending' }}
           style={[styles.tabButton, statusFilter === 'pending' && styles.activeTabButton]}
           onPress={() => setStatusFilter('pending')}
           activeOpacity={0.8}
@@ -254,6 +264,9 @@ export default function TeacherFatawaManageScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel={`Answered inquiries, ${answeredCount}`}
+          accessibilityState={{ selected: statusFilter === 'answered' }}
           style={[styles.tabButton, statusFilter === 'answered' && styles.activeTabButton]}
           onPress={() => setStatusFilter('answered')}
           activeOpacity={0.8}
@@ -274,6 +287,9 @@ export default function TeacherFatawaManageScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel={`All inquiries, ${totalCount}`}
+          accessibilityState={{ selected: statusFilter === 'all' }}
           style={[styles.tabButton, statusFilter === 'all' && styles.activeTabButton]}
           onPress={() => setStatusFilter('all')}
           activeOpacity={0.8}
@@ -306,7 +322,12 @@ export default function TeacherFatawaManageScreen() {
           clearButtonMode="while-editing"
         />
         {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => setSearchQuery('')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Ionicons name="close-circle" size={18} color="#94A3B8" />
           </TouchableOpacity>
         )}
@@ -316,6 +337,9 @@ export default function TeacherFatawaManageScreen() {
       <View style={styles.categoryChipsWrapper}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryChipsScroll}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityLabel="Filter all topics"
+            accessibilityState={{ selected: categoryFilter === 'all' }}
             style={[styles.catChip, categoryFilter === 'all' && styles.activeCatChip]}
             onPress={() => setCategoryFilter('all')}
           >
@@ -330,6 +354,9 @@ export default function TeacherFatawaManageScreen() {
             return (
               <TouchableOpacity
                 key={key}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter topic ${item.title}`}
+                accessibilityState={{ selected: isSelected }}
                 style={[styles.catChip, isSelected && styles.activeCatChip]}
                 onPress={() => setCategoryFilter(key)}
               >
@@ -443,6 +470,8 @@ export default function TeacherFatawaManageScreen() {
 
                 {/* Action button */}
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={isAnswered ? `Update ruling for ${q.title}` : `Draft scholarly answer for ${q.title}`}
                   style={[styles.answerBtn, isAnswered && styles.editAnswerBtn]}
                   onPress={() => handleOpenAnswer(q)}
                   activeOpacity={0.85}
@@ -533,6 +562,7 @@ export default function TeacherFatawaManageScreen() {
                       </Text>
                     </View>
                     <Switch
+                      accessibilityLabel="Publish to public library with masked identity"
                       value={isPublic}
                       onValueChange={setIsPublic}
                       trackColor={{ false: '#CBD5E1', true: '#005F46' }}
@@ -542,6 +572,9 @@ export default function TeacherFatawaManageScreen() {
 
                   {/* Submit Answer Button */}
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Authenticate and dispatch fatwa"
+                    accessibilityState={{ disabled: submitting, busy: submitting }}
                     style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
                     onPress={handleAnswerSubmit}
                     disabled={submitting}

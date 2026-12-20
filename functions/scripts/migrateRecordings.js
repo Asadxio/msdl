@@ -26,7 +26,8 @@
  *      - Recordings that already have valid `organization_id` and are not flagged for review are skipped.
  */
 
-const admin = require('firebase-admin');
+const { initializeApp, getApps } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
 
 /**
  * Executes migration logic against a Firestore database instance.
@@ -173,10 +174,10 @@ async function migrateRecordings(db, options = {}) {
 if (require.main === module) {
   (async () => {
     try {
-      if (!admin.apps.length) {
-        admin.initializeApp();
+      if (!getApps().length) {
+        initializeApp();
       }
-      const db = admin.firestore();
+      const db = getFirestore();
       const dryRun = process.argv.includes('--dry-run');
       const force = process.argv.includes('--force');
 

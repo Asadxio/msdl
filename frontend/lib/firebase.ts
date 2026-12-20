@@ -9,12 +9,13 @@ import type { Auth, Persistence } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { startupLog } from '@/lib/startup';
+import { initializeSuffahAppCheck } from '@/lib/appCheck';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDFk_Cc6yEIROJ60vq0VtyFx0qd4YUeqxQ",
   authDomain: "madrasa-app-50d6c.firebaseapp.com",
   projectId: "madrasa-app-50d6c",
-  storageBucket: "madrasa-app-50d6c.appspot.com",
+  storageBucket: "madrasa-app-50d6c.firebasestorage.app",
   messagingSenderId: "675123731963",
   appId: "1:675123731963:web:2b892063276a7c452cbf5e",
   databaseURL: "https://madrasa-app-50d6c-default-rtdb.firebaseio.com",
@@ -22,6 +23,7 @@ const firebaseConfig = {
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 startupLog('Firebase initialized', { reusedApp: getApps().length > 1 });
+void initializeSuffahAppCheck(app);
 let db: Firestore;
 try {
   db = getFirestore(app);

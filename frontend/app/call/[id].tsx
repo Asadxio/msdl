@@ -71,11 +71,11 @@ export default function CallScreen() {
         <View style={styles.card}>
           <Ionicons name={call.mode === 'video' ? 'videocam' : 'call'} size={64} color={COLORS.primary} style={styles.icon} />
           
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleJoinCall}>
+          <TouchableOpacity style={styles.primaryBtn} onPress={handleJoinCall} accessibilityRole="button" accessibilityLabel="Join call">
             <Text style={styles.primaryBtnText}>Join Call</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.dangerBtn} onPress={handleEndCall}>
+          <TouchableOpacity style={styles.dangerBtn} onPress={handleEndCall} accessibilityRole="button" accessibilityLabel={call.status === 'ringing' && !isCaller ? 'Decline call' : 'End call'}>
             <Text style={styles.dangerBtnText}>{call.status === 'ringing' && !isCaller ? 'Decline' : 'End Call'}</Text>
           </TouchableOpacity>
         </View>

@@ -139,6 +139,9 @@ export default function IslamicRadioScreen() {
                   },
                 ]}
                 onPress={() => setSelectedCategory(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter radio stations by ${item}`}
+                accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text }]}>
                   {item}
@@ -171,6 +174,9 @@ export default function IslamicRadioScreen() {
               ]}
               onPress={() => void handleToggleStation(item)}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={`${isCurrent ? 'Pause' : 'Play'} radio station ${item.name || ''}`.trim()}
+              accessibilityState={{ selected: isCurrent }}
             >
               <View
                 style={[

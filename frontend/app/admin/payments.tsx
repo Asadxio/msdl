@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar, ActivityIndicator, Alert, TextInput,
-  Share, Linking, ScrollView, Modal, Image,
+  Share, Linking, ScrollView, Modal,
 } from 'react-native';
+import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -23,6 +24,7 @@ import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { IslamicReceiptModal } from '@/components/IslamicReceiptModal';
 import { shareReceiptToWhatsApp, type FeeReceiptData } from '@/lib/receiptGenerator';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { isDonationPayment, normalizePaymentAmountInr } from '@/lib/paymentAmount';
 
 type PaymentStatus = 'pending' | 'processing' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' | 'refunded' | 'disputed' | 'expired' | 'approved' | 'verified' | 'submitted';
@@ -77,6 +79,7 @@ function formatDate(item: PaymentItem) {
 export default function AdminPaymentsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const isFounder = isFounderEmail(profile?.email || user?.email);
   const isAdmin = isFounder || hasPermission(profile, 'admin.payments.review') || profile?.role === 'super_admin' || profile?.role === 'admin';
@@ -331,7 +334,7 @@ export default function AdminPaymentsScreen() {
         target_id: payment.id,
         details: `Approved payment of ₹${amt} for user ${payment.user_id}`,
       }).catch(() => {});
-      Alert.alert('Success', 'Payment approved successfully.');
+      showToast({ type: 'success', message: 'Payment approved successfully.' });
       await loadPayments('reset');
     } catch (err: any) {
       Alert.alert('Approval Failed', err?.message || 'Could not approve payment.');
@@ -367,7 +370,7 @@ export default function AdminPaymentsScreen() {
                 details: `Rejected payment of ₹${amt} for user ${payment.user_id}`,
               }).catch(() => {});
               setAdminNote('');
-              Alert.alert('Rejected', 'Payment submission marked as rejected.');
+              showToast({ type: 'info', message: 'Payment submission marked as rejected.' });
               await loadPayments('reset');
             } catch (err: any) {
               Alert.alert('Rejection Failed', err?.message || 'Could not reject payment.');
@@ -491,14 +494,27 @@ export default function AdminPaymentsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} testID="payments-back-btn">
+        <TouchableOpacity
+          style={styles.backBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => goBackOrReplace(router, '/more')}
+          testID="payments-back-btn"
+        >
           <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.topBarTitle}>Financial Operations</Text>
           <Text style={styles.topBarSub}>Separate Academic Fees & Donations</Text>
         </View>
-        <TouchableOpacity onPress={() => void loadPayments('reset')} disabled={fetching} style={{ padding: 8 }}>
+        <TouchableOpacity
+          onPress={() => void loadPayments('reset')}
+          disabled={fetching}
+          style={{ padding: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh payments"
+        >
           {fetching ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={20} color={COLORS.primary} />}
         </TouchableOpacity>
       </View>
@@ -524,7 +540,12 @@ export default function AdminPaymentsScreen() {
           onChangeText={setSearchQuery}
         />
         {searchQuery ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
+          <TouchableOpacity
+            onPress={() => setSearchQuery('')}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+          >
             <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
           </TouchableOpacity>
         ) : null}
@@ -590,6 +611,9 @@ export default function AdminPaymentsScreen() {
         ].map((d) => (
           <TouchableOpacity
             key={d.key}
+            accessibilityRole="tab"
+            accessibilityLabel={d.label}
+            accessibilityState={{ selected: domainFilter === d.key }}
             style={[styles.domainTabChip, domainFilter === d.key && styles.domainTabChipActive]}
             onPress={() => setDomainFilter(d.key as any)}
           >
@@ -614,6 +638,9 @@ export default function AdminPaymentsScreen() {
           ] as const).map((st) => (
             <TouchableOpacity
               key={st.key}
+              accessibilityRole="tab"
+              accessibilityLabel={`Filter payments: ${st.label}`}
+              accessibilityState={{ selected: statusFilter === st.key }}
               style={[styles.statusFilterChip, statusFilter === st.key && styles.statusFilterChipActive]}
               onPress={() => setStatusFilter(st.key as any)}
             >
@@ -655,6 +682,9 @@ export default function AdminPaymentsScreen() {
               </View>
               <TouchableOpacity
                 style={styles.bulkReminderBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Send WhatsApp fee reminder to all pending parents"
+                accessibilityState={{ disabled: bulkReminderLoading, busy: bulkReminderLoading }}
                 onPress={() => { void handleBulkWhatsAppReminder(); }}
                 disabled={bulkReminderLoading}
               >
@@ -732,9 +762,11 @@ export default function AdminPaymentsScreen() {
                       </View>
                       <TouchableOpacity
                         style={styles.utrCopyMiniBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Copy UTR reference ${item.transaction_ref}`}
                         onPress={async () => {
                           await Clipboard.setStringAsync(item.transaction_ref || '');
-                          Alert.alert('UTR Copied', `Copied ${item.transaction_ref}`);
+                          showToast({ type: 'success', message: `Copied UTR ${item.transaction_ref}` });
                         }}
                       >
                         <Ionicons name="copy-outline" size={14} color="#065F46" />
@@ -745,6 +777,8 @@ export default function AdminPaymentsScreen() {
                   {item.proof_url ? (
                     <TouchableOpacity
                       style={styles.proofThumbBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Preview payment proof for ${item.user_name || item.user_id}`}
                       onPress={() =>
                         setProofPreview({
                           url: item.proof_url!,
@@ -754,7 +788,7 @@ export default function AdminPaymentsScreen() {
                       }
                       activeOpacity={0.85}
                     >
-                      <Image source={{ uri: item.proof_url }} style={styles.proofThumbImg} resizeMode="cover" />
+                      <Image source={{ uri: item.proof_url }} style={styles.proofThumbImg} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel="Payment proof thumbnail" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.proofThumbTitle}>Payment Screenshot Attached</Text>
                         <Text style={styles.proofThumbSub}>Tap to inspect full proof</Text>
@@ -790,12 +824,17 @@ export default function AdminPaymentsScreen() {
                       />
                       <TouchableOpacity
                         style={styles.saveDueDateBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Save due date for ${item.user_name || item.user_id}`}
                         onPress={() => handleSetDueDate(item.id, dueDateText)}
                       >
                         <Text style={styles.saveDueDateBtnText}>Save</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.cancelDueDateBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cancel due date edit"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         onPress={() => setDueDateInputId(null)}
                       >
                         <Ionicons name="close" size={18} color="#92400E" />
@@ -804,6 +843,8 @@ export default function AdminPaymentsScreen() {
                   ) : !isDonation && isPending ? (
                     <TouchableOpacity
                       style={styles.setDueDateBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.due_date ? 'Edit' : 'Set'} due date for ${item.user_name || item.user_id}`}
                       onPress={() => {
                         setDueDateInputId(item.id);
                         setDueDateText(item.due_date || '');
@@ -819,6 +860,8 @@ export default function AdminPaymentsScreen() {
                     {/* View Receipt */}
                     <TouchableOpacity
                       style={styles.receiptBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open official receipt for ${item.user_name || item.user_id}`}
                       onPress={() => {
                         const orgPrefix = (activeOrg?.slug || 'CAMPUS').toUpperCase();
                         setSelectedReceipt({
@@ -848,6 +891,8 @@ export default function AdminPaymentsScreen() {
                     {/* WhatsApp Quick Share */}
                     <TouchableOpacity
                       style={styles.whatsappReceiptBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Send WhatsApp receipt to ${item.user_name || item.user_id}`}
                       onPress={() => handleSendWhatsAppReceipt(item)}
                     >
                       <Ionicons name="logo-whatsapp" size={14} color="#059669" />
@@ -859,6 +904,9 @@ export default function AdminPaymentsScreen() {
                       <>
                         <TouchableOpacity
                           style={[styles.approveBtn, updatingId === item.id && styles.disabledBtn]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Approve payment from ${item.user_name || item.user_id}`}
+                          accessibilityState={{ disabled: updatingId === item.id, busy: updatingId === item.id }}
                           onPress={() => handleApprovePayment(item)}
                           disabled={updatingId === item.id}
                         >
@@ -870,6 +918,9 @@ export default function AdminPaymentsScreen() {
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.refundBtn, updatingId === item.id && styles.disabledBtn]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Reject payment from ${item.user_name || item.user_id}`}
+                          accessibilityState={{ disabled: updatingId === item.id }}
                           onPress={() => handleRejectPayment(item)}
                           disabled={updatingId === item.id}
                         >
@@ -882,6 +933,9 @@ export default function AdminPaymentsScreen() {
                     {isSucceeded && item.provider_payment_id ? (
                       <TouchableOpacity
                         style={[styles.refundBtn, updatingId === item.id && styles.disabledBtn]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Refund payment from ${item.user_name || item.user_id}`}
+                        accessibilityState={{ disabled: updatingId === item.id, busy: updatingId === item.id }}
                         onPress={() => handleRefund(item)}
                         disabled={updatingId === item.id}
                       >
@@ -906,6 +960,9 @@ export default function AdminPaymentsScreen() {
               statusFilter === 'all' && cursor ? (
                 <TouchableOpacity
                   style={[styles.loadMoreBtn, fetching && styles.disabledBtn]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Load more payments"
+                  accessibilityState={{ disabled: fetching, busy: fetching }}
                   onPress={() => void loadPayments('next')}
                   disabled={fetching}
                 >
@@ -947,7 +1004,13 @@ export default function AdminPaymentsScreen() {
                   <Text style={styles.proofModalSub}>UTR: {proofPreview.utr}</Text>
                 ) : null}
               </View>
-              <TouchableOpacity onPress={() => setProofPreview(null)} style={styles.proofModalCloseBtn}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close payment proof preview"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                onPress={() => setProofPreview(null)}
+                style={styles.proofModalCloseBtn}
+              >
                 <Ionicons name="close" size={22} color="#FFF" />
               </TouchableOpacity>
             </View>
@@ -955,7 +1018,9 @@ export default function AdminPaymentsScreen() {
               <Image
                 source={{ uri: proofPreview.url }}
                 style={styles.proofModalImage}
-                resizeMode="contain"
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                accessibilityLabel="Payment proof screenshot"
               />
             ) : null}
           </View>

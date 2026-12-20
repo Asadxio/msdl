@@ -11,20 +11,20 @@
  * - Explicit delivery status tracking: 'sent', 'failed', or 'not_configured'.
  */
 
-import { logger } from 'firebase-functions/v2';
-import * as nodemailer from 'nodemailer';
+import { logger } from "firebase-functions/v2";
+import * as nodemailer from "nodemailer";
 import {
   SMTP_HOST,
   SMTP_PORT,
   SMTP_USER,
   SMTP_PASS,
   SMTP_FROM,
-} from '../config/secrets';
+} from "../config/secrets";
 
 export interface EmailDeliveryResult {
   delivered: boolean;
-  provider: 'smtp' | 'mock' | 'none';
-  status: 'sent' | 'failed' | 'not_configured' | 'skipped_no_account';
+  provider: "smtp" | "mock" | "none";
+  status: "sent" | "failed" | "not_configured" | "skipped_no_account";
   messageId?: string;
   error?: string;
 }
@@ -39,9 +39,9 @@ export interface EmailTransport {
  */
 function getSecret(param: { value: () => string }, envName: string): string {
   try {
-    return process.env[envName] || param.value() || '';
+    return process.env[envName] || param.value() || "";
   } catch {
-    return process.env[envName] || '';
+    return process.env[envName] || "";
   }
 }
 
@@ -50,9 +50,9 @@ function getSecret(param: { value: () => string }, envName: string): string {
  */
 export function isEmailConfigured(): boolean {
   try {
-    const host = getSecret(SMTP_HOST, 'SMTP_HOST').trim();
-    const user = getSecret(SMTP_USER, 'SMTP_USER').trim();
-    const pass = getSecret(SMTP_PASS, 'SMTP_PASS').trim();
+    const host = getSecret(SMTP_HOST, "SMTP_HOST").trim();
+    const user = getSecret(SMTP_USER, "SMTP_USER").trim();
+    const pass = getSecret(SMTP_PASS, "SMTP_PASS").trim();
     return Boolean(host && user && pass);
   } catch {
     return false;
@@ -63,12 +63,12 @@ export function isEmailConfigured(): boolean {
  * Creates the production nodemailer transporter using Secret Manager values.
  */
 function createSmtpTransporter(): nodemailer.Transporter {
-  const host = getSecret(SMTP_HOST, 'SMTP_HOST').trim();
-  const rawPort = getSecret(SMTP_PORT, 'SMTP_PORT').trim();
+  const host = getSecret(SMTP_HOST, "SMTP_HOST").trim();
+  const rawPort = getSecret(SMTP_PORT, "SMTP_PORT").trim();
   const parsedPort = rawPort ? parseInt(rawPort, 10) : 587;
   const port = Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 587;
-  const user = getSecret(SMTP_USER, 'SMTP_USER').trim();
-  const pass = getSecret(SMTP_PASS, 'SMTP_PASS');
+  const user = getSecret(SMTP_USER, "SMTP_USER").trim();
+  const pass = getSecret(SMTP_PASS, "SMTP_PASS");
   const secure = port === 465;
 
   return nodemailer.createTransport({
@@ -102,24 +102,24 @@ export async function sendAccountDeletionVerificationEmail(
   if (customTransport) {
     try {
       const info = await customTransport.sendMail({
-        from: '"Suffah Digital Madrasa" <support@suffahportal.com>',
+        from: "\"Suffah Digital Madrasa\" <support@suffahportal.com>",
         to: cleanEmail,
-        subject: 'Suffah Account Deletion Verification Code',
+        subject: "Suffah Account Deletion Verification Code",
         text: `Your verification code is: ${verificationCode}`,
       });
       return {
         delivered: true,
-        provider: 'mock',
-        status: 'sent',
+        provider: "mock",
+        status: "sent",
         messageId: info?.messageId || `mock-${Date.now()}`,
       };
     } catch (err: any) {
-      logger.error('[emailDeliveryService] Mock transport failed', { error: err?.message });
+      logger.error("[emailDeliveryService] Mock transport failed", { error: err?.message });
       return {
         delivered: false,
-        provider: 'mock',
-        status: 'failed',
-        error: err?.message || 'Mock send error',
+        provider: "mock",
+        status: "failed",
+        error: err?.message || "Mock send error",
       };
     }
   }
@@ -131,17 +131,17 @@ export async function sendAccountDeletionVerificationEmail(
     );
     return {
       delivered: false,
-      provider: 'none',
-      status: 'not_configured',
-      error: 'SMTP credentials are not configured in Secret Manager or environment.',
+      provider: "none",
+      status: "not_configured",
+      error: "SMTP credentials are not configured in Secret Manager or environment.",
     };
   }
 
   try {
     const transporter = createSmtpTransporter();
-    let fromAddress = '"Suffah Digital Madrasa" <support@suffahportal.com>';
+    let fromAddress = "\"Suffah Digital Madrasa\" <support@suffahportal.com>";
     try {
-      const configuredFrom = getSecret(SMTP_FROM, 'SMTP_FROM').trim();
+      const configuredFrom = getSecret(SMTP_FROM, "SMTP_FROM").trim();
       if (configuredFrom) fromAddress = configuredFrom;
     } catch {
       // Use default fromAddress
@@ -177,7 +177,7 @@ export async function sendAccountDeletionVerificationEmail(
     const info = await transporter.sendMail({
       from: fromAddress,
       to: cleanEmail,
-      subject: 'Suffah Account Deletion Verification Code',
+      subject: "Suffah Account Deletion Verification Code",
       text: textBody,
       html: htmlBody,
     });
@@ -188,20 +188,20 @@ export async function sendAccountDeletionVerificationEmail(
 
     return {
       delivered: true,
-      provider: 'smtp',
-      status: 'sent',
+      provider: "smtp",
+      status: "sent",
       messageId: info.messageId,
     };
   } catch (err: any) {
-    logger.error('[emailDeliveryService] SMTP dispatch failed', {
+    logger.error("[emailDeliveryService] SMTP dispatch failed", {
       requestId,
       error: err?.message,
     });
     return {
       delivered: false,
-      provider: 'smtp',
-      status: 'failed',
-      error: err?.message || 'SMTP transmission error',
+      provider: "smtp",
+      status: "failed",
+      error: err?.message || "SMTP transmission error",
     };
   }
 }

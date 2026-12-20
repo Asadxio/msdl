@@ -1,6 +1,5 @@
 import { useCallback, useEffect } from 'react';
 import {
-  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -272,13 +272,14 @@ export default function OnboardingEntryScreen() {
                 isCompactHeight && { width: 100, height: 100, borderRadius: 50, padding: 8 },
               ]}
             >
-              <Image 
-                source={require('../assets/images/emblem_pure.png')} 
+              <Image
+                source={require('../assets/images/emblem_pure.png')}
                 style={[
                   styles.logoImage,
                   isCompactHeight && { width: 84, height: 84 },
-                ]} 
-                resizeMode="contain" 
+                ]}
+                contentFit="contain"
+                accessibilityLabel="SUFFAH emblem"
               />
             </View>
           </Animated.View>

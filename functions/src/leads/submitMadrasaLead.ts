@@ -22,8 +22,11 @@ function applyCors(req: any, res: any): void {
 }
 
 function sanitizeText(val: unknown, maxLen: number): string {
-  return String(val ?? "")
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
+  return Array.from(String(val ?? ""), (ch) => {
+    const code = ch.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f ? " " : ch;
+  })
+    .join("")
     .trim()
     .slice(0, maxLen);
 }

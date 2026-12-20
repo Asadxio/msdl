@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 /* eslint-disable react-hooks/exhaustive-deps */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { fetchSecurityEvents, detectAnomalies, buildIncidentTimeline, toCsvIncidentReport, type SecuritySeverity } from '@/lib/securityMonitoring';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -87,14 +86,28 @@ export default function SecurityDashboard() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={styles.backBtn}
+          onPress={() => goBackOrReplace(router, '/more')}
+        >
           <Ionicons name="chevron-back" size={22} color={COLORS.primary} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Security Dashboard</Text>
           <Text style={styles.subtitle}>System threat monitoring & anomaly detection</Text>
         </View>
-        <TouchableOpacity style={styles.refreshBtn} onPress={() => { void load(); }} disabled={loading}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Refresh security logs"
+          accessibilityState={{ disabled: loading, busy: loading }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={styles.refreshBtn}
+          onPress={() => { void load(); }}
+          disabled={loading}
+        >
           {loading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}
         </TouchableOpacity>
       </View>
@@ -111,7 +124,12 @@ export default function SecurityDashboard() {
             onSubmitEditing={load}
           />
           {q.length > 0 && (
-            <TouchableOpacity onPress={() => { setQ(''); void load(); }}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear security log search"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={() => { setQ(''); void load(); }}
+            >
               <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -122,6 +140,9 @@ export default function SecurityDashboard() {
             {(['all', 'low', 'medium', 'high'] as const).map((s) => (
               <TouchableOpacity
                 key={s}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter severity ${s}`}
+                accessibilityState={{ selected: severity === s }}
                 style={[styles.tabChip, severity === s && styles.tabChipActive]}
                 onPress={() => setSeverity(s)}
               >
@@ -131,7 +152,12 @@ export default function SecurityDashboard() {
               </TouchableOpacity>
             ))}
           </View>
-          <TouchableOpacity style={styles.exportBtn} onPress={exportReport}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Export security report as CSV"
+            style={styles.exportBtn}
+            onPress={exportReport}
+          >
             <Ionicons name="download-outline" size={16} color="#FFFFFF" />
             <Text style={styles.exportBtnText}>CSV</Text>
           </TouchableOpacity>
@@ -168,6 +194,8 @@ export default function SecurityDashboard() {
               <Text style={styles.emptyTitle}>Could Not Load Security Logs</Text>
               <Text style={styles.emptyDesc}>{error}</Text>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading security logs"
                 style={[styles.exportBtn, { marginTop: SPACING.md, paddingHorizontal: 18, paddingVertical: 10 }]}
                 onPress={() => { void load(); }}
               >

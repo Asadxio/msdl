@@ -76,7 +76,7 @@ export function TafsirBottomSheet({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close tafsir sheet" />
         <View
           style={[
             styles.sheet,
@@ -119,6 +119,9 @@ export function TafsirBottomSheet({
               return (
                 <TouchableOpacity
                   key={ed.slug}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select tafsir edition ${ed.name || ed.slug}`}
+                  accessibilityState={{ selected }}
                   style={[
                     styles.editionChip,
                     {
@@ -190,6 +193,8 @@ export function TafsirBottomSheet({
                 <Text style={[styles.stateText, { color: colors.error }]}>{error}</Text>
                 <TouchableOpacity
                   style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry loading tafsir"
                   onPress={() => {
                     setError(null);
                     setLoading(true);

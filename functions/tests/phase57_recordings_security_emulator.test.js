@@ -16,7 +16,7 @@
  *     - No cross-tenant deletes or updates
  *     - Strict course doc organization_id verification
  * - Client SDK & UI compliance:
- *     - classRecording.ts authoritative org resolution & storage path
+ *     - classRecording.ts & classRecordingCloud.ts authoritative org resolution, canonical storage path & signed playback
  *     - recordings.tsx tenant scoping, student enrollment filter & playback cleanup
  * - Deterministic migration:
  *     - migrateRecordings.js dry-run, resolution, idempotent, MIGRATION_REVIEW for orphans
@@ -390,29 +390,38 @@ function simulateFirestoreRecordingDelete(auth, existingDoc, userDoc, membership
     assert.strictEqual(delB, true, 'Super Admin must be able to delete across tenants');
   });
 
-  // REC57-16: Client SDK helper saveRecording() resolves authoritative organization_id from course doc
-  await test('REC57-16: classRecording.ts resolves authoritative organization_id from course doc', () => {
-    const src = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecording.ts'), 'utf8');
-    assert.strictEqual(src.includes("getDoc(doc(db, 'courses', meta.courseId))"), true, 'Must look up course doc in Firestore');
-    assert.strictEqual(src.includes('const authoritativeOrgId = courseData?.organization_id || DEFAULT_ORGANIZATION_ID'), true, 'Must resolve org from course');
-    assert.strictEqual(src.includes('organization_id: authoritativeOrgId'), true, 'Must stamp authoritativeOrgId into recording doc');
+  // REC57-16: On-device & cloud helpers resolve authoritative organization_id and avoid storing bearer URLs
+  await test('REC57-16: classRecording.ts & classRecordingCloud.ts resolve org cleanly and avoid bearer URLs', () => {
+    const localSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecording.ts'), 'utf8');
+    const cloudSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecordingCloud.ts'), 'utf8');
+    assert.strictEqual(localSrc.includes("getDoc(doc(db, 'courses', meta.courseId))"), true, 'Must look up course doc in Firestore');
+    assert.strictEqual(localSrc.includes('authoritativeOrgId = courseData?.organization_id || DEFAULT_ORGANIZATION_ID'), true, 'Must resolve org from course');
+    assert.strictEqual(localSrc.includes('organization_id: authoritativeOrgId'), true, 'Must stamp authoritativeOrgId into saved recording metadata');
+    assert.strictEqual(cloudSrc.includes('organization_id: orgId'), true, 'Cloud upload must stamp organization_id');
+    assert.strictEqual(cloudSrc.includes("const downloadUrl = ''") || cloudSrc.includes('const downloadUrl = ""'), true, 'Cloud upload must never persist bearer downloadUrl in Firestore');
   });
 
-  // REC57-17: Client SDK helper saveRecording() throws error if caller passes mismatched organizationId
-  await test('REC57-17: classRecording.ts enforces server boundary against mismatched context org', () => {
-    const src = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecording.ts'), 'utf8');
-    assert.strictEqual(src.includes('meta.organizationId && meta.organizationId !== authoritativeOrgId'), true, 'Must check for tenant mismatch');
-    assert.strictEqual(src.includes('Cross-tenant creation rejected'), true, 'Must reject cross-tenant creation attempt');
+  // REC57-17: Client helper & server rules enforce boundary against mismatched context org
+  await test('REC57-17: classRecording.ts & server rules enforce boundary against mismatched context org', () => {
+    const localSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecording.ts'), 'utf8');
+    const storageRulesSrc = fs.readFileSync(path.join(repoRoot, 'storage.rules'), 'utf8');
+    const firestoreRulesSrc = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
+    assert.strictEqual(localSrc.includes('meta.organizationId && meta.organizationId !== authoritativeOrgId'), true, 'Must check for tenant mismatch');
+    assert.strictEqual(localSrc.includes('Tenant mismatch: course belongs to organization'), true, 'Must reject cross-tenant recording attempt');
+    assert.strictEqual(storageRulesSrc.includes('courseMatchesOrg(courseId, orgId)'), true, 'Storage rules must verify courseMatchesOrg');
+    assert.strictEqual(firestoreRulesSrc.includes('canCreateRecording('), true, 'Firestore rules must enforce canCreateRecording');
   });
 
-  // REC57-18: Client SDK helper saveRecording() generates canonical storage path
-  await test('REC57-18: classRecording.ts generates canonical tenant-scoped storage path', () => {
-    const src = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecording.ts'), 'utf8');
+  // REC57-18: classRecordingCloud.ts generates canonical tenant-scoped storage path & uses signed playback URLs
+  await test('REC57-18: classRecordingCloud.ts generates canonical tenant-scoped storage path and signed playback', () => {
+    const cloudSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/classRecordingCloud.ts'), 'utf8');
     assert.strictEqual(
-      src.includes('organizations/${authoritativeOrgId}/courses/${meta.courseId}/recordings/${meta.classId}/${fileName}'),
+      cloudSrc.includes('organizations/${orgId}/courses/${courseId}/recordings/${classId}/${fileName}'),
       true,
       'Storage path must follow organizations/{orgId}/courses/{courseId}/recordings/{classId}/{fileName}'
     );
+    assert.strictEqual(cloudSrc.includes("httpsCallable(functionsInstance, 'getRecordingPlaybackUrl')"), true, 'Playback must route through getRecordingPlaybackUrl callable');
+    assert.strictEqual(cloudSrc.includes('deleteObject(sRef)'), true, 'Cloud upload must rollback orphan Storage blob if Firestore metadata fails');
   });
 
   // REC57-19: Recordings screen filters recordings by activeOrgId and restricts student view to active course enrollments

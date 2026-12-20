@@ -16,7 +16,7 @@ import { collection, getDocs, limit, onSnapshot, orderBy, query, where } from 'f
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { format } from 'date-fns';
-import { ScalePressable, ScreenRefreshControl } from '@/components/ui';
+import { ProgressIndicator, ScalePressable, ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { db } from '@/lib/firebase';
@@ -26,6 +26,7 @@ import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantCont
 import { calculatePrayerTimes, getPrayerCalculationSettings, getPrayerWindow } from '@/lib/prayerTimes';
 import { loadPrayerSettings, subscribeToPrayerSettings } from '@/lib/prayerStorage';
 import { TodaysJourneyCard } from '@/components/dashboard/TodaysJourneyCard';
+import { useToast } from '@/components/ui/ToastProvider';
 import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
 import {
   calculateStudyStreak,
@@ -57,6 +58,7 @@ const CARD_BORDER = 'rgba(15, 23, 42, 0.06)';
 export default function ProgressScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const {
     courses,
@@ -324,7 +326,7 @@ export default function ProgressScreen() {
       await saveWeeklyGoal(user.uid, target);
       setWeeklyGoal(target);
       setGoalModalVisible(false);
-      Alert.alert('Target Saved', `Weekly target set to ${target} quizzes!`);
+      showToast({ type: 'success', message: `Weekly target set to ${target} quizzes.` });
     }
   };
 
@@ -515,6 +517,8 @@ export default function ProgressScreen() {
               style={styles.weeklyGoalCard}
               onPress={() => setGoalModalVisible(true)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Edit weekly learning goal"
             >
               <View style={styles.goalCardTop}>
                 <View style={styles.goalIconBadge}>
@@ -531,9 +535,12 @@ export default function ProgressScreen() {
                 </View>
               </View>
               {/* Goal Progress Bar */}
-              <View style={styles.goalProgressTrack}>
-                <View style={[styles.goalProgressFill, { width: `${goalProgressPct}%` }]} />
-              </View>
+              <ProgressIndicator
+                value={goalProgressPct}
+                height={7}
+                color={goalProgressPct >= 100 ? '#059669' : '#047857'}
+                accessibilityLabel={`Weekly quiz goal progress: ${quizzesCompletedThisWeek} of ${weeklyGoal} quizzes completed`}
+              />
               <Text style={styles.goalStatusSub}>
                 {goalProgressPct >= 100 ? '🎉 Goal Achieved!' : `${weeklyGoal - quizzesCompletedThisWeek} more to target`}
               </Text>
@@ -801,6 +808,7 @@ export default function ProgressScreen() {
                   style={styles.trendEmptyBtn}
                   onPress={handleNavigateToQuiz}
                   accessibilityRole="button"
+                  accessibilityLabel="Take another quiz"
                 >
                   <Text style={styles.trendEmptyBtnText}>Take Another Quiz</Text>
                 </TouchableOpacity>
@@ -1076,6 +1084,9 @@ export default function ProgressScreen() {
                     parseInt(goalInput, 10) === preset && styles.presetGoalBtnActive,
                   ]}
                   onPress={() => setGoalInput(String(preset))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set weekly goal to ${preset} quizzes`}
+                  accessibilityState={{ selected: parseInt(goalInput, 10) === preset }}
                 >
                   <Text
                     style={[
@@ -1104,12 +1115,16 @@ export default function ProgressScreen() {
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setGoalModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel weekly goal edit"
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
                 onPress={() => handleSaveGoal()}
+                accessibilityRole="button"
+                accessibilityLabel="Save weekly goal"
               >
                 <Text style={styles.modalConfirmText}>Save Goal</Text>
               </TouchableOpacity>

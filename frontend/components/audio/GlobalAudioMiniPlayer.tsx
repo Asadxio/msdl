@@ -264,6 +264,8 @@ export function GlobalAudioMiniPlayer() {
                   const newPct = Math.max(0, Math.min(1, clickX / trackW));
                   seekTrack(newPct * durationMs);
                 }}
+                accessibilityRole="adjustable"
+                accessibilityLabel="Audio playback scrubber"
               >
                 <View
                   style={[

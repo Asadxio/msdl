@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Platform,
-  Dimensions,
+  useWindowDimensions,
   TextInput,
   AppState,
 } from 'react-native';
@@ -18,6 +18,7 @@ import { collection, getCountFromServer, query, where, Timestamp } from 'firebas
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { LIGHT_SEMANTIC_COLORS, useDesignTokens } from '@/theme/designSystem';
 import { useData } from '@/context/DataContext';
 import type { UserProfile } from '@/context/AuthContext';
 import { cacheGet, cacheSet } from '@/lib/cacheManager';
@@ -29,25 +30,14 @@ import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrgDisplayBranding }
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { ROUTES } from '@/lib/routes';
+import { buildScopedAttendanceConstraints } from '@/lib/attendanceQueries';
+import { AccessibleBarChart, AdminMetricsSkeleton } from '@/components/ui';
 
-// ─── Institutional Palette ───
+// ─── Unified Brand Palette (sourced from central design system) ───
 const THEME = {
-  primary: '#005F46',
+  ...LIGHT_SEMANTIC_COLORS,
   primaryLight: '#0B6B53',
-  gold: '#C8A84E',
-  softGold: '#E8D9A8',
-  goldBg: '#FEF9EE',
-  goldBorder: '#F3E5BE',
-  background: '#F7F8F6',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F0F4F2',
-  textMain: '#12332A',
-  textMuted: '#60736B',
-  border: '#E2E8E4',
-  success: '#10B981',
-  warning: '#F59E0B',
-  error: '#EF4444',
-  info: '#3B82F6',
+  softGold: LIGHT_SEMANTIC_COLORS.goldBright,
 };
 
 type PrayerItem = {
@@ -79,9 +69,6 @@ type AdminKpiSummary = {
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
-const { width } = Dimensions.get('window');
-const IS_TABLET = width > 768;
-
 export const AdminDashboard = React.memo(function AdminDashboard({
   profile,
   user,
@@ -94,6 +81,9 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isTablet = width > 768;
+  const { colors } = useDesignTokens();
   const { courses, teachers, books } = useData();
   const { activeOrgId, activeOrg, isDefaultOrg } = useActiveOrganization();
 
@@ -257,11 +247,16 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               )
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // Today's attendance records scoped to active organization
+        // Today's attendance records always scoped to active organization (matches Firestore allow list)
         getCountFromServer(
-          isDefaultOrg
-            ? query(attendanceCol, where('date', '==', todayStr))
-            : query(attendanceCol, where('date', '==', todayStr), where('organization_id', '==', tenantId))
+          query(
+            attendanceCol,
+            ...buildScopedAttendanceConstraints({
+              role: 'admin',
+              organizationId: tenantId,
+              date: todayStr,
+            })
+          )
         ).catch(() => ({ data: () => ({ count: 0 }) })),
       ]);
 
@@ -338,6 +333,32 @@ export const AdminDashboard = React.memo(function AdminDashboard({
     [teachers, tenantId]
   );
 
+  // Verified chart datasets derived strictly from already-loaded KPI & DataContext records
+  const overviewChartData = useMemo(
+    () => [
+      { key: 'students', label: 'Students', value: kpi.totalStudents, color: colors.primary },
+      { key: 'faculty', label: 'Faculty', value: scopedTeachers.length, color: '#1D4ED8' },
+      { key: 'courses', label: 'Courses', value: scopedCourses.length, color: '#7C3AED' },
+      { key: 'live_today', label: 'Live Today', value: kpi.liveClassesToday, color: '#D97706' },
+      { key: 'attendance_today', label: 'Attendance Today', value: kpi.attendanceToday, color: '#059669' },
+    ],
+    [kpi.totalStudents, kpi.liveClassesToday, kpi.attendanceToday, scopedTeachers.length, scopedCourses.length, colors.primary]
+  );
+
+  const courseDistributionData = useMemo(
+    () =>
+      scopedCourses
+        .map((c) => ({
+          key: String(c.id),
+          label: String(c.name || 'Course'),
+          value: Array.isArray(c.subjects) ? c.subjects.length : 0,
+          formattedValue: `${Array.isArray(c.subjects) ? c.subjects.length : 0} subjects`,
+        }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 5),
+    [scopedCourses]
+  );
+
   // Authoritative Setup Checklist States (Driven by Real Underlying Data)
   const isProfileDone = useMemo(() => {
     if (!activeOrg) return false;
@@ -373,7 +394,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   const allChecklistDone = isProfileDone && isClassDone && isFacultyDone && isFeesDone;
 
   return (
-    <View style={[styles.mainContainer, { paddingTop: Platform.OS === 'ios' ? insets.top : insets.top + SPACING.xs }]}>
+    <View style={[styles.mainContainer, { backgroundColor: colors.background, paddingTop: Platform.OS === 'ios' ? insets.top : insets.top + SPACING.xs }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -381,16 +402,16 @@ export const AdminDashboard = React.memo(function AdminDashboard({
           <RefreshControl
             refreshing={refreshing || loadingKpi}
             onRefresh={handleRefresh}
-            tintColor={THEME.primary}
-            colors={[THEME.primary]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
         {/* ─── Top Header Section ─── */}
-        <View style={styles.topSection}>
+        <View style={[styles.topSection, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
           <View style={styles.greetingRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.greetingText}>{greeting}</Text>
+              <Text style={[styles.greetingText, { color: colors.textMain }]}>{greeting}</Text>
               <View style={styles.badgeRow}>
                 <View style={styles.adminBadge}>
                   <Ionicons name="shield-checkmark" size={13} color={THEME.primary} />
@@ -436,15 +457,15 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
           {/* Admin Quick Search Bar */}
           <TouchableOpacity
-            style={styles.adminSearchBar}
+            style={[styles.adminSearchBar, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
             onPress={() => safePush(ROUTES.search)}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Search everything across LMS"
           >
-            <Ionicons name="search" size={17} color={THEME.primary} />
-            <Text style={styles.adminSearchPlaceholder}>Search students, courses, faculty, logs, kitabs...</Text>
-            <View style={styles.adminSearchBadge}>
+            <Ionicons name="search" size={17} color={colors.primary} />
+            <Text style={[styles.adminSearchPlaceholder, { color: colors.textMuted }]}>Search students, courses, faculty, logs, kitabs...</Text>
+            <View style={[styles.adminSearchBadge, { backgroundColor: colors.primary }]}>
               <Text style={styles.adminSearchBadgeText}>Search</Text>
             </View>
           </TouchableOpacity>
@@ -477,7 +498,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 {getOrgDisplayBranding(activeOrg, activeOrgId).name}
               </Text>
             </View>
-            <TouchableOpacity onPress={() => safePush(ROUTES.admin.organizationSettings)} style={{ marginLeft: 8 }}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open organization settings and support"
+              onPress={() => safePush(ROUTES.admin.organizationSettings)}
+              style={{ marginLeft: 8 }}
+            >
               <Text style={{ fontSize: 12, color: THEME.primary, fontWeight: '600' }}>Settings & Support</Text>
             </TouchableOpacity>
           </View>
@@ -490,6 +516,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
           {orgFeePending && (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Platform fee payment pending. Tap to pay and activate your madrasa"
               onPress={() => setFeeReminderVisible(true)}
               activeOpacity={0.85}
               style={{
@@ -582,6 +610,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
               <View style={{ gap: 8, marginBottom: 14 }}>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Step 1: Set madrasa name, phone and address"
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
@@ -596,6 +626,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Step 2: Create courses and classes"
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.academics)}
                 >
@@ -610,6 +642,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Step 3: Add teachers"
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush('/admin/manage-academics?tab=teachers' as Href)}
                 >
@@ -624,6 +658,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Step 4: Configure UPI ID or bank account"
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
@@ -638,6 +674,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Step 5: Set weekly timetable and holidays"
                   style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.timetable)}
                 >
@@ -653,6 +691,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               </View>
 
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Open WhatsApp support"
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECFDF5', paddingVertical: 10, borderRadius: RADIUS.md }}
                 onPress={() => setSupportModalVisible(true)}
               >
@@ -662,7 +702,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
               <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
                 <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#475569' }}>
-                  Tip: Niche "Share Campus Join Link" button se apne madrasa ka invite link WhatsApp group me bhejein — bacche seedha aapke campus me join honge.
+                  Tip: Niche &quot;Share Campus Join Link&quot; button se apne madrasa ka invite link WhatsApp group me bhejein — bacche seedha aapke campus me join honge.
                 </Text>
               </View>
             </View>
@@ -697,13 +737,13 @@ export const AdminDashboard = React.memo(function AdminDashboard({
             {quickGuideOpen && (
               <View style={{ marginTop: 10, gap: 6 }}>
                 <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 17 }}>
-                  • <Text style={{ fontWeight: '700' }}>Classes &amp; Timetable:</Text> Pehle Course banayein, phir "Timetable &amp; Holidays" me rozana class time dalein taaki sab bacche apna time table dekh sakein.
+                  • <Text style={{ fontWeight: '700' }}>Classes &amp; Timetable:</Text> Pehle Course banayein, phir &quot;Timetable &amp; Holidays&quot; me rozana class time dalein taaki sab bacche apna time table dekh sakein.
                 </Text>
                 <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 17 }}>
                   • <Text style={{ fontWeight: '700' }}>Fees (UPI + Bank):</Text> Agar UPI ID na ho to Madrasa Settings me Bank Account + IFSC daal dein — students Bank Transfer karke UTR/Screenshot bhej sakte hain.
                 </Text>
                 <Text style={{ fontSize: 12, color: '#78350F', lineHeight: 17 }}>
-                  • <Text style={{ fontWeight: '700' }}>Fast Onboarding:</Text> "Share Madrasa Join Link" WhatsApp group me dalein; students auto-select ho kar signup karenge.
+                  • <Text style={{ fontWeight: '700' }}>Fast Onboarding:</Text> &quot;Share Madrasa Join Link&quot; WhatsApp group me dalein; students auto-select ho kar signup karenge.
                 </Text>
               </View>
             )}
@@ -720,10 +760,13 @@ export const AdminDashboard = React.memo(function AdminDashboard({
             </TouchableOpacity>
           </View>
 
+          {loadingKpi ? (
+            <AdminMetricsSkeleton />
+          ) : (
           <View style={styles.kpiGrid}>
             {/* 1. Total Students */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.admin.users)}
               accessibilityRole="button"
               accessibilityLabel="View Total Students"
@@ -737,7 +780,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
             {/* 2. Total Teachers */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush('/admin/manage-academics?tab=teachers' as Href)}
               accessibilityRole="button"
               accessibilityLabel="View Total Teachers"
@@ -751,7 +794,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
             {/* 3. Active Courses */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.admin.academics)}
               accessibilityRole="button"
               accessibilityLabel="View Active Courses"
@@ -765,7 +808,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
             {/* 4. Pending Applications */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.admin.users)}
               accessibilityRole="button"
               accessibilityLabel="View Pending Applications"
@@ -779,7 +822,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
             {/* 5. Pending Payments */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.admin.payments)}
               accessibilityRole="button"
               accessibilityLabel="View Pending Payments"
@@ -793,7 +836,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
             {/* 6. Total Announcements (counts all sent, no expiry model) */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.admin.sendPush)}
               accessibilityRole="button"
               accessibilityLabel="View Announcements"
@@ -802,12 +845,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <Ionicons name="megaphone" size={18} color="#EC4899" />
               </View>
               <Text style={styles.kpiValue}>{kpi.activeAnnouncements}</Text>
-              <Text style={styles.kpiLabel}>Announcements</Text>
+              <Text style={styles.kpiLabel}>Total Sent</Text>
             </TouchableOpacity>
 
             {/* 7. Live Classes Today */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.liveClasses)}
               accessibilityRole="button"
               accessibilityLabel="View Live Classes"
@@ -821,7 +864,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
             {/* 8. Attendance Logs */}
             <TouchableOpacity
-              style={[styles.kpiCard, IS_TABLET && { width: '23%' }]}
+              style={[styles.kpiCard, isTablet && { width: '23%' }]}
               onPress={() => safePush(ROUTES.attendance)}
               accessibilityRole="button"
               accessibilityLabel="View Class Attendance"
@@ -833,6 +876,27 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               <Text style={styles.kpiLabel}>Attendance Today</Text>
             </TouchableOpacity>
           </View>
+          )}
+        </View>
+
+        {/* ─── Verified Data Visualizations (Zero Fabricated Metrics) ─── */}
+        <View style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md, gap: SPACING.sm }}>
+          <AccessibleBarChart
+            testID="admin-overview-chart"
+            title="Institution Snapshot"
+            subtitle="Live counts scoped to your active madrasa"
+            data={overviewChartData}
+            loading={loadingKpi}
+            emptyMessage="No institution activity recorded yet."
+          />
+          <AccessibleBarChart
+            testID="admin-course-dist-chart"
+            title="Course Distribution (Top Subjects)"
+            subtitle="Real subject counts from published courses"
+            data={courseDistributionData}
+            emptyMessage="Add subjects inside courses to view distribution."
+            footerNote="Monthly admissions trends and exam score distributions appear in Analytics once server-side aggregation is enabled."
+          />
         </View>
 
         {/* ─── Quick Admin Actions ─── */}
@@ -1052,7 +1116,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   kpiCard: {
-    width: IS_TABLET ? '23%' : '48.5%',
+    width: '48.5%',
     backgroundColor: THEME.surface,
     borderRadius: RADIUS.lg,
     padding: 12,

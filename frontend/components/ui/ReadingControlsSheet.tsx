@@ -61,10 +61,9 @@ export function ReadingControlsSheet({
         accessibilityRole="button"
         accessibilityLabel="Close reading settings"
       >
-        <TouchableOpacity
-          activeOpacity={1}
+        <View
           style={[styles.sheetContainer, { backgroundColor: colors.surface }]}
-          onPress={(e) => e.stopPropagation()}
+          onStartShouldSetResponder={() => true}
         >
           {/* Header */}
           <View style={styles.sheetHeader}>
@@ -222,7 +221,7 @@ export function ReadingControlsSheet({
               </View>
             </>
           )}
-        </TouchableOpacity>
+        </View>
       </TouchableOpacity>
     </Modal>
   );

@@ -26,10 +26,12 @@ const repoRoot = path.resolve(__dirname, '../../');
 // PART 1: SUPER ADMIN vs ADMIN PRIVILEGE ISOLATION
 // ============================================================
 
-test('P12-01: Promoting user to admin or super_admin strictly requires isSuperAdmin()', () => {
+test('P12-01: Promoting user to admin or super_admin strictly requires isCallerSuperAdmin()', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes("((request.resource.data.role in ['admin', 'super_admin']) ? isSuperAdmin() : true)"),
-    'Firestore rules must enforce isSuperAdmin() for elevating users to admin/super_admin');
+  assert.ok(
+    rules.includes("!(d.role in ['admin', 'super_admin'])") && rules.includes(") || isCallerSuperAdmin()"),
+    'Firestore rules must enforce isCallerSuperAdmin() for elevating users to admin/super_admin'
+  );
 });
 
 test('P12-02: Regular admin cannot modify account with founder == true', () => {
@@ -180,8 +182,11 @@ test('P12-12: Refund atomically revokes enrollment and subscription in Firestore
 
 test('P12-13: RAZORPAY_KEY_SECRET is accessed exclusively server-side from Secret Manager', () => {
   const refundSrc = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/adminRefundPayment.ts'), 'utf8');
-  assert.ok(refundSrc.includes("import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from '../config/secrets'"),
-    'Must import secrets from Secret Manager config');
+  assert.ok(
+    refundSrc.includes("import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from '../config/secrets'") ||
+    refundSrc.includes('import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from "../config/secrets"'),
+    'Must import secrets from Secret Manager config'
+  );
   assert.ok(refundSrc.includes('secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET]'),
     'Function must declare secret bindings');
 });

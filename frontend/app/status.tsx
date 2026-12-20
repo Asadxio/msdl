@@ -10,8 +10,8 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Image,
 } from "react-native";
+import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { goBackOrReplace } from "@/lib/navigation";
@@ -43,7 +43,7 @@ import { submitUgcReport, type ReportReason } from "@/lib/ugcReports";
 import { getListenerMetrics, stableQueryKey, subscribeDeduped } from "@/lib/queryPerformance";
 import { trackPerformanceMetric } from "@/lib/performanceEngine";
 import * as DocumentPicker from "expo-document-picker";
-import { Audio, type AVPlaybackStatus } from "expo-av";
+import { Audio, type AudioSound, type AVPlaybackStatus } from "@/lib/audioEngine";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { withTimeout } from "@/lib/errors";
 
@@ -110,7 +110,7 @@ export default function StatusScreen() {
   const [audioTitle, setAudioTitle] = useState("تلاوت کلام پاک / Tilawat");
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<AudioSound | null>(null);
   const [audience, setAudience] = useState<"everyone" | "teachers" | "students">("students");
   const [seenTracker, setSeenTracker] = useState<Record<string, boolean>>({});
   const [commentsByStatus, setCommentsByStatus] = useState<Record<string, StatusComment[]>>({});
@@ -496,7 +496,7 @@ export default function StatusScreen() {
         const uri = prefetchQueueRef.current.shift();
         if (!uri) break;
         prefetchInFlightRef.current += 1;
-        Image.prefetch(uri).catch(() => {}).finally(() => { prefetchInFlightRef.current = Math.max(0, prefetchInFlightRef.current - 1); pump(); });
+        Image.prefetch(uri, 'memory-disk').catch(() => {}).finally(() => { prefetchInFlightRef.current = Math.max(0, prefetchInFlightRef.current - 1); pump(); });
       }
     };
     pump();
@@ -538,7 +538,13 @@ export default function StatusScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={styles.iconBtn} onPress={goBack}>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={goBack}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -587,19 +593,37 @@ export default function StatusScreen() {
                   />
                 </View>
               </View>
-              <TouchableOpacity onPress={() => setSelectedAudio(null)} style={{ padding: 4 }}>
+              <TouchableOpacity
+                onPress={() => setSelectedAudio(null)}
+                style={{ padding: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Remove selected audio clip"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Ionicons name="close-circle" size={22} color={COLORS.error} />
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity style={styles.audioPickBtn} onPress={pickAudioStatus}>
+            <TouchableOpacity
+              style={styles.audioPickBtn}
+              onPress={pickAudioStatus}
+              accessibilityRole="button"
+              accessibilityLabel="Attach 30 second audio tilawat or naat status"
+            >
               <Ionicons name="mic" size={18} color="#059669" />
               <Text style={styles.audioPickBtnText}>آڈیو تلاوت / نعت کا 30-سیکنڈ سٹیٹس لگائیں</Text>
             </TouchableOpacity>
           )}
           <View style={styles.row}>
             {(["everyone", "students", "teachers"] as const).map((a) => (
-              <TouchableOpacity key={a} style={styles.ghostBtn} onPress={() => setAudience(a)}>
+              <TouchableOpacity
+                key={a}
+                style={styles.ghostBtn}
+                onPress={() => setAudience(a)}
+                accessibilityRole="radio"
+                accessibilityLabel={`Audience: ${a}`}
+                accessibilityState={{ selected: audience === a }}
+              >
                 <Text style={[styles.ghostBtnText, audience === a && { color: COLORS.error }]}>{a}</Text>
               </TouchableOpacity>
             ))}
@@ -608,6 +632,9 @@ export default function StatusScreen() {
             style={styles.primaryBtn}
             onPress={postStatus}
             disabled={posting}
+            accessibilityRole="button"
+            accessibilityLabel={uploadingAudio ? 'Uploading tilawat audio' : 'Post status update'}
+            accessibilityState={{ disabled: posting, busy: posting }}
           >
             {posting ? (
               <ActivityIndicator size="small" color={COLORS.primary} />
@@ -647,7 +674,12 @@ export default function StatusScreen() {
                   </View>
                 ) : null}
               </View>
-              <TouchableOpacity style={styles.ghostBtn} onPress={() => router.push({ pathname: "/status-player", params: { itemsJson: JSON.stringify(visibleItems), start: String(visibleItems.findIndex((x) => x.id === item.id)) } } as never)}>
+              <TouchableOpacity
+                style={styles.ghostBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Open story by ${item.user_name}`}
+                onPress={() => router.push({ pathname: "/status-player", params: { itemsJson: JSON.stringify(visibleItems), start: String(visibleItems.findIndex((x) => x.id === item.id)) } } as never)}
+              >
                 <Text style={styles.ghostBtnText}>Open story</Text>
               </TouchableOpacity>
               {item.text ? (
@@ -678,6 +710,8 @@ export default function StatusScreen() {
                     </View>
                     <TouchableOpacity
                       style={styles.playAudioBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${playingAudioId === item.id ? 'Pause' : 'Play'} audio status by ${item.user_name}`}
                       onPress={() => toggleFeedAudio(item)}
                     >
                       <Ionicons
@@ -691,6 +725,9 @@ export default function StatusScreen() {
                   <Image
                     source={{ uri: item.media_url }}
                     style={styles.statusImage}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    accessibilityLabel={item.text || `${item.user_name || 'User'} status photo`}
                   />
                 )
               ) : null}
@@ -700,7 +737,12 @@ export default function StatusScreen() {
                   : "Just now"}
               </Text>
               <View style={styles.row}>
-                <TouchableOpacity style={styles.ghostBtn} onPress={() => router.push(`/status-player?data=${encodeURIComponent(JSON.stringify(visibleItems.map((s) => ({ id: s.id, user_name: s.user_name, text: s.text, media_url: s.media_url, media_type: s.media_type || '' }))))}`)}>
+                <TouchableOpacity
+                  style={styles.ghostBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open full story player for ${item.user_name}`}
+                  onPress={() => router.push(`/status-player?data=${encodeURIComponent(JSON.stringify(visibleItems.map((s) => ({ id: s.id, user_name: s.user_name, text: s.text, media_url: s.media_url, media_type: s.media_type || '' }))))}`)}
+                >
                   <Text style={styles.ghostBtnText}>Open Story Player</Text>
                 </TouchableOpacity>
                 <Text style={styles.cardMeta}>
@@ -723,6 +765,9 @@ export default function StatusScreen() {
                       style={styles.ghostBtn}
                       onPress={() => toggleLike(item)}
                       disabled={updatingId === item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${(item.likes || []).includes(user?.uid || "") ? "Unlike" : "Like"} status by ${item.user_name}`}
+                      accessibilityState={{ selected: (item.likes || []).includes(user?.uid || ""), disabled: updatingId === item.id }}
                     >
                       <Text style={styles.ghostBtnText}>
                         {(item.likes || []).includes(user?.uid || "")
@@ -730,9 +775,24 @@ export default function StatusScreen() {
                           : "Like"}
                       </Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.ghostBtn} onPress={() => reactEmoji(item, "❤️")}><Text style={styles.ghostBtnText}>❤️</Text></TouchableOpacity>
-                    <TouchableOpacity style={styles.ghostBtn} onPress={() => reactEmoji(item, "🔥")}><Text style={styles.ghostBtnText}>🔥</Text></TouchableOpacity>
-                    <TouchableOpacity style={styles.ghostBtn} onPress={() => reactEmoji(item, "👏")}><Text style={styles.ghostBtnText}>👏</Text></TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.ghostBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React with heart to ${item.user_name}'s status`}
+                      onPress={() => reactEmoji(item, "❤️")}
+                    ><Text style={styles.ghostBtnText}>❤️</Text></TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.ghostBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React with fire to ${item.user_name}'s status`}
+                      onPress={() => reactEmoji(item, "🔥")}
+                    ><Text style={styles.ghostBtnText}>🔥</Text></TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.ghostBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React with applause to ${item.user_name}'s status`}
+                      onPress={() => reactEmoji(item, "👏")}
+                    ><Text style={styles.ghostBtnText}>👏</Text></TouchableOpacity>
                   </View>
                   <View style={styles.commentRow}>
                     <TextInput
@@ -751,6 +811,9 @@ export default function StatusScreen() {
                       style={styles.primaryBtnSmall}
                       onPress={() => addComment(item)}
                       disabled={updatingId === item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Send comment on ${item.user_name}'s status`}
+                      accessibilityState={{ disabled: updatingId === item.id }}
                     >
                       <Text style={styles.primaryBtnText}>Send</Text>
                     </TouchableOpacity>
@@ -765,7 +828,13 @@ export default function StatusScreen() {
                     • {comment.user_name}: {comment.text}
                   </Text>
                 ))}
-              <TouchableOpacity style={styles.ghostBtn} onPress={() => setExpandedStatusId(expandedStatusId === item.id ? "" : item.id)}>
+              <TouchableOpacity
+                style={styles.ghostBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`${expandedStatusId === item.id ? "Hide" : "View"} replies on ${item.user_name}'s status`}
+                accessibilityState={{ expanded: expandedStatusId === item.id }}
+                onPress={() => setExpandedStatusId(expandedStatusId === item.id ? "" : item.id)}
+              >
                 <Text style={styles.ghostBtnText}>{expandedStatusId === item.id ? "Hide replies" : "View replies"}</Text>
               </TouchableOpacity>
               {expandedStatusId === item.id ? (
@@ -774,7 +843,11 @@ export default function StatusScreen() {
                     <View key={comment.id} style={styles.row}>
                       <Text style={styles.commentText}>• {comment.user_name}: {comment.deleted ? "Comment deleted" : comment.text}</Text>
                       {comment.user_id === user?.uid && !comment.deleted ? (
-                        <TouchableOpacity onPress={() => deleteCommentSoft(item.id, comment.id, comment.user_id)}>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel="Delete your reply"
+                          onPress={() => deleteCommentSoft(item.id, comment.id, comment.user_id)}
+                        >
                           <Text style={styles.cardMeta}>Delete</Text>
                         </TouchableOpacity>
                       ) : null}
@@ -783,12 +856,32 @@ export default function StatusScreen() {
                 </View>
               ) : null}
               <View style={styles.row}>
-                <TouchableOpacity style={styles.ghostBtn} onPress={() => hideStatus(item)}><Text style={styles.ghostBtnText}>Hide</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.ghostBtn} onPress={() => muteStatus(item)}><Text style={styles.ghostBtnText}>{(item.muted_by || []).includes(user?.uid || "") ? "Unmute" : "Mute"}</Text></TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.ghostBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hide status by ${item.user_name}`}
+                  onPress={() => hideStatus(item)}
+                ><Text style={styles.ghostBtnText}>Hide</Text></TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.ghostBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${(item.muted_by || []).includes(user?.uid || "") ? "Unmute" : "Mute"} status updates from ${item.user_name}`}
+                  onPress={() => muteStatus(item)}
+                ><Text style={styles.ghostBtnText}>{(item.muted_by || []).includes(user?.uid || "") ? "Unmute" : "Mute"}</Text></TouchableOpacity>
                 {item.user_id === user?.uid || profile?.role === "admin" ? (
-                  <TouchableOpacity style={styles.ghostBtn} onPress={() => deleteStatusUpdate(item)}><Text style={[styles.ghostBtnText, { color: "#E53E3E" }]}>Delete</Text></TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.ghostBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete status by ${item.user_name}`}
+                    onPress={() => deleteStatusUpdate(item)}
+                  ><Text style={[styles.ghostBtnText, { color: "#E53E3E" }]}>Delete</Text></TouchableOpacity>
                 ) : (
-                  <TouchableOpacity style={styles.ghostBtn} onPress={() => setReportStatusTarget(item)}><Text style={styles.ghostBtnText}>Report</Text></TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.ghostBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Report status by ${item.user_name}`}
+                    onPress={() => setReportStatusTarget(item)}
+                  ><Text style={styles.ghostBtnText}>Report</Text></TouchableOpacity>
                 )}
               </View>
             </View>

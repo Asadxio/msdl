@@ -84,8 +84,8 @@ const MENU_SECTIONS: MenuSection[] = [
       { label: 'Islamic Flashcards', subtitle: 'Memorize Duas, Hadiths & Fiqh rules', icon: 'layers-outline', route: '/flashcards', colorBg: '#ECFDF5', colorIcon: '#059669' },
       { label: 'Sabaq, Sabqi & Manzil Diary', subtitle: 'Daily Hifz & Dars evaluations with WhatsApp reports', icon: 'journal-outline', route: '/sabaq-diary', colorBg: '#ECFDF5', colorIcon: '#047857' },
       { label: 'AI Sabaq Assistant', subtitle: '24/7 Islamic study & vocabulary assistant', icon: 'sparkles-outline', route: '/ai-assistant', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
-      { label: 'Attendance', subtitle: 'Track your attendance', icon: 'calendar-outline', route: '/more/attendance', colorBg: '#ECFDF5', colorIcon: '#10B981' },
-      { label: 'Teachers', subtitle: 'Meet your teachers', icon: 'people-outline', route: '/more/teachers', colorBg: '#F8FAFC', colorIcon: '#475569' },
+      { label: 'Attendance', subtitle: 'Track your attendance', icon: 'calendar-outline', route: '/(tabs)/attendance', colorBg: '#ECFDF5', colorIcon: '#10B981' },
+      { label: 'Teachers', subtitle: 'Meet your teachers', icon: 'people-outline', route: '/(tabs)/teachers', colorBg: '#F8FAFC', colorIcon: '#475569' },
     ]
   },
   {
@@ -403,7 +403,7 @@ export default function MoreLandingScreen() {
       ))}
 
       {/* ─── Footer ─── */}
-      <Pressable style={styles.footer} onPress={handleHiddenOwnerTap}>
+      <Pressable style={styles.footer} onPress={handleHiddenOwnerTap} accessibilityRole="text" accessibilityLabel={`Suffah app version ${appVersion || ''}`.trim()}>
         <Text style={styles.footerHeart}>Made with ❤️ for Islamic Education</Text>
         <Text style={styles.footerTitle}>{activeOrg?.name ? `${activeOrg.name} • Suffah` : 'Suffah: Digital Madrasa Portal'}</Text>
         {appVersion && <Text style={styles.footerVersion}>Version {appVersion}</Text>}

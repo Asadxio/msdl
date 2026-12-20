@@ -38,6 +38,8 @@ import {
 import { TajweedBoard, type TajweedBoardView } from '@/components/classroom/TajweedBoard';
 import { LiveVoiceWaveform } from '@/components/classroom/LiveVoiceWaveform';
 import { InClassMushafSync, type SyncedQuranPage } from '@/components/classroom/InClassMushafSync';
+import { TeacherPrivacyToolbar } from '@/components/classroom/TeacherPrivacyToolbar';
+import { LiveClassVoiceGuideBanner } from '@/components/classroom/LiveClassVoiceGuideBanner';
 import {
   startClassRecording,
   stopAndSaveRecording,
@@ -48,14 +50,19 @@ import {
   type SavedRecording,
 } from '@/lib/classRecording';
 import { uploadClassRecordingToCloud } from '@/lib/classRecordingCloud';
-import type { Audio } from 'expo-av';
+import type { AudioRecording } from '@/lib/audioEngine';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { useToast } from '@/components/ui/ToastProvider';
 import { goBackOrReplace } from '@/lib/navigation';
 import { dispatchNotification } from '@/lib/dispatchNotification';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { getAttendanceDocId, getInstitutionalDateString } from '@/lib/attendanceId';
 import { agoraVoice, getAgoraAppId, type AgoraSpeakerInfo, type AgoraConnectionStatus } from '@/lib/agoraVoice';
 import { LiveClassChatDrawer } from '@/components/classroom/LiveClassChatDrawer';
+import { LiveClassAttendanceModal } from '@/components/classroom/LiveClassAttendanceModal';
+import { LiveClassRosterModal } from '@/components/classroom/LiveClassRosterModal';
+import { LiveClassAnnouncementModal } from '@/components/classroom/LiveClassAnnouncementModal';
 import { subscribeLiveClassMessages } from '@/lib/liveClassChat';
 import {
   isTeacherAssignedToClass,
@@ -75,6 +82,8 @@ export default function LiveClassroomScreen() {
   const classId = Array.isArray(id) ? id[0] : id;
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors } = useDesignTokens();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
 
@@ -94,7 +103,7 @@ export default function LiveClassroomScreen() {
   const [agoraActiveSpeakers, setAgoraActiveSpeakers] = useState<number[]>([]);
 
   // Inbuilt Audio Recording State
-  const [recordingInstance, setRecordingInstance] = useState<Audio.Recording | null>(null);
+  const [recordingInstance, setRecordingInstance] = useState<AudioRecording | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isRecordingPaused, setIsRecordingPaused] = useState(false);
   const [recordingDurationSec, setRecordingDurationSec] = useState(0);
@@ -441,7 +450,7 @@ export default function LiveClassroomScreen() {
   }, [isRecording, isRecordingPaused]);
 
   // Phase 79: Safety unmount cleanup using ref so saving a finished take never deletes the temp URI
-  const activeRecordingRef = useRef<Audio.Recording | null>(null);
+  const activeRecordingRef = useRef<AudioRecording | null>(null);
   const isStartingRecordingRef = useRef(false);
 
   useEffect(() => {
@@ -748,12 +757,13 @@ export default function LiveClassroomScreen() {
 
       setAttendanceSubmittedCount(presentCount);
       setAttendanceModalVisible(false);
-      Alert.alert(
-        'Attendance Recorded ✓',
-        totalSkipped > 0
-          ? `Recorded attendance for ${totalMarked} students (${presentCount} Present, ${totalSkipped} skipped).`
-          : `Recorded attendance for ${totalMarked} students (${presentCount} Present).`
-      );
+      showToast({
+        type: 'success',
+        message:
+          totalSkipped > 0
+            ? `Attendance recorded for ${totalMarked} students (${presentCount} present, ${totalSkipped} skipped).`
+            : `Attendance recorded for ${totalMarked} students (${presentCount} present).`,
+      });
     } catch (err: any) {
       Alert.alert('Attendance Error', err?.message || 'Failed to submit attendance.');
     } finally {
@@ -815,10 +825,10 @@ export default function LiveClassroomScreen() {
       });
 
       setNotifiedStudents(true);
-      Alert.alert(
-        'Push Alert Sent 🔔',
-        `Instant notification dispatched to ${recipientUids.length} enrolled students.`
-      );
+      showToast({
+        type: 'success',
+        message: `Push alert sent to ${recipientUids.length} enrolled students.`,
+      });
     } catch (err: any) {
       Alert.alert('Alert Error', err?.message || 'Failed to dispatch push notification.');
     } finally {
@@ -1054,7 +1064,7 @@ export default function LiveClassroomScreen() {
               setTogglingShield(true);
               try {
                 await toggleEmergencyPrivacyShield(classId, profile, false);
-                Alert.alert('Shield Deactivated', 'Classroom returned to standard live mode.');
+                showToast({ type: 'info', message: 'Emergency shield deactivated — classroom returned to standard live mode.' });
               } catch (err: any) {
                 Alert.alert('Error', err?.message || 'Failed to deactivate shield');
               } finally {
@@ -1099,7 +1109,7 @@ export default function LiveClassroomScreen() {
         uid: user.uid,
         name: profile.name || 'Taliba',
       });
-      Alert.alert('Hand Raised', 'You have been added to the Tilawat queue. The Ustaadha will grant your turn.');
+      showToast({ type: 'success', message: 'Hand raised — added to the Tilawat queue for your turn.' });
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Could not raise hand');
     }
@@ -1200,7 +1210,7 @@ export default function LiveClassroomScreen() {
     try {
       await broadcastClassAnnouncement(classId as string, announcementInput.trim());
       setAnnouncementModalVisible(false);
-      Alert.alert('Announcement Broadcast ✓', 'Pinned announcement has been published to all students.');
+      showToast({ type: 'success', message: 'Pinned announcement published to all students.' });
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to broadcast announcement.');
     } finally {
@@ -1215,7 +1225,7 @@ export default function LiveClassroomScreen() {
       await broadcastClassAnnouncement(classId as string, null);
       setAnnouncementInput('');
       setAnnouncementModalVisible(false);
-      Alert.alert('Announcement Cleared', 'Pinned announcement removed from classroom.');
+      showToast({ type: 'info', message: 'Pinned announcement removed from classroom.' });
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to clear announcement.');
     } finally {
@@ -1235,7 +1245,12 @@ export default function LiveClassroomScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.errorTitle}>Class not found</Text>
-        <TouchableOpacity style={styles.secondaryBtn} onPress={() => goBackOrReplace(router, '/(tabs)/courses')}>
+        <TouchableOpacity
+          style={styles.secondaryBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back to courses"
+          onPress={() => goBackOrReplace(router, '/(tabs)/courses')}
+        >
           <Text style={styles.secondaryBtnText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -1248,19 +1263,24 @@ export default function LiveClassroomScreen() {
   const activeSpeakerName = liveClass.active_speaker_name || liveClass.teacher_name;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <Stack.Screen options={{ headerShown: false }} />
 
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => goBackOrReplace(router, '/(tabs)/courses')} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <TouchableOpacity
+          onPress={() => goBackOrReplace(router, '/(tabs)/courses')}
+          style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]}
+          accessibilityRole="button"
+          accessibilityLabel="Back to courses"
+        >
+          <Ionicons name="chevron-back" size={24} color={colors.textMain} />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: colors.textMain }]} numberOfLines={1}>
             {liveClass.title}
           </Text>
-          <Text style={styles.subtitle}>Ustaadha: {liveClass.teacher_name}</Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>Ustaadha: {liveClass.teacher_name}</Text>
         </View>
         <View style={styles.headerRightActions}>
           <TouchableOpacity
@@ -1293,6 +1313,9 @@ export default function LiveClassroomScreen() {
                 {isTeacher && (
                   <TouchableOpacity
                     style={styles.announcementEditBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit pinned classroom announcement"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     onPress={handleOpenAnnouncementModal}
                   >
                     <Ionicons name="create-outline" size={13} color="#0D9488" />
@@ -1306,6 +1329,8 @@ export default function LiveClassroomScreen() {
         ) : isTeacher ? (
           <TouchableOpacity
             style={styles.addAnnouncementBanner}
+            accessibilityRole="button"
+            accessibilityLabel="Pin announcement for classroom"
             onPress={handleOpenAnnouncementModal}
           >
             <Ionicons name="megaphone-outline" size={16} color={COLORS.primary} />
@@ -1355,198 +1380,33 @@ export default function LiveClassroomScreen() {
         </View>
 
         {/* Live Audio & Voice Instructions Banner */}
-        <View style={styles.voiceGuideBanner}>
-          <TouchableOpacity
-            style={styles.voiceGuideIconBox}
-            onPress={handleShowVoiceDiagnostics}
-          >
-            <Ionicons
-              name={voiceConnected ? 'volume-high' : voiceStatus === 'failed' ? 'alert-circle' : 'hourglass'}
-              size={20}
-              color={voiceConnected ? '#059669' : voiceStatus === 'failed' ? '#DC2626' : '#D97706'}
-            />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <View style={styles.voiceGuideTitleRow}>
-              <Text style={styles.voiceGuideTitle}>Live Audio • لائیو آواز</Text>
-              <TouchableOpacity
-                onPress={handleShowVoiceDiagnostics}
-                style={[
-                  styles.voiceLiveBadge,
-                  voiceConnected && { backgroundColor: '#ECFDF5' },
-                  voiceStatus === 'failed' && { backgroundColor: '#FEE2E2' },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.voiceLiveDot,
-                    voiceConnected && { backgroundColor: '#10B981' },
-                    voiceStatus === 'failed' && { backgroundColor: '#EF4444' },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.voiceLiveBadgeText,
-                    voiceConnected && { color: '#047857' },
-                    voiceStatus === 'failed' && { color: '#B91C1C' },
-                  ]}
-                >
-                  {voiceConnected
-                    ? remoteCount === 0
-                      ? 'Voice Online (1 in Room)'
-                      : `Voice Online (${remoteCount + 1} Connected)`
-                    : voiceStatus === 'failed'
-                    ? 'Audio Error (Tap Info)'
-                    : 'Connecting Audio...'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.voiceGuideSub}>
-              {voiceConnected
-                ? remoteCount === 0
-                  ? 'Aapki live aawaz connect hai (Room mein sirf aap hain). Dosre sathi ke aane par dono taraf aawaz aayegi.'
-                  : 'Live aawaz chal rahi hai. Bolne ya chup rehne ke liye Microphone button use karein.'
-                : voiceStatus === 'failed'
-                ? voiceErrorMsg || 'Audio connect nahi ho saki. Info button tap karein.'
-                : 'In-app voice engine se connection قائم ho raha hai...'}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.voiceGuideActionBtn}
-            onPress={handleToggleEchoTest}
-          >
-            <Ionicons name={isEchoTesting ? 'stop-circle' : 'mic'} size={13} color="#fff" />
-            <Text style={styles.voiceGuideActionBtnText}>{isEchoTesting ? 'Stop Test' : 'Mic Test'}</Text>
-          </TouchableOpacity>
-        </View>
+        <LiveClassVoiceGuideBanner
+          voiceConnected={voiceConnected}
+          voiceStatus={voiceStatus}
+          voiceErrorMsg={voiceErrorMsg}
+          remoteCount={remoteCount}
+          isEchoTesting={isEchoTesting}
+          onShowDiagnostics={handleShowVoiceDiagnostics}
+          onToggleEchoTest={handleToggleEchoTest}
+        />
 
         {/* Teacher Privacy Master Toolbar (حجاب و صوتی کنٹرول) */}
         {isTeacher && (
-          <View style={styles.privacyMasterCard}>
-            <View style={styles.privacyMasterHeader}>
-              <View style={styles.privacyMasterTitleRow}>
-                <Ionicons name="shield-half" size={16} color={COLORS.primary} />
-                <Text style={styles.privacyMasterTitle}>حجاب و صوتی کنٹرول • Privacy & Mic Master Switch</Text>
-              </View>
-              <Text style={styles.privacyMasterSubtitle}>
-                Teacher 1-tap instant privacy enforcement for the entire classroom
-              </Text>
-            </View>
-
-            <View style={styles.privacyActionsRow}>
-              {/* Mute All Button */}
-              <TouchableOpacity
-                style={[
-                  styles.privacyActionBtn,
-                  liveClass.audio_muted_all ? styles.privacyActionBtnMuted : styles.privacyActionBtnNormal,
-                  mutingAll && { opacity: 0.6 },
-                ]}
-                onPress={handleToggleMuteAll}
-                disabled={mutingAll}
-              >
-                {mutingAll ? (
-                  <ActivityIndicator size="small" color={liveClass.audio_muted_all ? '#991B1B' : COLORS.primary} />
-                ) : (
-                  <>
-                    <Ionicons
-                      name={liveClass.audio_muted_all ? 'mic-off' : 'mic'}
-                      size={18}
-                      color={liveClass.audio_muted_all ? '#991B1B' : COLORS.primary}
-                    />
-                    <Text
-                      style={[
-                        styles.privacyActionBtnText,
-                        liveClass.audio_muted_all && styles.privacyActionBtnTextMuted,
-                      ]}
-                    >
-                      {liveClass.audio_muted_all ? 'Unmute Allowed' : 'Mute All (سب خاموش)'}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              {/* Kill Video Button */}
-              <TouchableOpacity
-                style={[
-                  styles.privacyActionBtn,
-                  liveClass.camera_disabled_all ? styles.privacyActionBtnVideoKilled : styles.privacyActionBtnNormal,
-                  togglingVideo && { opacity: 0.6 },
-                ]}
-                onPress={handleToggleKillVideo}
-                disabled={togglingVideo}
-              >
-                {togglingVideo ? (
-                  <ActivityIndicator size="small" color={liveClass.camera_disabled_all ? '#B45309' : COLORS.primary} />
-                ) : (
-                  <>
-                    <Ionicons
-                      name={liveClass.camera_disabled_all ? 'videocam-off' : 'videocam'}
-                      size={18}
-                      color={liveClass.camera_disabled_all ? '#B45309' : COLORS.primary}
-                    />
-                    <Text
-                      style={[
-                        styles.privacyActionBtnText,
-                        liveClass.camera_disabled_all && styles.privacyActionBtnTextVideoKilled,
-                      ]}
-                    >
-                      {liveClass.camera_disabled_all ? 'Allow Video' : 'Kill Video (پردہ)'}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-
-            {/* Emergency Shield 1-Tap Toggle */}
-            <TouchableOpacity
-              style={[
-                styles.emergencyShieldBtn,
-                liveClass.privacy_shield_active && styles.emergencyShieldBtnActive,
-                togglingShield && { opacity: 0.6 },
-              ]}
-              onPress={handleToggleEmergencyShield}
-              disabled={togglingShield}
-            >
-              {togglingShield ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Ionicons
-                    name={liveClass.privacy_shield_active ? 'shield-checkmark' : 'warning'}
-                    size={16}
-                    color="#fff"
-                  />
-                  <Text style={styles.emergencyShieldBtnText}>
-                    {liveClass.privacy_shield_active
-                      ? 'Release Emergency Privacy Shield'
-                      : 'Emergency Privacy Shield (ہنگامی پردہ)'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            {/* Stage F: Live Operations & Participant Control Quick Bar */}
-            <View style={styles.rosterActionRow}>
-              <TouchableOpacity
-                style={styles.rosterOpenBtn}
-                onPress={() => setRosterModalVisible(true)}
-              >
-                <Ionicons name="people" size={15} color={COLORS.primary} />
-                <Text style={styles.rosterOpenBtnText}>
-                  Active Participants ({participants.length}) • Moderation
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.announcementTriggerBtn}
-                onPress={handleOpenAnnouncementModal}
-              >
-                <Ionicons name="megaphone" size={15} color="#0D9488" />
-                <Text style={styles.announcementTriggerBtnText}>
-                  {liveClass.pinned_announcement ? 'Edit Announcement' : 'Pin Announcement'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <TeacherPrivacyToolbar
+            audioMutedAll={Boolean(liveClass.audio_muted_all)}
+            cameraDisabledAll={Boolean(liveClass.camera_disabled_all)}
+            privacyShieldActive={Boolean(liveClass.privacy_shield_active)}
+            hasPinnedAnnouncement={Boolean(liveClass.pinned_announcement)}
+            participantsCount={participants.length}
+            mutingAll={mutingAll}
+            togglingVideo={togglingVideo}
+            togglingShield={togglingShield}
+            onToggleMuteAll={handleToggleMuteAll}
+            onToggleKillVideo={handleToggleKillVideo}
+            onToggleEmergencyShield={handleToggleEmergencyShield}
+            onOpenRosterModal={() => setRosterModalVisible(true)}
+            onOpenAnnouncementModal={handleOpenAnnouncementModal}
+          />
         )}
 
         {/* Audio Wave & Active Reciter Bar (Live Voice Waveform / Speaking Indicator) */}
@@ -1587,6 +1447,9 @@ export default function LiveClassroomScreen() {
             </View>
             {!isTeacher && (
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={isStudentWaitingInQueue ? 'Already in Tilawat recitation queue' : 'Raise hand for Tilawat recitation'}
+                accessibilityState={{ disabled: isStudentWaitingInQueue, selected: isStudentWaitingInQueue }}
                 style={[styles.raiseHandBtn, isStudentWaitingInQueue && styles.raiseHandBtnActive]}
                 onPress={handleRaiseHand}
                 disabled={isStudentWaitingInQueue}
@@ -1600,7 +1463,7 @@ export default function LiveClassroomScreen() {
           </View>
 
           {(!liveClass.recitation_queue || liveClass.recitation_queue.length === 0) ? (
-            <Text style={styles.emptyQueueText}>No students in recitation queue. Tap "Raise Hand" to recite for Ustaadha.</Text>
+            <Text style={styles.emptyQueueText}>No students in recitation queue. Tap &quot;Raise Hand&quot; to recite for Ustaadha.</Text>
           ) : (
             <View style={styles.queueList}>
               {liveClass.recitation_queue.map((q, idx) => (
@@ -1619,6 +1482,8 @@ export default function LiveClassroomScreen() {
                       {q.status !== 'speaking' ? (
                         <TouchableOpacity
                           style={styles.grantBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Grant microphone to ${q.name}`}
                           onPress={() => handleGrantMic(q.uid, q.name)}
                         >
                           <Ionicons name="mic" size={12} color="#fff" />
@@ -1627,6 +1492,8 @@ export default function LiveClassroomScreen() {
                       ) : (
                         <TouchableOpacity
                           style={styles.lowerBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Finish recitation turn for ${q.name}`}
                           onPress={() => handleLowerHand(q.uid)}
                         >
                           <Ionicons name="checkmark" size={12} color="#fff" />
@@ -1684,6 +1551,8 @@ export default function LiveClassroomScreen() {
                 {isRecordingPaused ? (
                   <TouchableOpacity
                     style={styles.resumeRecBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Resume class audio recording"
                     onPress={handleResumeAudioRecording}
                   >
                     <Ionicons name="play" size={16} color="#fff" />
@@ -1692,6 +1561,8 @@ export default function LiveClassroomScreen() {
                 ) : (
                   <TouchableOpacity
                     style={styles.pauseRecBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Pause class audio recording"
                     onPress={handlePauseAudioRecording}
                   >
                     <Ionicons name="pause" size={16} color="#4B5563" />
@@ -1700,6 +1571,8 @@ export default function LiveClassroomScreen() {
                 )}
                 <TouchableOpacity
                   style={styles.stopRecBtnFlex}
+                  accessibilityRole="button"
+                  accessibilityLabel="Stop and save class audio recording"
                   onPress={handleStopAndSaveAudioRecording}
                 >
                   <Ionicons name="stop" size={16} color="#fff" />
@@ -1709,6 +1582,8 @@ export default function LiveClassroomScreen() {
             ) : (
               <TouchableOpacity
                 style={styles.startRecBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Start class audio recording"
                 onPress={handleStartAudioRecording}
               >
                 <Ionicons name="radio-button-on" size={18} color="#fff" />
@@ -1728,6 +1603,8 @@ export default function LiveClassroomScreen() {
             {/* In-Class 1-Tap Attendance Trigger Button */}
             <TouchableOpacity
               style={styles.attendanceTriggerBtn}
+              accessibilityRole="button"
+              accessibilityLabel={attendanceSubmittedCount !== null ? `Edit class attendance, ${attendanceSubmittedCount} present` : 'Take class attendance'}
               onPress={handleOpenAttendanceModal}
             >
               <Ionicons name="clipboard-outline" size={17} color={COLORS.primary} />
@@ -1740,6 +1617,9 @@ export default function LiveClassroomScreen() {
 
             {/* Instant Push Alert to Enrolled Students */}
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={notifiedStudents ? 'Resend push alert to students' : 'Send push alert to students'}
+              accessibilityState={{ disabled: notifyingStudents, busy: notifyingStudents }}
               style={[styles.notifyStudentsBtn, notifyingStudents && { opacity: 0.7 }]}
               onPress={handleSendPushAlertToStudents}
               disabled={notifyingStudents}
@@ -1791,6 +1671,9 @@ export default function LiveClassroomScreen() {
               !micMuted && styles.micBtnActive,
               !isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active) && styles.micBtnDisabled,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+            accessibilityState={{ selected: !micMuted }}
             onPress={async () => {
               if (!isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active)) {
                 Alert.alert(
@@ -1822,6 +1705,8 @@ export default function LiveClassroomScreen() {
               joining && { opacity: 0.7 },
               liveClass.camera_disabled_all && !isTeacher && styles.meetBridgeBtnDisabled,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel={liveClass.camera_disabled_all ? 'Join audio only bridge with video locked for Purdah' : 'Join live audio or Meet bridge'}
             onPress={() => {
               if (liveClass.camera_disabled_all && !isTeacher) {
                 Alert.alert(
@@ -1875,6 +1760,8 @@ export default function LiveClassroomScreen() {
           {/* Real-time Live Classroom Chat / Discussion Button */}
           <TouchableOpacity
             style={styles.chatEntryBtn}
+            accessibilityRole="button"
+            accessibilityLabel={unreadChatCount > 0 ? `Open in-class chat, ${unreadChatCount} unread messages` : 'Open in-class chat'}
             onPress={() => {
               setUnreadChatCount(0);
               setChatDrawerVisible(true);
@@ -1896,6 +1783,8 @@ export default function LiveClassroomScreen() {
           {/* Explicit Leave Call Button for All (Students, Teachers, Admins) */}
           <TouchableOpacity
             style={styles.leaveCallBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Leave live audio session"
             onPress={handleLeaveVoice}
           >
             <Ionicons name="call" size={16} color="#DC2626" style={{ transform: [{ rotate: '135deg' }] }} />
@@ -1903,7 +1792,12 @@ export default function LiveClassroomScreen() {
           </TouchableOpacity>
 
           {isTeacher && (
-            <TouchableOpacity style={styles.dangerBtn} onPress={handleEndClass}>
+            <TouchableOpacity
+              style={styles.dangerBtn}
+              accessibilityRole="button"
+              accessibilityLabel="End live class session for all participants"
+              onPress={handleEndClass}
+            >
               <Ionicons name="stop-circle-outline" size={16} color={COLORS.error} />
               <Text style={styles.dangerBtnText}>End Live Class Session (سب کے لیے بند)</Text>
             </TouchableOpacity>
@@ -1912,337 +1806,49 @@ export default function LiveClassroomScreen() {
       </ScrollView>
 
       {/* In-Class Live Attendance Modal */}
-      <Modal
+      <LiveClassAttendanceModal
         visible={attendanceModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setAttendanceModalVisible(false)}
-      >
-        <View style={styles.attModalOverlay}>
-          <View style={styles.attModalContent}>
-            {/* Header */}
-            <View style={styles.attModalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.attModalTitle}>📋 Class Attendance Register</Text>
-                <Text style={styles.attModalSub} numberOfLines={1}>
-                  {liveClass.title} • {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.attModalCloseBtn}
-                onPress={() => setAttendanceModalVisible(false)}
-              >
-                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {loadingStudents ? (
-              <View style={styles.attModalLoading}>
-                <ActivityIndicator color={COLORS.primary} size="large" />
-                <Text style={styles.attModalLoadingText}>Loading student roster...</Text>
-              </View>
-            ) : (
-              <>
-                {/* Quick Action Bar */}
-                <View style={styles.attQuickBar}>
-                  <Text style={styles.attCountText}>
-                    {attendanceStudents.filter((s) => s.status === 'present').length} Present •{' '}
-                    {attendanceStudents.filter((s) => s.status === 'absent').length} Absent
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.attMarkAllBtn}
-                    onPress={() =>
-                      setAttendanceStudents((prev) => prev.map((s) => ({ ...s, status: 'present' })))
-                    }
-                  >
-                    <Text style={styles.attMarkAllText}>Mark All Present</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Students List */}
-                <ScrollView style={styles.attStudentsList} showsVerticalScrollIndicator={false}>
-                  {attendanceStudents.length === 0 ? (
-                    <Text style={styles.attEmptyText}>No approved students found in roster.</Text>
-                  ) : (
-                    attendanceStudents.map((st, idx) => (
-                      <View key={st.id || idx} style={styles.attStudentRow}>
-                        <View style={styles.attStudentInfo}>
-                          <Text style={styles.attStudentName}>{st.name}</Text>
-                          {st.email ? <Text style={styles.attStudentEmail}>{st.email}</Text> : null}
-                        </View>
-
-                        <TouchableOpacity
-                          style={[
-                            styles.attStatusChip,
-                            st.status === 'present' ? styles.attStatusPresent : styles.attStatusAbsent,
-                          ]}
-                          onPress={() => handleToggleStudentAttendance(st.id)}
-                        >
-                          <Ionicons
-                            name={st.status === 'present' ? 'checkmark-circle' : 'close-circle'}
-                            size={14}
-                            color={st.status === 'present' ? '#065F46' : '#991B1B'}
-                          />
-                          <Text
-                            style={[
-                              styles.attStatusText,
-                              st.status === 'present' ? styles.attTextPresent : styles.attTextAbsent,
-                            ]}
-                          >
-                            {st.status === 'present' ? 'Present' : 'Absent'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    ))
-                  )}
-                </ScrollView>
-
-                {/* Submit Action */}
-                <TouchableOpacity
-                  style={[styles.attSubmitBtn, savingAttendance && { opacity: 0.7 }]}
-                  onPress={handleSubmitInClassAttendance}
-                  disabled={savingAttendance || attendanceStudents.length === 0}
-                >
-                  {savingAttendance ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <>
-                      <Ionicons name="checkmark-done" size={18} color="#fff" />
-                      <Text style={styles.attSubmitBtnText}>Save & Submit Attendance</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
+        classTitle={liveClass.title}
+        loadingStudents={loadingStudents}
+        attendanceStudents={attendanceStudents}
+        savingAttendance={savingAttendance}
+        onClose={() => setAttendanceModalVisible(false)}
+        onMarkAllPresent={() =>
+          setAttendanceStudents((prev) => prev.map((s) => ({ ...s, status: 'present' })))
+        }
+        onToggleStudent={handleToggleStudentAttendance}
+        onSubmit={handleSubmitInClassAttendance}
+        styles={styles}
+      />
 
       {/* Stage F: Active Participant Roster & Moderation Modal */}
-      <Modal
+      <LiveClassRosterModal
         visible={rosterModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setRosterModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>
-                  حاضرینِ کلاس • Active Participants ({participants.length})
-                </Text>
-                <Text style={styles.modalSubtitle} numberOfLines={1}>
-                  {liveClass.title}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setRosterModalVisible(false)}
-              >
-                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.rosterList} showsVerticalScrollIndicator={false}>
-              {participants.length === 0 ? (
-                <View style={styles.rosterEmptyContainer}>
-                  <Ionicons name="people-outline" size={36} color={COLORS.textSecondary} />
-                  <Text style={styles.rosterEmptyText}>No active participants connected yet.</Text>
-                </View>
-              ) : (
-                participants.map((p) => {
-                  const isCurrent = p.user_id === user?.uid;
-                  const isParticipantTeacher =
-                    p.role === 'teacher' || p.role === 'admin' || p.role === 'super_admin';
-                  const isParticipantSpeaking =
-                    p.is_speaking ||
-                    (p.agora_uid && agoraActiveSpeakers.includes(p.agora_uid)) ||
-                    (isParticipantTeacher && !p.force_muted && isSpeaking);
-
-                  return (
-                    <View key={p.user_id} style={styles.rosterItem}>
-                      <View style={styles.rosterAvatar}>
-                        <Text style={styles.rosterAvatarText}>
-                          {(p.name || 'T').charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
-
-                      <View style={styles.rosterInfo}>
-                        <View style={styles.rosterNameRow}>
-                          <Text style={styles.rosterName} numberOfLines={1}>
-                            {p.name} {isCurrent ? '(You)' : ''}
-                          </Text>
-                          <View
-                            style={[
-                              styles.rosterRoleBadge,
-                              isParticipantTeacher ? styles.rosterRoleTeacher : styles.rosterRoleStudent,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.rosterRoleText,
-                                isParticipantTeacher
-                                  ? styles.rosterRoleTextTeacher
-                                  : styles.rosterRoleTextStudent,
-                              ]}
-                            >
-                              {p.role === 'admin' || p.role === 'super_admin'
-                                ? 'Admin'
-                                : p.role === 'teacher'
-                                ? 'Ustaadha'
-                                : 'Taliba'}
-                            </Text>
-                          </View>
-                        </View>
-
-                        {/* Mic / Audio Status indicator */}
-                        <View style={styles.rosterAudioStatusRow}>
-                          {isParticipantSpeaking ? (
-                            <View style={styles.speakingIndicator}>
-                              <Ionicons name="volume-high" size={13} color="#059669" />
-                              <Text style={styles.speakingText}>Speaking...</Text>
-                            </View>
-                          ) : p.force_muted ? (
-                            <View style={styles.forceMutedIndicator}>
-                              <Ionicons name="lock-closed" size={12} color="#D97706" />
-                              <Text style={styles.forceMutedText}>Force Muted</Text>
-                            </View>
-                          ) : p.audio_enabled ? (
-                            <View style={styles.micOpenIndicator}>
-                              <Ionicons name="mic" size={12} color="#059669" />
-                              <Text style={styles.micOpenText}>Mic Available</Text>
-                            </View>
-                          ) : (
-                            <View style={styles.micMutedIndicator}>
-                              <Ionicons name="mic-off" size={12} color={COLORS.textSecondary} />
-                              <Text style={styles.micMutedText}>Muted</Text>
-                            </View>
-                          )}
-                        </View>
-                      </View>
-
-                      {/* Teacher Moderation Controls */}
-                      {isTeacher && !isCurrent && (
-                        <View style={styles.rosterModerationActions}>
-                          <TouchableOpacity
-                            style={[
-                              styles.rosterMuteBtn,
-                              p.force_muted && styles.rosterUnmuteBtn,
-                              moderatingUid === p.user_id && { opacity: 0.6 },
-                            ]}
-                            onPress={() => handleToggleParticipantMute(p)}
-                            disabled={moderatingUid === p.user_id}
-                          >
-                            <Ionicons
-                              name={p.force_muted ? 'mic' : 'mic-off'}
-                              size={13}
-                              color={p.force_muted ? '#059669' : '#DC2626'}
-                            />
-                            <Text
-                              style={[
-                                styles.rosterMuteBtnText,
-                                p.force_muted && styles.rosterUnmuteBtnText,
-                              ]}
-                            >
-                              {p.force_muted ? 'Unmute' : 'Mute'}
-                            </Text>
-                          </TouchableOpacity>
-
-                          {!isParticipantTeacher && (
-                            <TouchableOpacity
-                              style={[
-                                styles.rosterKickBtn,
-                                moderatingUid === p.user_id && { opacity: 0.6 },
-                              ]}
-                              onPress={() => handleRemoveParticipant(p)}
-                              disabled={moderatingUid === p.user_id}
-                            >
-                              <Ionicons name="person-remove" size={13} color="#DC2626" />
-                            </TouchableOpacity>
-                          )}
-                        </View>
-                      )}
-                    </View>
-                  );
-                })
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+        classTitle={liveClass.title}
+        participants={participants}
+        currentUserId={user?.uid}
+        isTeacher={isTeacher}
+        isSpeaking={isSpeaking}
+        agoraActiveSpeakers={agoraActiveSpeakers}
+        moderatingUid={moderatingUid}
+        onClose={() => setRosterModalVisible(false)}
+        onToggleParticipantMute={handleToggleParticipantMute}
+        onRemoveParticipant={handleRemoveParticipant}
+        styles={styles}
+      />
 
       {/* Stage F: Pinned Announcement Modal */}
-      <Modal
+      <LiveClassAnnouncementModal
         visible={announcementModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setAnnouncementModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>📢 Pinned Announcement</Text>
-                <Text style={styles.modalSubtitle}>
-                  Broadcast a sticky banner at the top of the classroom for all students.
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setAnnouncementModalVisible(false)}
-              >
-                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.announcementInputContainer}>
-              <TextInput
-                style={styles.announcementTextInput}
-                value={announcementInput}
-                onChangeText={setAnnouncementInput}
-                placeholder="Type important classroom announcement or instruction here... (مثلاً: صفحہ نمبر 45 کھولیں، تلاوت شروع ہو چکی ہے)"
-                placeholderTextColor={COLORS.textSecondary}
-                multiline
-                numberOfLines={4}
-                maxLength={500}
-                textAlignVertical="top"
-              />
-              <Text style={styles.charCountText}>
-                {announcementInput.length} / 500 characters
-              </Text>
-            </View>
-
-            <View style={styles.announcementActionsRow}>
-              {liveClass.pinned_announcement && (
-                <TouchableOpacity
-                  style={[styles.clearAnnouncementBtn, isUpdatingAnnouncement && { opacity: 0.6 }]}
-                  onPress={handleClearAnnouncement}
-                  disabled={isUpdatingAnnouncement}
-                >
-                  <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                  <Text style={styles.clearAnnouncementBtnText}>Clear Banner</Text>
-                </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                style={[styles.saveAnnouncementBtn, isUpdatingAnnouncement && { opacity: 0.7 }]}
-                onPress={handleSaveAnnouncement}
-                disabled={isUpdatingAnnouncement || announcementInput.trim().length === 0}
-              >
-                {isUpdatingAnnouncement ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <>
-                    <Ionicons name="megaphone" size={16} color="#fff" />
-                    <Text style={styles.saveAnnouncementBtnText}>Broadcast Announcement</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        announcementInput={announcementInput}
+        hasPinnedAnnouncement={Boolean(liveClass.pinned_announcement)}
+        isUpdating={isUpdatingAnnouncement}
+        onChangeInput={setAnnouncementInput}
+        onClose={() => setAnnouncementModalVisible(false)}
+        onClear={handleClearAnnouncement}
+        onSave={handleSaveAnnouncement}
+        styles={styles}
+      />
 
       {/* Floating Action Button for In-Class Chat */}
       <TouchableOpacity
@@ -2371,75 +1977,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#B45309',
     lineHeight: 14,
-  },
-  voiceGuideBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    gap: 10,
-    marginTop: 4,
-  },
-  voiceGuideIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#DBEAFE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  voiceGuideTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  voiceGuideTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E40AF',
-  },
-  voiceLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#DBEAFE',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: RADIUS.full,
-    gap: 4,
-  },
-  voiceLiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#2563EB',
-  },
-  voiceLiveBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#1E40AF',
-  },
-  voiceGuideSub: {
-    fontSize: 11,
-    color: '#1E3A8A',
-    lineHeight: 16,
-  },
-  voiceGuideActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2563EB',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.md,
-    gap: 5,
-  },
-  voiceGuideActionBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#fff',
   },
   speakerCard: {
     flexDirection: 'row',
@@ -3093,90 +2630,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 16,
   },
-  // Privacy Master Card (Teacher toolbar)
-  privacyMasterCard: {
-    backgroundColor: '#fff',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.card,
-  },
-  privacyMasterHeader: {
-    marginBottom: SPACING.sm,
-  },
-  privacyMasterTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  privacyMasterTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  privacyMasterSubtitle: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  privacyActionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 10,
-  },
-  privacyActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    gap: 6,
-  },
-  privacyActionBtnNormal: {
-    backgroundColor: '#F3F4F6',
-    borderColor: '#E5E7EB',
-  },
-  privacyActionBtnMuted: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  privacyActionBtnVideoKilled: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-  },
-  privacyActionBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  privacyActionBtnTextMuted: {
-    color: '#991B1B',
-  },
-  privacyActionBtnTextVideoKilled: {
-    color: '#B45309',
-  },
-  emergencyShieldBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#DC2626',
-    borderRadius: RADIUS.md,
-    paddingVertical: 11,
-    gap: 8,
-  },
-  emergencyShieldBtnActive: {
-    backgroundColor: '#059669',
-  },
-  emergencyShieldBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#fff',
-  },
   // Student Lockout Banners & States
   studentMuteLockBanner: {
     flexDirection: 'row',
@@ -3362,47 +2815,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.primary,
-  },
-
-  // Stage F: Teacher Control Center Roster & Announcement Quick Bar
-  rosterActionRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.sm,
-  },
-  rosterOpenBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F0FDF4',
-    borderRadius: RADIUS.md,
-    paddingVertical: 9,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-    gap: 5,
-  },
-  rosterOpenBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
-  announcementTriggerBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F0FDFA',
-    borderRadius: RADIUS.md,
-    paddingVertical: 9,
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-    gap: 5,
-  },
-  announcementTriggerBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#0D9488',
   },
 
   // Stage F: Modals Layout

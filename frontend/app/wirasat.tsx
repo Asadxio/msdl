@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
+import { EducationalNoticeBanner } from '@/components/deen/EducationalNoticeBanner';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   DEFAULT_WIRASAT_INPUTS,
@@ -92,6 +93,9 @@ export default function WirasatScreen() {
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'calculator' && { backgroundColor: colors.primary }]}
           onPress={() => setActiveTab('calculator')}
+          accessibilityRole="tab"
+          accessibilityLabel="Mirath inheritance calculator tab"
+          accessibilityState={{ selected: activeTab === 'calculator' }}
         >
           <Text style={[styles.tabText, { color: activeTab === 'calculator' ? '#FFFFFF' : colors.text }]}>
             Mirath Calculator
@@ -100,6 +104,9 @@ export default function WirasatScreen() {
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'guide' && { backgroundColor: colors.primary }]}
           onPress={() => setActiveTab('guide')}
+          accessibilityRole="tab"
+          accessibilityLabel="Quranic inheritance rules tab"
+          accessibilityState={{ selected: activeTab === 'guide' }}
         >
           <Text style={[styles.tabText, { color: activeTab === 'guide' ? '#FFFFFF' : colors.text }]}>
             Qur’anic Rules
@@ -111,6 +118,7 @@ export default function WirasatScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 28 }]}
         showsVerticalScrollIndicator={false}
       >
+        <EducationalNoticeBanner topic="Mirath / Islamic inheritance" compact />
         {activeTab === 'calculator' ? (
           <>
             <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}>
@@ -166,6 +174,9 @@ export default function WirasatScreen() {
                       key={g}
                       style={[styles.toggleChip, { backgroundColor: inputs.deceasedGender === g ? colors.primary : colors.background, borderColor: colors.border }]}
                       onPress={() => setInputs((p) => ({ ...p, deceasedGender: g }))}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Deceased gender ${g === 'male' ? 'Husband male' : 'Wife female'}`}
+                      accessibilityState={{ selected: inputs.deceasedGender === g }}
                     >
                       <Text style={{ color: inputs.deceasedGender === g ? '#FFFFFF' : colors.text, fontWeight: '700', fontSize: 12 }}>
                         {g === 'male' ? 'Husband (Male)' : 'Wife (Female)'}
@@ -188,6 +199,9 @@ export default function WirasatScreen() {
                     key={item.key}
                     style={styles.rowBetween}
                     onPress={() => setInputs((p) => ({ ...p, [item.key]: !p[item.key] }))}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ checked: active }}
                   >
                     <Text style={[styles.label, { color: colors.text }]}>{item.label}</Text>
                     <Ionicons
@@ -213,6 +227,8 @@ export default function WirasatScreen() {
                     <TouchableOpacity
                       style={[styles.stepBtn, { borderColor: colors.border }]}
                       onPress={() => stepCount(st.key, -1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Decrease ${st.label} count`}
                     >
                       <Ionicons name="remove" size={16} color={colors.text} />
                     </TouchableOpacity>
@@ -220,6 +236,8 @@ export default function WirasatScreen() {
                     <TouchableOpacity
                       style={[styles.stepBtn, { borderColor: colors.border }]}
                       onPress={() => stepCount(st.key, 1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Increase ${st.label} count`}
                     >
                       <Ionicons name="add" size={16} color={colors.text} />
                     </TouchableOpacity>

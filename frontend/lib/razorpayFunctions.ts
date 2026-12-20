@@ -116,23 +116,6 @@ export async function verifyRazorpayPayment(
 }
 
 
-/** @deprecated Phase 8: Maintained only for legacy backwards compatibility. Not used in automated online flow. */
-export interface SubmitPaymentReferenceRequest {
-  paymentId: string;
-  transactionRef: string;
-}
-
-/** @deprecated Phase 8: Maintained only for legacy backwards compatibility. */
-export async function submitPaymentReference(request: SubmitPaymentReferenceRequest): Promise<any> {
-  const submitFn = httpsCallable<SubmitPaymentReferenceRequest, any>(functions, 'submitPaymentReference');
-  const result = await withTimeout(
-    submitFn(request),
-    15000,
-    'Payment submission timed out.'
-  );
-  return result.data;
-}
-
 export interface AdminPaymentActionRequest {
   paymentId: string;
   action: 'approve' | 'reject' | 'verify' | 'refund';

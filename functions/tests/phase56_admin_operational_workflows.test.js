@@ -306,25 +306,27 @@ async function runAll() {
   // FIX-4: Live Class Creation & Tenant Listener
   // ──────────────────────────────────────────────────────────
 
-  test('ADM56-09: startLiveClass writes organization_id when provided by caller', () => {
+  test('ADM56-09: startLiveClass writes resolved organization_id unconditionally', () => {
     const liveClassesSrc = fs.readFileSync(
       path.resolve(__dirname, '../../frontend/lib/liveClasses.ts'),
       'utf8'
     );
     assert.ok(
-      liveClassesSrc.includes("...(input.organizationId ? { organization_id: input.organizationId } : {})"),
-      "startLiveClass must write organization_id when input.organizationId is provided"
+      liveClassesSrc.includes("const orgId = resolveLiveClassOrgId(input.organizationId, input.profile);") &&
+        liveClassesSrc.includes("organization_id: orgId,"),
+      "startLiveClass must resolve and write organization_id for tenant rule compliance"
     );
   });
 
-  test('ADM56-10: live_classes listener filters by organization_id for custom tenants', () => {
+  test('ADM56-10: live_classes listeners filter by organization_id for all non-super_admin tenants', () => {
     const liveLibSrc = fs.readFileSync(
       path.resolve(__dirname, '../../frontend/lib/liveClasses.ts'),
       'utf8'
     );
     assert.ok(
-      liveLibSrc.includes("where('organization_id', '==', organizationId)"),
-      "liveClasses.ts must query by organization_id for non-default tenants"
+      liveLibSrc.includes("where('organization_id', '==', resolvedOrgId)") &&
+        liveLibSrc.includes("where('organization_id', '==', orgId)"),
+      "liveClasses.ts must query by organization_id across scoped and direct helpers"
     );
   });
 

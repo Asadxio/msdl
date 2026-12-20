@@ -30,12 +30,13 @@ const manageAcademicsContent = fs.readFileSync(path.join(repoRoot, 'frontend/app
 // PART 1: WHO CAN ADD TEACHERS? (SCHEMA & PERMISSIONS)
 // ============================================================
 
-test('Q1-01: firestore.rules restricts /teachers writes strictly to isAdmin() && isValidTeacherWrite()', () => {
+test('Q1-01: firestore.rules restricts /teachers writes strictly to tenant admin + isValidTeacherWrite() (plus teacher self-profile)', () => {
   assert.ok(
     rulesContent.includes('match /teachers/{teacherId}') &&
-    rulesContent.includes('allow create, update: if isAdmin() && isValidTeacherWrite();') &&
-    rulesContent.includes('allow delete: if isAdmin();'),
-    'Teacher collection must strictly gate writes with isAdmin() && isValidTeacherWrite()'
+    rulesContent.includes('allow create: if isValidTeacherWrite() && isTenantAdmin(requestOrgId());') &&
+    rulesContent.includes('(isValidTeacherWrite() && isTenantAdmin(resourceOrgId()))') &&
+    rulesContent.includes('allow delete: if isTenantAdmin(resourceOrgId());'),
+    'Teacher collection must strictly gate writes with isTenantAdmin(...) && isValidTeacherWrite()'
   );
 });
 
@@ -93,12 +94,14 @@ test('Q1-03: Negative RBAC - Student and Teacher roles cannot create or delete t
 // PART 2: WHO CAN ADD COURSES? (SCHEMA & PERMISSIONS)
 // ============================================================
 
-test('Q2-01: firestore.rules restricts /courses writes strictly to isAdmin() && isValidCourseWrite()', () => {
+test('Q2-01: firestore.rules restricts /courses writes strictly to tenant admin + isValidCourseWrite() and blocks client delete', () => {
   assert.ok(
     rulesContent.includes('match /courses/{courseId}') &&
-    rulesContent.includes('allow create, update: if isAdmin() && isValidCourseWrite();') &&
-    rulesContent.includes('allow delete: if isAdmin();'),
-    'Course collection must strictly gate writes with isAdmin() && isValidCourseWrite()'
+    rulesContent.includes('allow create: if isValidCourseWrite()') &&
+    rulesContent.includes('&& isTenantAdmin(request.resource.data.organization_id);') &&
+    rulesContent.includes('allow update: if isValidCourseWrite() && isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId();') &&
+    rulesContent.includes('allow delete: if false;'),
+    'Course collection must strictly gate writes with isTenantAdmin(...) && isValidCourseWrite() and block client delete'
   );
 });
 
@@ -160,8 +163,8 @@ test('Q3-01: Subjects are sub-entities embedded within course documents', () => 
     'Subjects must be defined as embedded CourseSubject array within course documents'
   );
   assert.ok(
-    rulesContent.includes("(!('subjects' in request.resource.data) || request.resource.data.subjects is list)"),
-    'Firestore rules must validate that subjects is a list'
+    rulesContent.includes("optList(d, 'subjects', 100)"),
+    'Firestore rules must validate that subjects is a bounded list'
   );
 });
 
@@ -300,12 +303,15 @@ test('Q5-03: Negative RBAC - Student and Teacher cannot create or alter student 
 // PART 6: WHO CAN MARK ATTENDANCE? (SCHEMA & PERMISSIONS)
 // ============================================================
 
-test('Q6-01: firestore.rules requires isValidAttendanceRecord() for attendance creation', () => {
+test('Q6-01: firestore.rules requires isValidAttendanceRecord() and tenant teacher/admin scope for attendance writes', () => {
   assert.ok(
     rulesContent.includes('match /attendance/{attendanceId}') &&
-    rulesContent.includes('allow create: if isValidAttendanceRecord();') &&
-    rulesContent.includes('allow update: if isValidAttendanceRecord() && isAttendanceRecordUnchangedOwner();'),
-    'Attendance creation must strictly require isValidAttendanceRecord()'
+    rulesContent.includes('allow create: if isTenantTeacherOrAdmin(requestOrgId())') &&
+    rulesContent.includes('&& isValidAttendanceRecord();') &&
+    rulesContent.includes('allow update: if isTenantTeacherOrAdmin(resourceOrgId())') &&
+    rulesContent.includes('isAttendanceRecordUnchangedOwner()') &&
+    rulesContent.includes('&& requestOrgId() == resourceOrgId();'),
+    'Attendance create/update must strictly require tenant teacher/admin scope and isValidAttendanceRecord()'
   );
 });
 
@@ -386,11 +392,12 @@ test('Q7-03: Lesson progress writing enforces user_id == request.auth.uid (IDOR 
 // PART 8: WHO CAN REVIEW STUDENT WORK? (SUBMISSIONS)
 // ============================================================
 
-test('Q8-01: Submissions read access allows submitter and isTeacherOrAdmin()', () => {
+test('Q8-01: Submissions read access allows submitter and isTenantTeacherOrAdmin()', () => {
   assert.ok(
     rulesContent.includes('match /submissions/{submissionId}') &&
-    rulesContent.includes('allow read: if isTeacherOrAdmin() || (isApprovedVerifiedUser() && resource.data.user_id == request.auth.uid);'),
-    'Submissions read must allow teachers/admins or student owner'
+    rulesContent.includes('allow read: if isTenantTeacherOrAdmin(resourceOrgId())') &&
+    rulesContent.includes('|| (isSignedIn() && resource.data.user_id == request.auth.uid);'),
+    'Submissions read must allow tenant teachers/admins or student owner'
   );
 });
 

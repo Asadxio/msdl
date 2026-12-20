@@ -17,11 +17,16 @@ describe('Phase 38: Teacher Profile & Complete Faculty Workspace Audit', () => {
 
     it('verifies all existing student and admin sections remain intact in about.tsx', () => {
       const source = fs.readFileSync(path.join(__dirname, '../app/(tabs)/about.tsx'), 'utf8');
+      const aboutMadrasaSource = fs.readFileSync(
+        path.join(__dirname, '../components/profile/AboutMadrasaSection.tsx'),
+        'utf8'
+      );
       expect(source).toContain('Student Services & Profile');
       expect(source).toContain('Academic Performance');
       expect(source).toContain('Earned Achievements');
       expect(source).toContain('Pay Fees');
-      expect(source).toContain('About Our Madrasa');
+      expect(source).toContain('<AboutMadrasaSection');
+      expect(aboutMadrasaSource).toContain('About Our Madrasa');
       expect(source).toContain('Feedback');
       expect(source).toContain('Settings');
       expect(source).toContain('Sign Out');

@@ -14,11 +14,22 @@ jest.mock('expo-constants', () => ({ default: {} }));
 jest.mock('@/lib/dispatchNotification', () => ({
   dispatchNotification: jest.fn(),
 }));
+jest.mock('@/lib/tenantContext', () => ({
+  DEFAULT_ORGANIZATION_ID: 'mslb-main',
+  getActiveOrganizationIdSync: jest.fn(() => 'mslb-main'),
+}));
 
-import { buildScopedLiveClassQueries, canCurrentUserJoinLiveClass, LiveClass } from './liveClasses';
+import {
+  buildScopedLiveClassQueries,
+  canCurrentUserJoinLiveClass,
+  startLiveClass,
+  subscribeActiveLiveClass,
+  subscribeLiveClasses,
+  LiveClass,
+} from './liveClasses';
 import type { UserProfile } from '@/context/AuthContext';
 import { auth, db } from '@/lib/firebase';
-import { getDoc } from 'firebase/firestore';
+import { addDoc, getDoc, getDocs, onSnapshot, query } from 'firebase/firestore';
 
 jest.mock('@/lib/firebase', () => ({
   auth: { currentUser: { uid: 'test_user_uid' } },
@@ -29,13 +40,17 @@ jest.mock('firebase/firestore', () => {
   const actual = jest.requireActual('firebase/firestore');
   return {
     ...actual,
+    addDoc: jest.fn(async () => ({ id: 'lc_new_1' })),
     getDoc: jest.fn(),
+    getDocs: jest.fn(async () => ({ empty: true, docs: [] })),
     doc: jest.fn((db, col, id) => ({ db, col, id })),
     collection: jest.fn((db, col) => ({ db, col })),
     query: jest.fn((col, ...clauses) => ({ col, clauses })),
     where: jest.fn((field, op, value) => ({ field, op, value })),
     orderBy: jest.fn((field, dir) => ({ field, dir })),
-    onSnapshot: jest.fn(),
+    limit: jest.fn((n) => ({ limit: n })),
+    serverTimestamp: jest.fn(() => 'SERVER_TS'),
+    onSnapshot: jest.fn(() => jest.fn()),
   };
 });
 
@@ -102,7 +117,7 @@ describe('Phase 3: Live-Class Query Scoping Engine', () => {
       expect(plan.reason).toContain('No active course enrollments');
     });
 
-    it('generates a single course-filtered query for a student with one enrolled course', () => {
+    it('generates an org- and course-filtered query for a default-org student', () => {
       const plan = buildScopedLiveClassQueries({
         userUid: baseStudentProfile.uid,
         profile: baseStudentProfile,
@@ -112,6 +127,8 @@ describe('Phase 3: Live-Class Query Scoping Engine', () => {
       expect(plan.queries).toHaveLength(1);
 
       const clauses = plan.queries[0].clauses;
+      const orgFilter = clauses.find((c: any) => c.field === 'organization_id');
+      expect(orgFilter).toEqual({ field: 'organization_id', op: '==', value: 'mslb-main' });
       const courseFilter = clauses.find((c: any) => c.field === 'course_id');
       expect(courseFilter).toBeDefined();
       expect(courseFilter.op).toBe('in');
@@ -152,21 +169,36 @@ describe('Phase 3: Live-Class Query Scoping Engine', () => {
   });
 
   describe('3. Teacher Scoped Queries', () => {
-    it('scopes teacher queries to hosted classes plus assigned courses', () => {
+    it('scopes teacher queries to organization_id + hosted classes + assigned courses (default org)', () => {
       const plan = buildScopedLiveClassQueries({
         userUid: baseTeacherProfile.uid,
         profile: baseTeacherProfile,
         assignedCourseIds: ['course_fiqh_1', 'course_fiqh_2'],
       });
       expect(plan.type).toBe('teacher');
-      // Query 1: hosted by teacher, Query 2: assigned courses chunk
       expect(plan.queries).toHaveLength(2);
 
+      const hostOrg = plan.queries[0].clauses.find((c: any) => c.field === 'organization_id');
+      expect(hostOrg).toEqual({ field: 'organization_id', op: '==', value: 'mslb-main' });
       const hostFilter = plan.queries[0].clauses.find((c: any) => c.field === 'teacher_id');
       expect(hostFilter.value).toBe(baseTeacherProfile.uid);
 
+      const courseOrg = plan.queries[1].clauses.find((c: any) => c.field === 'organization_id');
+      expect(courseOrg).toEqual({ field: 'organization_id', op: '==', value: 'mslb-main' });
       const courseFilter = plan.queries[1].clauses.find((c: any) => c.field === 'course_id');
       expect(courseFilter.value).toEqual(['course_fiqh_1', 'course_fiqh_2']);
+    });
+
+    it('scopes teacher queries to explicit non-default organization_id', () => {
+      const plan = buildScopedLiveClassQueries({
+        userUid: baseTeacherProfile.uid,
+        profile: baseTeacherProfile,
+        assignedCourseIds: ['course_fiqh_1'],
+        organizationId: 'darul-ilm',
+        isDefaultOrg: false,
+      });
+      expect(plan.queries[0].clauses.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
+      expect(plan.queries[1].clauses.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
     });
 
     it('only queries hosted classes if teacher has zero assigned courses (never falls back to global query)', () => {
@@ -183,22 +215,107 @@ describe('Phase 3: Live-Class Query Scoping Engine', () => {
   });
 
   describe('4. Admin & Super Admin Listing', () => {
-    it('authorizes administrative institutional query for admin role', () => {
+    it('scopes regular admin to default org mslb-main when isDefaultOrg is true', () => {
       const plan = buildScopedLiveClassQueries({
         userUid: baseAdminProfile.uid,
         profile: baseAdminProfile,
       });
       expect(plan.type).toBe('admin');
       expect(plan.queries).toHaveLength(1);
+      const clauses = plan.queries[0].clauses;
+      expect(clauses.find((c: any) => c.field === 'organization_id')).toEqual({
+        field: 'organization_id',
+        op: '==',
+        value: 'mslb-main',
+      });
+      expect(clauses.find((c: any) => c.field === 'status')).toEqual({ field: 'status', dir: 'asc' });
     });
 
-    it('authorizes administrative institutional query for super_admin role', () => {
+    it('scopes regular admin to explicit non-default org', () => {
       const plan = buildScopedLiveClassQueries({
+        userUid: baseAdminProfile.uid,
+        profile: baseAdminProfile,
+        organizationId: 'darul-ilm',
+        isDefaultOrg: false,
+      });
+      expect(plan.queries[0].clauses.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
+    });
+
+    it('preserves cross-org listing for super_admin on default org and scopes when non-default org selected', () => {
+      const crossOrg = buildScopedLiveClassQueries({
         userUid: 'super_admin_uid',
         profile: { ...baseAdminProfile, role: 'super_admin' },
       });
-      expect(plan.type).toBe('admin');
-      expect(plan.queries).toHaveLength(1);
+      expect(crossOrg.type).toBe('admin');
+      expect(crossOrg.queries[0].clauses.find((c: any) => c.field === 'organization_id')).toBeUndefined();
+
+      const scoped = buildScopedLiveClassQueries({
+        userUid: 'super_admin_uid',
+        profile: { ...baseAdminProfile, role: 'super_admin' },
+        organizationId: 'darul-ilm',
+        isDefaultOrg: false,
+      });
+      expect(scoped.queries[0].clauses.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
+    });
+  });
+
+  describe('4b. Direct live_classes helpers tenant filters', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      (getDocs as jest.Mock).mockResolvedValue({ empty: true, docs: [] });
+      (addDoc as jest.Mock).mockResolvedValue({ id: 'lc_new_1' });
+    });
+
+    it('subscribeActiveLiveClass filters by organization_id for default and non-default orgs', () => {
+      subscribeActiveLiveClass('course_1', jest.fn());
+      const defaultClauses = (query as jest.Mock).mock.calls[0].slice(1);
+      expect(defaultClauses.find((c: any) => c.field === 'organization_id')?.value).toBe('mslb-main');
+      expect(defaultClauses.find((c: any) => c.field === 'course_id')?.value).toBe('course_1');
+      expect(defaultClauses.find((c: any) => c.field === 'status')?.value).toBe('live');
+
+      subscribeActiveLiveClass('course_2', jest.fn(), 'darul-ilm');
+      const customClauses = (query as jest.Mock).mock.calls[1].slice(1);
+      expect(customClauses.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
+      expect(onSnapshot).toHaveBeenCalledTimes(2);
+    });
+
+    it('subscribeLiveClasses filters by organization_id and preserves created_at desc ordering', () => {
+      subscribeLiveClasses('course_1', jest.fn());
+      const defaultClauses = (query as jest.Mock).mock.calls[0].slice(1);
+      expect(defaultClauses.find((c: any) => c.field === 'organization_id')?.value).toBe('mslb-main');
+      expect(defaultClauses.find((c: any) => c.field === 'created_at')).toEqual({ field: 'created_at', dir: 'desc' });
+
+      subscribeLiveClasses('course_2', jest.fn(), 'darul-ilm');
+      const customClauses = (query as jest.Mock).mock.calls[1].slice(1);
+      expect(customClauses.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
+    });
+
+    it('startLiveClass scopes duplicate check and stamps organization_id on create', async () => {
+      await startLiveClass({
+        courseId: 'course_1',
+        title: 'Tajweed Live',
+        teacherId: 'teacher_456',
+        teacherName: 'Teacher Aisha',
+        meetUrl: 'https://meet.google.com/abc-defg-hij',
+        profile: baseTeacherProfile,
+      });
+      const dupClauses = (query as jest.Mock).mock.calls[0].slice(1);
+      expect(dupClauses.find((c: any) => c.field === 'organization_id')?.value).toBe('mslb-main');
+      expect((addDoc as jest.Mock).mock.calls[0][1].organization_id).toBe('mslb-main');
+
+      await startLiveClass({
+        courseId: 'course_2',
+        title: 'Fiqh Live',
+        teacherId: 'teacher_456',
+        teacherName: 'Teacher Aisha',
+        meetUrl: 'https://meet.google.com/xyz-uvwx-rst',
+        profile: baseTeacherProfile,
+        organizationId: 'darul-ilm',
+      });
+      const lcCalls = (query as jest.Mock).mock.calls.filter((c: any[]) => c[0]?.col === 'live_classes');
+      const dupClauses2 = lcCalls[1].slice(1);
+      expect(dupClauses2.find((c: any) => c.field === 'organization_id')?.value).toBe('darul-ilm');
+      expect((addDoc as jest.Mock).mock.calls[1][1].organization_id).toBe('darul-ilm');
     });
   });
 

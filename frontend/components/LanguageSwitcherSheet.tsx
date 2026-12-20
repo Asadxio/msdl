@@ -43,7 +43,14 @@ export const LanguageSwitcherSheet: React.FC<LanguageSwitcherSheetProps> = ({
                 <Text style={styles.subTitle}>Select App Language</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={onClose}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Close language picker"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="close" size={22} color="#64748B" />
             </TouchableOpacity>
           </View>
@@ -60,6 +67,9 @@ export const LanguageSwitcherSheet: React.FC<LanguageSwitcherSheetProps> = ({
                   style={[styles.langCard, isSelected && styles.langCardSelected]}
                   onPress={() => handleSelect(opt.code)}
                   activeOpacity={0.8}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${opt.nativeName}${hasDifferentEnglishName ? ` (${opt.name})` : ''}`}
+                  accessibilityState={{ selected: isSelected }}
                 >
                   <View style={styles.nameContainer}>
                     <Text style={[styles.primaryName, isSelected && styles.primaryNameSelected]}>
@@ -80,7 +90,13 @@ export const LanguageSwitcherSheet: React.FC<LanguageSwitcherSheetProps> = ({
           </ScrollView>
 
           {/* Footer Close Button */}
-          <TouchableOpacity style={styles.dismissBtn} onPress={onClose} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.dismissBtn}
+            onPress={onClose}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close', 'Close')}
+          >
             <Text style={styles.dismissBtnText}>{t('common.close', 'بند کریں')}</Text>
           </TouchableOpacity>
         </View>

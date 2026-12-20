@@ -11,6 +11,7 @@ export type Msg = {
   deleted_for_everyone?: boolean;
   is_deleted?: boolean;
   media_url?: string;
+  media_path?: string;
   media_name?: string;
   reactions?: Record<string, string>;
   created_at?: { toDate?: () => Date } | null;
@@ -40,7 +41,11 @@ function mergeMonotonicMsg(primary: Msg, secondary: Msg): Msg {
     deleted_for: mergedDeletedFor,
     deleted_for_everyone: isDeleted,
     is_deleted: isDeleted,
-    ...(isDeleted ? { text: '🚫 This message was deleted', media_url: undefined, media_name: undefined } : {}),
+    ...(isDeleted
+      ? { text: '🚫 This message was deleted', media_url: undefined, media_path: undefined, media_name: undefined }
+      : (primary.media_path || secondary.media_path
+          ? { media_path: primary.media_path || secondary.media_path }
+          : {})),
     reactions: primary.reactions && Object.keys(primary.reactions).length > 0 ? primary.reactions : (secondary.reactions || {}),
     status,
   };

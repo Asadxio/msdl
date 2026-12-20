@@ -5,7 +5,7 @@ import { ScreenRefreshControl } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator, FlatList, Share, StyleSheet, Text,
+  ActivityIndicator, Alert, FlatList, Share, StyleSheet, Text,
   TextInput, TouchableOpacity, View, ScrollView, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,12 +21,13 @@ import {
 import { getDailyAyat, preCacheJuzAmma } from "@/lib/quranApi";
 import { getAllDownloadedSurahs, DownloadedSurahMeta } from "@/lib/quranAudioDownloader";
 import type { DailyAyatCache } from "@/lib/quranStorage";
-import { Alert } from "react-native";
+import { useToast } from "@/components/ui/ToastProvider";
 
 type ActiveTab = 'surahs' | 'reader' | 'khatam' | 'hifz' | 'daily';
 
 export default function QuranScreen() {
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
@@ -79,10 +80,7 @@ export default function QuranScreen() {
       });
       const refreshed = await getCachedSurahsList();
       setCachedTextSurahIds(new Set(refreshed));
-      Alert.alert(
-        'Juz Amma Saved (پارہ 30 محفوظ ہو گیا)',
-        `All ${count} Surahs of Juz 30 (Surahs 78 to 114) have been cached on your device. You can now read and revise them completely offline!`
-      );
+      showToast({ type: 'success', message: `Juz Amma (${count} Surahs) saved for offline reading.` });
     } catch (err: any) {
       Alert.alert('Download Error', err?.message || 'Failed to cache Juz Amma');
     } finally {
@@ -120,6 +118,8 @@ export default function QuranScreen() {
   const renderSurahItem = ({ item }: { item: SurahMeta }) => (
     <TouchableOpacity
       style={styles.surahRow}
+      accessibilityRole="button"
+      accessibilityLabel={`Surah ${item.number} ${item.englishName}, ${item.totalAyat} verses, Para ${item.parah}, ${item.type}`}
       onPress={() => router.push(('/quran-reader?surah=' + item.number) as any)}
       activeOpacity={0.7}
     >
@@ -224,6 +224,8 @@ export default function QuranScreen() {
           {lastRead && !searchQuery && (
             <TouchableOpacity
               style={styles.surahLastReadBanner}
+              accessibilityRole="button"
+              accessibilityLabel={`Resume reading ${lastRead.surahName}, ayah ${lastRead.ayatNumber}`}
               activeOpacity={0.85}
               onPress={() => router.push(('/quran-reader?surah=' + lastRead.surahNumber + '&ayat=' + lastRead.ayatNumber) as any)}
             >
@@ -348,6 +350,8 @@ export default function QuranScreen() {
                 <Text style={styles.lastReadAyat}>Ayat #{lastRead.ayatNumber}</Text>
               </View>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Resume reading ${lastRead.surahName}, ayah ${lastRead.ayatNumber}`}
                 style={styles.resumeBtn}
                 onPress={() => router.push(('/quran-reader?surah=' + lastRead.surahNumber + '&ayat=' + lastRead.ayatNumber) as any)}
               >
@@ -373,6 +377,8 @@ export default function QuranScreen() {
               {bookmarks.slice(0, 10).map((bm) => (
                 <TouchableOpacity
                   key={`${bm.surahNumber}_${bm.ayatNumber}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open bookmark ${bm.surahName}, ayah ${bm.ayatNumber}`}
                   style={styles.bookmarkCard}
                   activeOpacity={0.8}
                   onPress={() => router.push(('/quran-reader?surah=' + bm.surahNumber + '&ayat=' + bm.ayatNumber) as any)}
@@ -401,6 +407,8 @@ export default function QuranScreen() {
             return (
               <TouchableOpacity
                 key={num}
+                accessibilityRole="button"
+                accessibilityLabel={`Open Surah ${s.englishName}, ${s.totalAyat} verses`}
                 style={styles.quickSurahRow}
                 onPress={() => router.push(('/quran-reader?surah=' + num) as any)}
               >
@@ -466,6 +474,9 @@ export default function QuranScreen() {
             return (
               <TouchableOpacity
                 key={paraNum}
+                accessibilityRole="checkbox"
+                accessibilityLabel={`Para ${paraNum} memorized`}
+                accessibilityState={{ checked: done }}
                 style={[styles.paraRow, done && styles.paraRowDone]}
                 onPress={() => handleToggleParah(paraNum)}
                 activeOpacity={0.8}
@@ -509,6 +520,8 @@ export default function QuranScreen() {
                 <Text style={styles.dailySurahRef}>— {dailyAyat.surahName}, Ayat #{dailyAyat.ayatNumber}</Text>
               </View>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Share daily ayat from ${dailyAyat.surahName}`}
                 style={styles.shareBtn}
                 onPress={() => Share.share({ message: dailyAyat.arabic + '\n\n' + dailyAyat.roman + '\n\n' + dailyAyat.urduMeaning + '\n\n— ' + dailyAyat.surahName + ' (' + dailyAyat.ayatNumber + ')\n\nMSDL App' })}
               >
@@ -516,6 +529,8 @@ export default function QuranScreen() {
                 <Text style={styles.shareBtnText}>Share on WhatsApp / Social</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Read full Surah ${dailyAyat.surahName}`}
                 style={styles.readFullBtn}
                 onPress={() => router.push(('/quran-reader?surah=' + dailyAyat.surahNumber + '&ayat=' + dailyAyat.ayatNumber) as any)}
               >

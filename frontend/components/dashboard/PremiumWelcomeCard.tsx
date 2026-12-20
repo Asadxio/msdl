@@ -6,12 +6,13 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
-  Platform,
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 import { UserProfile } from '@/context/AuthContext';
 import { useActiveOrganization, resolveOrgHelpline } from '@/lib/tenantContext';
 import { getStudentPortalTag, getStudentRoleUrdu } from '@/lib/studentLabels';
@@ -32,7 +33,9 @@ export function PremiumWelcomeCard({
   onDismiss,
   testID = 'premium-welcome-card',
 }: PremiumWelcomeCardProps) {
+  const { colors, isDark } = useDesignTokens();
   const [dismissed, setDismissed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(1));
   const { activeOrg, isDefaultOrg } = useActiveOrganization();
 
@@ -57,7 +60,7 @@ export function PremiumWelcomeCard({
   const handleDismiss = async () => {
     Animated.timing(fadeAnim, {
       toValue: 0,
-      duration: 300,
+      duration: 240,
       useNativeDriver: true,
     }).start(async () => {
       setDismissed(true);
@@ -69,7 +72,7 @@ export function PremiumWelcomeCard({
   };
 
   const handleExplore = () => {
-    handleDismiss();
+    void handleDismiss();
     onExplore?.();
   };
 
@@ -87,14 +90,14 @@ export function PremiumWelcomeCard({
       return;
     }
 
-    const fallbackNumber = helpline.displayPhone || (helpline.isDefaultOrg ? OFFICIAL_SENDER_NUMBER : helpline.digits);
+    const fallbackNumber =
+      helpline.displayPhone || (helpline.isDefaultOrg ? OFFICIAL_SENDER_NUMBER : helpline.digits);
 
     try {
       const canOpen = await Linking.canOpenURL(helpline.webUrl);
       if (canOpen) {
         await Linking.openURL(helpline.webUrl);
       } else {
-        // Fallback if WhatsApp is not installed
         Alert.alert(
           'WhatsApp Helpline',
           `Madrasa helpline par rabta farmayein:\n${fallbackNumber}\n\n(WhatsApp application device par open nahi ho saki).`,
@@ -111,7 +114,7 @@ export function PremiumWelcomeCard({
           ]
         );
       }
-    } catch (err) {
+    } catch {
       Alert.alert(
         'WhatsApp Helpline',
         `Helpline: ${fallbackNumber}\n\nKripya is contact par apne madrasa se rabta karein.`
@@ -123,161 +126,267 @@ export function PremiumWelcomeCard({
     return null;
   }
 
+  const primaryAccent = isDark ? colors.goldBright : colors.primary;
+
   return (
-    <Animated.View style={[styles.outerContainer, { opacity: fadeAnim }]} testID={testID}>
-      {/* Decorative Gold Header Bar */}
-      <View style={styles.topGoldBar} />
+    <Animated.View
+      style={[
+        styles.outerContainer,
+        {
+          opacity: fadeAnim,
+          backgroundColor: colors.surface,
+          borderColor: isDark ? colors.border : '#E8DFD1',
+        },
+      ]}
+      testID={testID}
+    >
+      <View style={[styles.topGoldBar, { backgroundColor: colors.secondary }]} />
 
       <View style={styles.cardContent}>
-        {/* Header Row with Close/Dismiss Button */}
-        <View style={styles.headerRow}>
-          <View style={styles.bismillahBox}>
-            <View style={styles.portalTagPill}>
-              <Ionicons name="school-outline" size={12} color="#075B49" />
-              <Text style={styles.portalTagText}>{portalTag}</Text>
-            </View>
-            <Text style={styles.salamText}>السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</Text>
-          </View>
+        {/* Compact Dismissible Strip Header */}
+        <View style={styles.compactRow}>
           <TouchableOpacity
-            style={styles.closeButton}
+            style={styles.compactLeft}
+            onPress={() => setExpanded((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              expanded ? 'Collapse welcome details' : 'Expand welcome details'
+            }
+            accessibilityState={{ expanded }}
+            activeOpacity={0.8}
+          >
+            <View
+              style={[
+                styles.portalTagPill,
+                { backgroundColor: isDark ? colors.emeraldTint : 'rgba(7, 91, 73, 0.08)' },
+              ]}
+            >
+              <Ionicons name="school-outline" size={12} color={primaryAccent} />
+              <Text style={[styles.portalTagText, { color: primaryAccent }]} numberOfLines={1}>
+                {isStudentVerified ? 'Admission Verified' : portalTag}
+              </Text>
+            </View>
+            <Text style={[styles.compactTitle, { color: colors.textMain }]} numberOfLines={1}>
+              {isStudentVerified
+                ? `${activeOrg?.name || 'Suffah'} • Active`
+                : `Welcome to ${activeOrg?.name || 'Suffah'}`}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.expandBtn,
+              { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+            ]}
+            onPress={() => setExpanded((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? 'Hide welcome card' : 'Show welcome details'}
+            accessibilityState={{ expanded }}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.expandBtnText, { color: primaryAccent }]}>
+              {expanded ? 'Less' : 'Details'}
+            </Text>
+            <Ionicons
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color={primaryAccent}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.closeButton, { backgroundColor: colors.surfaceAlt }]}
             onPress={handleDismiss}
             accessibilityRole="button"
             accessibilityLabel="Dismiss welcome message"
             activeOpacity={0.7}
             testID="welcome-card-dismiss-button"
           >
-            <Ionicons name="close" size={20} color="#718096" />
+            <Ionicons name="close" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 
-        {/* Dynamic Student Greeting */}
-        <View style={styles.greetingContainer}>
-          <Text style={styles.welcomeEyebrow}>KHAIR MAQDAM • WELCOME TO {activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH'}</Text>
-          <Text style={styles.studentNameTitle} numberOfLines={1}>
-            Welcome, {studentName} {isFemaleOrg ? '🌸' : '✨'}
-          </Text>
-          <Text style={styles.introParagraph}>
-            {activeOrg?.name || 'Madrasa'} mein aapka dilli khair-maqdam hai! {isStudentVerified ? 'Aapka dakhila mukammal aur tasdeeq shuda hai.' : 'Aapka admission registration kamyabi ke saath receive ho gaya hai.'}
-          </Text>
-        </View>
-
-        {/* Review & Access Info Box */}
-        <View style={[styles.infoBox, isStudentVerified && styles.infoBoxVerified]}>
-          <View style={styles.infoBoxHeader}>
-            <Ionicons
-              name={isStudentVerified ? "checkmark-circle" : "shield-checkmark"}
-              size={18}
-              color={isStudentVerified ? "#059669" : "#075B49"}
-            />
-            <Text style={[styles.infoBoxTitle, isStudentVerified && styles.infoBoxTitleVerified]}>
-              {isStudentVerified ? "Admission Verified & Enrolled Active" : "Admission & Verification Status"}
+        {expanded && (
+          <View style={styles.expandedBody}>
+            <Text style={[styles.salamText, { color: colors.goldText }]}>
+              السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ
             </Text>
-          </View>
-          <Text style={styles.infoBoxBody}>
-            {isStudentVerified
-              ? isFemaleOrg
-                ? "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live interactive dars, audio library aur tamam talibat sahuliyat fa'al (active) hain."
-                : "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live classes, audio library aur tamam student sahuliyat fa'al (active) hain."
-              : "Sharah aur Idara ke qawaid o zawabit ki tameel ke tehat intizamia aapki darkhwast ka jaiza le rahi hai. Verification ke baad aapke darjaat ke asbaaq aur live classes activate ho jayenge."}
-          </Text>
-        </View>
 
-        {/* Verified Feature Highlights */}
-        <View style={styles.featuresList}>
-          <View style={styles.featureItem}>
-            <View style={styles.featureIconWrap}>
-              <Ionicons name="videocam" size={16} color="#075B49" />
-            </View>
-            <View style={styles.featureTextWrap}>
-              <Text style={styles.featureHeading}>Live Interactive Classes</Text>
-              <Text style={styles.featureSub}>
-                {isFemaleOrg ? 'Muallimat ke saath parde ke ehtemam ke tehat dars' : 'Faculty ke saath live audio aur dars'}
+            <View style={styles.greetingContainer}>
+              <Text style={[styles.welcomeEyebrow, { color: colors.goldText }]}>
+                KHAIR MAQDAM • {activeOrg?.name ? activeOrg.name.toUpperCase() : 'SUFFAH'}
+              </Text>
+              <Text style={[styles.introParagraph, { color: colors.textSecondary }]}>
+                {activeOrg?.name || 'Madrasa'} mein aapka dilli khair-maqdam hai!{' '}
+                {isStudentVerified
+                  ? 'Aapka dakhila mukammal aur tasdeeq shuda hai.'
+                  : 'Aapka admission registration kamyabi ke saath receive ho gaya hai.'}
               </Text>
             </View>
-          </View>
 
-          <View style={styles.featureItem}>
-            <View style={styles.featureIconWrap}>
-              <Ionicons name="library" size={16} color="#C6A15B" />
+            <View
+              style={[
+                styles.infoBox,
+                {
+                  backgroundColor: isDark ? colors.emeraldTint : '#F0F9F5',
+                  borderStartColor: isStudentVerified ? '#059669' : colors.primary,
+                },
+              ]}
+            >
+              <View style={styles.infoBoxHeader}>
+                <Ionicons
+                  name={isStudentVerified ? 'checkmark-circle' : 'shield-checkmark'}
+                  size={17}
+                  color={isStudentVerified ? '#059669' : primaryAccent}
+                />
+                <Text
+                  style={[
+                    styles.infoBoxTitle,
+                    { color: isStudentVerified ? (isDark ? '#6EE7B7' : '#059669') : primaryAccent },
+                  ]}
+                >
+                  {isStudentVerified
+                    ? 'Admission Verified & Enrolled Active'
+                    : 'Admission & Verification Status'}
+                </Text>
+              </View>
+              <Text style={[styles.infoBoxBody, { color: colors.textMain }]}>
+                {isStudentVerified
+                  ? isFemaleOrg
+                    ? "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live interactive dars, audio library aur tamam talibat sahuliyat fa'al (active) hain."
+                    : "Alhamdulillah! Idara ki janib se aapka dakhila tasdeeq shuda hai. Aapke darjaat, live classes, audio library aur tamam student sahuliyat fa'al (active) hain."
+                  : 'Sharah aur Idara ke qawaid o zawabit ki tameel ke tehat intizamia aapki darkhwast ka jaiza le rahi hai. Verification ke baad aapke darjaat ke asbaaq aur live classes activate ho jayenge.'}
+              </Text>
             </View>
-            <View style={styles.featureTextWrap}>
-              <Text style={styles.featureHeading}>Recorded Lessons & Library</Text>
-              <Text style={styles.featureSub}>Muntakhib kutub aur mehfooz audio asbaaq</Text>
-            </View>
-          </View>
 
-          <View style={styles.featureItem}>
-            <View style={styles.featureIconWrap}>
-              <Ionicons name="chatbubbles" size={16} color="#075B49" />
-            </View>
-            <View style={styles.featureTextWrap}>
-              <Text style={styles.featureHeading}>Teacher Q&A & Guidance</Text>
-              <Text style={styles.featureSub}>Ilmi rehnumai aur sawal o jawab ki sahulat</Text>
-            </View>
-          </View>
-
-          <View style={styles.featureItem}>
-            <View style={styles.featureIconWrap}>
-              <Ionicons name="time" size={16} color="#C6A15B" />
-            </View>
-            <View style={styles.featureTextWrap}>
-              <Text style={styles.featureHeading}>Prayer Times, Qibla & Quran</Text>
-              <Text style={styles.featureSub}>Namaz ke auqat aur Qurani darsgah</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Academic Levels Badge Row (MSLB specific levels only on default org) */}
-        {isDefaultOrg && (
-          <View style={styles.levelsContainer}>
-            <Text style={styles.levelsEyebrow}>Academic Levels:</Text>
-            <View style={styles.levelsRow}>
-              {['Rabiya', 'Ula', 'Aaidadiya', 'Salisa', 'Qirat'].map((level) => (
-                <View key={level} style={styles.levelBadge}>
-                  <Text style={styles.levelBadgeText}>{level}</Text>
+            <View style={styles.featuresList}>
+              <View style={styles.featureItem}>
+                <View style={[styles.featureIconWrap, { backgroundColor: colors.surfaceAlt }]}>
+                  <Ionicons name="radio-outline" size={16} color={primaryAccent} />
                 </View>
-              ))}
+                <View style={styles.featureTextWrap}>
+                  <Text style={[styles.featureHeading, { color: colors.textMain }]}>
+                    Live Audio Classes (Purdah)
+                  </Text>
+                  <Text style={[styles.featureSub, { color: colors.textMuted }]}>
+                    {isFemaleOrg
+                      ? 'Muallimat ke saath parde ke ehtemam ke tehat audio dars'
+                      : 'Faculty ke saath live audio aur dars'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.featureItem}>
+                <View style={[styles.featureIconWrap, { backgroundColor: colors.surfaceAlt }]}>
+                  <Ionicons name="library-outline" size={16} color={colors.goldText} />
+                </View>
+                <View style={styles.featureTextWrap}>
+                  <Text style={[styles.featureHeading, { color: colors.textMain }]}>
+                    Recorded Lessons &amp; Library
+                  </Text>
+                  <Text style={[styles.featureSub, { color: colors.textMuted }]}>
+                    Muntakhib kutub aur mehfooz audio asbaaq
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.featureItem}>
+                <View style={[styles.featureIconWrap, { backgroundColor: colors.surfaceAlt }]}>
+                  <Ionicons name="chatbubbles-outline" size={16} color={primaryAccent} />
+                </View>
+                <View style={styles.featureTextWrap}>
+                  <Text style={[styles.featureHeading, { color: colors.textMain }]}>
+                    Teacher Q&amp;A &amp; Guidance
+                  </Text>
+                  <Text style={[styles.featureSub, { color: colors.textMuted }]}>
+                    Ilmi rehnumai aur sawal o jawab ki sahulat
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.featureItem}>
+                <View style={[styles.featureIconWrap, { backgroundColor: colors.surfaceAlt }]}>
+                  <Ionicons name="time-outline" size={16} color={colors.goldText} />
+                </View>
+                <View style={styles.featureTextWrap}>
+                  <Text style={[styles.featureHeading, { color: colors.textMain }]}>
+                    Prayer Times, Qibla &amp; Quran
+                  </Text>
+                  <Text style={[styles.featureSub, { color: colors.textMuted }]}>
+                    Namaz ke auqat aur Qurani darsgah
+                  </Text>
+                </View>
+              </View>
             </View>
+
+            {isDefaultOrg && (
+              <View style={styles.levelsContainer}>
+                <Text style={[styles.levelsEyebrow, { color: colors.textMuted }]}>
+                  Academic Levels:
+                </Text>
+                <View style={styles.levelsRow}>
+                  {['Rabiya', 'Ula', 'Aaidadiya', 'Salisa', 'Qirat'].map((level) => (
+                    <View
+                      key={level}
+                      style={[
+                        styles.levelBadge,
+                        { backgroundColor: colors.goldBg, borderColor: colors.goldBorder },
+                      ]}
+                    >
+                      <Text style={[styles.levelBadgeText, { color: colors.goldText }]}>
+                        {level}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            <View style={styles.actionButtonsRow}>
+              <TouchableOpacity
+                style={[styles.exploreButton, { backgroundColor: colors.primary }]}
+                onPress={handleExplore}
+                accessibilityRole="button"
+                accessibilityLabel="Explore the App"
+                activeOpacity={0.85}
+                testID="welcome-card-explore-button"
+              >
+                <Ionicons name="compass-outline" size={17} color="#FFFFFF" />
+                <Text style={styles.exploreButtonText}>Explore App</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.whatsAppButton,
+                  { backgroundColor: colors.surface, borderColor: '#25D366' },
+                ]}
+                onPress={handleWhatsAppContact}
+                accessibilityRole="button"
+                accessibilityLabel="WhatsApp par Rabta Karein"
+                activeOpacity={0.85}
+                testID="welcome-card-whatsapp-button"
+              >
+                <Ionicons name="logo-whatsapp" size={17} color="#25D366" />
+                <Text
+                  style={[
+                    styles.whatsAppButtonText,
+                    { color: isDark ? '#6EE7B7' : '#128C7E' },
+                  ]}
+                >
+                  Helpline
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.disclaimerText, { color: colors.textMuted }]}>
+              {activeOrg?.phone || activeOrg?.whatsapp_contact || isDefaultOrg
+                ? `Rabta: ${activeOrg?.whatsapp_contact || activeOrg?.phone || OFFICIAL_SENDER_NUMBER} • ${activeOrg?.name || 'Suffah Digital Madrasa'}`
+                : activeOrg?.email
+                  ? `Rabta: ${activeOrg.email} • ${activeOrg?.name || 'Suffah Digital Madrasa'}`
+                  : activeOrg?.name || 'Suffah Digital Madrasa'}
+            </Text>
           </View>
         )}
-
-        {/* Action Buttons (CTAs) */}
-        <View style={styles.actionButtonsRow}>
-          {/* Primary CTA: Explore App */}
-          <TouchableOpacity
-            style={styles.exploreButton}
-            onPress={handleExplore}
-            accessibilityRole="button"
-            accessibilityLabel="Explore the App"
-            activeOpacity={0.85}
-            testID="welcome-card-explore-button"
-          >
-            <Ionicons name="compass-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text style={styles.exploreButtonText}>Explore the App</Text>
-          </TouchableOpacity>
-
-          {/* Secondary CTA: Manual WhatsApp Contact */}
-          <TouchableOpacity
-            style={styles.whatsAppButton}
-            onPress={handleWhatsAppContact}
-            accessibilityRole="button"
-            accessibilityLabel="WhatsApp par Rabta Karein"
-            activeOpacity={0.85}
-            testID="welcome-card-whatsapp-button"
-          >
-            <Ionicons name="logo-whatsapp" size={18} color="#25D366" style={{ marginRight: 6 }} />
-            <Text style={styles.whatsAppButtonText}>WhatsApp Helpline</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Disclaimer Note */}
-        <Text style={styles.disclaimerText}>
-          {activeOrg?.phone || activeOrg?.whatsapp_contact || isDefaultOrg
-            ? `Rabta: ${activeOrg?.whatsapp_contact || activeOrg?.phone || OFFICIAL_SENDER_NUMBER} • ${activeOrg?.name || 'Suffah Digital Madrasa'}`
-            : activeOrg?.email
-            ? `Rabta: ${activeOrg.email} • ${activeOrg?.name || 'Suffah Digital Madrasa'}`
-            : activeOrg?.name || 'Suffah Digital Madrasa'}
-        </Text>
       </View>
     </Animated.View>
   );
@@ -285,140 +394,133 @@ export function PremiumWelcomeCard({
 
 const styles = StyleSheet.create({
   outerContainer: {
-    marginHorizontal: SPACING.md,
-    marginVertical: SPACING.sm,
-    backgroundColor: '#FFFFFF',
+    marginHorizontal: SPACING.lg,
+    marginTop: SPACING.md,
     borderRadius: RADIUS.lg,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E8DFD1',
     ...SHADOWS.card,
   },
   topGoldBar: {
-    height: 4,
-    backgroundColor: '#C6A15B',
+    height: 3,
     width: '100%',
   },
   cardContent: {
-    padding: SPACING.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  headerRow: {
+  compactRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: SPACING.xs,
+    alignItems: 'center',
+    gap: 8,
   },
-  bismillahBox: {
+  compactLeft: {
     flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   portalTagPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(7, 91, 73, 0.08)',
+    gap: 4,
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 6,
-    marginBottom: 4,
   },
   portalTagText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#075B49',
-    letterSpacing: 0.6,
-  },
-  bismillahText: {
-    fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Geeza Pro' : 'serif',
-    color: '#075B49',
+    fontSize: 11.5,
     fontWeight: '700',
-    textAlign: 'left',
+    letterSpacing: 0.3,
   },
-  salamText: {
-    fontSize: 13,
-    fontFamily: Platform.OS === 'ios' ? 'Geeza Pro' : 'serif',
-    color: '#C6A15B',
-    marginTop: 2,
+  compactTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  expandBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 10,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  expandBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   closeButton: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 24,
-    backgroundColor: '#F7FAFC',
+    borderRadius: 22,
+  },
+  expandedBody: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(198, 161, 91, 0.35)',
+  },
+  salamText: {
+    fontSize: 16,
+    lineHeight: 30,
+    fontFamily: SUFFAH_FONT_FAMILIES.quranArabic,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginBottom: 4,
   },
   greetingContainer: {
-    marginTop: SPACING.xs,
     marginBottom: SPACING.sm,
   },
   welcomeEyebrow: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#C6A15B',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
-  studentNameTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#075B49',
-    marginTop: 2,
-    marginBottom: 4,
-  },
   introParagraph: {
-    fontSize: 14,
-    color: '#4A5568',
+    fontSize: 13.5,
     lineHeight: 20,
+    marginTop: 4,
   },
   infoBox: {
-    backgroundColor: '#F0F9F5',
-    borderLeftWidth: 3,
-    borderLeftColor: '#075B49',
+    borderStartWidth: 3,
     padding: SPACING.sm,
     borderRadius: RADIUS.sm,
     marginBottom: SPACING.sm,
   },
-  infoBoxVerified: {
-    backgroundColor: '#ECFDF5',
-    borderLeftColor: '#059669',
-  },
   infoBoxHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   infoBoxTitle: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#075B49',
-    marginLeft: 6,
-  },
-  infoBoxTitleVerified: {
-    color: '#059669',
+    flex: 1,
   },
   infoBoxBody: {
-    fontSize: 14,
-    color: '#2D3748',
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
   },
   featuresList: {
     marginVertical: SPACING.xs,
+    gap: 6,
   },
   featureItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: SPACING.xs,
+    gap: 10,
   },
   featureIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F7F7F7',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
   },
   featureTextWrap: {
     flex: 1,
@@ -426,20 +528,18 @@ const styles = StyleSheet.create({
   featureHeading: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2D3748',
   },
   featureSub: {
     fontSize: 12,
-    color: '#718096',
+    lineHeight: 17,
   },
   levelsContainer: {
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: SPACING.sm,
   },
   levelsEyebrow: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#718096',
     marginBottom: 4,
   },
   levelsRow: {
@@ -448,17 +548,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   levelBadge: {
-    backgroundColor: '#FAF5EE',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8DFD1',
   },
   levelBadgeText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8C6D23',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -470,7 +567,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#075B49',
+    gap: 6,
     paddingVertical: 10,
     minHeight: 48,
     borderRadius: RADIUS.md,
@@ -486,9 +583,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    gap: 6,
     borderWidth: 1.5,
-    borderColor: '#25D366',
     paddingVertical: 10,
     minHeight: 48,
     borderRadius: RADIUS.md,
@@ -496,11 +592,9 @@ const styles = StyleSheet.create({
   whatsAppButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#128C7E',
   },
   disclaimerText: {
     fontSize: 12,
-    color: '#A0AEC0',
     textAlign: 'center',
     marginTop: 10,
   },

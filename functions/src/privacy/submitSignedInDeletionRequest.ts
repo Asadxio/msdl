@@ -9,17 +9,17 @@
  * - Enforces atomic duplicate open request blocking and per-UID rate limiting.
  */
 
-import { onCall, CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import { FieldValue } from 'firebase-admin/firestore';
-import { auth, db } from '../config/admin';
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import { FieldValue } from "firebase-admin/firestore";
+import { auth, db } from "../config/admin";
 import {
   failedPreconditionError,
   invalidArgumentError,
   permissionDeniedError,
   resourceExhaustedError,
   unauthenticatedError,
-} from '../shared/errors';
+} from "../shared/errors";
 
 export const SIGNED_IN_DELETION_COOLDOWN_MS = 60 * 1000; // 60 seconds
 export const SIGNED_IN_DELETION_DAILY_CAP = 5; // Max 5 submissions per 24h
@@ -45,40 +45,40 @@ export async function executeSubmitSignedInDeletionRequest(
   caller: SubmitSignedInDeletionCaller,
   data: SubmitSignedInDeletionInput = {}
 ): Promise<SubmitSignedInDeletionResult> {
-  const uid = (caller.uid || '').trim();
+  const uid = (caller.uid || "").trim();
   if (!uid) {
     throw unauthenticatedError();
   }
 
-  if (caller.signInProvider === 'anonymous') {
-    throw permissionDeniedError('Password sign-in is required to submit a deletion request.');
+  if (caller.signInProvider === "anonymous") {
+    throw permissionDeniedError("Password sign-in is required to submit a deletion request.");
   }
 
-  const rawReason = typeof data.reason === 'string' ? data.reason.trim() : '';
+  const rawReason = typeof data.reason === "string" ? data.reason.trim() : "";
   if (rawReason.length < 8 || rawReason.length > 500) {
-    throw invalidArgumentError('Please provide at least 8 characters (up to 500) describing your deletion request.');
+    throw invalidArgumentError("Please provide at least 8 characters (up to 500) describing your deletion request.");
   }
 
-  let verifiedEmail = (caller.email || '').trim().toLowerCase();
+  let verifiedEmail = (caller.email || "").trim().toLowerCase();
   if (!verifiedEmail) {
     try {
       const authRecord = await auth.getUser(uid);
-      verifiedEmail = (authRecord.email || '').trim().toLowerCase();
+      verifiedEmail = (authRecord.email || "").trim().toLowerCase();
     } catch {
-      verifiedEmail = '';
+      verifiedEmail = "";
     }
   }
   if (!verifiedEmail) {
-    throw failedPreconditionError('Your signed-in account does not have a verified email address.');
+    throw failedPreconditionError("Your signed-in account does not have a verified email address.");
   }
 
   // Resolve user's organization from their profile if present
-  let resolvedOrgId = 'mslb-main';
+  let resolvedOrgId = "mslb-main";
   try {
-    const userSnap = await db.collection('users').doc(uid).get();
+    const userSnap = await db.collection("users").doc(uid).get();
     if (userSnap.exists) {
       const orgVal = userSnap.data()?.organization_id;
-      if (typeof orgVal === 'string' && orgVal.trim().length > 0) {
+      if (typeof orgVal === "string" && orgVal.trim().length > 0) {
         resolvedOrgId = orgVal.trim();
       }
     }
@@ -91,14 +91,14 @@ export async function executeSubmitSignedInDeletionRequest(
   const nowIso = new Date(nowMs).toISOString();
 
   const openRequestsQuery = db
-    .collection('privacy_requests')
-    .where('user_id', '==', uid)
-    .where('type', '==', 'deletion')
-    .where('state', 'in', ['requested', 'reviewing', 'processing'])
+    .collection("privacy_requests")
+    .where("user_id", "==", uid)
+    .where("type", "==", "deletion")
+    .where("state", "in", ["requested", "reviewing", "processing"])
     .limit(1);
 
-  const rateLimitRef = db.collection('privacy_web_rate_limits').doc(uid);
-  const newRequestRef = db.collection('privacy_requests').doc();
+  const rateLimitRef = db.collection("privacy_web_rate_limits").doc(uid);
+  const newRequestRef = db.collection("privacy_requests").doc();
 
   await db.runTransaction(async (transaction) => {
     const [openSnap, rateSnap] = await Promise.all([
@@ -126,7 +126,7 @@ export async function executeSubmitSignedInDeletionRequest(
       const prevCount = Number(rateData.requests_in_window || 0);
 
       if (inSameWindow && prevCount >= SIGNED_IN_DELETION_DAILY_CAP) {
-        throw resourceExhaustedError('Daily deletion request limit reached. Please try again tomorrow.');
+        throw resourceExhaustedError("Daily deletion request limit reached. Please try again tomorrow.");
       }
 
       transaction.set(
@@ -154,17 +154,17 @@ export async function executeSubmitSignedInDeletionRequest(
       target_uid: uid,
       organization_id: resolvedOrgId,
       email: verifiedEmail,
-      source: 'web_password_auth',
-      type: 'deletion',
+      source: "web_password_auth",
+      type: "deletion",
       reason: formattedReason,
-      state: 'requested',
-      verification_status: 'verified',
-      verification_method: 'password_sign_in',
+      state: "requested",
+      verification_status: "verified",
+      verification_method: "password_sign_in",
       lifecycle: [
         {
-          state: 'requested',
+          state: "requested",
           at: nowIso,
-          source: 'web_account_deletion_password_auth',
+          source: "web_account_deletion_password_auth",
         },
       ],
       created_at: FieldValue.serverTimestamp(),
@@ -186,7 +186,7 @@ export async function executeSubmitSignedInDeletionRequest(
 
 export const submitSignedInDeletionRequest = onCall(
   {
-    region: 'us-central1',
+    region: "us-central1",
   },
   async (request: CallableRequest<SubmitSignedInDeletionInput>): Promise<SubmitSignedInDeletionResult> => {
     if (!request.auth) {
@@ -195,11 +195,11 @@ export const submitSignedInDeletionRequest = onCall(
 
     const token = request.auth.token as Record<string, any> | undefined;
     const signInProvider =
-      typeof token?.firebase?.sign_in_provider === 'string'
+      typeof token?.firebase?.sign_in_provider === "string"
         ? token.firebase.sign_in_provider
         : undefined;
 
-    const rawReason = typeof request.data?.reason === 'string' ? request.data.reason : '';
+    const rawReason = typeof request.data?.reason === "string" ? request.data.reason : "";
 
     return executeSubmitSignedInDeletionRequest(
       {

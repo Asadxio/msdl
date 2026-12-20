@@ -242,6 +242,22 @@ const APP_TOOLS = [
     badge: 'Updates',
   },
   {
+    id: 'timetable',
+    title: 'Weekly Timetable & Academic Calendar',
+    subtitle: 'Class schedule, holidays, exams, live sessions & due assignments',
+    route: '/timetable',
+    icon: 'calendar-clear',
+    badge: 'Schedule',
+  },
+  {
+    id: 'offline-downloads',
+    title: 'Offline Downloads & Storage Manager',
+    subtitle: 'Manage saved Quran audio, Dars recordings & temporary cache',
+    route: '/offline-downloads',
+    icon: 'cloud-download',
+    badge: 'Storage',
+  },
+  {
     id: 'settings',
     title: 'App Settings & Preferences',
     subtitle: 'Theme, language, font size & audio cache',
@@ -653,6 +669,8 @@ export default function GlobalSearchScreen() {
 
   const renderResult = ({ item }: { item: SearchResultItem }) => (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, ${item.badge}. ${item.subtitle}`}
       style={[
         styles.resultCard,
         {
@@ -759,7 +777,13 @@ export default function GlobalSearchScreen() {
             clearButtonMode="while-editing"
           />
           {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={() => setQuery('')}
+              style={styles.clearBtn}
+            >
               <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           )}
@@ -786,6 +810,9 @@ export default function GlobalSearchScreen() {
             return (
               <TouchableOpacity
                 key={tab.id}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: isSelected }}
                 style={[
                   styles.filterChip,
                   {
@@ -835,6 +862,8 @@ export default function GlobalSearchScreen() {
             {APP_TOOLS.slice(0, 6).map((tool) => (
               <TouchableOpacity
                 key={tool.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${tool.title.split('(')[0].trim()}`}
                 style={[
                   styles.quickCard,
                   {
@@ -889,6 +918,8 @@ export default function GlobalSearchScreen() {
             ].map((topic) => (
               <TouchableOpacity
                 key={topic}
+                accessibilityRole="button"
+                accessibilityLabel={`Search topic ${topic}`}
                 style={[
                   styles.suggestedChip,
                   {
@@ -917,6 +948,8 @@ export default function GlobalSearchScreen() {
           {QURAN_SURAHS.slice(0, 4).map((s) => (
             <TouchableOpacity
               key={s.number}
+              accessibilityRole="button"
+              accessibilityLabel={`Open Surah ${s.englishName}, ${s.totalAyat} verses`}
               style={[
                 styles.quickSurahRow,
                 {
@@ -977,6 +1010,10 @@ export default function GlobalSearchScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
         />
       )}
     </View>

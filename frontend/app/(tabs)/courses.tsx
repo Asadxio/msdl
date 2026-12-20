@@ -1,17 +1,18 @@
-import { ScreenRefreshControl } from "@/components/ui";
+import { ScreenRefreshControl, EmptyState, FadeInView, ScalePressable, CourseCardSkeleton, ProgressIndicator, SegmentedControl } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { memo, useMemo, useRef, useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, Image, StatusBar, TouchableOpacity, TextInput, useWindowDimensions,
+  View, Text, StyleSheet, FlatList, ScrollView, StatusBar, TouchableOpacity, TextInput, useWindowDimensions,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY, getCourseImage } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
 import { useData, Course } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
-import { EmptyState, FadeInView, ScalePressable } from '@/components/ui';
 import { getStudentRoleTitle } from '@/lib/studentLabels';
 import { PerforatedPassModal } from '@/components/ui/PerforatedPassModal';
 import { getPerformanceState, registerPerformanceSurface, trackPerformanceMetric } from '@/lib/performanceEngine';
@@ -70,7 +71,7 @@ const CourseCard = memo(function CourseCard({
       accessibilityLabel={`Course: ${course.name}, Instructor: ${course.teacher_name}, Status: ${statusText}, Progress: ${progress.completionPercent}%`}
     >
       <View style={styles.imageContainer}>
-        <Image source={{ uri: getCourseImage(index) }} style={styles.cardImage} resizeMode="cover" />
+        <Image source={getCourseImage(index)} style={styles.cardImage} contentFit="cover" cachePolicy="memory-disk" />
         <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
           <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
         </View>
@@ -92,9 +93,13 @@ const CourseCard = memo(function CourseCard({
             <Text style={styles.progressLabel}>Progress</Text>
             <Text style={styles.progressPercent}>{progress.completionPercent}%</Text>
           </View>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${Math.min(100, Math.max(0, progress.completionPercent))}%` }]} />
-          </View>
+          <ProgressIndicator
+            value={progress.completionPercent}
+            height={6}
+            color={isCompleted ? '#059669' : COLORS.primary}
+            trackColor={COLORS.surfaceAlt}
+            accessibilityLabel={`${course.name} completion progress`}
+          />
           <View style={styles.lessonsMetaRow}>
             <Text style={styles.progressMeta}>
               {progress.totalLessons && progress.totalLessons > 0
@@ -151,6 +156,7 @@ export default function CoursesScreen() {
   });
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors, isDark } = useDesignTokens();
   const { profile } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const { courses, loading, refetch, getCourseProgress, isEnrolledInCourse, enrolledCourses } = useData();
@@ -269,55 +275,77 @@ export default function CoursesScreen() {
   }, []);
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <FadeInView style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <FadeInView style={[styles.header, { paddingTop: insets.top + SPACING.sm, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>{headerTitleText}</Text>
+            <Text style={[styles.headerTitle, { color: colors.textMain }]}>{headerTitleText}</Text>
           </View>
           <TouchableOpacity style={styles.refreshBtn} onPress={refetch} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessible={true} accessibilityRole="button" accessibilityLabel="Refresh courses">
-            <Ionicons name="refresh-outline" size={14} color={COLORS.primary} />
-            <Text style={styles.refreshText}>Refresh</Text>
+            <Ionicons name="refresh-outline" size={14} color={colors.primary} />
+            <Text style={[styles.refreshText, { color: colors.primary }]}>Refresh</Text>
           </TouchableOpacity>
         </View>
 
+        {/* Unified Learn Hub 1-Tap Strip */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+          {[
+            { label: 'Live Dars', icon: 'radio-outline' as const, route: '/(tabs)/live-class' },
+            { label: 'Recordings', icon: 'play-circle-outline' as const, route: '/recordings' },
+            { label: 'Library', icon: 'library-outline' as const, route: '/(tabs)/library' },
+            { label: 'Quiz', icon: 'help-circle-outline' as const, route: '/(tabs)/quiz' },
+            { label: 'Sabaq Diary', icon: 'journal-outline' as const, route: '/sabaq-diary' },
+            { label: 'Progress', icon: 'stats-chart-outline' as const, route: '/(tabs)/progress' },
+            { label: 'Sanad', icon: 'ribbon-outline' as const, route: '/(tabs)/certificate' },
+          ].map((hubLink) => (
+            <TouchableOpacity
+              key={hubLink.route}
+              onPress={() => router.push(hubLink.route as any)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${hubLink.label}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: RADIUS.full,
+                backgroundColor: colors.surfaceAlt,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Ionicons name={hubLink.icon} size={14} color={colors.primary} />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMain }}>{hubLink.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
         {/* Student Academic Scoping Segmented Tabs */}
         {isStudent ? (
-          <View style={styles.segmentedTabBar}>
-            <TouchableOpacity
-              style={[styles.segmentedTab, academicTab === 'enrolled' && styles.segmentedTabActive]}
-              onPress={() => setAcademicTab('enrolled')}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="school"
-                size={14}
-                color={academicTab === 'enrolled' ? COLORS.primary : COLORS.textMuted}
-              />
-              <Text
-                style={[styles.segmentedTabText, academicTab === 'enrolled' && styles.segmentedTabTextActive]}
-              >
-                My Enrolled Classes ({myEnrolledCount})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.segmentedTab, academicTab === 'catalog' && styles.segmentedTabActive]}
-              onPress={() => setAcademicTab('catalog')}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="library-outline"
-                size={14}
-                color={academicTab === 'catalog' ? COLORS.primary : COLORS.textMuted}
-              />
-              <Text
-                style={[styles.segmentedTabText, academicTab === 'catalog' && styles.segmentedTabTextActive]}
-              >
-                Course Catalog ({safeCourses.length})
-              </Text>
-            </TouchableOpacity>
+          <View style={{ marginBottom: SPACING.sm }}>
+            <SegmentedControl
+              testID="courses-academic-segmented"
+              accessibilityLabel="Course scope filter"
+              value={academicTab}
+              onChange={(val) => setAcademicTab(val)}
+              compact
+              options={[
+                {
+                  value: 'enrolled',
+                  label: `My Enrolled (${myEnrolledCount})`,
+                  icon: 'school',
+                  accessibilityLabel: `My Enrolled Classes tab, ${myEnrolledCount} courses`,
+                },
+                {
+                  value: 'catalog',
+                  label: `Catalog (${safeCourses.length})`,
+                  icon: 'library-outline',
+                  accessibilityLabel: `Course Catalog tab, ${safeCourses.length} courses`,
+                },
+              ]}
+            />
           </View>
         ) : null}
 
@@ -388,7 +416,18 @@ export default function CoursesScreen() {
       </FadeInView>
 
       {loading ? (
-        <EmptyState icon="hourglass-outline" title="Loading Classes" message="Please wait while we fetch your academic curriculum..." />
+        <ScrollView
+          testID="courses-loading-skeleton"
+          contentContainerStyle={[
+            styles.listContent,
+            isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: listGap } : null,
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <CourseCardSkeleton width={cardWidth} />
+          <CourseCardSkeleton width={cardWidth} />
+          <CourseCardSkeleton width={cardWidth} />
+        </ScrollView>
       ) : filteredCourses.length === 0 ? (
         <EmptyState 
           icon={isStudent && academicTab === 'enrolled' ? "school-outline" : "search-outline"} 

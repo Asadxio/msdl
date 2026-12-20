@@ -1,19 +1,46 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
 import { CycleEntry, UserHabit } from './taharatCalculator';
+import {
+  createPersistentLockoutManager,
+  DEFAULT_LOCKOUT_DURATION_MS,
+  DEFAULT_MAX_FAILED_ATTEMPTS,
+  hasStoredPinRecord,
+  safeDeleteSecureItem,
+  storeSecurePinRecord,
+  verifyPinWithSecureMigration,
+} from './pinSecurity';
 
-const TAHARAT_PIN_SALT = 'suffah_taharat_pin_v2:';
+const TAHARAT_LEGACY_PIN_SALT = 'suffah_taharat_pin_v2:';
 
-function hashTaharatPin(pin: string): string {
-  return `sha256:${CryptoJS.SHA256(TAHARAT_PIN_SALT + pin).toString()}`;
+function hashLegacyTaharatPin(pin: string): string {
+  return `sha256:${CryptoJS.SHA256(TAHARAT_LEGACY_PIN_SALT + pin).toString()}`;
+}
+
+function verifyLegacyTaharatRecord(storedLegacy: string, enteredPin: string): boolean {
+  if (!storedLegacy) return false;
+  if (storedLegacy.startsWith('sha256:')) {
+    return storedLegacy === hashLegacyTaharatPin(enteredPin);
+  }
+  return storedLegacy === enteredPin;
 }
 
 export const TAHARAT_DATA_STORAGE_KEY = '@msdl_taharat_secure_entries';
 export const TAHARAT_HABIT_STORAGE_KEY = '@msdl_taharat_habit_settings';
 export const TAHARAT_QADHA_STORAGE_KEY = '@msdl_taharat_qadha_fasts';
-export const TAHARAT_PIN_STORAGE_KEY = '@msdl_taharat_security_pin';
+export const TAHARAT_PIN_STORAGE_KEY = '@msdl_taharat_security_pin'; // Legacy AsyncStorage key (migrated & deleted)
+export const TAHARAT_PIN_CONFIGURED_KEY = '@msdl_taharat_pin_configured'; // Non-sensitive presence sentinel
 export const TAHARAT_GHUSL_REMINDER_KEY = '@msdl_taharat_ghusl_reminder';
 export const TAHARAT_NAMAZ_PREFIX = '@msdl_taharat_namaz_';
+
+export const TAHARAT_SECURE_PIN_KEY = 'msdl_taharat_pin_v2';
+export const TAHARAT_SECURE_LOCKOUT_KEY = 'msdl_taharat_lockout_v2';
+
+const taharatLockout = createPersistentLockoutManager(
+  TAHARAT_SECURE_LOCKOUT_KEY,
+  DEFAULT_MAX_FAILED_ATTEMPTS,
+  DEFAULT_LOCKOUT_DURATION_MS
+);
 
 export interface DailyNamazRecord {
   date: string; // YYYY-MM-DD
@@ -36,12 +63,23 @@ export interface TaharatStoragePayload {
 }
 
 export async function loadTaharatData(): Promise<TaharatStoragePayload> {
+  let hasPin = false;
   try {
-    const [entriesRaw, habitRaw, qadhaRaw, pinRaw, ghuslRaw] = await Promise.all([
+    hasPin = await hasStoredPinRecord({
+      secureKey: TAHARAT_SECURE_PIN_KEY,
+      legacyAsyncKey: TAHARAT_PIN_STORAGE_KEY,
+      configuredFlagKey: TAHARAT_PIN_CONFIGURED_KEY,
+    });
+    await taharatLockout.hydrate();
+  } catch {
+    hasPin = false;
+  }
+
+  try {
+    const [entriesRaw, habitRaw, qadhaRaw, ghuslRaw] = await Promise.all([
       AsyncStorage.getItem(TAHARAT_DATA_STORAGE_KEY),
       AsyncStorage.getItem(TAHARAT_HABIT_STORAGE_KEY),
       AsyncStorage.getItem(TAHARAT_QADHA_STORAGE_KEY),
-      AsyncStorage.getItem(TAHARAT_PIN_STORAGE_KEY),
       AsyncStorage.getItem(TAHARAT_GHUSL_REMINDER_KEY),
     ]);
 
@@ -55,17 +93,17 @@ export async function loadTaharatData(): Promise<TaharatStoragePayload> {
       habit,
       qadhaFastsTotal: qadha.total || 0,
       qadhaFastsCompleted: qadha.completed || 0,
-      hasPin: !!pinRaw,
+      hasPin,
       ghuslReminderEnabled: !!ghuslReminderEnabled,
     };
-  } catch (err) {
-    console.warn('[TaharatStorage] Failed to load secure data:', err);
+  } catch {
+    console.warn('[TaharatStorage] Failed to load secure data');
     return {
       entries: [],
       habit: { haizDays: 7, tuhrDays: 21, nifasDays: 40 },
       qadhaFastsTotal: 0,
       qadhaFastsCompleted: 0,
-      hasPin: false,
+      hasPin,
       ghuslReminderEnabled: true,
     };
   }
@@ -119,25 +157,65 @@ export async function updateQadhaFasts(total: number, completed: number): Promis
 }
 
 export async function verifyTaharatPin(pin: string): Promise<boolean> {
-  const stored = await AsyncStorage.getItem(TAHARAT_PIN_STORAGE_KEY);
-  if (!stored) return true; // no PIN set
-  if (stored.startsWith('sha256:')) {
-    return stored === hashTaharatPin(pin);
+  try {
+    const res = await verifyPinWithSecureMigration({
+      purpose: 'taharat_pin',
+      enteredPin: pin,
+      secureKey: TAHARAT_SECURE_PIN_KEY,
+      legacyAsyncKey: TAHARAT_PIN_STORAGE_KEY,
+      configuredFlagKey: TAHARAT_PIN_CONFIGURED_KEY,
+      verifyLegacy: verifyLegacyTaharatRecord,
+      allowWhenUnset: true,
+      lockout: taharatLockout,
+    });
+    return res.matched;
+  } catch {
+    return false;
   }
-  // Upgrade legacy plaintext PIN cleanly upon verification
-  if (stored === pin) {
-    await AsyncStorage.setItem(TAHARAT_PIN_STORAGE_KEY, hashTaharatPin(pin)).catch(() => {});
-    return true;
-  }
-  return false;
 }
 
 export async function setTaharatPin(pin: string | null): Promise<void> {
   if (!pin) {
+    const deleted = await safeDeleteSecureItem(TAHARAT_SECURE_PIN_KEY);
+    const stillExists = deleted
+      ? false
+      : await hasStoredPinRecord({
+          secureKey: TAHARAT_SECURE_PIN_KEY,
+          legacyAsyncKey: TAHARAT_PIN_STORAGE_KEY,
+        });
+    if (!deleted && stillExists) {
+      throw new Error('Unable to remove Taharat PIN from secure storage');
+    }
     await AsyncStorage.removeItem(TAHARAT_PIN_STORAGE_KEY);
-  } else {
-    await AsyncStorage.setItem(TAHARAT_PIN_STORAGE_KEY, hashTaharatPin(pin));
+    await AsyncStorage.removeItem(TAHARAT_PIN_CONFIGURED_KEY);
+    await taharatLockout.reset();
+    return;
   }
+
+  const stored = await storeSecurePinRecord(TAHARAT_SECURE_PIN_KEY, 'taharat_pin', pin);
+  if (!stored.success) {
+    throw new Error(stored.error || 'Unable to store Taharat PIN in secure storage');
+  }
+
+  await AsyncStorage.setItem(TAHARAT_PIN_CONFIGURED_KEY, 'true');
+  await AsyncStorage.removeItem(TAHARAT_PIN_STORAGE_KEY).catch(() => {});
+  await taharatLockout.reset();
+}
+
+export function isTaharatLockedOut(): boolean {
+  return taharatLockout.isLockedOut();
+}
+
+export function getTaharatRemainingLockoutSeconds(): number {
+  return taharatLockout.getRemainingSeconds();
+}
+
+export function resetTaharatFailedAttempts(): void {
+  taharatLockout.resetSyncMirror();
+}
+
+export function __simulateTaharatRestartForTests(): void {
+  taharatLockout.resetInMemoryOnlyForTests();
 }
 
 export async function setGhuslReminderEnabled(enabled: boolean): Promise<void> {
@@ -186,4 +264,3 @@ export async function toggleNamazPrayer(
   await AsyncStorage.setItem(key, JSON.stringify(updated));
   return updated;
 }
-

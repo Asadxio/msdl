@@ -144,7 +144,12 @@ async function setupFixtures(adminDb) {
     await setupFixtures(ctx.firestore());
   });
 
-  const saCtx = testEnv.authenticatedContext(SUPER_ADMIN.uid, { email: SUPER_ADMIN.email });
+  const saCtx = testEnv.authenticatedContext(SUPER_ADMIN.uid, {
+    email: SUPER_ADMIN.email,
+    email_verified: true,
+    super_admin: true,
+    role: "super_admin",
+  });
   const adminACtx = testEnv.authenticatedContext(ADMIN_A.uid, { email: ADMIN_A.email, email_verified: true });
   const adminBCtx = testEnv.authenticatedContext(ADMIN_B.uid, { email: ADMIN_B.email, email_verified: true });
   const teacherACtx = testEnv.authenticatedContext(TEACHER_A.uid, { email: TEACHER_A.email, email_verified: true });
@@ -188,10 +193,10 @@ async function setupFixtures(adminDb) {
     await assertFails(docRef.delete());
   });
 
-  // RULE-05: Tenant A Admin deletes Tenant A course -> ALLOW
-  await runTest("RULE-05: Tenant A Admin deletes Tenant A course (ALLOW)", async () => {
+  // RULE-05: Phase 74 moved course deletion server-side (`deleteCourse` Cloud Function); direct client delete is DENIED
+  await runTest("RULE-05: Direct client course delete by Tenant A Admin is blocked in favor of server deleteCourse (DENY)", async () => {
     const docRef = adminADb.collection("courses").doc("course_a_new");
-    await assertSucceeds(docRef.delete());
+    await assertFails(docRef.delete());
   });
 
   // RULE-06: Super Admin updates Tenant B course across boundaries -> ALLOW

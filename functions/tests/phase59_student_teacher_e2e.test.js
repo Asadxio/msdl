@@ -310,11 +310,13 @@ async function runSuite() {
 
   await test('ST59-10: Assignment Submission State Machine', () => {
     const dataContextPath = path.join(frontendDir, 'context', 'DataContext.tsx');
+    const learningHookPath = path.join(frontendDir, 'hooks', 'data', 'useLearningDomain.ts');
     const content = fs.readFileSync(dataContextPath, 'utf8');
+    const learningContent = fs.readFileSync(learningHookPath, 'utf8');
 
-    assert.ok(content.includes('submitAssignment'), 'DataContext must export submitAssignment');
-    assert.ok(content.includes("status: 'submitted'"), 'New submission must transition to submitted status');
-    assert.ok(content.includes('created_at: serverTimestamp()'), 'Submission must record server timestamp');
+    assert.ok(content.includes('submitAssignment') && content.includes('useLearningDomain('), 'DataContext must delegate submitAssignment to useLearningDomain');
+    assert.ok(learningContent.includes("status: 'submitted'"), 'New submission must transition to submitted status');
+    assert.ok(learningContent.includes('created_at: serverTimestamp()'), 'Submission must record server timestamp');
   });
 
   await test('ST59-11: Quiz Nonce Deduplication & Anti-Replay Verification', () => {
@@ -338,12 +340,16 @@ async function runSuite() {
 
   await test('ST59-13: Student Attendance Tracking Verification', () => {
     const liveClassScreenPath = path.join(frontendDir, 'app', 'live-class', '[id].tsx');
+    const backendBatchPath = path.join(repoRoot, 'functions', 'src', 'attendance', 'markCourseAttendanceBatch.ts');
     assert.ok(fs.existsSync(liveClassScreenPath), 'live-class/[id].tsx must exist');
+    assert.ok(fs.existsSync(backendBatchPath), 'markCourseAttendanceBatch.ts must exist');
     const content = fs.readFileSync(liveClassScreenPath, 'utf8');
+    const batchContent = fs.readFileSync(backendBatchPath, 'utf8');
 
-    assert.ok(content.includes("collection(db, 'attendance')"), 'Live class must log to attendance collection');
-    assert.ok(content.includes('user_id'), 'Attendance must record user_id');
-    assert.ok(content.includes('course_id'), 'Attendance must record course_id');
+    assert.ok(content.includes("markCourseAttendanceBatch"), 'Live class must record attendance via authoritative markCourseAttendanceBatch callable');
+    assert.ok(content.includes('courseId'), 'Live class attendance payload must pass courseId');
+    assert.ok(batchContent.includes('db.collection("attendance")'), 'markCourseAttendanceBatch must write to attendance collection');
+    assert.ok(batchContent.includes('user_id') && batchContent.includes('course_id'), 'Attendance doc must record user_id and course_id');
   });
 
   await test('ST59-14: Student Academic Progress Calculation', () => {

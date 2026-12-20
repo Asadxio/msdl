@@ -129,19 +129,19 @@ async function runPhase72E2ESuite() {
     // -------------------------------------------------------------
     // Contexts setup
     // -------------------------------------------------------------
-    const adminCtx = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, { email: REAL_DATA.ADMIN_EMAIL });
+    const adminCtx = testEnv.authenticatedContext(REAL_DATA.ADMIN_UID, { email: REAL_DATA.ADMIN_EMAIL, email_verified: true });
     const adminDb = adminCtx.firestore();
 
-    const studentCtx = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, { email: REAL_DATA.STUDENT_EMAIL });
+    const studentCtx = testEnv.authenticatedContext(REAL_DATA.STUDENT_UID, { email: REAL_DATA.STUDENT_EMAIL, email_verified: true });
     const studentDb = studentCtx.firestore();
 
-    const freshStudentCtx = testEnv.authenticatedContext(REAL_DATA.FRESH_STUDENT_UID, { email: REAL_DATA.FRESH_STUDENT_EMAIL });
+    const freshStudentCtx = testEnv.authenticatedContext(REAL_DATA.FRESH_STUDENT_UID, { email: REAL_DATA.FRESH_STUDENT_EMAIL, email_verified: true });
     const freshStudentDb = freshStudentCtx.firestore();
 
-    const attackerCtx = testEnv.authenticatedContext(REAL_DATA.ATTACKER_STUDENT_UID, { email: REAL_DATA.ATTACKER_STUDENT_EMAIL });
+    const attackerCtx = testEnv.authenticatedContext(REAL_DATA.ATTACKER_STUDENT_UID, { email: REAL_DATA.ATTACKER_STUDENT_EMAIL, email_verified: true });
     const attackerDb = attackerCtx.firestore();
 
-    const teacherCtx = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID, { email: REAL_DATA.TEACHER_EMAIL });
+    const teacherCtx = testEnv.authenticatedContext(REAL_DATA.TEACHER_UID, { email: REAL_DATA.TEACHER_EMAIL, email_verified: true });
     const teacherDb = teacherCtx.firestore();
 
     // =============================================================
@@ -266,14 +266,20 @@ async function runPhase72E2ESuite() {
     // 3. APPROVAL FLOW
     // =============================================================
     console.log('\n--- [3. STUDENT APPROVAL FLOW] ---');
+    const unverifiedFreshStudentCtx = testEnv.authenticatedContext(REAL_DATA.FRESH_STUDENT_UID, {
+      email: REAL_DATA.FRESH_STUDENT_EMAIL,
+      email_verified: false,
+    });
+    const unverifiedFreshStudentDb = unverifiedFreshStudentCtx.firestore();
+
     try {
-      // Attack: Pending student attempts to change own status to 'approved'
+      // Attack: Unverified pending student attempts to change own status to 'approved'
       await assertFails(
-        freshStudentDb.collection('users').doc(REAL_DATA.FRESH_STUDENT_UID).update({
+        unverifiedFreshStudentDb.collection('users').doc(REAL_DATA.FRESH_STUDENT_UID).update({
           status: 'approved',
         })
       );
-      report('P72-03A', 'Student self-approval attempt strictly -> DENIED', 'PASS');
+      report('P72-03A', 'Unverified student self-approval attempt strictly -> DENIED', 'PASS');
     } catch (e) {
       report('P72-03A', 'Student self-approval was not rejected', 'FAIL', e);
     }
@@ -624,13 +630,13 @@ async function runPhase72E2ESuite() {
       );
       report('P72-12A', 'Student submits assignment response with submitted_at -> ALLOWED', 'PASS');
 
-      // Teacher grades submission and provides feedback
+      // Teacher grades submission and provides feedback (production schema: string grade, status 'reviewed')
       await assertSucceeds(
         teacherDb.collection('submissions').doc(submissionId).update({
-          grade: 98,
-          status: 'graded',
+          grade: '98',
+          status: 'reviewed',
           feedback: 'MashAllah, excellent pronunciation and tajweed rules applied.',
-          graded_at: new Date(),
+          reviewed_at: new Date(),
           updated_at: new Date(),
         })
       );
@@ -638,8 +644,8 @@ async function runPhase72E2ESuite() {
 
       // Student reads teacher grade & feedback
       const gradedDoc = await studentDb.collection('submissions').doc(submissionId).get();
-      assert.strictEqual(gradedDoc.data().grade, 98);
-      assert.strictEqual(gradedDoc.data().status, 'graded');
+      assert.strictEqual(gradedDoc.data().grade, '98');
+      assert.strictEqual(gradedDoc.data().status, 'reviewed');
       report('P72-12C', 'Student receives teacher grade and feedback -> ALLOWED', 'PASS');
     } catch (e) {
       report('P72-12', 'Assignment workflow failed', 'FAIL', e);

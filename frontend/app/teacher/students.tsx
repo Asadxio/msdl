@@ -19,12 +19,12 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Image,
   ActivityIndicator,
   Modal,
   StatusBar,
   RefreshControl,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -159,7 +159,12 @@ export default function TeacherStudentsScreen() {
           clearButtonMode="while-editing"
         />
         {searchQuery ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear student search"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => setSearchQuery('')}
+          >
             <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
           </TouchableOpacity>
         ) : null}
@@ -169,6 +174,9 @@ export default function TeacherStudentsScreen() {
       <View style={styles.filterSection}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityLabel={`All classes, ${roster.length} students`}
+            accessibilityState={{ selected: selectedCourseFilter === 'all' }}
             style={[styles.filterPill, selectedCourseFilter === 'all' && styles.filterPillActive]}
             onPress={() => {
               setSelectedCourseFilter('all');
@@ -186,6 +194,9 @@ export default function TeacherStudentsScreen() {
             return (
               <TouchableOpacity
                 key={c.id}
+                accessibilityRole="tab"
+                accessibilityLabel={`${c.name}, ${count} students`}
+                accessibilityState={{ selected: isSelected }}
                 style={[styles.filterPill, isSelected && styles.filterPillActive]}
                 onPress={() => {
                   setSelectedCourseFilter(c.id);
@@ -206,6 +217,9 @@ export default function TeacherStudentsScreen() {
         <View style={styles.subjectFilterSection}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
             <TouchableOpacity
+              accessibilityRole="tab"
+              accessibilityLabel="All subjects"
+              accessibilityState={{ selected: selectedSubjectFilter === 'all' }}
               style={[styles.subFilterPill, selectedSubjectFilter === 'all' && styles.subFilterPillActive]}
               onPress={() => setSelectedSubjectFilter('all')}
             >
@@ -219,6 +233,9 @@ export default function TeacherStudentsScreen() {
               return (
                 <TouchableOpacity
                   key={subName}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`Filter by subject ${subName}`}
+                  accessibilityState={{ selected: isSelected }}
                   style={[styles.subFilterPill, isSelected && styles.subFilterPillActive]}
                   onPress={() => setSelectedSubjectFilter(subName)}
                 >
@@ -248,6 +265,8 @@ export default function TeacherStudentsScreen() {
             filteredRoster.map((student) => (
               <TouchableOpacity
                 key={`${student.uid}_${student.course_id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`View details for ${student.student_name || 'student'} in ${student.course_name}`}
                 style={styles.studentCard}
                 activeOpacity={0.8}
                 onPress={() => {
@@ -258,7 +277,7 @@ export default function TeacherStudentsScreen() {
                 <View style={styles.cardHeader}>
                   <View style={styles.avatarWrap}>
                     {student.photo_url ? (
-                      <Image source={{ uri: student.photo_url }} style={styles.avatarImg} />
+                      <Image source={{ uri: student.photo_url }} style={styles.avatarImg} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel={`${student.student_name || 'Student'} avatar`} />
                     ) : (
                       <View style={styles.avatarFallback}>
                         <Text style={styles.avatarFallbackText}>
@@ -366,7 +385,7 @@ export default function TeacherStudentsScreen() {
                 <View style={styles.modalHeader}>
                   <View style={styles.modalAvatarWrap}>
                     {selectedStudent.photo_url ? (
-                      <Image source={{ uri: selectedStudent.photo_url }} style={styles.modalAvatar} />
+                      <Image source={{ uri: selectedStudent.photo_url }} style={styles.modalAvatar} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel={`${selectedStudent.student_name || 'Student'} profile photo`} />
                     ) : (
                       <View style={styles.avatarFallback}>
                         <Text style={styles.avatarFallbackText}>
@@ -384,7 +403,13 @@ export default function TeacherStudentsScreen() {
                       <Text style={styles.modalStudentEmail}>{selectedStudent.student_email}</Text>
                     )}
                   </View>
-                  <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setSelectedStudent(null)}>
+                  <TouchableOpacity
+                    style={styles.modalCloseBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close student details"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => setSelectedStudent(null)}
+                  >
                     <Ionicons name="close" size={20} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 </View>
@@ -393,6 +418,9 @@ export default function TeacherStudentsScreen() {
                 <View style={styles.modalTabsRow}>
                   <TouchableOpacity
                     style={[styles.modalTab, modalTab === 'overview' && styles.modalTabActive]}
+                    accessibilityRole="tab"
+                    accessibilityLabel="Student overview"
+                    accessibilityState={{ selected: modalTab === 'overview' }}
                     onPress={() => setModalTab('overview')}
                   >
                     <Text style={[styles.modalTabText, modalTab === 'overview' && styles.modalTabTextActive]}>
@@ -402,6 +430,9 @@ export default function TeacherStudentsScreen() {
 
                   <TouchableOpacity
                     style={[styles.modalTab, modalTab === 'attendance' && styles.modalTabActive]}
+                    accessibilityRole="tab"
+                    accessibilityLabel="Student attendance"
+                    accessibilityState={{ selected: modalTab === 'attendance' }}
                     onPress={() => setModalTab('attendance')}
                   >
                     <Text style={[styles.modalTabText, modalTab === 'attendance' && styles.modalTabTextActive]}>
@@ -411,6 +442,9 @@ export default function TeacherStudentsScreen() {
 
                   <TouchableOpacity
                     style={[styles.modalTab, modalTab === 'assignments' && styles.modalTabActive]}
+                    accessibilityRole="tab"
+                    accessibilityLabel="Student assignments and work"
+                    accessibilityState={{ selected: modalTab === 'assignments' }}
                     onPress={() => setModalTab('assignments')}
                   >
                     <Text style={[styles.modalTabText, modalTab === 'assignments' && styles.modalTabTextActive]}>
@@ -420,6 +454,9 @@ export default function TeacherStudentsScreen() {
 
                   <TouchableOpacity
                     style={[styles.modalTab, modalTab === 'quizzes' && styles.modalTabActive]}
+                    accessibilityRole="tab"
+                    accessibilityLabel="Student quizzes"
+                    accessibilityState={{ selected: modalTab === 'quizzes' }}
                     onPress={() => setModalTab('quizzes')}
                   >
                     <Text style={[styles.modalTabText, modalTab === 'quizzes' && styles.modalTabTextActive]}>
@@ -474,6 +511,8 @@ export default function TeacherStudentsScreen() {
                       <View style={styles.modalActionsRow}>
                         <TouchableOpacity
                           style={styles.modalActionBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Mark attendance for ${selectedStudent.course_name}`}
                           onPress={() => {
                             setSelectedStudent(null);
                             router.push({ pathname: '/(tabs)/attendance', params: { courseId: selectedStudent.course_id } } as any);
@@ -485,6 +524,8 @@ export default function TeacherStudentsScreen() {
 
                         <TouchableOpacity
                           style={[styles.modalActionBtn, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Message ${selectedStudent.student_name || 'student'}`}
                           onPress={() => {
                             setSelectedStudent(null);
                             router.push('/(tabs)/chats' as any);
@@ -508,6 +549,8 @@ export default function TeacherStudentsScreen() {
                       </View>
                       <TouchableOpacity
                         style={styles.openFullBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open class attendance register"
                         onPress={() => {
                           setSelectedStudent(null);
                           router.push({ pathname: '/(tabs)/attendance', params: { courseId: selectedStudent.course_id } } as any);
@@ -532,6 +575,8 @@ export default function TeacherStudentsScreen() {
                       </View>
                       <TouchableOpacity
                         style={styles.openFullBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open assignment evaluation workspace"
                         onPress={() => {
                           setSelectedStudent(null);
                           router.push('/teacher/assignments' as any);

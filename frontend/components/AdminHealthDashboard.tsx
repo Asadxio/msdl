@@ -138,19 +138,19 @@ export default function AdminHealthDashboard({ onClearCache, onSyncData, onOpenL
       {/* Section 9: Quick Admin Actions */}
       <Card title="Quick Admin Actions">
         <View style={styles.actionGrid}>
-          <TouchableOpacity style={styles.actionBtn} onPress={checkHealth} disabled={checking}>
+          <TouchableOpacity style={styles.actionBtn} onPress={checkHealth} disabled={checking} accessibilityRole="button" accessibilityLabel="Refresh system health" accessibilityState={{ disabled: checking, busy: checking }}>
             <Ionicons name="refresh" size={20} color={COLORS.primary} />
             <Text style={styles.actionText}>{checking ? 'Refreshing...' : 'Refresh Health'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={onSyncData}>
+          <TouchableOpacity style={styles.actionBtn} onPress={onSyncData} accessibilityRole="button" accessibilityLabel="Sync institutional data">
             <Ionicons name="sync" size={20} color={COLORS.primary} />
             <Text style={styles.actionText}>Sync Data</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={onClearCache}>
+          <TouchableOpacity style={styles.actionBtn} onPress={onClearCache} accessibilityRole="button" accessibilityLabel="Clear local app cache">
             <Ionicons name="trash" size={20} color={COLORS.error} />
             <Text style={[styles.actionText, { color: COLORS.error, marginLeft: 8, fontWeight: '600' }]}>Clear Cache</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={onOpenLogs}>
+          <TouchableOpacity style={styles.actionBtn} onPress={onOpenLogs} accessibilityRole="button" accessibilityLabel="Open diagnostic logs">
             <Ionicons name="list" size={20} color={COLORS.primary} />
             <Text style={styles.actionText}>Open Logs</Text>
           </TouchableOpacity>

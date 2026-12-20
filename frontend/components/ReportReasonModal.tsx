@@ -18,7 +18,7 @@ export function ReportReasonModal({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close report modal" />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
@@ -29,7 +29,7 @@ export function ReportReasonModal({
           </View>
           <Text style={styles.subtitle}>Choose the reason that best describes the issue.</Text>
           {REPORT_REASONS.map((reason) => (
-            <TouchableOpacity key={reason} style={styles.reasonBtn} onPress={() => onSelectReason(reason)}>
+            <TouchableOpacity key={reason} style={styles.reasonBtn} onPress={() => onSelectReason(reason)} accessibilityRole="button" accessibilityLabel={`Report reason: ${reason}`}>
               <Text style={styles.reasonText}>{reason}</Text>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </TouchableOpacity>

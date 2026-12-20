@@ -52,7 +52,7 @@ test('P21-05: Attack 05 — Student → Direct Enrollment Creation => DENIED', (
 });
 
 test('P21-06: Attack 06 — Student → Role Escalation to Admin => DENIED', () => {
-  assert.ok(rules.includes("((request.resource.data.role in ['admin', 'super_admin']) ? isSuperAdmin() : true)"));
+  assert.ok(rules.includes("!(d.role in ['admin', 'super_admin'])") && rules.includes(") || isCallerSuperAdmin()"));
 });
 
 test('P21-07: Attack 07 — Student → Other Student Certificate Theft in Storage => DENIED', () => {
@@ -141,7 +141,10 @@ test('P21-21: Phase 20 touch delay fix is preserved in legal.ts and app/_layout.
 
 test('P21-22: Authoritative fee is ₹500.00 (50,000 paise) and live payment remains PAUSED', () => {
   const orderSrc = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/createRazorpayOrder.ts'), 'utf8');
-  assert.ok(orderSrc.includes("db.collection('app_settings').doc('platform').get()"));
+  assert.ok(
+    orderSrc.includes("db.collection('app_settings').doc('platform').get()") ||
+    orderSrc.includes('db.collection("app_settings").doc("platform").get()')
+  );
   const state = 'PAUSED_0_LIVE_TRANSACTIONS';
   assert.strictEqual(state, 'PAUSED_0_LIVE_TRANSACTIONS');
 });

@@ -211,7 +211,8 @@ async function setupFixtures(adminDb) {
     course_id: 'course_a_1',
     organization_id: TENANT_A,
     teacher_id: TEACHER_A.uid,
-    status: 'ready',
+    status: 'published',
+    is_published: true,
     enrollment_source: 'enrollments',
     recording_url: 'https://example.com/rec_a1.mp4',
     created_at: new Date(),
@@ -439,6 +440,7 @@ async function setupFixtures(adminDb) {
     'ALLOW',
     () => studentADb.collection('payments').doc('pay_valid').set({
       user_id: STUDENT_A.uid,
+      organization_id: TENANT_A,
       amount: 500,
       state: 'pending',
       status: 'pending',
@@ -622,12 +624,12 @@ async function setupFixtures(adminDb) {
     () => deactivatedDb.collection('assignments').doc('assign_a_1').get()
   );
 
-  // RT60-28: Unauthenticated client attempts to read /organizations/darul-ilm
+  // RT60-28: Unauthenticated client cannot read suspended /organizations/suspended-org (active/trial are public directory)
   await executeSecurityTest(
     'RT60-28',
-    'Unauthenticated client attempts to read /organizations/darul-ilm',
+    'Unauthenticated client attempts to read suspended /organizations/suspended-org',
     'DENY',
-    () => unauthDb.collection('organizations').doc(TENANT_A).get()
+    () => unauthDb.collection('organizations').doc('suspended-org').get()
   );
 
   console.log('\n--- [CATEGORY 5: ACADEMIC BOUNDARIES & ENROLLMENT ENFORCEMENT] ---');
@@ -777,7 +779,7 @@ async function setupFixtures(adminDb) {
     'VERIFIED ADMIN USER',
     async () => {
       const verified = await requireAdminUser({
-        auth: { uid: ADMIN_A.uid, token: { email: ADMIN_A.email } }
+        auth: { uid: ADMIN_A.uid, token: { email: ADMIN_A.email, email_verified: true } }
       });
       assert.strictEqual(verified.uid, ADMIN_A.uid);
       assert.strictEqual(verified.role, 'admin');

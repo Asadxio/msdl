@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SPACING, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
 import { SkeletonShimmer } from './ui/SkeletonShimmer';
 
 export function FadeInView({ children, style, delay = 0 }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; delay?: number }>) {
@@ -71,8 +72,23 @@ export function ScalePressable({
   );
 }
 
-export function AppCard({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
-  return <View style={[styles.card, style]}>{children}</View>;
+export function AppCard({
+  children,
+  style,
+  tone = 'default',
+  padding,
+}: PropsWithChildren<{ style?: StyleProp<ViewStyle>; tone?: 'default' | 'alt' | 'gold' | 'emerald'; padding?: number }>) {
+  const { colors, shadows } = useDesignTokens();
+  const toneStyle =
+    tone === 'gold'
+      ? { backgroundColor: colors.goldBg, borderColor: colors.goldBorder }
+      : tone === 'alt'
+        ? { backgroundColor: colors.surfaceAlt, borderColor: colors.border }
+        : tone === 'emerald'
+          ? { backgroundColor: colors.emeraldDeep, borderColor: 'rgba(216,194,138,0.28)' }
+          : { backgroundColor: colors.surface, borderColor: colors.border };
+
+  return <View style={[styles.card, shadows.card, toneStyle, padding !== undefined ? { padding } : null, style]}>{children}</View>;
 }
 
 export function EmptyState({
@@ -88,16 +104,28 @@ export function EmptyState({
   action?: { label: string; onPress: () => void };
   children?: React.ReactNode;
 }) {
+  const { colors, shadows } = useDesignTokens();
   return (
-    <View style={styles.emptyStateCard}>
-      <View style={styles.emptyIconCircle}>
-        <Ionicons name={icon} size={32} color={COLORS.secondary} />
+    <View
+      style={[
+        styles.emptyStateCard,
+        shadows.card,
+        { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+      ]}
+    >
+      <View style={[styles.emptyIconCircle, { backgroundColor: colors.goldBg }]}>
+        <Ionicons name={icon} size={32} color={colors.goldText} />
       </View>
-      {title ? <Text style={styles.emptyTitle}>{title}</Text> : null}
-      <Text style={styles.emptyText}>{message}</Text>
+      {title ? <Text style={[styles.emptyTitle, { color: colors.textMain }]}>{title}</Text> : null}
+      <Text style={[styles.emptyText, { color: colors.textMuted }]}>{message}</Text>
       {action ? (
-        <Pressable style={styles.emptyActionBtn} onPress={action.onPress}>
-          <Text style={styles.emptyActionText}>{action.label}</Text>
+        <Pressable
+          style={[styles.emptyActionBtn, { backgroundColor: colors.primary }]}
+          onPress={action.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+        >
+          <Text style={[styles.emptyActionText, { color: colors.onPrimary }]}>{action.label}</Text>
         </Pressable>
       ) : null}
       {children}
@@ -108,8 +136,9 @@ export function EmptyState({
 
 
 export function SkeletonCard({ lines = 2 }: { lines?: number }) {
+  const { colors, shadows } = useDesignTokens();
   return (
-    <View style={styles.skeletonCard}>
+    <View style={[styles.skeletonCard, shadows.card, { backgroundColor: colors.surface }]}>
       <SkeletonShimmer height={18} width="45%" borderRadius={8} style={{ marginBottom: 4 }} />
       {Array.from({ length: lines }).map((_, i) => (
         <SkeletonShimmer key={String(i)} height={12} width={i === lines - 1 ? '60%' : '100%'} borderRadius={6} style={{ marginTop: 6 }} />
@@ -119,11 +148,19 @@ export function SkeletonCard({ lines = 2 }: { lines?: number }) {
 }
 
 export function FeedbackBanner({ type, message }: { type: 'success' | 'error'; message: string }) {
+  const { colors } = useDesignTokens();
   const isError = type === 'error';
   return (
-    <View style={[styles.feedback, isError ? styles.feedbackError : styles.feedbackSuccess]}>
-      <Ionicons name={isError ? 'alert-circle-outline' : 'checkmark-circle-outline'} size={16} color={isError ? COLORS.error : COLORS.primary} />
-      <Text style={[styles.feedbackText, { color: isError ? COLORS.error : COLORS.text }]}>{message}</Text>
+    <View
+      style={[
+        styles.feedback,
+        isError
+          ? { borderColor: colors.error, backgroundColor: colors.errorBg }
+          : { borderColor: colors.success, backgroundColor: colors.successBg },
+      ]}
+    >
+      <Ionicons name={isError ? 'alert-circle-outline' : 'checkmark-circle-outline'} size={16} color={isError ? colors.error : colors.primary} />
+      <Text style={[styles.feedbackText, { color: isError ? colors.error : colors.textMain }]}>{message}</Text>
     </View>
   );
 }
@@ -150,6 +187,7 @@ export const AppInput = React.memo(function AppInput({
   prefix,
   ...props
 }: AppInputProps) {
+  const { colors } = useDesignTokens();
   const focusAnim = useRef(new Animated.Value(0)).current;
 
   const animateFocus = React.useCallback((toValue: 0 | 1) => {
@@ -172,36 +210,36 @@ export const AppInput = React.memo(function AppInput({
 
   const animatedInputStyle = React.useMemo(() => {
     if (error) {
-      return { borderColor: COLORS.error };
+      return { borderColor: colors.error };
     }
     if (success) {
-      return { borderColor: COLORS.success };
+      return { borderColor: colors.success };
     }
     return {
       borderColor: focusAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: ['#E5E5E5', COLORS.primary],
+        outputRange: [colors.border, colors.primary],
       }),
     };
-  }, [focusAnim, error, success]);
+  }, [focusAnim, error, success, colors.error, colors.success, colors.border, colors.primary]);
 
   return (
     <View style={[styles.field, style]}>
-      <Text style={[styles.label, error ? { color: COLORS.error } : null]}>{label}</Text>
-      <Animated.View style={[styles.inputRow, animatedInputStyle]}>
-        {leftIcon ? <Ionicons name={leftIcon} size={18} color={error ? COLORS.error : COLORS.textMuted} style={{ marginRight: 4 }} /> : null}
+      <Text style={[styles.label, { color: error ? colors.error : colors.textMuted }]}>{label}</Text>
+      <Animated.View style={[styles.inputRow, { backgroundColor: colors.surface }, animatedInputStyle]}>
+        {leftIcon ? <Ionicons name={leftIcon} size={18} color={error ? colors.error : colors.textMuted} style={{ marginRight: 4 }} /> : null}
         {prefix ? <View style={{ marginRight: 6 }}>{prefix}</View> : null}
         <TextInput
           {...props}
-          style={styles.input}
-          placeholderTextColor={COLORS.textMuted}
+          style={[styles.input, { color: colors.textMain }]}
+          placeholderTextColor={colors.textMuted}
           onFocus={handleFocus}
           onBlur={handleBlur}
         />
         {rightElement}
       </Animated.View>
       {error ? (
-        <Text style={[styles.inputErrorText, { color: COLORS.error }]}>
+        <Text style={[styles.inputErrorText, { color: colors.error }]}>
           {error}
         </Text>
       ) : null}
@@ -211,10 +249,39 @@ export const AppInput = React.memo(function AppInput({
 
 
 export { UIButton } from './ui/Button';
-export { FullScreenLoader, InlineError, RetryState } from './ui/ScreenState';
+export { FullScreenLoader, InlineLoader, InlineError, RetryState, OfflineState, useFeedbackMessage } from './ui/ScreenState';
 export { LegalDocScreen } from './ui/LegalDocScreen';
 export { SectionCard } from './ui/SectionCard';
-export { SkeletonShimmer, CourseCardSkeleton, NoticeSkeleton } from './ui/SkeletonShimmer';
+export {
+  SkeletonShimmer,
+  CourseCardSkeleton,
+  NoticeSkeleton,
+  LibraryBookCardSkeleton,
+  CourseDetailSkeleton,
+  DashboardHeroSkeleton,
+  AdminMetricsSkeleton,
+} from './ui/SkeletonShimmer';
+export { OtpCodeInput, sanitizeOtpValue, distributeOtpPaste } from './ui/OtpCodeInput';
+export type { OtpCodeInputProps, OtpCodeStatus } from './ui/OtpCodeInput';
+export {
+  ProgressIndicator,
+  ProgressSteps,
+  clampProgressPercent,
+  formatProgressAccessibilityText,
+} from './ui/ProgressIndicator';
+export type { ProgressIndicatorProps, ProgressStepsProps } from './ui/ProgressIndicator';
+export { SegmentedControl, resolveSegmentedActiveIndex } from './ui/SegmentedControl';
+export type { SegmentedControlProps, SegmentedOption } from './ui/SegmentedControl';
+export {
+  AccessibleBarChart,
+  computeChartBarRatio,
+  buildChartAccessibilitySummary,
+} from './ui/AccessibleBarChart';
+export type { AccessibleBarChartProps, ChartDatum } from './ui/AccessibleBarChart';
+export { AppHeader } from './ui/AppHeader';
+export { StatusPill } from './ui/StatusPill';
+export { ToastProvider, useToast } from './ui/ToastProvider';
+export { ConfirmSheet } from './ui/ConfirmSheet';
 
 const styles = StyleSheet.create({
   card: {

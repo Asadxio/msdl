@@ -54,10 +54,18 @@ test('P13-03: Student role cannot access any administrative capability', () => {
 
 test('P13-04: Authoritative payment fee is fetched from Firestore app_settings/platform and client amount is ignored', () => {
   const rzpOrderSrc = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/createRazorpayOrder.ts'), 'utf8');
-  assert.ok(rzpOrderSrc.includes("db.collection('app_settings').doc('platform').get()"),
-    'Must fetch authoritative pricing from app_settings/platform doc in Firestore');
-  assert.ok(rzpOrderSrc.includes("currency === 'INR'") || rzpOrderSrc.includes('currency !== \'INR\''),
-    'Currency must be strictly INR');
+  assert.ok(
+    rzpOrderSrc.includes("db.collection('app_settings').doc('platform').get()") ||
+    rzpOrderSrc.includes('db.collection("app_settings").doc("platform").get()'),
+    'Must fetch authoritative pricing from app_settings/platform doc in Firestore'
+  );
+  assert.ok(
+    rzpOrderSrc.includes("currency === 'INR'") ||
+    rzpOrderSrc.includes('currency === "INR"') ||
+    rzpOrderSrc.includes("currency !== 'INR'") ||
+    rzpOrderSrc.includes('currency !== "INR"'),
+    'Currency must be strictly INR'
+  );
   assert.ok(!rzpOrderSrc.includes('request.data.amount'),
     'Client-supplied amount must NEVER be trusted or used');
 });
@@ -91,10 +99,12 @@ test('P13-06: Payment live test remains strictly PAUSED (0 real transactions)', 
 // PART 3: FIRESTORE & STORAGE SECURITY ENFORCEMENT
 // ============================================================
 
-test('P13-07: Firestore rules enforce isSuperAdmin() for promoting users to admin/super_admin', () => {
+test('P13-07: Firestore rules enforce isCallerSuperAdmin() for promoting users to admin/super_admin', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes("((request.resource.data.role in ['admin', 'super_admin']) ? isSuperAdmin() : true)"),
-    'Role promotion must require isSuperAdmin()');
+  assert.ok(
+    rules.includes("!(d.role in ['admin', 'super_admin'])") && rules.includes(") || isCallerSuperAdmin()"),
+    'Role promotion must require isCallerSuperAdmin()'
+  );
 });
 
 test('P13-08: Storage rules enforce owner UID matching on user certificates', () => {

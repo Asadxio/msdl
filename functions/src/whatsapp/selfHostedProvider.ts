@@ -57,7 +57,7 @@ export class SelfHostedWhatsAppProvider implements WhatsAppProvider {
     // Zero Fake Delivery: Missing self-hosted configuration
     if (!url || !apiKey) {
       logger.warn(
-        `[SelfHostedWhatsAppProvider] Self-hosted gateway configuration missing (SELF_HOSTED_WHATSAPP_URL / SELF_HOSTED_WHATSAPP_API_KEY).`
+        "[SelfHostedWhatsAppProvider] Self-hosted gateway configuration missing (SELF_HOSTED_WHATSAPP_URL / SELF_HOSTED_WHATSAPP_API_KEY)."
       );
       return {
         success: false,

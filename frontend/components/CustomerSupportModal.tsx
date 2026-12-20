@@ -70,7 +70,7 @@ export function CustomerSupportModal({ visible, onClose }: CustomerSupportModalP
               <Text style={styles.title}>Madrasa Partner Support</Text>
               <Text style={styles.subtitle}>{orgName}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close customer support dialog">
               <Ionicons name="close" size={20} color={COLORS.textMuted} />
             </TouchableOpacity>
           </View>
@@ -80,7 +80,7 @@ export function CustomerSupportModal({ visible, onClose }: CustomerSupportModalP
           </Text>
 
           <View style={styles.actionsList}>
-            <TouchableOpacity style={styles.whatsappBtn} onPress={handleWhatsAppSupport}>
+            <TouchableOpacity style={styles.whatsappBtn} onPress={handleWhatsAppSupport} accessibilityRole="button" accessibilityLabel="Chat with support on WhatsApp">
               <Ionicons name="logo-whatsapp" size={22} color="#FFFFFF" style={{ marginRight: 10 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.whatsappBtnText}>Chat on WhatsApp</Text>
@@ -89,7 +89,7 @@ export function CustomerSupportModal({ visible, onClose }: CustomerSupportModalP
               <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.emailBtn} onPress={handleEmailSupport}>
+            <TouchableOpacity style={styles.emailBtn} onPress={handleEmailSupport} accessibilityRole="button" accessibilityLabel="Send official support email">
               <Ionicons name="mail-outline" size={22} color={COLORS.primary} style={{ marginRight: 10 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.emailBtnText}>Send Official Email</Text>

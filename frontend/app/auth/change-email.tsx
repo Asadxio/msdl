@@ -112,7 +112,7 @@ export default function ChangeEmailScreen() {
         style={styles.flex}
       >
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <TouchableOpacity style={styles.backRow} onPress={() => goBackOrReplace(router, '/auth/pending')} testID="change-email-back-btn">
+          <TouchableOpacity style={styles.backRow} onPress={() => goBackOrReplace(router, '/auth/pending')} testID="change-email-back-btn" accessibilityRole="button" accessibilityLabel="Back to email verification">
             <Ionicons name="arrow-back" size={20} color={COLORS.text} />
             <Text style={styles.backText}>Back to Verification</Text>
           </TouchableOpacity>
@@ -166,7 +166,7 @@ export default function ChangeEmailScreen() {
 
               <Text style={styles.helpText}>We will update your account email and send a new verification email to the new address.</Text>
 
-              <ScalePressable style={[styles.primaryBtn, loading && styles.btnDisabled]} onPress={handleSubmit} disabled={loading} testID="change-email-submit-btn">
+              <ScalePressable style={[styles.primaryBtn, loading && styles.btnDisabled]} onPress={handleSubmit} disabled={loading} testID="change-email-submit-btn" accessibilityRole="button" accessibilityLabel="Update email and send verification link" accessibilityState={{ disabled: loading, busy: loading }}>
                 {loading ? <ActivityIndicator color={COLORS.primary} /> : <Text style={styles.primaryBtnText}>Update Email & Send Verification</Text>}
               </ScalePressable>
             </AppCard>

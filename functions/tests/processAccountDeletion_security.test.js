@@ -199,7 +199,9 @@ async function run() {
   console.log('[PASS] Guard 6: Platform super_admin processed org-beta requested deletion cleanly');
 }
 
-run().catch((err) => {
-  console.error('TEST FAILED:', err);
-  process.exit(1);
-});
+run()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('TEST FAILED:', err);
+    process.exit(1);
+  });

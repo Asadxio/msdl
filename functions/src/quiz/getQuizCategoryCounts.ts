@@ -37,12 +37,12 @@ export const getQuizCategoryCounts = onCall(
   ): Promise<GetQuizCategoryCountsResponse> => {
     // Require authentication + active membership in target organization
     const user = await requireAuthenticatedUser(request);
-    const targetOrg = String(request.data?.organization_id || user.organization_id || 'mslb-main').trim();
+    const targetOrg = String(request.data?.organization_id || user.organization_id || "mslb-main").trim();
     await assertTenantMember(
       user.uid,
       user.email,
       targetOrg,
-      ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+      ["student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"]
     );
     const cached = quizCountsInstanceCache.get(targetOrg);
     if (cached && Date.now() - cached.fetchedAt < QUIZ_COUNTS_CACHE_TTL_MS) {
@@ -52,7 +52,7 @@ export const getQuizCategoryCounts = onCall(
 
     try {
       let snapshot: FirebaseFirestore.QuerySnapshot;
-      if (targetOrg !== 'mslb-main') {
+      if (targetOrg !== "mslb-main") {
         snapshot = await db
           .collection("quizzes")
           .where("organization_id", "==", targetOrg)
@@ -73,7 +73,7 @@ export const getQuizCategoryCounts = onCall(
         const data = doc.data();
         const docOrg = data.organization_id;
         // For mslb-main, include legacy unassigned docs or explicitly mslb-main docs
-        if (targetOrg === 'mslb-main' && docOrg && docOrg !== 'mslb-main') {
+        if (targetOrg === "mslb-main" && docOrg && docOrg !== "mslb-main") {
           continue;
         }
         const cat = String(data.category ?? "").trim();

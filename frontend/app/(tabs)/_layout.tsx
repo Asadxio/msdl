@@ -1,7 +1,8 @@
 import { Tabs } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '@/constants/theme';
+import { SPACING } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -41,13 +42,15 @@ type TabIconName =
   | 'ribbon'
   | 'ribbon-outline'
   | 'radio'
-  | 'radio-outline';
+  | 'radio-outline'
+  | 'compass'
+  | 'compass-outline';
 
-function TabIcon({ name, color, focused }: { name: TabIconName; color: string; focused: boolean }) {
+function TabIcon({ name, color, focused, goldColor }: { name: TabIconName; color: string; focused: boolean; goldColor: string }) {
   return (
     <View style={styles.tabIconContainer}>
       <Ionicons name={name} size={21} color={color} />
-      {focused ? <View style={styles.activeIndicator} /> : null}
+      {focused ? <View style={[styles.activeIndicator, { backgroundColor: goldColor }]} /> : null}
     </View>
   );
 }
@@ -57,6 +60,7 @@ export default function TabLayout() {
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const { t } = useLanguage();
+  const { colors, isDark } = useDesignTokens();
   const insets = useSafeAreaInsets();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [unreadChats, setUnreadChats] = useState(0);
@@ -145,11 +149,13 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: '#71817B',
+        tabBarActiveTintColor: isDark ? colors.goldBright : colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: [
           styles.tabBar,
           {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
             paddingBottom: bottomBarPadding,
             height: bottomBarHeight,
           },
@@ -159,24 +165,48 @@ export default function TabLayout() {
         lazy: true,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: t('tabs.home', 'Home'), tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'home' : 'home-outline'} color={color} focused={focused} /> }} />
-      <Tabs.Screen name="courses" options={{ title: t('tabs.courses', 'Courses'), tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'book' : 'book-outline'} color={color} focused={focused} /> }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tabs.home', 'Home'),
+          tabBarAccessibilityLabel: t('tabs.home', 'Home'),
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'home' : 'home-outline'} color={color} focused={focused} goldColor={colors.secondary} />,
+        }}
+      />
+      <Tabs.Screen
+        name="courses"
+        options={{
+          title: t('tabs.learn', 'Learn'),
+          tabBarAccessibilityLabel: t('tabs.learn', 'Learn'),
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'book' : 'book-outline'} color={color} focused={focused} goldColor={colors.secondary} />,
+        }}
+      />
+      <Tabs.Screen
+        name="deen-hub"
+        options={{
+          title: t('tabs.deenHub', 'Deen Hub'),
+          tabBarAccessibilityLabel: t('tabs.deenHub', 'Deen Hub'),
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'compass' : 'compass-outline'} color={color} focused={focused} goldColor={colors.secondary} />,
+        }}
+      />
       <Tabs.Screen
         name="chats"
         options={{
-          title: t('tabs.chat', 'Chat'),
+          title: t('tabs.connect', 'Connect'),
+          tabBarAccessibilityLabel: t('tabs.connect', 'Connect'),
           tabBarBadge: unreadChats > 0 ? (unreadChats > 99 ? '99+' : unreadChats) : undefined,
-          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color} focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color} focused={focused} goldColor={colors.secondary} />,
         }}
       />
       <Tabs.Screen
-        name="live-class"
+        name="about"
         options={{
-          title: 'Live Dars',
-          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'radio' : 'radio-outline'} color={color} focused={focused} />,
+          title: t('tabs.account', 'Account'),
+          tabBarAccessibilityLabel: t('tabs.account', 'Account'),
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'person' : 'person-outline'} color={color} focused={focused} goldColor={colors.secondary} />,
         }}
       />
-      <Tabs.Screen name="about" options={{ title: t('tabs.profile', 'Profile'), tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'person' : 'person-outline'} color={color} focused={focused} /> }} />
+      <Tabs.Screen name="live-class" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="teachers" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="library" options={{ href: null }} />
@@ -205,7 +235,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
     marginTop: 2,
   },

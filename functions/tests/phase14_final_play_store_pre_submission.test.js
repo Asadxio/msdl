@@ -101,11 +101,11 @@ test('P14-06: RBAC matrix completely isolates 6 roles (Student, Teacher, Assista
   assert.ok(rbacSrc.includes('student: [],'), 'student role has 0 privileged permissions');
 });
 
-test('P14-07: Super Admin Founder Bypass is documented and requires human email verification before removal', () => {
+test('P14-07: Super Admin Founder gate enforces verified email, custom claims/founder flag, and approved status (no email bypass)', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes("roleOf(request.auth.uid) == 'super_admin'"), 'Bypass is strictly gated to super_admin');
-  assert.ok(rules.includes("isOwner()"), 'Bypass is strictly gated to owner / founder check');
-  assert.ok(rules.includes("userDoc(request.auth.uid).status in ['approved', 'active']"), 'Bypass is strictly gated to approved status');
+  assert.ok(rules.includes("u.get('role', '') == 'super_admin'") && rules.includes("hasSuperAdminClaimToken()"), 'Founder gate is strictly gated to super_admin + custom claim');
+  assert.ok(rules.includes("function isFounder()") && rules.includes("isVerifiedFounderUser(request.auth.uid)"), 'Founder gate validates verified founder helper');
+  assert.ok(rules.includes("userDoc(request.auth.uid).status in ['approved', 'active']") || rules.includes("u.get('status', 'approved') in ['approved', 'active']"), 'Founder gate is strictly gated to approved/active status');
 });
 
 test('P14-08: security_events_immutable cannot be written by any client (allow create, update, delete: if false;)', () => {
@@ -120,8 +120,11 @@ test('P14-08: security_events_immutable cannot be written by any client (allow c
 
 test('P14-09: Payment amount is server-authoritative and loaded from Firestore app_settings/platform', () => {
   const rzpOrderSrc = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/createRazorpayOrder.ts'), 'utf8');
-  assert.ok(rzpOrderSrc.includes("db.collection('app_settings').doc('platform').get()"),
-    'Must fetch authoritative pricing from app_settings/platform doc in Firestore');
+  assert.ok(
+    rzpOrderSrc.includes("db.collection('app_settings').doc('platform').get()") ||
+    rzpOrderSrc.includes('db.collection("app_settings").doc("platform").get()'),
+    'Must fetch authoritative pricing from app_settings/platform doc in Firestore'
+  );
 });
 
 test('P14-10: RAZORPAY_KEY_SECRET never exists in client source or APK bundle', () => {

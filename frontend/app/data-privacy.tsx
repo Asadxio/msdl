@@ -201,6 +201,9 @@ export default function DataPrivacyScreen() {
                   setDeleteConfirmationInput('');
                 }}
                 disabled={loading === 'direct_delete'}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel account deletion"
+                accessibilityState={{ disabled: loading === 'direct_delete' }}
               >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
@@ -211,6 +214,9 @@ export default function DataPrivacyScreen() {
                 ]}
                 onPress={handlePermanentAccountDeletion}
                 disabled={deleteConfirmationInput.trim().toUpperCase() !== 'DELETE' || loading === 'direct_delete'}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm permanent account deletion"
+                accessibilityState={{ disabled: deleteConfirmationInput.trim().toUpperCase() !== 'DELETE' || loading === 'direct_delete', busy: loading === 'direct_delete' }}
               >
                 {loading === 'direct_delete' ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />

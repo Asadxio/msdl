@@ -16,34 +16,34 @@
  * DEPLOYMENT: This function URL must be configured in Razorpay Dashboard
  * ONLY after Stage C test verification is complete.
  */
-import { onRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import * as crypto from 'crypto';
-import { FieldValue } from 'firebase-admin/firestore';
-import { db } from '../config/admin';
-import { RAZORPAY_KEY_SECRET } from '../config/secrets';
-import { collections } from '../shared/firestore';
-import { deliverPushNotificationInternal } from '../notifications/sendNotification';
+import { onRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import * as crypto from "crypto";
+import { FieldValue } from "firebase-admin/firestore";
+import { db } from "../config/admin";
+import { RAZORPAY_KEY_SECRET } from "../config/secrets";
+import { collections } from "../shared/firestore";
+import { deliverPushNotificationInternal } from "../notifications/sendNotification";
 
 // Supported Razorpay webhook events
 const SUPPORTED_EVENTS = [
-  'payment.captured',
-  'payment.authorized',
-  'order.paid',
+  "payment.captured",
+  "payment.authorized",
+  "order.paid",
 ];
 
 export const razorpayWebhook = onRequest(
   {
-    region: 'us-central1',
+    region: "us-central1",
     secrets: [RAZORPAY_KEY_SECRET],
-    invoker: 'public',
+    invoker: "public",
     // Raw body must be available for HMAC verification
     // Firebase Functions v2 provides req.rawBody as Buffer
   },
   async (req, res) => {
     // 1. Only accept POST
-    if (req.method !== 'POST') {
-      res.status(405).send('Method Not Allowed');
+    if (req.method !== "POST") {
+      res.status(405).send("Method Not Allowed");
       return;
     }
 
@@ -51,16 +51,16 @@ export const razorpayWebhook = onRequest(
     // Firebase Functions v2 provides req.rawBody
     const rawBody: Buffer | undefined = (req as any).rawBody;
     if (!rawBody || rawBody.length === 0) {
-      logger.warn('[razorpayWebhook] Missing raw body');
-      res.status(400).send('Bad Request: empty body');
+      logger.warn("[razorpayWebhook] Missing raw body");
+      res.status(400).send("Bad Request: empty body");
       return;
     }
 
     // 3. Extract Razorpay signature header
-    const receivedSignature = req.headers['x-razorpay-signature'];
-    if (!receivedSignature || typeof receivedSignature !== 'string') {
-      logger.warn('[razorpayWebhook] Missing x-razorpay-signature header');
-      res.status(401).send('Unauthorized: missing signature');
+    const receivedSignature = req.headers["x-razorpay-signature"];
+    if (!receivedSignature || typeof receivedSignature !== "string") {
+      logger.warn("[razorpayWebhook] Missing x-razorpay-signature header");
+      res.status(401).send("Unauthorized: missing signature");
       return;
     }
 
@@ -69,21 +69,21 @@ export const razorpayWebhook = onRequest(
     // This is the Razorpay-standard webhook verification method
     const webhookSecret = RAZORPAY_KEY_SECRET.value();
     if (!webhookSecret) {
-      logger.error('[razorpayWebhook] RAZORPAY_KEY_SECRET not configured');
-      res.status(500).send('Internal configuration error');
+      logger.error("[razorpayWebhook] RAZORPAY_KEY_SECRET not configured");
+      res.status(500).send("Internal configuration error");
       return;
     }
 
     const expectedSignature = crypto
-      .createHmac('sha256', webhookSecret)
+      .createHmac("sha256", webhookSecret)
       .update(rawBody)
-      .digest('hex');
+      .digest("hex");
 
     // Constant-time comparison to prevent timing attacks
-    const expBuf = Buffer.from(expectedSignature, 'hex');
+    const expBuf = Buffer.from(expectedSignature, "hex");
     let signaturesMatch = false;
     try {
-      const recBuf = Buffer.from(receivedSignature, 'hex');
+      const recBuf = Buffer.from(receivedSignature, "hex");
       if (expBuf.length === recBuf.length) {
         signaturesMatch = crypto.timingSafeEqual(expBuf, recBuf);
       }
@@ -92,48 +92,48 @@ export const razorpayWebhook = onRequest(
     }
 
     if (!signaturesMatch) {
-      logger.warn('[razorpayWebhook] Signature verification FAILED');
-      res.status(401).send('Unauthorized: invalid signature');
+      logger.warn("[razorpayWebhook] Signature verification FAILED");
+      res.status(401).send("Unauthorized: invalid signature");
       return;
     }
 
-    logger.info('[razorpayWebhook] Signature verified ✓');
+    logger.info("[razorpayWebhook] Signature verified ✓");
 
     // 5. Parse payload
     let payload: any;
     try {
-      payload = JSON.parse(rawBody.toString('utf8'));
+      payload = JSON.parse(rawBody.toString("utf8"));
     } catch (err) {
-      logger.error('[razorpayWebhook] JSON parse failed', err);
-      res.status(400).send('Bad Request: invalid JSON');
+      logger.error("[razorpayWebhook] JSON parse failed", err);
+      res.status(400).send("Bad Request: invalid JSON");
       return;
     }
 
-    const eventId: string = payload?.id ?? payload?.event_id ?? '';
-    const eventType: string = payload?.event ?? '';
+    const eventId: string = payload?.id ?? payload?.event_id ?? "";
+    const eventType: string = payload?.event ?? "";
 
     // 6. Validate event type
     if (!SUPPORTED_EVENTS.includes(eventType)) {
       logger.info(`[razorpayWebhook] Unsupported event type=${eventType}, acknowledging`);
-      res.status(200).send('OK'); // Acknowledge but don't process
+      res.status(200).send("OK"); // Acknowledge but don't process
       return;
     }
 
     // 7. Replay/duplicate protection via payment_gateway_events
     if (eventId) {
-      const dedupeRef = db.collection('payment_gateway_events').doc(eventId);
+      const dedupeRef = db.collection("payment_gateway_events").doc(eventId);
       const existing = await dedupeRef.get();
       if (existing.exists) {
         logger.info(`[razorpayWebhook] Duplicate event id=${eventId}, acknowledging safely`);
         // Log the duplicate attempt
-        await db.collection('payment_processor_audit_logs').add({
-          event: 'webhook_duplicate',
+        await db.collection("payment_processor_audit_logs").add({
+          event: "webhook_duplicate",
           event_id: eventId,
           event_type: eventType,
           received_at_ms: Date.now(),
           received_at: FieldValue.serverTimestamp(),
         }).catch(() => {}); // Non-fatal
-        res.status(200).send('OK'); // Idempotent — already processed
+        res.status(200).send("OK"); // Idempotent — already processed
         return;
       }
 
@@ -143,7 +143,7 @@ export const razorpayWebhook = onRequest(
         event_type: eventType,
         received_at_ms: Date.now(),
         received_at: FieldValue.serverTimestamp(),
-        status: 'processing',
+        status: "processing",
       });
     }
 
@@ -153,29 +153,29 @@ export const razorpayWebhook = onRequest(
       
       // Mark event as completed
       if (eventId) {
-        await db.collection('payment_gateway_events').doc(eventId).update({
-          status: 'completed',
+        await db.collection("payment_gateway_events").doc(eventId).update({
+          status: "completed",
           completed_at_ms: Date.now(),
           completed_at: FieldValue.serverTimestamp(),
         });
       }
 
-      res.status(200).send('OK');
+      res.status(200).send("OK");
     } catch (err: any) {
-      logger.error('[razorpayWebhook] Finalization failed', err);
+      logger.error("[razorpayWebhook] Finalization failed", err);
       
       // Mark event as failed
       if (eventId) {
-        await db.collection('payment_gateway_events').doc(eventId).update({
-          status: 'failed',
-          error: err?.message ?? 'unknown',
+        await db.collection("payment_gateway_events").doc(eventId).update({
+          status: "failed",
+          error: err?.message ?? "unknown",
           failed_at_ms: Date.now(),
         }).catch(() => {});
       }
 
       // Return 200 to prevent Razorpay from retrying — log failure internally
       // (Razorpay will retry on 5xx; return 200 with internal error logging)
-      res.status(200).send('OK');
+      res.status(200).send("OK");
     }
   }
 );
@@ -193,13 +193,13 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
   const payment = payload?.payload?.payment?.entity ?? payload?.payload?.order?.entity ?? {};
   const order = payload?.payload?.order?.entity ?? {};
 
-  const razorpayPaymentId: string = payment?.id ?? '';
-  const razorpayOrderId: string = payment?.order_id ?? order?.id ?? '';
+  const razorpayPaymentId: string = payment?.id ?? "";
+  const razorpayOrderId: string = payment?.order_id ?? order?.id ?? "";
   const paidAmount: number = payment?.amount ?? order?.amount_paid ?? 0;
-  const currency: string = payment?.currency ?? order?.currency ?? 'INR';
+  const currency: string = payment?.currency ?? order?.currency ?? "INR";
 
   if (!razorpayOrderId) {
-    logger.warn('[finalizePayment] No order ID in payload — cannot finalize');
+    logger.warn("[finalizePayment] No order ID in payload — cannot finalize");
     return;
   }
 
@@ -207,15 +207,15 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
 
   // 1. Find the corresponding payment document in Firestore
   const paymentsQuery = await collections.payments()
-    .where('provider_order_id', '==', razorpayOrderId)
+    .where("provider_order_id", "==", razorpayOrderId)
     .limit(1)
     .get();
 
   if (paymentsQuery.empty) {
     logger.warn(`[finalizePayment] No payment document found for orderId=${razorpayOrderId}`);
     // Still log to audit
-    await db.collection('payment_processor_audit_logs').add({
-      event: 'finalization_no_payment_found',
+    await db.collection("payment_processor_audit_logs").add({
+      event: "finalization_no_payment_found",
       razorpay_order_id: razorpayOrderId,
       razorpay_payment_id: razorpayPaymentId,
       event_id: eventId,
@@ -231,17 +231,17 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
   const paymentDocId = paymentDoc.id;
 
   // 2. Idempotency check — do not finalize already-succeeded payments
-  if (paymentData.state === 'succeeded' || paymentData.status === 'succeeded') {
+  if (paymentData.state === "succeeded" || paymentData.status === "succeeded") {
     logger.info(`[finalizePayment] Payment already succeeded id=${paymentDocId} — skipping`);
     return;
   }
 
   const userId: string = paymentData.user_id;
-  const paymentDomain: 'academic_fee' | 'donation' = paymentData.payment_domain || 
-    (['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'].includes(paymentData.payment_type || paymentData.type) ? 'donation' : 'academic_fee');
-  const isAcademic = paymentDomain === 'academic_fee';
+  const paymentDomain: "academic_fee" | "donation" = paymentData.payment_domain || 
+    (["sadqa", "sadqah", "zakat", "fitra", "fitrah", "langar", "donation_other"].includes(paymentData.payment_type || paymentData.type) ? "donation" : "academic_fee");
+  const isAcademic = paymentDomain === "academic_fee";
   const courseId: string | null = isAcademic ? (paymentData.course_id ?? null) : null;
-  const orgId: string = paymentData.organization_id || 'mslb-main';
+  const orgId: string = paymentData.organization_id || "mslb-main";
 
   if (!userId) {
     logger.error(`[finalizePayment] Payment has no user_id — cannot finalize id=${paymentDocId}`);
@@ -251,8 +251,8 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
   // 2b. Strict amount and currency consistency validation
   if (paidAmount > 0 && paymentData.amount && paidAmount !== paymentData.amount) {
     logger.error(`[finalizePayment] Amount mismatch! Expected: ${paymentData.amount}, Received: ${paidAmount}`);
-    await db.collection('payment_processor_audit_logs').add({
-      event: 'finalization_amount_mismatch',
+    await db.collection("payment_processor_audit_logs").add({
+      event: "finalization_amount_mismatch",
       payment_doc_id: paymentDocId,
       expected_amount: paymentData.amount,
       received_amount: paidAmount,
@@ -277,8 +277,8 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
 
   // 3a. Update payment document to succeeded
   batch.update(paymentDoc.ref, {
-    state: 'succeeded',
-    status: 'succeeded',
+    state: "succeeded",
+    status: "succeeded",
     provider_payment_id: razorpayPaymentId,
     paid_amount: paidAmount,
     paid_currency: currency,
@@ -286,7 +286,7 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
     organization_id: orgId,
     finalized_at: now,
     finalized_at_ms: nowMs,
-    finalized_by: 'razorpay_webhook_v2',
+    finalized_by: "razorpay_webhook_v2",
   });
 
   // 3b. Create enrollment ONLY IF academic fee and courseId present
@@ -304,8 +304,8 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
       created_at: now,
       updated_at: now,
       enrolled_at_ms: nowMs,
-      status: 'active',
-      source: 'payment',
+      status: "active",
+      source: "payment",
     }, { merge: true });
 
     // 3c. Create/update subscription for academic student
@@ -313,20 +313,20 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
     batch.set(subscriptionRef, {
       user_id: userId,
       organization_id: orgId,
-      status: 'active',
+      status: "active",
       last_payment_id: paymentDocId,
       provider_order_id: razorpayOrderId,
       provider_payment_id: razorpayPaymentId,
       updated_at: now,
       activated_at_ms: nowMs,
-      source: 'razorpay_webhook_v2',
+      source: "razorpay_webhook_v2",
     }, { merge: true });
   }
 
   // 3d. Write audit log
-  const auditRef = db.collection('payment_processor_audit_logs').doc();
+  const auditRef = db.collection("payment_processor_audit_logs").doc();
   batch.set(auditRef, {
-    event: isAcademic ? 'academic_payment_finalized' : 'donation_finalized',
+    event: isAcademic ? "academic_payment_finalized" : "donation_finalized",
     payment_domain: paymentDomain,
     payment_type: paymentData.payment_type || paymentData.type,
     payment_doc_id: paymentDocId,
@@ -339,7 +339,7 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
     event_type: eventType,
     finalized_at: now,
     finalized_at_ms: nowMs,
-    source: 'razorpay_webhook_v2',
+    source: "razorpay_webhook_v2",
   });
 
   // 4. Commit atomically
@@ -355,8 +355,8 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
     const amountRupees = Math.round(paidAmount / 100);
     const notifBody = isAcademic
       ? `Mubarak! Your payment of ₹${amountRupees} has been received and your course admission is active.`
-      : `Your contribution of ₹${amountRupees} (${paymentData.payment_type || 'Donation'}) has been received. May Allah reward you.`;
-    const notifRoute = isAcademic && courseId ? `/course/${courseId}` : `/payment-history`;
+      : `Your contribution of ₹${amountRupees} (${paymentData.payment_type || "Donation"}) has been received. May Allah reward you.`;
+    const notifRoute = isAcademic && courseId ? `/course/${courseId}` : "/payment-history";
     const dedupeId = `payment_notif_${paymentDocId}_${userId}`;
 
     await deliverPushNotificationInternal({

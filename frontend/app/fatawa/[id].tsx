@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Share,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -20,6 +19,7 @@ import { FATAWA_CATEGORIES, FatawaQuestion } from '@/lib/fatawa';
 import { isFatwaBookmarked, toggleFatwaBookmark } from '@/lib/fatawaBookmarks';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
 import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
 
@@ -27,6 +27,7 @@ export default function FatawaDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { activeOrg } = useActiveOrganization();
+  const { showToast } = useToast();
   const router = useRouter();
 
   const [question, setQuestion] = useState<FatawaQuestion | null>(null);
@@ -53,12 +54,12 @@ export default function FatawaDetailScreen() {
     if (!id) return;
     const newState = await toggleFatwaBookmark(id);
     setBookmarked(newState);
-    Alert.alert(
-      newState ? 'Bookmarked' : 'Bookmark Removed',
-      newState
-        ? 'This fatwa has been added to your saved rulings.'
-        : 'This fatwa has been removed from your saved rulings.'
-    );
+    showToast({
+      type: newState ? 'success' : 'info',
+      message: newState
+        ? 'Fatwa added to your saved rulings.'
+        : 'Fatwa removed from your saved rulings.',
+    });
   };
 
   const handleCopyFatwa = async () => {
@@ -74,7 +75,7 @@ export default function FatawaDetailScreen() {
     await Clipboard.setStringAsync(textToCopy);
     setCopied(true);
     setTimeout(() => setCopied(false), 3000);
-    Alert.alert('Copied', 'The fatwa text has been copied to your clipboard.');
+    showToast({ type: 'success', message: 'Fatwa text copied to your clipboard.' });
   };
 
   const handleShareFatwa = () => {
@@ -112,7 +113,7 @@ export default function FatawaDetailScreen() {
       <View style={[styles.container, styles.center, { paddingTop: insets.top }]}>
         <Ionicons name="alert-circle-outline" size={48} color="#94A3B8" />
         <Text style={styles.notFoundText}>The requested fatwa could not be found.</Text>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/fatawa')}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/fatawa')} accessibilityRole="button" accessibilityLabel="Go back to Dar-ul-Iftaa">
           <Text style={styles.backBtnText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -234,6 +235,8 @@ export default function FatawaDetailScreen() {
                 style={styles.actionBtn}
                 onPress={handleCopyFatwa}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={copied ? 'Fatwa text copied' : 'Copy fatwa text'}
               >
                 <Ionicons
                   name={copied ? 'checkmark' : 'copy-outline'}
@@ -249,6 +252,8 @@ export default function FatawaDetailScreen() {
                 style={[styles.actionBtn, styles.actionBtnShare]}
                 onPress={handleShareFatwa}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Share fatwa ruling"
               >
                 <Ionicons name="share-social" size={16} color="#FFFFFF" />
                 <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>
@@ -258,7 +263,7 @@ export default function FatawaDetailScreen() {
             </View>
 
             <View style={styles.fatwaFooter}>
-              <Text style={styles.wallahuAlam}>And Allah Ta'ala Knows Best</Text>
+              <Text style={styles.wallahuAlam}>And Allah Ta&apos;ala Knows Best</Text>
             </View>
           </View>
         ) : (

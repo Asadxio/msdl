@@ -34,6 +34,7 @@ const assert = require('assert');
 // Point Admin SDK to local emulator instances
 process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
+process.env.PRIVACY_VERIFICATION_SECRET = process.env.PRIVACY_VERIFICATION_SECRET || 'test-emulator-privacy-secret-phase2';
 
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
@@ -55,6 +56,7 @@ const {
   processAccountDeletion,
 } = require('../lib/privacy/processAccountDeletion');
 const {
+  computeVerificationCodeHmac,
   executeInitiatePublicDeletionVerification,
   executeVerifyPublicDeletionRequest,
 } = require('../lib/privacy/publicVerification');
@@ -327,12 +329,12 @@ async function runTestSuite() {
   // --------------------------------------------------------------------------
   // TEST 11: Successful cryptographic email verification linking target account
   // --------------------------------------------------------------------------
-  // Reset token on t3ReqId to valid state
+  // Reset token on t3ReqId to valid state (using keyed HMAC-SHA256 matching publicVerification.ts)
   await db.collection('privacy_verification_tokens').doc(t3ReqId).set({
     request_id: t3ReqId,
     email: t3Email,
     target_uid: t3StudentUid,
-    token_hash: require('crypto').createHash('sha256').update('testsalt:123456').digest('hex'),
+    token_hash: computeVerificationCodeHmac('123456', 'testsalt', process.env.PRIVACY_VERIFICATION_SECRET),
     salt: 'testsalt',
     attempts: 0,
     max_attempts: 5,
@@ -373,11 +375,20 @@ async function runTestSuite() {
   // --------------------------------------------------------------------------
   // TEST 13: Storage cleanup invoked for all user prefixes
   // --------------------------------------------------------------------------
+  const t13ReqId = `storage_req_${Date.now()}`;
   const t13Uid = `storage_${Date.now()}`;
   await seedAuthUser(t13Uid, 'storage@test.local');
   await db.collection('users').doc(t13Uid).set({ name: 'Storage User', email: 'storage@test.local' });
+  await db.collection('privacy_requests').doc(t13ReqId).set({
+    user_id: t13Uid,
+    target_uid: t13Uid,
+    source: 'in_app',
+    type: 'deletion',
+    state: 'requested',
+    created_at: FieldValue.serverTimestamp(),
+  });
   const bucket13 = new MockStorageBucket();
-  await executeAccountDeletion(adminCaller, { targetUid: t13Uid }, { bucketOverride: bucket13 });
+  await executeAccountDeletion(adminCaller, { requestId: t13ReqId }, { bucketOverride: bucket13 });
 
   assert.ok(bucket13.deletedPrefixes.includes(`users/${t13Uid}/`));
   assert.ok(bucket13.deletedPrefixes.includes(`status_updates/${t13Uid}/`));
@@ -561,10 +572,19 @@ async function runTestSuite() {
   // --------------------------------------------------------------------------
   // TEST 20: Statutory payment record strictly retained unmodified
   // --------------------------------------------------------------------------
+  const t20ReqId = `tax_req_${Date.now()}`;
   const t20Uid = `tax_student_${Date.now()}`;
   const t20PaymentDocId = `pay_receipt_${Date.now()}`;
   await seedAuthUser(t20Uid, 'tax@test.local');
   await db.collection('users').doc(t20Uid).set({ name: 'Tax Student', email: 'tax@test.local' });
+  await db.collection('privacy_requests').doc(t20ReqId).set({
+    user_id: t20Uid,
+    target_uid: t20Uid,
+    source: 'in_app',
+    type: 'deletion',
+    state: 'requested',
+    created_at: FieldValue.serverTimestamp(),
+  });
   await db.collection('payments').doc(t20PaymentDocId).set({
     user_id: t20Uid,
     amount: 50000,
@@ -574,7 +594,7 @@ async function runTestSuite() {
     created_at: FieldValue.serverTimestamp(),
   });
 
-  await executeAccountDeletion(adminCaller, { targetUid: t20Uid }, { bucketOverride: new MockStorageBucket() });
+  await executeAccountDeletion(adminCaller, { requestId: t20ReqId }, { bucketOverride: new MockStorageBucket() });
 
   const paymentDocAfter = (await db.collection('payments').doc(t20PaymentDocId).get()).data();
   assert.strictEqual(paymentDocAfter.user_id, t20Uid);
@@ -699,15 +719,14 @@ async function runTestSuite() {
       type: 'deletion',
       state: 'requested',
     });
-
-    const resUnconf1 = await executeInitiatePublicDeletionVerification({
-      requestId: t23ReqId1,
-      email: t21Email,
-    });
-    const resUnconf2 = await executeInitiatePublicDeletionVerification({
-      requestId: t23ReqId2,
-      email: 'nonexistent@nowhere.local',
-    });
+    const resUnconf1 = await executeInitiatePublicDeletionVerification(
+      { requestId: t23ReqId1, email: t21Email },
+      { skipRateLimitingForTesting: true }
+    );
+    const resUnconf2 = await executeInitiatePublicDeletionVerification(
+      { requestId: t23ReqId2, email: 'nonexistent@nowhere.local' },
+      { skipRateLimitingForTesting: true }
+    );
 
     assert.strictEqual(resUnconf1.success, false);
     assert.strictEqual(resUnconf1.delivery_status, 'not_configured');
@@ -762,7 +781,9 @@ async function runTestSuite() {
   console.log('========================================================================');
 }
 
-runTestSuite().catch((err) => {
-  console.error('[TEST SUITE FAILURE]', err);
-  process.exit(1);
-});
+runTestSuite()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('[TEST SUITE FAILURE]', err);
+    process.exit(1);
+  });

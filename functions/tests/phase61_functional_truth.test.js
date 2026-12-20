@@ -128,7 +128,9 @@ async function setupFixtures(db) {
     title: 'Hifz Program A1',
     description: 'Advanced Quran Memorization',
     organization_id: TENANT_A,
+    teacher_id: TEACHER_A.uid,
     instructor_id: TEACHER_A.uid,
+    assigned_teachers: [TEACHER_A.uid, ASSISTANT_TEACHER_A.uid],
     assistant_teachers: [ASSISTANT_TEACHER_A.uid],
     status: 'published',
     created_at: new Date()
@@ -254,6 +256,7 @@ async function runSuite() {
       marked_by_uid: ASSISTANT_TEACHER_A.uid,
       marked_by_name: 'Asst Teacher A',
       course_id: 'course_a1',
+      organization_id: TENANT_A,
       marked_at: new Date(),
       updated_at: new Date()
     })
@@ -281,12 +284,12 @@ async function runSuite() {
     () => studentAContext.firestore().collection('attendance').doc('att_asst_01').get()
   );
 
-  // FT61-04: Assistant teacher queries attendance by course
+  // FT61-04: Assistant teacher queries attendance by organization + course (matches multi-tenant attendance query)
   await executeSecurityTest(
     'FT61-04',
     'Assistant teacher queries attendance for course_a1',
     'ALLOW',
-    () => asstTeacherAContext.firestore().collection('attendance').where('course_id', '==', 'course_a1').get()
+    () => asstTeacherAContext.firestore().collection('attendance').where('organization_id', '==', TENANT_A).where('course_id', '==', 'course_a1').get()
   );
 
   // FT61-05: [STATIC CONTRACT] attendance.tsx includes assistant_teacher in isTeacher
@@ -364,19 +367,21 @@ async function runSuite() {
     () => studentAContext.firestore().collection('submissions').doc('sub_student_a_01').get()
   );
 
-  // FT61-11: [STATIC CONTRACT] DataContext.tsx includes assistant_teacher and super_admin in canReviewSubmissions
+  // FT61-11: [STATIC CONTRACT] useLearningDomain.ts includes assistant_teacher and super_admin in canReviewSubmissions (delegated from DataContext.tsx)
   executeStaticContractTest(
     'FT61-11',
-    'frontend/context/DataContext.tsx includes assistant_teacher in canReviewSubmissions',
+    'frontend/hooks/data/useLearningDomain.ts includes assistant_teacher in canReviewSubmissions',
     () => {
-      const src = fs.readFileSync(path.join(repoRoot, 'frontend/context/DataContext.tsx'), 'utf8');
+      const dcSrc = fs.readFileSync(path.join(repoRoot, 'frontend/context/DataContext.tsx'), 'utf8');
+      assert.ok(dcSrc.includes('useLearningDomain('), 'DataContext.tsx must delegate learning domain to useLearningDomain');
+      const src = fs.readFileSync(path.join(repoRoot, 'frontend/hooks/data/useLearningDomain.ts'), 'utf8');
       assert.ok(
-        src.includes("profile?.role === 'assistant_teacher'"),
-        'DataContext.tsx must include assistant_teacher in canReviewSubmissions'
+        src.includes("userRole === 'assistant_teacher'") || src.includes("profile?.role === 'assistant_teacher'"),
+        'useLearningDomain.ts must include assistant_teacher in canReviewSubmissions'
       );
       assert.ok(
-        src.includes("profile?.role === 'super_admin'"),
-        'DataContext.tsx must include super_admin in canReviewSubmissions'
+        src.includes("userRole === 'super_admin'") || src.includes("profile?.role === 'super_admin'"),
+        'useLearningDomain.ts must include super_admin in canReviewSubmissions'
       );
     }
   );
@@ -407,6 +412,7 @@ async function runSuite() {
     'ALLOW',
     () => teacherAContext.firestore().collection('live_classes').doc('live_class_a1').set({
       course_id: 'course_a1',
+      organization_id: TENANT_A,
       teacher_id: TEACHER_A.uid,
       teacher_name: 'Teacher A',
       title: 'Hifz Morning Session',
@@ -443,6 +449,7 @@ async function runSuite() {
       title_lower: 'tafseer surah al-mulk part 1',
       description: 'Introductory explanation of verses 1 to 5',
       course_id: 'course_a1',
+      organization_id: TENANT_A,
       teacher_id: TEACHER_A.uid,
       duration: 1800,
       upload_date: new Date(),
@@ -491,11 +498,13 @@ async function runSuite() {
   // FT61-18: [STATIC CONTRACT] Live class start button guarded by canManageClass
   executeStaticContractTest(
     'FT61-18',
-    'Live class start button conditionally rendered by canManageClass in course/[id].tsx',
+    'Live class start button conditionally rendered by canManageClass in CourseLiveRecTab.tsx',
     () => {
-      const src = fs.readFileSync(path.join(repoRoot, 'frontend/app/course/[id].tsx'), 'utf8');
+      const courseSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/course/[id].tsx'), 'utf8');
+      assert.ok(courseSrc.includes('<CourseLiveRecTab'), 'course/[id].tsx must render CourseLiveRecTab');
+      const tabSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/course/CourseLiveRecTab.tsx'), 'utf8');
       assert.ok(
-        src.includes('canManageClass ? (') || src.includes('{canManageClass ?'),
+        tabSrc.includes('canManageClass ? (') || tabSrc.includes('{canManageClass ?'),
         'Live class start button must be wrapped with canManageClass'
       );
     }
@@ -592,13 +601,16 @@ async function runSuite() {
     })
   );
 
-  // FT61-26: Super admin can manage quiz questions
+  // FT61-26: Super admin creates quiz question document matching quizzes schema
   await executeSecurityTest(
     'FT61-26',
     'Super admin creates quiz document',
     'ALLOW',
     () => saContext.firestore().collection('quizzes').doc('quiz_fiqh_01').set({
-      title: 'Fiqh of Purification Quiz',
+      question: 'Which water type is pure and purifying (Tahur)?',
+      options: ['Mutlaq water', 'Muddy impure water', 'Mixed ink water'],
+      correct_answer: 'Mutlaq water',
+      category: 'Fiqh',
       course_id: 'course_a1',
       organization_id: TENANT_A,
       created_at: new Date()
@@ -807,11 +819,11 @@ async function runSuite() {
   );
 
   // Journey C: Student Certificate Generation & Verification
-  // FT61-42: Teacher issues certificate document to student
+  // FT61-42: Direct client certificate creation is DENIED (server-only via generateCertificate Cloud Function)
   await executeSecurityTest(
     'FT61-42',
-    'Teacher issues certificate document to student',
-    'ALLOW',
+    'Direct client certificate creation by teacher is denied (server-only generateCertificate)',
+    'DENY',
     () => teacherAContext.firestore().collection('certificates').doc('cert_student_a_01').set({
       user_id: STUDENT_A.uid,
       course_id: 'course_a1',
@@ -822,6 +834,16 @@ async function runSuite() {
       created_at: new Date()
     })
   );
+
+  await withAdmin((db) => db.collection('certificates').doc('cert_student_a_01').set({
+    user_id: STUDENT_A.uid,
+    course_id: 'course_a1',
+    recipient_name: 'Student A',
+    course_title: 'Hifz Program A1',
+    issue_date: '2026-09-13',
+    organization_id: TENANT_A,
+    created_at: new Date()
+  }));
 
   // FT61-43: Student reads their own issued certificate
   await executeSecurityTest(
@@ -878,6 +900,7 @@ async function runSuite() {
       marked_by_uid: ASSISTANT_TEACHER_A.uid,
       marked_by_name: 'Asst Teacher A',
       course_id: 'course_a1',
+      organization_id: TENANT_A,
       marked_at: new Date(),
       updated_at: new Date()
     })

@@ -3,16 +3,17 @@ import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
-  StatusBar, ActivityIndicator, Alert, ScrollView, TextInput, Image, Modal,
+  StatusBar, ActivityIndicator, Alert, ScrollView, TextInput, Modal,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 /* eslint-disable react-hooks/exhaustive-deps */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { collection, doc, getDoc, updateDoc, deleteDoc, where, setDoc, getDocs, limit, serverTimestamp, query } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { UserProfile, useAuth } from '@/context/AuthContext';
 import { createAdminLog } from '@/lib/adminLogs';
@@ -25,6 +26,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { getEnrollmentDocId } from '@/lib/enrollments';
 import { withTimeout } from '@/lib/errors';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { AdminTeacherProfileModal } from '@/components/admin/AdminTeacherProfileModal';
 import { AdminCourseEnrollmentModal } from '@/components/admin/AdminCourseEnrollmentModal';
 import { OFFICIAL_COURSES_CATALOG, mergeWithOfficialCourses } from '@/lib/officialCourses';
@@ -40,6 +42,7 @@ type UserWithId = UserProfile & { id: string };
 export default function AdminUsersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const isFounder = isFounderEmail(profile?.email || user?.email);
   const isAdmin = isFounder || hasPermission(profile, 'admin.users.manage') || profile?.role === 'super_admin' || profile?.role === 'admin';
@@ -207,85 +210,34 @@ export default function AdminUsersScreen() {
 
   const updateUser = async (uid: string, updates: Partial<UserProfile> & { updated_at?: any; organization_id?: string }) => {
     try {
-      // When approving, stamp organization_id if the user doesn't already have one.
-      // This ensures users registered without an org_id are still found by tenant queries.
-      // We only stamp when updates.status === 'approved' AND the target user lacks organization_id.
-      // We use the admin's own activeOrgId — cross-tenant approval is not possible because
-      // an admin's activeOrgId is derived from their own authenticated org context.
-      let finalUpdates: Partial<UserProfile> & { updated_at?: any; organization_id?: string } = { ...updates };
-      if (updates.status === 'approved') {
+      const payload: Record<string, unknown> = {
+        targetUid: uid,
+        source: 'admin.users',
+      };
+      if (updates.status !== undefined) payload.status = updates.status;
+      if (updates.role !== undefined) payload.role = updates.role;
+      if (updates.name !== undefined) payload.name = updates.name;
+      if ((updates as any).photo_url !== undefined) payload.photo_url = (updates as any).photo_url;
+      if ((updates as any).teacher_id !== undefined) payload.teacher_id = (updates as any).teacher_id;
+
+      if (updates.organization_id !== undefined) {
+        payload.organizationId = updates.organization_id;
+      } else if (updates.status === 'approved') {
         const targetUser = users.find((x) => x.id === uid) as (UserWithId & { organization_id?: string }) | undefined;
         if (!targetUser?.organization_id) {
-          // User has no org_id — safe to stamp with the admin's active org
-          finalUpdates = {
-            ...finalUpdates,
-            organization_id: activeOrgId || DEFAULT_ORGANIZATION_ID,
-          };
+          payload.organizationId = activeOrgId || DEFAULT_ORGANIZATION_ID;
         }
-        // If targetUser already has organization_id, do NOT overwrite it (prevent cross-tenant reassignment)
       }
-      const payload = { ...finalUpdates, updated_at: serverTimestamp() };
+
+      const callable = httpsCallable(functions, 'adminManageUser');
       await withTimeout(
-        updateDoc(doc(db, 'users', uid), payload),
-        10000,
+        callable(payload),
+        12000,
         'Updating user timed out'
       );
-      if (updates.status) {
-        const uTarget = users.find((x) => x.id === uid);
-        const resolvedOrgId = (uTarget as any)?.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
-        await withTimeout(
-          setDoc(doc(db, 'public_profiles', uid), {
-            uid,
-            name: uTarget?.name || 'User',
-            role: uTarget?.role || 'student',
-            status: updates.status,
-            organization_id: resolvedOrgId,
-            searchable: updates.status === 'approved',
-            is_active: updates.status === 'approved',
-            updated_at: serverTimestamp(),
-          }, { merge: true }),
-          10000,
-          'Updating public profile timed out'
-        ).catch(() => {});
-      }
-      // ── Teacher name sync ──────────────────────────────────────────────────
-      // If Admin edits the name of a Teacher via the Users list, propagate to
-      // teachers/{uid} to prevent the two documents from diverging.
-      if (updates.name) {
-        const uTarget = users.find((x) => x.id === uid);
-        const targetRole = uTarget?.role;
-        if (targetRole === 'teacher' || targetRole === 'assistant_teacher') {
-          try {
-            const teacherRef = doc(db, 'teachers', uid);
-            const teacherSnap = await withTimeout(
-              getDoc(teacherRef),
-              5000,
-              'Teacher name sync read timed out',
-            );
-            if (teacherSnap.exists()) {
-              await withTimeout(
-                updateDoc(teacherRef, {
-                  name: updates.name.trim(),
-                  updated_at: serverTimestamp(),
-                }),
-                5000,
-                'Teacher name sync write timed out',
-              );
-            }
-          } catch (syncErr) {
-            console.warn('[admin/users] teacher name sync skipped:', syncErr);
-          }
-        }
-      }
-      await createAdminLog(profile, {
-        action: 'user_update',
-        performed_by: profile?.email || profile?.name || 'admin',
-        target_id: uid,
-        details: JSON.stringify(updates),
-      }).catch(() => {});
       await fetchUsers();
     } catch (err: any) {
-      logFirestoreFailure({ collection: 'users', operation: 'update', path: `users/${uid}`, query: 'update user fields', role: profile?.role, status: profile?.status }, err);
+      logFirestoreFailure({ collection: 'users', operation: 'update', path: `users/${uid}`, query: 'adminManageUser', role: profile?.role, status: profile?.status }, err);
       Alert.alert('Error', err?.message || 'Failed to update');
     }
   };
@@ -317,7 +269,7 @@ export default function AdminUsersScreen() {
               userIds: pendingIds,
               status: 'approved',
             }).catch(() => ({ updated: 0 }));
-            Alert.alert('Bulk Approved', `Successfully approved ${result.updated} pending user(s).`);
+            showToast({ type: 'success', message: `Successfully approved ${result.updated} pending user(s).` });
             await fetchUsers();
           },
         },
@@ -334,7 +286,7 @@ export default function AdminUsersScreen() {
       status,
     }).catch(() => ({ updated: 0 }));
     setSelectedIds([]);
-    Alert.alert('Bulk Update', `Updated ${result.updated} users`);
+    showToast({ type: 'success', message: `Updated ${result.updated} user(s) to ${status}.` });
     await fetchUsers();
   };
 
@@ -584,13 +536,13 @@ export default function AdminUsersScreen() {
     return (
       <View style={styles.userCard} testID={`user-card-${item.id}`}>
       {canBulk ? (
-          <TouchableOpacity style={{ position: 'absolute', right: 8, top: 8 }} onPress={() => toggleSelected(item.id)}>
+          <TouchableOpacity style={{ position: 'absolute', right: 8, top: 8 }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} onPress={() => toggleSelected(item.id)} accessibilityRole="checkbox" accessibilityLabel={`Select user ${item.name || item.email || item.id}`} accessibilityState={{ checked: selectedIds.includes(item.id) }}>
             <Ionicons name={selectedIds.includes(item.id) ? 'checkbox' : 'square-outline'} size={20} color={COLORS.primary} />
           </TouchableOpacity>
         ) : null}
         <View style={styles.userTop}>
           {item.photo_url ? (
-            <Image source={{ uri: item.photo_url }} style={styles.avatar} />
+            <Image source={{ uri: item.photo_url }} style={styles.avatar} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel={`${item.name || 'User'} avatar`} />
           ) : (
             <View style={styles.avatarFallback}>
               <Ionicons name={(item.avatar as any) || 'person'} size={18} color={COLORS.primary} />
@@ -639,27 +591,57 @@ export default function AdminUsersScreen() {
             <View style={styles.actionRow}>
               {item.status === 'pending' && (
                 <>
-                  <TouchableOpacity style={styles.approveBtn} onPress={() => handleApprove(item)} testID={`approve-btn-${item.id}`}>
+                  <TouchableOpacity
+                    style={styles.approveBtn}
+                    onPress={() => handleApprove(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Approve ${item.name}`}
+                    testID={`approve-btn-${item.id}`}
+                  >
                     <Ionicons name="checkmark-circle" size={16} color="#FFF" />
                     <Text style={styles.approveBtnText}>Approve</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.rejectBtn} onPress={() => handleReject(item)} testID={`reject-btn-${item.id}`}>
+                  <TouchableOpacity
+                    style={styles.rejectBtn}
+                    onPress={() => handleReject(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Reject ${item.name}`}
+                    testID={`reject-btn-${item.id}`}
+                  >
                     <Text style={styles.rejectBtnText}>Reject</Text>
                   </TouchableOpacity>
                 </>
               )}
               {item.status === 'approved' && (
-                <TouchableOpacity style={styles.deactivateBtn} onPress={() => handleDeactivate(item)} testID={`deactivate-btn-${item.id}`}>
+                <TouchableOpacity
+                  style={styles.deactivateBtn}
+                  onPress={() => handleDeactivate(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Deactivate ${item.name}`}
+                  testID={`deactivate-btn-${item.id}`}
+                >
                   <Text style={styles.deactivateBtnText}>Deactivate</Text>
                 </TouchableOpacity>
               )}
               {(item.status === 'deactivated' || item.status === 'rejected') && (
-                <TouchableOpacity style={styles.reactivateBtn} onPress={() => handleReactivate(item)} testID={`reactivate-btn-${item.id}`}>
+                <TouchableOpacity
+                  style={styles.reactivateBtn}
+                  onPress={() => handleReactivate(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set ${item.name} back to pending`}
+                  testID={`reactivate-btn-${item.id}`}
+                >
                   <Text style={styles.reactivateBtnText}>Set Pending</Text>
                 </TouchableOpacity>
               )}
               {item.role === 'student' && (
-                <TouchableOpacity style={styles.courseAccessBtn} onPress={() => handleGrantCourseAccess(item)} testID={`grant-course-btn-${item.id}`}>
+                <TouchableOpacity
+                  style={styles.courseAccessBtn}
+                  onPress={() => handleGrantCourseAccess(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Grant free course access to ${item.name}`}
+                  testID={`grant-course-btn-${item.id}`}
+                >
                   <Ionicons name="school" size={14} color="#059669" />
                   <Text style={styles.courseAccessBtnText}>Grant Course Free</Text>
                 </TouchableOpacity>
@@ -669,6 +651,9 @@ export default function AdminUsersScreen() {
                   style={styles.courseAccessBtn}
                   onPress={() => void openFacultyProfileModal(item)}
                   disabled={loadingTeacherProfileId === item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit faculty profile for ${item.name}`}
+                  accessibilityState={{ disabled: loadingTeacherProfileId === item.id, busy: loadingTeacherProfileId === item.id }}
                   testID={`edit-teacher-profile-btn-${item.id}`}
                 >
                   {loadingTeacherProfileId === item.id ? (
@@ -681,12 +666,24 @@ export default function AdminUsersScreen() {
                   )}
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={styles.roleBtn} onPress={() => handleToggleRole(item)} testID={`toggle-role-btn-${item.id}`}>
+              <TouchableOpacity
+                style={styles.roleBtn}
+                onPress={() => handleToggleRole(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.role === 'student' ? 'Make teacher' : 'Make student'}: ${item.name}`}
+                testID={`toggle-role-btn-${item.id}`}
+              >
                 <Text style={styles.roleBtnText}>
                   {item.role === 'student' ? 'Make Teacher' : 'Make Student'}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item)} testID={`delete-user-btn-${item.id}`}>
+              <TouchableOpacity
+                style={styles.deleteBtn}
+                onPress={() => handleDelete(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${item.name}`}
+                testID={`delete-user-btn-${item.id}`}
+              >
                 <Text style={styles.deleteBtnText}>Delete</Text>
               </TouchableOpacity>
             </View>
@@ -708,11 +705,23 @@ export default function AdminUsersScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} testID="admin-users-back-btn">
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => goBackOrReplace(router, '/more')}
+          accessibilityRole="button"
+          accessibilityLabel="Close manage users"
+          testID="admin-users-back-btn"
+        >
           <Ionicons name="close" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.topBarTitle}>Manage Users</Text>
-        <TouchableOpacity onPress={() => { void fetchUsers(); }} testID="refresh-users-btn">
+        <TouchableOpacity
+          onPress={() => { void fetchUsers(); }}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh users list"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          testID="refresh-users-btn"
+        >
           <Ionicons name="refresh" size={22} color={COLORS.primary} />
         </TouchableOpacity>
       </View>
@@ -723,21 +732,41 @@ export default function AdminUsersScreen() {
               <TouchableOpacity
                 style={[styles.approveBtn, { backgroundColor: '#059669' }]}
                 onPress={handleApproveAllPending}
+                accessibilityRole="button"
+                accessibilityLabel={`Approve all ${pendingUsers.length} pending users`}
                 testID="approve-all-pending-btn"
               >
                 <Ionicons name="checkmark-done" size={15} color="#FFF" />
                 <Text style={styles.approveBtnText}>Approve All Pending ({pendingUsers.length})</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.approveBtn} onPress={() => runBulkStatus('approved')}><Text style={styles.approveBtnText}>Bulk Approve ({selectedIds.length})</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.deactivateBtn} onPress={() => runBulkStatus('deactivated')}><Text style={styles.deactivateBtnText}>Bulk Deactivate</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.rejectBtn} onPress={() => runBulkStatus('rejected')}><Text style={styles.rejectBtnText}>Bulk Reject</Text></TouchableOpacity>
+            <TouchableOpacity
+              style={styles.approveBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Bulk approve ${selectedIds.length} selected users`}
+              onPress={() => runBulkStatus('approved')}
+            ><Text style={styles.approveBtnText}>Bulk Approve ({selectedIds.length})</Text></TouchableOpacity>
+            <TouchableOpacity
+              style={styles.deactivateBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Bulk deactivate ${selectedIds.length} selected users`}
+              onPress={() => runBulkStatus('deactivated')}
+            ><Text style={styles.deactivateBtnText}>Bulk Deactivate</Text></TouchableOpacity>
+            <TouchableOpacity
+              style={styles.rejectBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Bulk reject ${selectedIds.length} selected users`}
+              onPress={() => runBulkStatus('rejected')}
+            ><Text style={styles.rejectBtnText}>Bulk Reject</Text></TouchableOpacity>
             {/* 12.1 — Bulk Enroll button (only when 2+ selected) */}
             {selectedIds.length >= 2 && (
               <TouchableOpacity
                 style={styles.bulkEnrollBtn}
                 onPress={runBulkEnroll}
                 disabled={bulkEnrolling}
+                accessibilityRole="button"
+                accessibilityLabel={`Enroll ${selectedIds.length} selected students in a course`}
+                accessibilityState={{ disabled: bulkEnrolling, busy: bulkEnrolling }}
               >
                 {bulkEnrolling
                   ? <ActivityIndicator size="small" color="#FFF" />
@@ -769,6 +798,8 @@ export default function AdminUsersScreen() {
                   <TouchableOpacity
                     style={styles.approveAllBtn}
                     onPress={handleApproveAllPending}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Approve all ${pendingUsers.length} pending registrations`}
                     activeOpacity={0.85}
                   >
                     <Ionicons name="checkmark-done" size={15} color="#FFFFFF" />
@@ -796,6 +827,9 @@ export default function AdminUsersScreen() {
                       key={rf.key}
                       style={[styles.filterChip, active && styles.filterChipActive]}
                       onPress={() => setRoleFilter(rf.key as any)}
+                      accessibilityRole="tab"
+                      accessibilityLabel={`Filter by role: ${rf.label}`}
+                      accessibilityState={{ selected: active }}
                       testID={rf.key === 'all' ? 'role-filter-btn' : `role-chip-${rf.key}`}
                     >
                       <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{rf.label}</Text>
@@ -817,6 +851,9 @@ export default function AdminUsersScreen() {
                       key={sf.key}
                       style={[styles.filterChip, active && styles.filterChipActive]}
                       onPress={() => setStatusFilter(sf.key as any)}
+                      accessibilityRole="tab"
+                      accessibilityLabel={`Filter by status: ${sf.label}`}
+                      accessibilityState={{ selected: active }}
                       testID={sf.key === 'all' ? 'status-filter-btn' : `status-chip-${sf.key}`}
                     >
                       <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{sf.label}</Text>
@@ -840,6 +877,9 @@ export default function AdminUsersScreen() {
             cursor ? (
               <TouchableOpacity
                 style={styles.loadMoreBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Load more users"
+                accessibilityState={{ disabled: fetching, busy: fetching }}
                 onPress={() => void fetchUsers('next')}
                 disabled={fetching}
               >
@@ -887,7 +927,13 @@ export default function AdminUsersScreen() {
                 <Text style={styles.bulkModalTitle}>Bulk Enroll {selectedIds.length} Students</Text>
                 <Text style={styles.bulkModalSubtitle}>Select any course to grant free access to all selected students</Text>
               </View>
-              <TouchableOpacity onPress={() => setShowBulkEnrollModal(false)} style={{ padding: 4 }}>
+              <TouchableOpacity
+                onPress={() => setShowBulkEnrollModal(false)}
+                style={{ padding: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close bulk enrollment modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Ionicons name="close" size={22} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
@@ -896,6 +942,8 @@ export default function AdminUsersScreen() {
                 <TouchableOpacity
                   key={c.id}
                   style={styles.bulkCourseOption}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Enroll ${selectedIds.length} students in ${c.name}`}
                   onPress={() => executeBulkEnrollInCourse(c)}
                 >
                   <View style={{ flex: 1 }}>
@@ -907,7 +955,12 @@ export default function AdminUsersScreen() {
               ))}
             </ScrollView>
             <View style={styles.bulkModalFooter}>
-              <TouchableOpacity style={styles.bulkCancelBtn} onPress={() => setShowBulkEnrollModal(false)}>
+              <TouchableOpacity
+                style={styles.bulkCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel bulk enrollment"
+                onPress={() => setShowBulkEnrollModal(false)}
+              >
                 <Text style={styles.bulkCancelText}>Cancel</Text>
               </TouchableOpacity>
             </View>

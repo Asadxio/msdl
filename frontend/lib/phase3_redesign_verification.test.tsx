@@ -163,6 +163,12 @@ jest.mock('@/lib/liveClasses', () => ({
 jest.mock('@/lib/sabaqDiary', () => ({
   subscribeToStudentSabaqDiary: (...args: any[]) => mockSubscribeToStudentSabaqDiary(...args),
 }));
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn().mockResolvedValue(true),
+}));
+jest.mock('@/components/share/UniversalShareStudioModal', () => ({
+  UniversalShareStudioModal: () => null,
+}));
 jest.mock('@/lib/navigation', () => ({
   safeReplace: jest.fn(),
 }));

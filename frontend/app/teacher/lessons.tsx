@@ -43,6 +43,7 @@ import {
   CreateLessonInput,
 } from '@/lib/teacherAcademics';
 import { goBackOrReplace } from '@/lib/navigation';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface LocalModule {
   id: string;
@@ -69,6 +70,7 @@ interface LocalLesson {
 
 export default function TeacherLessonsScreen() {
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { user, profile } = useAuth();
   const { courses, teachers } = useData();
@@ -282,14 +284,14 @@ export default function TeacherLessonsScreen() {
           Alert.alert('Error', res.error || 'Failed to update lesson.');
           return;
         }
-        Alert.alert('Lesson Updated', 'The lesson content has been saved successfully.');
+        showToast({ type: 'success', message: 'Lesson content updated successfully.' });
       } else {
         const res = await createTeacherLesson(scope, input, user?.uid || '', profile?.name);
         if (!res.success) {
           Alert.alert('Error', res.error || 'Failed to create lesson.');
           return;
         }
-        Alert.alert('Lesson Created', 'The new lesson has been added to the syllabus.');
+        showToast({ type: 'success', message: 'New lesson added to the syllabus.' });
       }
 
       setLessonModalVisible(false);
@@ -318,7 +320,7 @@ export default function TeacherLessonsScreen() {
       }
       setNewModuleTitle('');
       setModuleModalVisible(false);
-      Alert.alert('Module Created', 'New curriculum module/bab created.');
+      showToast({ type: 'success', message: 'New curriculum module/bab created.' });
       await loadCurriculum();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to create module.');
@@ -348,6 +350,9 @@ export default function TeacherLessonsScreen() {
         </View>
         <TouchableOpacity
           style={styles.addLessonHeaderBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Create new lesson"
+          accessibilityState={{ disabled: !selectedCourseId }}
           onPress={() => handleOpenCreateLesson()}
           disabled={!selectedCourseId}
         >
@@ -364,6 +369,9 @@ export default function TeacherLessonsScreen() {
             return (
               <TouchableOpacity
                 key={c.id}
+                accessibilityRole="tab"
+                accessibilityLabel={`Select course ${c.name}`}
+                accessibilityState={{ selected: isSelected }}
                 style={[styles.coursePill, isSelected && styles.coursePillActive]}
                 onPress={() => setSelectedCourseId(c.id)}
               >
@@ -412,6 +420,8 @@ export default function TeacherLessonsScreen() {
             </Text>
             <TouchableOpacity
               style={styles.addModuleBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Add module or bab"
               onPress={() => setModuleModalVisible(true)}
             >
               <Ionicons name="add-circle-outline" size={16} color={COLORS.primary} />
@@ -434,6 +444,9 @@ export default function TeacherLessonsScreen() {
                     </Text>
                     <TouchableOpacity
                       style={styles.addLessonToModBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add lesson to ${mod.title}`}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => handleOpenCreateLesson(mod.id)}
                     >
                       <Ionicons name="add" size={16} color={COLORS.primary} />
@@ -447,6 +460,8 @@ export default function TeacherLessonsScreen() {
                         <TouchableOpacity
                           key={les.id}
                           style={styles.lessonRow}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit lesson ${les.title}${!les.published ? ', draft' : ''}${les.subject_name ? `, ${les.subject_name}` : ''}`}
                           activeOpacity={0.7}
                           onPress={() => handleOpenEditLesson(les)}
                         >
@@ -491,7 +506,11 @@ export default function TeacherLessonsScreen() {
                   ) : (
                     <View style={styles.noLessonsInModBox}>
                       <Text style={styles.noLessonsInModText}>No lessons in this module yet.</Text>
-                      <TouchableOpacity onPress={() => handleOpenCreateLesson(mod.id)}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Add first lesson to ${mod.title}`}
+                        onPress={() => handleOpenCreateLesson(mod.id)}
+                      >
                         <Text style={styles.addFirstLessonText}>+ Add Sabaq / Lesson</Text>
                       </TouchableOpacity>
                     </View>
@@ -504,10 +523,12 @@ export default function TeacherLessonsScreen() {
               <Ionicons name="library-outline" size={48} color={COLORS.textMuted} />
               <Text style={styles.emptyTitle}>No Syllabus Modules Created</Text>
               <Text style={styles.emptySubtitle}>
-                Begin by creating your first module/bab (e.g. "Bab 1: Introduction"), then add lessons and attach learning materials.
+                Begin by creating your first module/bab (e.g. &quot;Bab 1: Introduction&quot;), then add lessons and attach learning materials.
               </Text>
               <TouchableOpacity
                 style={styles.initCurriculumBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Create first syllabus module"
                 onPress={() => setModuleModalVisible(true)}
               >
                 <Ionicons name="add-circle" size={18} color="#FFFFFF" />
@@ -531,7 +552,12 @@ export default function TeacherLessonsScreen() {
               <Text style={styles.modalTitle}>
                 {editingLessonId ? 'Edit Lesson' : 'Create New Lesson'}
               </Text>
-              <TouchableOpacity onPress={() => setLessonModalVisible(false)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close lesson modal"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                onPress={() => setLessonModalVisible(false)}
+              >
                 <Ionicons name="close" size={20} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -546,6 +572,9 @@ export default function TeacherLessonsScreen() {
                       {modules.map((m) => (
                         <TouchableOpacity
                           key={m.id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`Module ${m.title}`}
+                          accessibilityState={{ selected: lessonModuleId === m.id }}
                           style={[
                             styles.smallPill,
                             lessonModuleId === m.id && styles.smallPillActive,
@@ -574,6 +603,9 @@ export default function TeacherLessonsScreen() {
                       {activeSubjects.map((sub) => (
                         <TouchableOpacity
                           key={sub.id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`Subject ${sub.name}`}
+                          accessibilityState={{ selected: lessonSubjectName === sub.name }}
                           style={[
                             styles.smallPill,
                             lessonSubjectName === sub.name && styles.smallPillActive,
@@ -694,6 +726,7 @@ export default function TeacherLessonsScreen() {
                     </Text>
                   </View>
                   <Switch
+                    accessibilityLabel="Published to students"
                     value={lessonPublished}
                     onValueChange={setLessonPublished}
                     trackColor={{ false: '#E5E7EB', true: COLORS.primary }}
@@ -703,6 +736,9 @@ export default function TeacherLessonsScreen() {
                 {/* Save Button */}
                 <TouchableOpacity
                   style={[styles.saveBtn, savingLesson && { opacity: 0.7 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={editingLessonId ? 'Save lesson changes' : 'Publish lesson'}
+                  accessibilityState={{ disabled: savingLesson, busy: savingLesson }}
                   disabled={savingLesson}
                   onPress={handleSaveLesson}
                 >
@@ -748,12 +784,17 @@ export default function TeacherLessonsScreen() {
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel module creation"
                 onPress={() => setModuleModalVisible(false)}
               >
                 <Text style={styles.modalCancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSubmitBtn, savingModule && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Create module"
+                accessibilityState={{ disabled: savingModule, busy: savingModule }}
                 disabled={savingModule}
                 onPress={handleSaveModule}
               >

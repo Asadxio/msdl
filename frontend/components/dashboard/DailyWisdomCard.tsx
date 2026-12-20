@@ -1,36 +1,115 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { I18nManager, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/context/ThemeContext';
-import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
+import { useLanguage } from '@/context/LanguageContext';
+import { SHADOWS, SPACING } from '@/constants/theme';
 import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
 import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
+
+export type DailyWisdomKind = 'quran_ayah' | 'hadith_or_quote';
+
+export interface ParsedDailyWisdom {
+  kind: DailyWisdomKind;
+  surahNumber?: number;
+  ayahNumber?: number;
+  actionRoute: string;
+}
+
+/**
+ * Classifies a Daily Wisdom reference so Quran Ayahs link to their exact Surah/Ayah
+ * in `/quran-reader`, while Hadiths/sayings link to `/hadith`.
+ */
+export function parseDailyWisdomContent(reference: string): ParsedDailyWisdom {
+  const ref = (reference || '').trim();
+  const quranMatch = ref.match(/^Surah\s+.+\s+(\d+):(\d+)/i);
+  if (quranMatch) {
+    const surahNumber = parseInt(quranMatch[1], 10);
+    const ayahNumber = parseInt(quranMatch[2], 10);
+    if (Number.isFinite(surahNumber) && surahNumber >= 1 && surahNumber <= 114) {
+      return {
+        kind: 'quran_ayah',
+        surahNumber,
+        ayahNumber: Number.isFinite(ayahNumber) && ayahNumber >= 1 ? ayahNumber : 1,
+        actionRoute: `/quran-reader?surah=${surahNumber}&ayat=${Number.isFinite(ayahNumber) && ayahNumber >= 1 ? ayahNumber : 1}`,
+      };
+    }
+  }
+  return {
+    kind: 'hadith_or_quote',
+    actionRoute: '/hadith',
+  };
+}
 
 interface DailyWisdomCardProps {
   arabic: string;
   translation: string;
   reference: string;
   noHorizontalMargin?: boolean;
+  compact?: boolean;
 }
 
-export function DailyWisdomCard({ arabic, translation, reference, noHorizontalMargin }: DailyWisdomCardProps) {
+export function DailyWisdomCard({
+  arabic,
+  translation,
+  reference,
+  noHorizontalMargin,
+  compact = false,
+}: DailyWisdomCardProps) {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors, radius, isDark } = useDesignTokens();
+  const { t, isRTL, isNastaliq } = useLanguage();
   const [sharePayload, setSharePayload] = useState<ShareStudioPayload | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const parsed = parseDailyWisdomContent(reference);
+  const isQuranAyah = parsed.kind === 'quran_ayah';
+  const rtlActive = isRTL || Boolean(I18nManager?.isRTL);
+  const forwardIcon = rtlActive ? 'arrow-back' : 'arrow-forward';
+
+  const cardBg = isDark ? colors.surface : '#FCFBF7';
+  const cardBorder = isDark ? colors.border : '#EFECE2';
+  const badgeText = isQuranAyah
+    ? `DAILY WISDOM • ${t('home.dailyAyah', 'Daily Ayah')}`
+    : `DAILY WISDOM • ${t('home.hadithTitle', 'Hadith')}`;
+  const primaryActionLabel = isQuranAyah
+    ? t('home.readSurah', 'Read Surah')
+    : t('home.hadithLibrary', 'Hadith Library');
+
+  const formattedShareText = `${isQuranAyah ? 'Daily Ayah' : 'Daily Wisdom'} — Suffah\n\n${arabic}\n\n"${translation}"\n— ${reference}\n\nSuffah • Digital Madrasa Portal`;
+
+  const handleCopy = async () => {
+    try {
+      await Clipboard.setStringAsync(formattedShareText);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable in constrained runtime
+    }
+  };
 
   const handleShareWhatsApp = () => {
-    const plainFallback = `✨ Daily Wisdom — Suffah ✨\n\n${arabic}\n\n"${translation}"\n— ${reference}\n\n🕌 Suffah • Digital Madrasa Portal`;
     setSharePayload({
-      contentType: 'educational',
-      badgeText: 'Daily Wisdom • حکمتِ روزانہ',
-      title: 'حکمتِ روزانہ • Daily Wisdom',
+      contentType: isQuranAyah ? 'quran' : 'educational',
+      badgeText: isQuranAyah ? 'Daily Ayah • آیتِ روزانہ' : 'Daily Wisdom • حکمتِ روزانہ',
+      title: isQuranAyah ? 'آیتِ روزانہ • Daily Ayah' : 'حکمتِ روزانہ • Daily Wisdom',
       arabicText: arabic,
       urduText: translation,
       attribution: reference,
-      shareTitle: 'Daily Wisdom — Suffah',
-      plainTextFallback: plainFallback,
+      shareTitle: `${isQuranAyah ? 'Daily Ayah' : 'Daily Wisdom'} — Suffah`,
+      plainTextFallback: formattedShareText,
     });
   };
 
@@ -40,69 +119,157 @@ export function DailyWisdomCard({ arabic, translation, reference, noHorizontalMa
         styles.cardContainer,
         noHorizontalMargin && { marginHorizontal: 0 },
         {
-          backgroundColor: isDark ? '#0D2721' : '#FCFBF7',
-          borderColor: isDark ? '#1C4A3E' : '#EFECE2',
+          backgroundColor: cardBg,
+          borderColor: cardBorder,
+          borderRadius: radius.lg,
         },
       ]}
     >
       {/* Subtle Lantern Graphic Accent */}
-      <View style={styles.artworkContainer}>
+      <View style={[styles.artworkContainer, compact && styles.artworkContainerCompact]}>
         <Image
           source={require('@/assets/images/islamic_lantern_art.jpg')}
           style={styles.lanternImage}
           contentFit="cover"
         />
-        <View
-          style={[
-            styles.artworkOverlay,
-            { backgroundColor: isDark ? '#0D2721' : '#FCFBF7' },
-          ]}
-        />
+        <View style={[styles.artworkOverlay, { backgroundColor: cardBg }]} />
       </View>
 
       {/* Content Layer */}
-      <View style={styles.contentWrap}>
+      <View style={[styles.contentWrap, compact && styles.contentWrapCompact]}>
         <View style={styles.headerRow}>
           <View style={styles.sparkleRow}>
-            <Text style={[styles.goldStar, { color: colors.gold }]}>✦</Text>
-            <Text style={[styles.eyebrow, { color: colors.gold }]}>DAILY WISDOM • حکمتِ روزانہ</Text>
+            <Text style={[styles.goldStar, { color: colors.goldText }]}>✦</Text>
+            <Text style={[styles.eyebrow, { color: colors.goldText }]} numberOfLines={1}>
+              {badgeText}
+            </Text>
           </View>
-          <TouchableOpacity
-            style={styles.hadithLibBtn}
-            onPress={() => router.push('/hadith' as any)}
-            accessibilityRole="button"
-            accessibilityLabel="Open Hadith Library"
-          >
-            <Text style={[styles.hadithLibText, { color: colors.primary }]}>احادیث کتب</Text>
-            <Ionicons name="arrow-forward" size={12} color={colors.primary} />
-          </TouchableOpacity>
         </View>
 
-        <Text style={[styles.arabicText, { color: colors.text }]}>{arabic}</Text>
+        <Text
+          style={[
+            styles.arabicText,
+            compact && styles.arabicTextCompact,
+            { color: colors.textMain },
+          ]}
+        >
+          {arabic}
+        </Text>
 
-        <Text style={[styles.translationText, { color: colors.textSecondary }]}>
+        <Text
+          style={[
+            styles.translationText,
+            compact && styles.translationTextCompact,
+            {
+              color: colors.textSecondary,
+              fontFamily: isNastaliq
+                ? SUFFAH_FONT_FAMILIES.urduRegular
+                : SUFFAH_FONT_FAMILIES.sansRegular,
+              lineHeight: isNastaliq ? (compact ? 30 : 34) : compact ? 20 : 22,
+            },
+          ]}
+        >
           &ldquo;{translation}&rdquo;
         </Text>
 
-        <View style={[styles.footerRow, { borderTopColor: isDark ? '#1C4A3E' : '#EFECE2' }]}>
-          <Text style={[styles.referenceText, { color: colors.gold }]}>— {reference}</Text>
+        <Text style={[styles.referenceText, { color: colors.goldText }]}>— {reference}</Text>
 
+        <View style={[styles.footerRow, { borderTopColor: cardBorder }]}>
           <TouchableOpacity
             style={[
-              styles.shareBtn,
+              styles.readActionBtn,
               {
-                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : 'rgba(7, 91, 73, 0.08)',
-                borderColor: isDark ? 'rgba(16, 185, 129, 0.25)' : 'rgba(7, 91, 73, 0.16)',
+                backgroundColor: isDark ? colors.emeraldTint : colors.successBg,
+                borderColor: isDark ? colors.border : colors.goldBorder,
               },
             ]}
-            onPress={handleShareWhatsApp}
+            onPress={() => router.push(parsed.actionRoute as any)}
             accessibilityRole="button"
-            accessibilityLabel="Share Daily Wisdom on WhatsApp"
+            accessibilityLabel={
+              isQuranAyah
+                ? `${primaryActionLabel} ${reference}`
+                : 'Open Hadith Library'
+            }
             activeOpacity={0.8}
           >
-            <Ionicons name="logo-whatsapp" size={15} color={colors.primary} />
-            <Text style={[styles.shareBtnText, { color: colors.primary }]}>Share</Text>
+            <Ionicons
+              name={isQuranAyah ? 'book-outline' : 'library-outline'}
+              size={15}
+              color={isDark ? colors.goldBright : colors.primary}
+            />
+            <Text
+              style={[
+                styles.actionBtnText,
+                { color: isDark ? colors.goldBright : colors.primary },
+              ]}
+              numberOfLines={1}
+            >
+              {primaryActionLabel}
+            </Text>
+            <Ionicons
+              name={forwardIcon}
+              size={13}
+              color={isDark ? colors.goldBright : colors.primary}
+            />
           </TouchableOpacity>
+
+          <View style={styles.secondaryActions}>
+            <TouchableOpacity
+              style={[
+                styles.iconActionBtn,
+                {
+                  backgroundColor: colors.surfaceAlt,
+                  borderColor: cardBorder,
+                },
+              ]}
+              onPress={handleCopy}
+              accessibilityRole="button"
+              accessibilityLabel={copied ? t('home.copied', 'Copied') : t('home.copy', 'Copy')}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={copied ? 'checkmark' : 'copy-outline'}
+                size={15}
+                color={isDark ? colors.goldBright : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.actionBtnText,
+                  { color: isDark ? colors.goldBright : colors.primary },
+                ]}
+              >
+                {copied ? t('home.copied', 'Copied') : t('home.copy', 'Copy')}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.iconActionBtn,
+                {
+                  backgroundColor: isDark ? colors.emeraldTint : 'rgba(7, 91, 73, 0.08)',
+                  borderColor: isDark ? colors.border : 'rgba(7, 91, 73, 0.16)',
+                },
+              ]}
+              onPress={handleShareWhatsApp}
+              accessibilityRole="button"
+              accessibilityLabel="Share Daily Wisdom on WhatsApp"
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="logo-whatsapp"
+                size={15}
+                color={isDark ? colors.goldBright : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.actionBtnText,
+                  { color: isDark ? colors.goldBright : colors.primary },
+                ]}
+              >
+                {t('home.share', 'Share')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -117,7 +284,6 @@ export function DailyWisdomCard({ arabic, translation, reference, noHorizontalMa
 
 const styles = StyleSheet.create({
   cardContainer: {
-    borderRadius: 20,
     marginHorizontal: SPACING.lg,
     marginTop: SPACING.md,
     overflow: 'hidden',
@@ -127,10 +293,15 @@ const styles = StyleSheet.create({
   artworkContainer: {
     position: 'absolute',
     top: 0,
-    right: 0,
-    width: 120,
-    height: 120,
-    opacity: 0.16,
+    end: 0,
+    width: 112,
+    height: 112,
+    opacity: 0.14,
+  },
+  artworkContainerCompact: {
+    width: 88,
+    height: 88,
+    opacity: 0.11,
   },
   lanternImage: {
     width: '100%',
@@ -138,21 +309,26 @@ const styles = StyleSheet.create({
   },
   artworkOverlay: {
     ...StyleSheet.absoluteFillObject,
-    opacity: 0.1,
+    opacity: 0.12,
   },
   contentWrap: {
     padding: SPACING.lg,
+  },
+  contentWrapCompact: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 14,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   sparkleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
   },
   goldStar: {
     fontSize: 12,
@@ -160,60 +336,74 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 1.0,
-  },
-  hadithLibBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    minHeight: 48,
-  },
-  hadithLibText: {
-    fontSize: 12,
-    fontWeight: '700',
+    letterSpacing: 0.6,
+    flexShrink: 1,
   },
   arabicText: {
-    fontSize: 22,
-    fontWeight: '600',
+    fontSize: 24,
     textAlign: 'center',
-    lineHeight: 38,
+    lineHeight: 46,
     marginVertical: 6,
     writingDirection: 'rtl',
-    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+    fontFamily: SUFFAH_FONT_FAMILIES.quranArabic,
+  },
+  arabicTextCompact: {
+    fontSize: 21,
+    lineHeight: 40,
+    marginVertical: 4,
   },
   translationText: {
     fontSize: 14,
     textAlign: 'center',
-    fontStyle: 'italic',
-    lineHeight: 22,
     marginTop: 4,
-    marginBottom: 12,
+    marginBottom: 6,
   },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
+  translationTextCompact: {
+    fontSize: 13.5,
+    marginBottom: 4,
   },
   referenceText: {
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    textAlign: 'center',
+    letterSpacing: 0.3,
+    marginBottom: 12,
   },
-  shareBtn: {
+  footerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  readActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    minHeight: 48,
-    borderRadius: 14,
+    minHeight: 44,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  shareBtnText: {
+  secondaryActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  actionBtnText: {
     fontSize: 12,
     fontWeight: '700',
   },

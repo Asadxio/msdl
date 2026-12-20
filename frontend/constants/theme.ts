@@ -126,35 +126,23 @@ export const TYPOGRAPHY = {
     lineHeight: 22,
   },
   quranArabic: {
-    fontFamily: Platform.select({
-      ios: 'Geeza Pro',
-      android: 'serif',
-      default: 'serif',
-    }),
+    fontFamily: 'AmiriQuran_400Regular',
     fontSize: 24,
-    lineHeight: 42,
+    lineHeight: 46,
     textAlign: 'right' as const,
     writingDirection: 'rtl' as const,
-    fontWeight: '700' as const,
+    fontWeight: '400' as const,
   },
   urduText: {
-    fontFamily: Platform.select({
-      ios: 'Noto Nastaliq Urdu',
-      android: 'serif',
-      default: 'serif',
-    }),
+    fontFamily: 'NotoNastaliqUrdu_400Regular',
     fontSize: 16,
-    lineHeight: 30,
+    lineHeight: 34,
     textAlign: 'right' as const,
     writingDirection: 'rtl' as const,
-    fontWeight: '500' as const,
+    fontWeight: '400' as const,
   },
   calligraphyHeading: {
-    fontFamily: Platform.select({
-      ios: 'Amiri',
-      android: 'serif',
-      default: 'serif',
-    }),
+    fontFamily: 'CormorantGaramond_700Bold',
     fontSize: 22,
     lineHeight: 34,
     fontWeight: '700' as const,
@@ -358,16 +346,16 @@ export const BOOKS = [
 ];
 
 export const MEDIA = {
-  homeHeaderBg: 'https://static.prod-images.emergentagent.com/jobs/36a7bbf8-4a30-4199-91bf-2bd5ed2b328a/images/903e0b1c37fb16d675cdf7dd4e2625b8c6101fda8a82b16836b0ca6e261601b7.png',
-  teacherAvatar1: 'https://static.prod-images.emergentagent.com/jobs/36a7bbf8-4a30-4199-91bf-2bd5ed2b328a/images/3d6c675cea0fd1e796a9b9c887130c6304fab0bf46817bb073faffc774a7b191.png',
-  teacherAvatar2: 'https://static.prod-images.emergentagent.com/jobs/36a7bbf8-4a30-4199-91bf-2bd5ed2b328a/images/17e500d46e33c4a4953841eb2e3678c065896907cec6f145604db4f1e488e42a.png',
-  lanternIcon: 'https://static.prod-images.emergentagent.com/jobs/36a7bbf8-4a30-4199-91bf-2bd5ed2b328a/images/3d7ca5f6b18e8f18adea6822ba0ef258edebebcf6023d79b04822052edd2aa5d.png',
-  coursePlaceholder1: 'https://images.unsplash.com/photo-1720701574998-d68020bce2bd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwyfHxxdXJhbiUyMG1hbnVzY3JpcHR8ZW58MHx8fHwxNzc2MjQyNjA0fDA&ixlib=rb-4.1.0&q=85',
-  coursePlaceholder2: 'https://images.unsplash.com/photo-1772368872233-4539a0b63f2a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHw0fHxxdXJhbiUyMG1hbnVzY3JpcHR8ZW58MHx8fHwxNzc2MjQyNjA0fDA&ixlib=rb-4.1.0&q=85',
-};
+  homeHeaderBg: require('../assets/images/islamic_header_bg.jpg'),
+  teacherAvatar1: require('../assets/images/emblem_pure.png'),
+  teacherAvatar2: require('../assets/images/emblem_pure.png'),
+  lanternIcon: require('../assets/images/islamic_lantern_art.jpg'),
+  coursePlaceholder1: require('../assets/images/prayer_mosque_art.jpg'),
+  coursePlaceholder2: require('../assets/images/islamic_lantern_art.jpg'),
+} as const;
 
 // Helper to get teacher avatar by index
-export function getTeacherAvatar(teacherId: string): string {
+export function getTeacherAvatar(teacherId: string): import('react-native').ImageSourcePropType {
   return teacherId === '2' ? MEDIA.teacherAvatar2 : MEDIA.teacherAvatar1;
 }
 
@@ -377,6 +365,6 @@ export function getCoursesForTeacher(teacherId: string) {
 }
 
 // Helper to get course image
-export function getCourseImage(index: number): string {
+export function getCourseImage(index: number): import('react-native').ImageSourcePropType {
   return index % 2 === 0 ? MEDIA.coursePlaceholder1 : MEDIA.coursePlaceholder2;
 }

@@ -2,8 +2,9 @@ import React, { useCallback, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   KeyboardAvoidingView,
-  Keyboard, Platform, ScrollView, ActivityIndicator, StatusBar, Image, useColorScheme, TextInput,
+  Keyboard, Platform, ScrollView, ActivityIndicator, StatusBar, useColorScheme, TextInput,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -67,6 +68,8 @@ export default function ForgotPasswordScreen() {
               goBackOrReplace(router, '/auth/login');
             }} 
             testID="forgot-back-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Back to sign in"
           >
             <Ionicons name="arrow-back" size={20} color={isDarkMode ? '#10B981' : '#005F46'} />
             <Text style={[styles.backText, { color: isDarkMode ? '#10B981' : '#005F46' }]}>Back to Sign In</Text>
@@ -76,10 +79,11 @@ export default function ForgotPasswordScreen() {
           <FadeInView style={styles.headerSection}>
             <View style={styles.emblemAura}>
               <View style={styles.logoContainer}>
-                <Image 
-                  source={require('../../assets/images/emblem_pure.png')} 
-                  style={styles.logoImage} 
-                  resizeMode="contain" 
+                <Image
+                  source={require('../../assets/images/emblem_pure.png')}
+                  style={styles.logoImage}
+                  contentFit="contain"
+                  accessibilityLabel="SUFFAH emblem"
                 />
               </View>
             </View>

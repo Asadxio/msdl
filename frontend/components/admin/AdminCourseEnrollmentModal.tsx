@@ -28,6 +28,7 @@ import { getEnrollmentDocId } from '@/lib/enrollments';
 import { OFFICIAL_COURSES_CATALOG, type OfficialCourseItem } from '@/lib/officialCourses';
 import { createAdminLog } from '@/lib/adminLogs';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export interface UserForEnrollment {
   id: string;
@@ -54,6 +55,7 @@ export function AdminCourseEnrollmentModal({
   onEnrollmentUpdated,
 }: AdminCourseEnrollmentModalProps) {
   const { profile: adminProfile } = useAuth();
+  const { showToast } = useToast();
   const [enrolledMap, setEnrolledMap] = useState<Record<string, boolean>>({});
   const [selectedToEnroll, setSelectedToEnroll] = useState<Record<string, boolean>>({});
   const [loadingEnrollments, setLoadingEnrollments] = useState(false);
@@ -247,10 +249,10 @@ export function AdminCourseEnrollmentModal({
       setEnrolledMap(updatedMap);
       setSelectedToEnroll({});
 
-      Alert.alert(
-        'Mubarak! ✨',
-        `${student.name} has been successfully enrolled in ${selectedCoursesToProcess.length} course(s) for free.`
-      );
+      showToast({
+        type: 'success',
+        message: `${student.name} enrolled in ${selectedCoursesToProcess.length} course(s) for free.`,
+      });
 
       onEnrollmentUpdated?.();
     } catch (err: any) {
@@ -346,16 +348,31 @@ export function AdminCourseEnrollmentModal({
                   onChangeText={setSearchQuery}
                 />
                 {searchQuery ? (
-                  <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear course search"
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    onPress={() => setSearchQuery('')}
+                  >
                     <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
                   </TouchableOpacity>
                 ) : null}
               </View>
-              <TouchableOpacity style={styles.quickActionBtn} onPress={handleSelectAllAvailable}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Select all available courses"
+                style={styles.quickActionBtn}
+                onPress={handleSelectAllAvailable}
+              >
                 <Text style={styles.quickActionText}>Select All</Text>
               </TouchableOpacity>
               {selectedCount > 0 ? (
-                <TouchableOpacity style={styles.clearActionBtn} onPress={handleClearSelection}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear selected courses"
+                  style={styles.clearActionBtn}
+                  onPress={handleClearSelection}
+                >
                   <Text style={styles.clearActionText}>Clear</Text>
                 </TouchableOpacity>
               ) : null}
@@ -382,6 +399,9 @@ export function AdminCourseEnrollmentModal({
                 return (
                   <TouchableOpacity
                     key={course.id}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`${course.name}, ${feeText}${isEnrolled ? ', already enrolled' : ''}`}
+                    accessibilityState={{ checked: isEnrolled || isSelected, disabled: isEnrolled }}
                     style={[
                       styles.courseRow,
                       isEnrolled && styles.courseRowEnrolled,
@@ -429,6 +449,8 @@ export function AdminCourseEnrollmentModal({
                     <View style={styles.rightAction}>
                       {isEnrolled ? (
                         <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Unenroll from ${course.name}`}
                           style={styles.unenrollBtn}
                           onPress={() => handleUnenrollCourse(course)}
                         >
@@ -450,11 +472,21 @@ export function AdminCourseEnrollmentModal({
 
           {/* Footer Actions */}
           <View style={styles.footer}>
-            <TouchableOpacity style={styles.closeFooterBtn} onPress={onClose} disabled={submitting}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Close enrollment modal"
+              accessibilityState={{ disabled: submitting }}
+              style={styles.closeFooterBtn}
+              onPress={onClose}
+              disabled={submitting}
+            >
               <Text style={styles.closeFooterText}>Done / Close</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={selectedCount > 0 ? `Enroll student in ${selectedCount} courses for free` : 'Select courses to enroll'}
+              accessibilityState={{ disabled: selectedCount === 0 || submitting, busy: submitting }}
               style={[
                 styles.enrollSubmitBtn,
                 (selectedCount === 0 || submitting) && styles.enrollSubmitBtnDisabled,

@@ -20,7 +20,7 @@ export default function UnauthorizedScreen() {
         <Text style={styles.subtitle}>
           This page requires {roleLabel} permission.
         </Text>
-        <ScalePressable style={styles.button} onPress={() => goBackOrReplace(router, '/(tabs)')}>
+        <ScalePressable style={styles.button} onPress={() => goBackOrReplace(router, '/(tabs)')} accessibilityRole="button" accessibilityLabel="Go back to home">
           <Text style={styles.buttonText}>Go Back</Text>
         </ScalePressable>
       </View>

@@ -173,6 +173,8 @@ function PaymentCard({ item, onOpenReceipt }: { item: PaymentRecord; onOpenRecei
             style={styles.viewReceiptBtn}
             onPress={() => onOpenReceipt(item)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`View receipt for ${item.course_name || item.payment_type || 'payment'}`}
           >
             <Ionicons name="document-text-outline" size={14} color={COLORS.primary} />
             <Text style={styles.viewReceiptBtnText}>View Receipt</Text>
@@ -319,7 +321,7 @@ export default function PaymentHistoryScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} testID="payment-history-back">
+        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} testID="payment-history-back" accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -328,7 +330,7 @@ export default function PaymentHistoryScreen() {
             <Text style={styles.topBarSub}>{filtered.length} private receipts</Text>
           )}
         </View>
-        <TouchableOpacity onPress={() => { void fetchPayments(); }} disabled={loading} style={styles.refreshIconBtn}>
+        <TouchableOpacity onPress={() => { void fetchPayments(); }} disabled={loading} style={styles.refreshIconBtn} accessibilityRole="button" accessibilityLabel="Refresh payment history" accessibilityState={{ disabled: loading, busy: loading }}>
           {loading
             ? <ActivityIndicator size="small" color={COLORS.primary} />
             : <Ionicons name="refresh" size={20} color={COLORS.primary} />}
@@ -341,6 +343,8 @@ export default function PaymentHistoryScreen() {
           style={styles.adminSwitchBanner}
           onPress={() => router.push('/admin/payments')}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Open Admin Payments Console"
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
             <Ionicons name="shield-checkmark" size={16} color="#005F46" />
@@ -376,6 +380,9 @@ export default function PaymentHistoryScreen() {
               key={d.key}
               style={[styles.domainTabChip, domainFilter === d.key && styles.domainTabChipActive]}
               onPress={() => setDomainFilter(d.key as any)}
+              accessibilityRole="tab"
+              accessibilityLabel={`Filter by ${d.label}`}
+              accessibilityState={{ selected: domainFilter === d.key }}
             >
               <Text style={[styles.domainTabChipText, domainFilter === d.key && styles.domainTabChipTextActive]}>
                 {d.label}
@@ -392,6 +399,9 @@ export default function PaymentHistoryScreen() {
               key={opt}
               style={[styles.filterChip, statusFilter === opt && styles.filterChipActive]}
               onPress={() => setStatusFilter(opt)}
+              accessibilityRole="button"
+              accessibilityLabel={`Filter status ${opt === 'all' ? 'All' : STATUS_COLORS[opt]?.label || opt}`}
+              accessibilityState={{ selected: statusFilter === opt }}
             >
               <Text style={[styles.filterChipText, statusFilter === opt && styles.filterChipTextActive]}>
                 {opt === 'all' ? 'All' : STATUS_COLORS[opt]?.label || opt}
@@ -405,7 +415,7 @@ export default function PaymentHistoryScreen() {
         <View style={styles.errorBanner}>
           <Ionicons name="warning-outline" size={14} color={COLORS.error} />
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => { void fetchPayments(); }}>
+          <TouchableOpacity onPress={() => { void fetchPayments(); }} accessibilityRole="button" accessibilityLabel="Retry loading payment history">
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>

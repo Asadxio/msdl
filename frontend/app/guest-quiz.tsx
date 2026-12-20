@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { ProgressIndicator } from '@/components/ui';
 import { goBackOrReplace } from '@/lib/navigation';
 import { ROUTES } from '@/lib/routes';
 import {
@@ -85,6 +86,8 @@ export default function GuestPracticeQuizScreen() {
         <TouchableOpacity
           style={styles.backBtn}
           onPress={() => goBackOrReplace(router, ROUTES.guestTools)}
+          accessibilityRole="button"
+          accessibilityLabel="Go back to Islamic tools"
         >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
@@ -108,6 +111,9 @@ export default function GuestPracticeQuizScreen() {
                 key={cat}
                 style={[styles.catChip, active && styles.catChipActive]}
                 onPress={() => handleSelectCategory(cat)}
+                accessibilityRole="button"
+                accessibilityLabel={`Select quiz category ${cat}`}
+                accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.catChipText, active && styles.catChipTextActive]}>{cat}</Text>
               </TouchableOpacity>
@@ -127,7 +133,7 @@ export default function GuestPracticeQuizScreen() {
               Personal Best Saved on Device: {bestPct}%. Want teacher-guided Islamic exams &amp; official Certificates? Join a Madrasa anytime!
             </Text>
 
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleRestart}>
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleRestart} accessibilityRole="button" accessibilityLabel="Practice quiz again">
               <Ionicons name="refresh" size={18} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>Practice Again</Text>
             </TouchableOpacity>
@@ -135,6 +141,8 @@ export default function GuestPracticeQuizScreen() {
             <TouchableOpacity
               style={styles.secondaryBtn}
               onPress={() => router.push('/select-madrasa')}
+              accessibilityRole="button"
+              accessibilityLabel="Explore live madrasas and certificates"
             >
               <Text style={styles.secondaryBtnText}>Explore Live Madrasas &amp; Certificates</Text>
             </TouchableOpacity>
@@ -148,14 +156,14 @@ export default function GuestPracticeQuizScreen() {
               <Text style={styles.categoryBadge}>{currentQuestion.category}</Text>
             </View>
 
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${((currentIdx + 1) / questions.length) * 100}%` },
-                ]}
-              />
-            </View>
+            <ProgressIndicator
+              value={currentIdx + 1}
+              max={Math.max(1, questions.length)}
+              height={7}
+              color={COLORS.primary}
+              style={{ marginBottom: 14 }}
+              accessibilityLabel={`Quiz progress: question ${currentIdx + 1} of ${questions.length}`}
+            />
 
             <Text style={styles.questionText}>{currentQuestion.question}</Text>
 
@@ -187,6 +195,9 @@ export default function GuestPracticeQuizScreen() {
                     disabled={answered}
                     onPress={() => handleChooseOption(opt)}
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Answer option ${opt}`}
+                    accessibilityState={{ disabled: answered, selected: isSelected }}
                   >
                     <Text style={[styles.optionText, { color: textColor }]}>{opt}</Text>
                     {answered && isCorrect ? (
@@ -203,7 +214,7 @@ export default function GuestPracticeQuizScreen() {
               <View style={styles.explanationBox}>
                 <Text style={styles.explanationTitle}>Explanation / Daleel</Text>
                 <Text style={styles.explanationText}>{currentQuestion.explanation}</Text>
-                <TouchableOpacity style={styles.nextBtn} onPress={handleNext}>
+                <TouchableOpacity style={styles.nextBtn} onPress={handleNext} accessibilityRole="button" accessibilityLabel={currentIdx + 1 < questions.length ? 'Go to next question' : 'View final quiz score'}>
                   <Text style={styles.nextBtnText}>
                     {currentIdx + 1 < questions.length ? 'Next Question' : 'View Score'}
                   </Text>

@@ -7,13 +7,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, getCountFromServer, query, serverTimestamp, setDoc, updateDoc, where, Timestamp, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { functions } from '@/lib/firebase';
+import { db, functions } from '@/lib/firebase';
 import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
-import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { QUIZ_SESSION_TTL_MS, clearQuizSession, loadQuizSession, saveQuizSession, saveQuizCounts, loadQuizCounts, clearQuizCounts } from '@/lib/lmsHardening';
-import { FeedbackBanner, SkeletonCard, ScreenRefreshControl } from '@/components/ui';
+import { FeedbackBanner, ProgressIndicator, SkeletonCard, ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { UIButton } from '@/components/ui/Button';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -741,6 +740,8 @@ export default function QuizScreen() {
               <View style={{ gap: 8, marginBottom: 4 }}>
                 <TouchableOpacity
                   style={styles.aiQuizMakerBanner}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open AI Auto-Quiz and Exam Maker"
                   onPress={() => router.push('/admin/ai-quiz-maker' as any)}
                   activeOpacity={0.88}
                 >
@@ -758,6 +759,8 @@ export default function QuizScreen() {
 
                 <TouchableOpacity
                   style={[styles.aiQuizMakerBanner, { backgroundColor: '#00382B', borderColor: 'rgba(200,168,78,0.3)' }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Manage Quiz Question Bank"
                   onPress={() => router.push('/admin/manage-quizzes' as any)}
                   activeOpacity={0.88}
                 >
@@ -834,9 +837,11 @@ export default function QuizScreen() {
               displayCategories.map((cat) => {
                 const count = categoryCounts[cat] || 0;
                 return (
-                  <TouchableOpacity 
-                    key={cat} 
-                    style={styles.categoryCard} 
+                  <TouchableOpacity
+                    key={cat}
+                    style={styles.categoryCard}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${cat}, ${count === 0 ? 'practice questions' : count === 1 ? '1 question' : `${count} questions`}`}
                     onPress={() => selectCategory(cat)}
                     activeOpacity={0.7}
                   >
@@ -864,7 +869,12 @@ export default function QuizScreen() {
             <Text style={styles.title} numberOfLines={1}>{selectedCategory}</Text>
             <Text style={styles.subtitle}>Quiz Session</Text>
           </View>
-          <TouchableOpacity style={styles.refreshBtn} onPress={quitQuiz} accessibilityRole="button">
+          <TouchableOpacity
+            style={styles.refreshBtn}
+            onPress={quitQuiz}
+            accessibilityRole="button"
+            accessibilityLabel="Exit quiz session"
+          >
             <Text style={styles.refreshText}>Exit</Text>
           </TouchableOpacity>
         </View>
@@ -892,7 +902,12 @@ export default function QuizScreen() {
           <TextInput style={styles.input} value={categoryInput || selectedCategory} onChangeText={setCategoryInput} placeholder="Category" placeholderTextColor={COLORS.textMuted} />
           <UIButton label={editingId ? 'Update Question' : 'Add Question'} onPress={saveQuestion} loading={savingQuestion} accessibilityLabel="Save quiz question" />
           {editingId ? (
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => { setEditingId(''); setQuestionInput(''); setOptionInputs(['', '', '', '']); setCorrectAnswer(''); }}>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel editing question"
+              onPress={() => { setEditingId(''); setQuestionInput(''); setOptionInputs(['', '', '', '']); setCorrectAnswer(''); }}
+            >
               <Text style={styles.secondaryBtnText}>Cancel Edit</Text>
             </TouchableOpacity>
           ) : null}
@@ -905,10 +920,20 @@ export default function QuizScreen() {
             <View key={q.id} style={styles.adminQuestionChip}>
               <Text style={styles.adminQuestionText} numberOfLines={2}>{q.question}</Text>
               <View style={styles.row}>
-                <TouchableOpacity style={styles.compactBtn} onPress={() => { editQuestion(q).catch(() => {}); }}>
+                <TouchableOpacity
+                  style={styles.compactBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit question: ${q.question}`}
+                  onPress={() => { editQuestion(q).catch(() => {}); }}
+                >
                   <Text style={styles.compactBtnText}>Edit</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.compactBtn, styles.compactDeleteBtn]} onPress={() => removeQuestion(q.id)}>
+                <TouchableOpacity
+                  style={[styles.compactBtn, styles.compactDeleteBtn]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete question: ${q.question}`}
+                  onPress={() => removeQuestion(q.id)}
+                >
                   <Text style={[styles.compactBtnText, { color: COLORS.error }]}>Delete</Text>
                 </TouchableOpacity>
               </View>
@@ -928,7 +953,12 @@ export default function QuizScreen() {
       ) : error && questions.length === 0 ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.btn} onPress={() => loadQuiz(selectedCategory)}><Text style={styles.btnText}>Retry</Text></TouchableOpacity>
+          <TouchableOpacity
+            style={styles.btn}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading quiz"
+            onPress={() => loadQuiz(selectedCategory)}
+          ><Text style={styles.btnText}>Retry</Text></TouchableOpacity>
         </View>
       ) : result ? (
         <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: (hasActiveMiniPlayer ? 130 : 32) + insets.bottom }]}>
@@ -956,6 +986,8 @@ export default function QuizScreen() {
                   {/* 3.4 WhatsApp Share Result Button */}
                   <TouchableOpacity
                     style={styles.whatsappShareBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share quiz result via WhatsApp"
                     onPress={shareQuizResultViaWhatsApp}
                     activeOpacity={0.82}
                   >
@@ -967,6 +999,8 @@ export default function QuizScreen() {
                   {result.score < result.total && (
                     <TouchableOpacity
                       style={styles.retryMistakesBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Retry ${result.total - result.score} incorrect questions`}
                       onPress={retryMistakes}
                       activeOpacity={0.82}
                     >
@@ -980,6 +1014,8 @@ export default function QuizScreen() {
                   {passed && generatedCert ? (
                     <TouchableOpacity
                       style={styles.claimCertBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="View and share official quiz certificate"
                       onPress={() => setCertModalVisible(true)}
                       activeOpacity={0.8}
                     >
@@ -1006,6 +1042,9 @@ export default function QuizScreen() {
             <View style={styles.revisionFilterRow}>
               <TouchableOpacity
                 style={[styles.revisionFilterBtn, revisionFilter === 'all' && styles.revisionFilterBtnActive]}
+                accessibilityRole="tab"
+                accessibilityLabel={`Show all ${scoreBreakdown.length} questions`}
+                accessibilityState={{ selected: revisionFilter === 'all' }}
                 onPress={() => setRevisionFilter('all')}
                 activeOpacity={0.8}
               >
@@ -1015,6 +1054,9 @@ export default function QuizScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.revisionFilterBtn, revisionFilter === 'mistakes' && styles.revisionFilterBtnActiveMistakes]}
+                accessibilityRole="tab"
+                accessibilityLabel={`Show only ${scoreBreakdown.filter((item) => !item.ok).length} incorrect answers`}
+                accessibilityState={{ selected: revisionFilter === 'mistakes' }}
                 onPress={() => setRevisionFilter('mistakes')}
                 activeOpacity={0.8}
               >
@@ -1069,6 +1111,8 @@ export default function QuizScreen() {
                   <View style={styles.row}>
                     <TouchableOpacity
                       style={styles.secondaryBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit question ${i + 1}`}
                       onPress={() => {
                         const q = questions.find((question) => question.id === item.id);
                         if (!q) return;
@@ -1077,14 +1121,24 @@ export default function QuizScreen() {
                     >
                       <Text style={styles.secondaryBtnText}>Edit</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.secondaryBtn} onPress={() => removeQuestion(item.id)}>
+                    <TouchableOpacity
+                      style={styles.secondaryBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete question ${i + 1}`}
+                      onPress={() => removeQuestion(item.id)}
+                    >
                       <Text style={styles.secondaryBtnText}>Delete</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}
               </View>
             ))}
-          <TouchableOpacity style={styles.btn} onPress={quitQuiz}><Text style={styles.btnText}>Back to Categories</Text></TouchableOpacity>
+          <TouchableOpacity
+            style={styles.btn}
+            accessibilityRole="button"
+            accessibilityLabel="Back to quiz categories"
+            onPress={quitQuiz}
+          ><Text style={styles.btnText}>Back to Categories</Text></TouchableOpacity>
         </ScrollView>
       ) : (
         <View style={[styles.body, { paddingBottom: (hasActiveMiniPlayer ? 100 : 16) + insets.bottom }]}>
@@ -1115,17 +1169,15 @@ export default function QuizScreen() {
           </View>
 
           {/* 30s Countdown Visual Bar */}
-          <View style={styles.timerTrack}>
-            <View
-              style={[
-                styles.timerFill,
-                {
-                  width: `${Math.round((timeLeft / QUESTION_TIME_LIMIT) * 100)}%`,
-                  backgroundColor: timeLeft <= 5 ? '#EF4444' : timeLeft <= 10 ? '#F59E0B' : '#10B981',
-                }
-              ]}
-            />
-          </View>
+          <ProgressIndicator
+            value={timeLeft}
+            max={QUESTION_TIME_LIMIT}
+            height={6}
+            animated={false}
+            color={timeLeft <= 5 ? '#EF4444' : timeLeft <= 10 ? '#F59E0B' : '#10B981'}
+            style={{ marginBottom: 12 }}
+            accessibilityLabel={`Time remaining: ${timeLeft} seconds out of ${QUESTION_TIME_LIMIT}`}
+          />
 
           <View style={styles.questionCard}>
             <Text style={styles.question}>{current?.question}</Text>
@@ -1133,6 +1185,9 @@ export default function QuizScreen() {
               <TouchableOpacity
                 key={opt}
                 style={[styles.optionBtn, picked === opt && styles.optionBtnActive]}
+                accessibilityRole="radio"
+                accessibilityLabel={opt}
+                accessibilityState={{ selected: picked === opt }}
                 onPress={() => setAnswers((p) => ({ ...p, [current.id]: opt }))}
                 activeOpacity={0.7}
               >
@@ -1149,6 +1204,8 @@ export default function QuizScreen() {
               {(error.includes('try again') || error.includes('timed out') || error.includes('Network') || error.includes('connection')) && !submitting && (
                 <TouchableOpacity
                   style={[styles.btn, { marginTop: 8, backgroundColor: COLORS.primary }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry quiz submission"
                   onPress={() => { void submitQuiz(); }}
                 >
                   <Text style={styles.btnText}>Retry Submission</Text>
@@ -1159,17 +1216,32 @@ export default function QuizScreen() {
           <View style={styles.row}>
             <TouchableOpacity
               style={[styles.secondaryBtn, index === 0 && { opacity: 0.4 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Previous question"
+              accessibilityState={{ disabled: index === 0 }}
               onPress={() => setIndex((v) => Math.max(v - 1, 0))}
               disabled={index === 0}
             >
               <Text style={styles.secondaryBtnText}>Previous</Text>
             </TouchableOpacity>
             {!isLast ? (
-              <TouchableOpacity style={styles.btn} onPress={() => setIndex((v) => Math.min(v + 1, questions.length - 1))}>
+              <TouchableOpacity
+                style={styles.btn}
+                accessibilityRole="button"
+                accessibilityLabel="Next question"
+                onPress={() => setIndex((v) => Math.min(v + 1, questions.length - 1))}
+              >
                 <Text style={styles.btnText}>Next</Text>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity style={[styles.btn, (submitting || Boolean(result)) && { opacity: 0.7 }]} onPress={() => { void submitQuiz(); }} disabled={submitting || Boolean(result)}>
+              <TouchableOpacity
+                style={[styles.btn, (submitting || Boolean(result)) && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel={isRetryingMistakes ? 'Finish practice quiz' : 'Submit quiz'}
+                accessibilityState={{ disabled: submitting || Boolean(result), busy: submitting }}
+                onPress={() => { void submitQuiz(); }}
+                disabled={submitting || Boolean(result)}
+              >
                 {submitting ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                     <ActivityIndicator size="small" color="#FFFFFF" />

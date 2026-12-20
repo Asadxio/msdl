@@ -154,6 +154,9 @@ export default function LiveClassesScreen() {
       <ScalePressable
         style={[styles.classCard, isLive && styles.classCardActive]}
         onPress={() => isLive && joinLiveClass(item.id)}
+        accessibilityRole="button"
+        accessibilityLabel={`${isLive ? 'Join live class' : 'Scheduled class'}: ${item.title}`}
+        accessibilityState={{ disabled: !isLive }}
       >
         <View style={styles.cardHeader}>
           <View style={[styles.badge, isLive ? styles.badgeLive : styles.badgeScheduled]}>
@@ -174,7 +177,12 @@ export default function LiveClassesScreen() {
         </View>
 
         {isLive ? (
-          <TouchableOpacity style={styles.joinBtn} onPress={() => joinLiveClass(item.id)}>
+          <TouchableOpacity
+            style={styles.joinBtn}
+            onPress={() => joinLiveClass(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Join live class ${item.title}`}
+          >
             <Text style={styles.joinBtnText}>Join Now</Text>
             <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
           </TouchableOpacity>
@@ -189,6 +197,8 @@ export default function LiveClassesScreen() {
             {isLive && (
               <TouchableOpacity
                 style={styles.adminEndBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`End live session ${item.title}`}
                 onPress={() => {
                   Alert.alert(
                     'End Live Class',
@@ -217,6 +227,8 @@ export default function LiveClassesScreen() {
             <TouchableOpacity
               style={[styles.adminMonitorBtn, !isLive && { flex: 1 }]}
               onPress={() => joinLiveClass(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${isLive ? 'Monitor feed for' : 'Inspect room for'} ${item.title}`}
             >
               <Ionicons name="eye-outline" size={16} color={COLORS.primary} />
               <Text style={styles.adminMonitorBtnText}>{isLive ? 'Monitor Feed' : 'Inspect Room'}</Text>
@@ -228,19 +240,21 @@ export default function LiveClassesScreen() {
   };
 
   const currentTeacher = useMemo(() => {
+    const profileTeacherId = (profile as any)?.teacher_id;
     return teachers?.find(
       (t) =>
         t.id === profile?.uid ||
         t.user_uid === profile?.uid ||
-        (profile?.name && t.name?.toLowerCase().includes(profile.name.toLowerCase()))
+        (profileTeacherId && t.teacher_id === profileTeacherId)
     );
-  }, [teachers, profile?.uid, profile?.name]);
+  }, [teachers, profile]);
 
   // Filter courses to active org for the create dropdown (scoped strictly for teachers)
   const orgCourses = useMemo(() => {
+    const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
     let pool = isDefaultOrg
-      ? courses
-      : courses.filter((c) => !c.organization_id || c.organization_id === (activeOrgId || DEFAULT_ORGANIZATION_ID));
+      ? courses.filter((c) => !c.organization_id || c.organization_id === DEFAULT_ORGANIZATION_ID)
+      : courses.filter((c) => c.organization_id === targetOrg);
 
     if (profile?.role === 'teacher' || profile?.role === 'assistant_teacher') {
       pool = filterTeacherAssignedCourses(pool, currentTeacher, profile?.uid);
@@ -252,7 +266,13 @@ export default function LiveClassesScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)')}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => goBackOrReplace(router, '/(tabs)')}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.title}>Live Classes</Text>
@@ -261,6 +281,8 @@ export default function LiveClassesScreen() {
           <TouchableOpacity
             style={styles.createBtn}
             onPress={() => setCreateModalVisible(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
             accessibilityLabel="Start New Live Class"
             testID="create-live-class-btn"
           >
@@ -275,12 +297,18 @@ export default function LiveClassesScreen() {
         <TouchableOpacity
           style={[styles.tab, activeTab === 'live' && styles.tabActive]}
           onPress={() => setActiveTab('live')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'live' }}
+          accessibilityLabel="Live classes tab"
         >
           <Text style={[styles.tabLabel, activeTab === 'live' && styles.tabLabelActive]}>Live Now</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'scheduled' && styles.tabActive]}
           onPress={() => setActiveTab('scheduled')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'scheduled' }}
+          accessibilityLabel="Upcoming classes tab"
         >
           <Text style={[styles.tabLabel, activeTab === 'scheduled' && styles.tabLabelActive]}>Upcoming</Text>
         </TouchableOpacity>
@@ -327,6 +355,8 @@ export default function LiveClassesScreen() {
               />
               {isAdminOrTeacher && (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Start a new live class"
                   style={styles.emptyCreateBtn}
                   onPress={() => setCreateModalVisible(true)}
                 >
@@ -354,6 +384,9 @@ export default function LiveClassesScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Start Live Class</Text>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close start live class modal"
+                accessibilityState={{ disabled: creating }}
                 onPress={() => !creating && setCreateModalVisible(false)}
                 disabled={creating}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -378,6 +411,8 @@ export default function LiveClassesScreen() {
               {/* Course Picker (Alert-based for minimal surface area) */}
               <Text style={styles.fieldLabel}>Course *</Text>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={createCourseId ? `Selected course ${orgCourses.find((c) => c.id === createCourseId)?.name || 'Selected'}. Tap to change` : 'Select course for live class'}
                 style={styles.picker}
                 onPress={() => {
                   if (creating) return;
@@ -426,6 +461,7 @@ export default function LiveClassesScreen() {
                   <Text style={styles.fieldSub}>Students join in audio-only mode</Text>
                 </View>
                 <Switch
+                  accessibilityLabel="Purdah audio-only mode"
                   value={createPurdah}
                   onValueChange={setCreatePurdah}
                   disabled={creating}
@@ -436,6 +472,9 @@ export default function LiveClassesScreen() {
               </View>
 
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Start live class now"
+                accessibilityState={{ disabled: creating, busy: creating }}
                 style={[styles.startBtn, creating && { opacity: 0.6 }]}
                 onPress={handleCreateLiveClass}
                 disabled={creating}

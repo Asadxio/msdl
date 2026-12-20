@@ -240,6 +240,7 @@ export default function AzaanAudioScreen() {
           style={[styles.tab, activeTab === 'recitations' && styles.tabActive]}
           onPress={() => setActiveTab('recitations')}
           accessibilityRole="tab"
+          accessibilityLabel="Muazzins recitations tab"
           accessibilityState={{ selected: activeTab === 'recitations' }}
         >
           <Ionicons
@@ -256,6 +257,7 @@ export default function AzaanAudioScreen() {
           style={[styles.tab, activeTab === 'settings' && styles.tabActive]}
           onPress={() => setActiveTab('settings')}
           accessibilityRole="tab"
+          accessibilityLabel="Azaan preferences tab"
           accessibilityState={{ selected: activeTab === 'settings' }}
         >
           <Ionicons
@@ -272,6 +274,7 @@ export default function AzaanAudioScreen() {
           style={[styles.tab, activeTab === 'duas' && styles.tabActive]}
           onPress={() => setActiveTab('duas')}
           accessibilityRole="tab"
+          accessibilityLabel="Masnoon Azaan duas tab"
           accessibilityState={{ selected: activeTab === 'duas' }}
         >
           <Ionicons
@@ -484,7 +487,7 @@ export default function AzaanAudioScreen() {
               </View>
 
               <Text style={styles.translitText}>
-                "Allahumma Rabba hadhihi-d-da'wati-t-tammah, was-salati-l-qa'imah, ati Muhammadan al-wasilata wal-fadilah, wab'ath-hu maqamam mahmudan alladhi wa'adtah."
+                &quot;Allahumma Rabba hadhihi-d-da&apos;wati-t-tammah, was-salati-l-qa&apos;imah, ati Muhammadan al-wasilata wal-fadilah, wab&apos;ath-hu maqamam mahmudan alladhi wa&apos;adtah.&quot;
               </Text>
 
               <View style={styles.transWrap}>
@@ -524,7 +527,7 @@ export default function AzaanAudioScreen() {
               </View>
 
               <Text style={styles.translitText}>
-                "Ash-hadu alla ilaha illallahu wahdahu la sharika lah, wa ash-hadu anna Muhammadan 'abduhu wa rasuluh. Allahummaj'alni minat-tawwabina waj'alni minal-mutatahhirin."
+                &quot;Ash-hadu alla ilaha illallahu wahdahu la sharika lah, wa ash-hadu anna Muhammadan &apos;abduhu wa rasuluh. Allahummaj&apos;alni minat-tawwabina waj&apos;alni minal-mutatahhirin.&quot;
               </Text>
 
               <View style={styles.transWrap}>

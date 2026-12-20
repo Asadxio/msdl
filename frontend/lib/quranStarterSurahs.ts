@@ -1,4 +1,4 @@
-﻿import { QuranAyat, SurahData } from './quranApi';
+import { QuranAyat, SurahData } from './quranApi';
 
 export const STARTER_SURAHS: Record<number, SurahData> = {
   1: {

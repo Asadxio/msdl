@@ -40,15 +40,16 @@ test('P24-01: isValidChatCreate whitelists all required chat fields including la
   assert.ok(rules.includes("'blocked_pairs'"));
 });
 
-test('P24-02: isValidChatBaseUnchanged preserves core chat properties', () => {
-  assert.ok(rules.includes("function isValidChatBaseUnchanged()"));
-  assert.ok(rules.includes("request.resource.data.created_by == resource.data.created_by"));
-  assert.ok(rules.includes("request.resource.data.created_at == resource.data.created_at"));
+test('P24-02: isValidChatUpdate preserves core immutable chat properties', () => {
+  assert.ok(rules.includes("function isValidChatUpdate()"));
+  assert.ok(rules.includes("d.type == r.type && d.created_by == r.created_by && d.created_at == r.created_at"));
+  assert.ok(rules.includes("requestOrgId() == org"));
 });
 
-test('P24-03: isValidChatUpdate restricts participant mutations to admins', () => {
+test('P24-03: isValidChatUpdate restricts participant mutations to tenant admins', () => {
   assert.ok(rules.includes("function isValidChatUpdate()"));
-  assert.ok(rules.includes("isAdmin() || request.resource.data.participants == resource.data.participants"));
+  assert.ok(rules.includes("isTenantAdmin(org)"));
+  assert.ok(rules.includes("diffKeys.hasOnly(['last_message', 'last_sender_id', 'updated_at', 'typing', 'unread_counts', 'pinned_by', 'hidden_by', 'archived_by', 'muted_by', 'blocked_pairs'])"));
 });
 
 test('P24-04: hasValidMessageKeys whitelists message properties', () => {
@@ -67,18 +68,16 @@ test('P24-04: hasValidMessageKeys whitelists message properties', () => {
 // ============================================================
 
 test('P24-05: Direct chat creation requires exactly 2 participants including the creator', () => {
-  assert.ok(rules.includes("request.resource.data.type == 'direct'"));
-  assert.ok(rules.includes("request.auth.uid in request.resource.data.participants"));
-  assert.ok(rules.includes("request.resource.data.participants.size() == 2"));
+  assert.ok(rules.includes("d.type == 'direct'"));
+  assert.ok(rules.includes("request.auth.uid in d.participants && d.participants.size() == 2"));
 });
 
 test('P24-06: Group chat creation is restricted to teachers and admins', () => {
-  assert.ok(rules.includes("request.resource.data.type == 'group' && isTeacherOrAdmin()"));
-  assert.ok(rules.includes("request.auth.uid in request.resource.data.participants"));
+  assert.ok(rules.includes("d.type == 'group' && isMemberOfOrg(org) && isTeacherOrAdmin() && request.auth.uid in d.participants"));
 });
 
-test('P24-07: Broadcast chat creation is restricted strictly to admins', () => {
-  assert.ok(rules.includes("request.resource.data.type == 'broadcast' && isAdmin()"));
+test('P24-07: Broadcast chat creation is restricted strictly to tenant admins', () => {
+  assert.ok(rules.includes("d.type in ['broadcast', 'global'] && isTenantAdmin(org)"));
 });
 
 test('P24-08: Direct chat creation verifies existing Firestore chats before creating new document', () => {
@@ -97,11 +96,12 @@ test('P24-09: Sender ID must strictly match authenticated user on message create
 
 test('P24-10: Sender must be a participant of the target chat to send messages', () => {
   assert.ok(rules.includes("function canWriteMessageToChat(chatId)"));
-  assert.ok(rules.includes("request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants"));
+  assert.ok(rules.includes("function canWriteMessageToExistingChat(chat)"));
+  assert.ok(rules.includes("(!isBroadcast && request.auth.uid in chat.participants) || (isBroadcast && isTenantAdmin(chatOrg))"));
 });
 
 test('P24-11: Blocked pair checks prevent messaging when user is blocked', () => {
-  assert.ok(rules.includes("'blocked_pairs' in get(/databases/$(database)/documents/chats/$(chatId)).data"));
+  assert.ok(rules.includes("'blocked_pairs' in chat"));
 });
 
 test('P24-12: Message creation enforces serverTimestamp on created_at', () => {
@@ -119,7 +119,7 @@ test('P24-14: Successful send marks outbox item completed immediately to prevent
 
 test('P24-15: mergeServerAndLocal reconciles optimistic messages without duplicate rendering', () => {
   assert.ok(reconSrc.includes("export function mergeServerAndLocal"));
-  assert.ok(reconSrc.includes("if (s.client_id) byClient.set(s.client_id, s);"));
+  assert.ok(reconSrc.includes("if (merged.client_id) byClient.set(merged.client_id, merged);"));
   assert.ok(reconSrc.includes("if (l.client_id && byClient.has(l.client_id))"));
 });
 
@@ -164,7 +164,8 @@ test('P24-21: Attack 01 — Non-participant reads direct chat => DENIED', () => 
 
 test('P24-22: Attack 02 — Non-participant reads messages => DENIED', () => {
   assert.ok(rules.includes("canReadMessage()"));
-  assert.ok(rules.includes("request.auth.uid in get(/databases/$(database)/documents/chats/$(resource.data.chat_id)).data.participants"));
+  assert.ok(rules.includes("canReadExistingChatMessage(chatDocData(r.chat_id))"));
+  assert.ok(rules.includes("chat.type in ['broadcast', 'global'] || request.auth.uid in chat.participants || isTenantAdmin(chatOrg)"));
 });
 
 test('P24-23: Attack 03 — Non-participant writes message to chat => DENIED', () => {
@@ -188,26 +189,27 @@ test('P24-27: Attack 07 — Modifying message created_at timestamp => DENIED', (
 });
 
 test('P24-28: Attack 08 — Non-author editing or unsending someone elses message => DENIED', () => {
-  assert.ok(rules.includes("request.auth.uid == resource.data.sender_id"));
-  assert.ok(rules.includes("request.resource.data.unsent_by == request.auth.uid"));
+  assert.ok(rules.includes("request.auth.uid == r.sender_id || isTenantAdmin(chatOrg)"));
+  assert.ok(rules.includes("d.unsent_by == request.auth.uid"));
 });
 
 test('P24-29: Attack 09 — Non-admin adding participants to group chat => DENIED', () => {
-  assert.ok(rules.includes("isAdmin() || request.resource.data.participants == resource.data.participants"));
+  assert.ok(rules.includes("isTenantAdmin(org)") && !rules.includes("diffKeys.hasOnly(['participants'"));
+  assert.ok(rules.includes("diffKeys.hasOnly(['last_message', 'last_sender_id', 'updated_at', 'typing', 'unread_counts', 'pinned_by', 'hidden_by', 'archived_by', 'muted_by', 'blocked_pairs'])"));
 });
 
 test('P24-30: Attack 10 — Non-admin broadcasting to broadcast chat => DENIED', () => {
-  assert.ok(rules.includes("get(/databases/$(database)/documents/chats/$(chatId)).data.type == 'broadcast'"));
-  assert.ok(rules.includes("isAdmin()"));
+  assert.ok(rules.includes("let isBroadcast = chat.type in ['broadcast', 'global'];"));
+  assert.ok(rules.includes("(isBroadcast && isTenantAdmin(chatOrg))"));
 });
 
 test('P24-31: Attack 11 — Student creating a group chat => DENIED', () => {
-  assert.ok(rules.includes("request.resource.data.type == 'group' && isTeacherOrAdmin()"));
+  assert.ok(rules.includes("d.type == 'group' && isMemberOfOrg(org) && isTeacherOrAdmin() && request.auth.uid in d.participants"));
 });
 
 test('P24-32: Attack 12 — Direct chat creation with more than 2 participants => DENIED', () => {
-  assert.ok(rules.includes("request.resource.data.type == 'direct'"));
-  assert.ok(rules.includes("request.resource.data.participants.size() == 2"));
+  assert.ok(rules.includes("d.type == 'direct'"));
+  assert.ok(rules.includes("d.participants.size() == 2"));
 });
 
 test('P24-33: Attack 13 — Client deleting chat document directly => DENIED', () => {

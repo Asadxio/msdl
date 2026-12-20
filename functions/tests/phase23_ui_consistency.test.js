@@ -67,7 +67,8 @@ test('P23-03: Canonical institution name is used consistently across home and pr
 
 test('P23-04: Reusable cards and button targets adhere to standard 44px+ touch heights', () => {
   const btnSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/ui/Button.tsx'), 'utf8');
-  assert.ok(btnSrc.includes('minHeight: 56'), 'UIButton base minHeight must be >=44px');
+  const minHeightMatch = btnSrc.match(/minHeight:\s*(\d+)/);
+  assert.ok(minHeightMatch && Number(minHeightMatch[1]) >= 44, 'UIButton base minHeight must be >=44px');
 
   const coursesSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/courses.tsx'), 'utf8');
   assert.ok(coursesSrc.includes('minHeight: 44'), 'Course action button must be >=44px');

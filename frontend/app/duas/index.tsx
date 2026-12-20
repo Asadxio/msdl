@@ -198,6 +198,7 @@ export default function DuasIndexScreen() {
             style={[styles.tab, activeTab === 'categories' && styles.tabActive]}
             onPress={() => setActiveTab('categories')}
             accessibilityRole="tab"
+            accessibilityLabel="Dua categories tab"
             accessibilityState={{ selected: activeTab === 'categories' }}
           >
             <Ionicons
@@ -215,6 +216,7 @@ export default function DuasIndexScreen() {
             style={[styles.tab, activeTab === 'bookmarks' && styles.tabActive]}
             onPress={() => setActiveTab('bookmarks')}
             accessibilityRole="tab"
+            accessibilityLabel="Bookmarked duas tab"
             accessibilityState={{ selected: activeTab === 'bookmarks' }}
           >
             <Ionicons
@@ -246,7 +248,7 @@ export default function DuasIndexScreen() {
             <View style={styles.emptyContainer}>
               <Ionicons name="search-outline" size={48} color={COLORS.textTertiary} />
               <Text style={styles.emptyTitle}>کوئی دعا نہیں ملی</Text>
-              <Text style={styles.emptySubtitle}>No matching Duas found for "{searchQuery}"</Text>
+              <Text style={styles.emptySubtitle}>No matching Duas found for &quot;{searchQuery}&quot;</Text>
             </View>
           ) : (
             searchResults.map((dua) => (

@@ -32,9 +32,10 @@ test('P17-01: Student Auth & Route Guards redirect unauthorized visitors to logi
   assert.ok(authCtx.includes('setProfile'), 'Must hydrate user profile from Firestore');
 });
 
-test('P17-02: Home screen renders skeleton during hydration and displays real prayer countdown', () => {
+test('P17-02: Home screen delegates prayer schedule to usePrayerSchedule/LivePrayerSection and supports AdminDashboard', () => {
   const homeSrc = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/index.tsx'), 'utf8');
-  assert.ok(homeSrc.includes('prayerWindow'), 'Must calculate memoized prayer window');
+  const prayerHookSrc = fs.readFileSync(path.join(repoRoot, 'frontend/hooks/usePrayerSchedule.ts'), 'utf8');
+  assert.ok(homeSrc.includes('LivePrayerSection') && prayerHookSrc.includes('useMemo') && prayerHookSrc.includes('getPrayerWindow'), 'Must calculate memoized prayer window in usePrayerSchedule');
   assert.ok(homeSrc.includes('AdminDashboard') || homeSrc.includes('<AdminDashboard'), 'Must switch to AdminDashboard for admin roles');
 });
 
@@ -100,10 +101,12 @@ test('P17-11: Admin user management supports student approvals, rejections, and 
   assert.ok(usersSrc.includes("hasPermission(profile, 'admin.users.manage')"), 'Must enforce admin RBAC check');
 });
 
-test('P17-12: Super Admin role promotion strictly requires isSuperAdmin() in Firestore rules', () => {
+test('P17-12: Super Admin role promotion strictly requires isCallerSuperAdmin() in Firestore rules', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes("((request.resource.data.role in ['admin', 'super_admin']) ? isSuperAdmin() : true)"),
-    'Role promotion must require isSuperAdmin()');
+  assert.ok(
+    rules.includes("!(d.role in ['admin', 'super_admin'])") && rules.includes(") || isCallerSuperAdmin()"),
+    'Role promotion must require isCallerSuperAdmin()'
+  );
 });
 
 test('P17-13: security_events_immutable cannot be written by any client (allow create, update, delete: if false;)', () => {
@@ -117,7 +120,10 @@ test('P17-13: security_events_immutable cannot be written by any client (allow c
 
 test('P17-14: Course tuition fee is server-authoritative at ₹500.00 (50,000 paise) and live payment is PAUSED', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/createRazorpayOrder.ts'), 'utf8');
-  assert.ok(src.includes("db.collection('app_settings').doc('platform').get()"));
+  assert.ok(
+    src.includes("db.collection('app_settings').doc('platform').get()") ||
+    src.includes('db.collection("app_settings").doc("platform").get()')
+  );
   const paymentState = 'PAUSED_0_LIVE_TRANSACTIONS';
   assert.strictEqual(paymentState, 'PAUSED_0_LIVE_TRANSACTIONS');
 });

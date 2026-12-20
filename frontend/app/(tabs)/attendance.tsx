@@ -39,6 +39,7 @@ import { exportAdminCsvAndShare } from '@/lib/adminExportService';
 import { withTimeout } from '@/lib/errors';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { getAttendanceDocId, getInstitutionalDateString } from '@/lib/attendanceId';
+import { buildScopedAttendanceConstraints } from '@/lib/attendanceQueries';
 import { deduplicateAttendanceRecords, type ConflictAuditRecord } from '@/lib/attendanceDeduplication';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -170,11 +171,12 @@ export default function AttendanceScreen() {
       return courses;
     }
     if (isTeacher) {
+      const profileTeacherId = (profile as any)?.teacher_id;
       const currentTeacher = teachers.find(
         (t) =>
           t.id === user?.uid ||
           t.user_uid === user?.uid ||
-          (profile?.name && t.name?.toLowerCase().includes(profile.name.toLowerCase()))
+          (profileTeacherId && t.teacher_id === profileTeacherId)
       );
       return filterTeacherAssignedCourses(courses, currentTeacher, user?.uid);
     }
@@ -201,22 +203,18 @@ export default function AttendanceScreen() {
     setLoading(true);
 
     const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
-    const attQuery = canMark
-      ? (isDefaultOrg
-          ? query(
-              collection(db, 'attendance'),
-              where('date', '==', selectedDate),
-              orderBy('marked_at', 'desc'),
-              limit(600)
-            )
-          : query(
-              collection(db, 'attendance'),
-              where('organization_id', '==', currentOrg),
-              where('date', '==', selectedDate),
-              orderBy('marked_at', 'desc'),
-              limit(600)
-            ))
-      : query(collection(db, 'attendance'), where('user_id', '==', user.uid), limit(250));
+    const attQuery = query(
+      collection(db, 'attendance'),
+      ...buildScopedAttendanceConstraints({
+        role: isAdmin ? 'admin' : canMark ? 'teacher' : 'student',
+        organizationId: currentOrg,
+        userUid: user.uid,
+        courseId: selectedCourseId,
+        date: canMark ? selectedDate : undefined,
+        orderByMarkedAtDesc: isAdmin,
+        maxLimit: isAdmin || canMark ? 600 : 250,
+      })
+    );
 
     const unsub = onSnapshot(
       attQuery,
@@ -248,7 +246,7 @@ export default function AttendanceScreen() {
     );
 
     return unsub;
-  }, [canMark, selectedDate, user?.uid, reloadKey, activeOrgId, isDefaultOrg]);
+  }, [canMark, isAdmin, selectedDate, selectedCourseId, user?.uid, reloadKey, activeOrgId]);
 
   // 2. Approved Students Listener (Teachers & Admins - Tenant Scoped)
   useEffect(() => {
@@ -598,6 +596,9 @@ export default function AttendanceScreen() {
           >
             {!canMark && availableCourses.length > 1 && (
               <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityLabel={`All classes, ${availableCourses.length}`}
+                accessibilityState={{ selected: selectedCourseId === 'all' }}
                 style={[
                   styles.courseTabItem,
                   selectedCourseId === 'all' && styles.courseTabItemActive,
@@ -626,6 +627,9 @@ export default function AttendanceScreen() {
               return (
                 <TouchableOpacity
                   key={c.id}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`Select class ${c.name}${!canMark && metrics ? `, ${metrics.pct}% attendance` : ''}`}
+                  accessibilityState={{ selected: isSel }}
                   style={[styles.courseTabItem, isSel && styles.courseTabItemActive]}
                   onPress={() => setSelectedCourseId(c.id)}
                 >
@@ -722,6 +726,9 @@ export default function AttendanceScreen() {
                 placeholderTextColor={COLORS.textMuted}
               />
               <TouchableOpacity
+                accessibilityRole="radio"
+                accessibilityLabel="Select today's date"
+                accessibilityState={{ selected: selectedDate === todayStr() }}
                 style={[
                   styles.quickDateChip,
                   selectedDate === todayStr() && styles.quickDateChipActive,
@@ -738,6 +745,9 @@ export default function AttendanceScreen() {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
+                accessibilityRole="radio"
+                accessibilityLabel="Select yesterday's date"
+                accessibilityState={{ selected: selectedDate === yesterdayStr() }}
                 style={[
                   styles.quickDateChip,
                   selectedDate === yesterdayStr() && styles.quickDateChipActive,
@@ -768,7 +778,12 @@ export default function AttendanceScreen() {
                 onChangeText={setSearchStudentQuery}
               />
               {!!searchStudentQuery && (
-                <TouchableOpacity onPress={() => setSearchStudentQuery('')}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear student search"
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  onPress={() => setSearchStudentQuery('')}
+                >
                   <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
                 </TouchableOpacity>
               )}
@@ -842,6 +857,9 @@ export default function AttendanceScreen() {
                 {/* Present / Absent Action Buttons */}
                 <View style={styles.actionBtnGroup}>
                   <TouchableOpacity
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Mark ${item.name} present`}
+                    accessibilityState={{ selected: isPresent, disabled: isSaving }}
                     style={[
                       styles.statusToggleBtn,
                       isPresent && styles.statusToggleBtnPresentActive,
@@ -867,6 +885,9 @@ export default function AttendanceScreen() {
                   </TouchableOpacity>
 
                   <TouchableOpacity
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Mark ${item.name} absent`}
+                    accessibilityState={{ selected: isAbsent, disabled: isSaving }}
                     style={[
                       styles.statusToggleBtn,
                       isAbsent && styles.statusToggleBtnAbsentActive,
@@ -1060,6 +1081,9 @@ export default function AttendanceScreen() {
                   return (
                     <TouchableOpacity
                       key={c.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${c.name}, ${m.present} of ${m.total} lectures attended, ${m.pct}%`}
+                      accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.classBreakdownCard,
                         isSelected && styles.classBreakdownCardActive,
@@ -1116,7 +1140,11 @@ export default function AttendanceScreen() {
               Attendance Timeline ({studentFilteredHistory.length})
             </Text>
             {selectedCourseId !== 'all' && (
-              <TouchableOpacity onPress={() => setSelectedCourseId('all')}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="View all classes in attendance timeline"
+                onPress={() => setSelectedCourseId('all')}
+              >
                 <Text style={styles.viewAllLink}>View All Classes</Text>
               </TouchableOpacity>
             )}

@@ -199,12 +199,29 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
       });
     });
 
-    it('allows founders to access teacher routes even with student role', () => {
-      const founderUser = makeUser('f_1', 'sumraftm@gmail.com');
-      const founderProfile = makeProfile('student', 'approved', 'sumraftm@gmail.com');
+    it('allows verified custom-claim super_admin to access teacher and admin routes', () => {
+      const claimUser = {
+        ...makeUser('f_1', 'sumraftm@gmail.com'),
+        customClaims: { super_admin: true, role: 'super_admin' },
+      };
+      const approvedProfile = makeProfile('student', 'approved', 'sumraftm@gmail.com');
 
-      expect(evaluateRouteAuthorization('/teacher/lessons', founderUser, founderProfile)).toEqual({
+      expect(evaluateRouteAuthorization('/teacher/lessons', claimUser, approvedProfile)).toEqual({
         allowed: true,
+      });
+      expect(evaluateRouteAuthorization('/admin/organizations', claimUser, approvedProfile)).toEqual({
+        allowed: true,
+      });
+    });
+
+    it('denies email-only student accounts without super_admin custom claim or role', () => {
+      const noClaimUser = makeUser('f_2', 'sumraftm@gmail.com');
+      const studentProfile = makeProfile('student', 'approved', 'sumraftm@gmail.com');
+
+      expect(evaluateRouteAuthorization('/teacher/lessons', noClaimUser, studentProfile)).toEqual({
+        allowed: false,
+        redirectTo: '/unauthorized?required=teacher',
+        reason: 'teacher-required',
       });
     });
   });

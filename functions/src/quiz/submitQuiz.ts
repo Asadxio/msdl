@@ -51,37 +51,37 @@ export const submitQuiz = onCall(
   async (request: https.CallableRequest<SubmitQuizRequest>): Promise<SubmitQuizResponse> => {
     const user = await requireAuthenticatedUser(request);
     const { category, answers, nonce, startedAtMs } = request.data ?? {};
-    const targetOrg = String(request.data?.organization_id || user.organization_id || 'mslb-main').trim();
+    const targetOrg = String(request.data?.organization_id || user.organization_id || "mslb-main").trim();
     await assertTenantMember(
       user.uid,
       user.email,
       targetOrg,
-      ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+      ["student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"]
     );
 
     // Validate
-    if (!category || typeof category !== 'string' || category.trim().length === 0) {
-      throw invalidArgumentError('category is required.');
+    if (!category || typeof category !== "string" || category.trim().length === 0) {
+      throw invalidArgumentError("category is required.");
     }
-    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) {
-      throw invalidArgumentError('answers must be an object.');
+    if (!answers || typeof answers !== "object" || Array.isArray(answers)) {
+      throw invalidArgumentError("answers must be an object.");
     }
     if (Object.keys(answers).length > 60) {
-      throw invalidArgumentError('Too many answers.');
+      throw invalidArgumentError("Too many answers.");
     }
-    if (!nonce || typeof nonce !== 'string' || nonce.length > 200) {
-      throw invalidArgumentError('nonce is required.');
+    if (!nonce || typeof nonce !== "string" || nonce.length > 200) {
+      throw invalidArgumentError("nonce is required.");
     }
 
     // Resolve Organization profile for multi-tenant isolation & branding
-    const isDefaultOrg = targetOrg === 'mslb-main';
+    const isDefaultOrg = targetOrg === "mslb-main";
     let orgSlug = isDefaultOrg
-      ? 'MSLB'
-      : (targetOrg.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'SUFFAH');
-    let orgName = isDefaultOrg ? 'Madrasatu-s-Salikat Lil Banat' : 'Digital Madrasa';
-    let orgArabic = isDefaultOrg ? 'مدرسۃ السالکات للبنات' : '';
+      ? "MSLB"
+      : (targetOrg.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase() || "SUFFAH");
+    let orgName = isDefaultOrg ? "Madrasatu-s-Salikat Lil Banat" : "Digital Madrasa";
+    let orgArabic = isDefaultOrg ? "مدرسۃ السالکات للبنات" : "";
     try {
-      const orgDoc = await db.collection('organizations').doc(targetOrg).get();
+      const orgDoc = await db.collection("organizations").doc(targetOrg).get();
       if (orgDoc.exists) {
         const orgData = orgDoc.data() || {};
         orgName = String(orgData.name || orgName);
@@ -103,27 +103,27 @@ export const submitQuiz = onCall(
         total: existingData.total ?? 0,
         percentage: existingData.percentage ?? 0,
         passed: existingData.passed ?? false,
-        resultId: existingData.resultId ?? '',
+        resultId: existingData.resultId ?? "",
         duplicate: true,
         breakdown: existingData.breakdown ?? [],
       };
     }
 
     // Load quiz questions WITH correct answers server-side (Admin SDK reads only needed fields)
-    let quizQuery: FirebaseFirestore.Query = db.collection('quizzes')
-      .where('category', '==', category.trim());
-    if (targetOrg !== 'mslb-main') {
-      quizQuery = quizQuery.where('organization_id', '==', targetOrg);
+    let quizQuery: FirebaseFirestore.Query = db.collection("quizzes")
+      .where("category", "==", category.trim());
+    if (targetOrg !== "mslb-main") {
+      quizQuery = quizQuery.where("organization_id", "==", targetOrg);
     }
     const snapshot = await quizQuery
-      .select('correctAnswer', 'correct_answer', 'explanation', 'wazahat', 'notes', 'daleel', 'organization_id')
+      .select("correctAnswer", "correct_answer", "explanation", "wazahat", "notes", "daleel", "organization_id")
       .limit(500)
       .get();
 
     const validDocs = snapshot.docs.filter((doc) => {
-      if (targetOrg === 'mslb-main') {
+      if (targetOrg === "mslb-main") {
         const docOrg = doc.data().organization_id;
-        return !docOrg || docOrg === 'mslb-main';
+        return !docOrg || docOrg === "mslb-main";
       }
       return true;
     });
@@ -137,11 +137,11 @@ export const submitQuiz = onCall(
     validDocs.forEach((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const data = doc.data();
       // Support both field names used in production data
-      const correctAnswer = String(data.correctAnswer ?? data.correct_answer ?? '');
-      const rawExplanation = String(data.explanation ?? data.wazahat ?? data.notes ?? data.daleel ?? '').trim();
+      const correctAnswer = String(data.correctAnswer ?? data.correct_answer ?? "");
+      const rawExplanation = String(data.explanation ?? data.wazahat ?? data.notes ?? data.daleel ?? "").trim();
       const fallbackExplanation = correctAnswer
         ? `اس سوال کا صحیح جواب اسلامی کتب اور فقہی احکام کے مطابق "${correctAnswer}" ہے۔`
-        : 'اس سوال کا صحیح جواب اسلامی فقہ کی روشنی میں درج ہے۔';
+        : "اس سوال کا صحیح جواب اسلامی فقہ کی روشنی میں درج ہے۔";
       const explanation = rawExplanation || fallbackExplanation;
       answerKeyMap[doc.id] = { correctAnswer, explanation };
     });
@@ -149,14 +149,14 @@ export const submitQuiz = onCall(
     const total = validDocs.length;
 
     // Timing check (from quizSecurity.py logic)
-    if (startedAtMs && typeof startedAtMs === 'number') {
+    if (startedAtMs && typeof startedAtMs === "number") {
       const elapsedMs = Date.now() - startedAtMs;
       const minExpectedMs = total * 3000; // 3 seconds minimum per question
       if (elapsedMs < minExpectedMs) {
         logger.warn(`[submitQuiz] Suspicious timing uid=${user.uid} elapsed=${elapsedMs}ms expected>=${minExpectedMs}ms`);
         // Log but do not reject — legitimate fast users should not be penalized
         await collections.securityEvents().add({
-          event: 'quiz_suspicious_timing',
+          event: "quiz_suspicious_timing",
           uid: user.uid,
           category,
           elapsedMs,
@@ -177,8 +177,8 @@ export const submitQuiz = onCall(
     
     for (const [docId, submittedAnswer] of Object.entries(answers)) {
       const info = answerKeyMap[docId];
-      const correctAnswer = info?.correctAnswer || '';
-      const explanation = info?.explanation || '';
+      const correctAnswer = info?.correctAnswer || "";
+      const explanation = info?.explanation || "";
       const wasCorrect = (correctAnswer && submittedAnswer === correctAnswer) || false;
       if (wasCorrect) {
         score++;
@@ -244,30 +244,32 @@ export const submitQuiz = onCall(
 
     // If student passed with >= 60%, automatically persist verified certificate & public verification doc via Admin SDK
     let certificateId: string | undefined = undefined;
-    let certificateData: SubmitQuizResponse['certificateData'] = undefined;
+    let certificateData: SubmitQuizResponse["certificateData"] = undefined;
     if (percentage >= QUIZ_PASS_THRESHOLD_PERCENT) {
-      certificateId = `cert_quiz_${user.uid}_${category.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}`;
-      const serialCat = category.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'GEN';
+      certificateId = `cert_quiz_${user.uid}_${category.replace(/[^a-zA-Z0-9]/g, "_")}_${Date.now()}`;
+      const serialCat = category.replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "GEN";
       const serialUser = user.uid.slice(-3).toUpperCase();
       const serialSalt = Math.random().toString(36).slice(2, 6).toUpperCase();
       const serialId = `${orgSlug}-QZ-${new Date().getFullYear()}-${serialCat}-${serialUser}${serialSalt}`;
 
-      const studentName = String(request.data?.student_name || user.email || 'Student').trim();
+      const studentName = String(request.data?.student_name || user.email || "Student").trim();
       const gradeLabel = percentage >= 90
-        ? 'Distinction (Mumtaz - ممتاز)'
+        ? "Distinction (Mumtaz - ممتاز)"
         : percentage >= 80
-        ? 'Excellent (Jayyid Jiddan - جيد جدا)'
+        ? "Excellent (Jayyid Jiddan - جيد جدا)"
         : percentage >= 70
-        ? 'Very Good (Jayyid - جيد)'
-        : 'Pass (Maqbool - مقبول)';
-      const completionDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        ? "Very Good (Jayyid - جيد)"
+        : "Pass (Maqbool - مقبول)";
+      const completionDate = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
       const currentHijriYear = (() => {
         try {
-          const y = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric' })
+          const y = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { year: "numeric" })
             .formatToParts(new Date())
-            .find((p) => p.type === 'year')?.value;
+            .find((p) => p.type === "year")?.value;
           if (y && /^\d{4}$/.test(y)) return `${y} AH`;
-        } catch {}
+        } catch {
+          // Fall back to Gregorian-to-Hijri numeric estimate if Intl Islamic calendar is unavailable
+        }
         return `${Math.round(((new Date().getFullYear() - 622) * 33) / 32)} AH`;
       })();
       const issuedAt = FieldValue.serverTimestamp();
@@ -292,7 +294,7 @@ export const submitQuiz = onCall(
           user_id: user.uid,
           user_name: studentName,
           course_name: `Quiz: ${category}`,
-          type: 'quiz_assessment',
+          type: "quiz_assessment",
           quiz_category: category,
           score,
           total_questions: total,
@@ -302,24 +304,24 @@ export const submitQuiz = onCall(
           institution_name: orgName,
           institution_arabic: orgArabic,
           completion_date: completionDate,
-          hijri_date: '1447 AH',
+          hijri_date: "1447 AH",
           created_at: issuedAt,
         }),
         collections.certificateVerifications().doc(certificateId).set({
           certificateId,
           courseTitle: `Quiz: ${category}`,
-          studentNameMasked: (studentName.split(' ')[0] || 'طالبہ') + ' (محفوظ)',
+          studentNameMasked: (studentName.split(" ")[0] || "طالبہ") + " (محفوظ)",
           issuedAt,
           completionDate,
-          hijriDate: '1447 AH',
+          hijriDate: "1447 AH",
           gradeLabel,
           scorePercentage: percentage,
-          status: 'issued',
+          status: "issued",
           institution: orgName,
           organization_id: targetOrg,
         }),
       ]).catch((certErr: any) => {
-        logger.warn(`[submitQuiz] Certificate creation warning:`, certErr);
+        logger.warn("[submitQuiz] Certificate creation warning:", certErr);
       });
     }
 

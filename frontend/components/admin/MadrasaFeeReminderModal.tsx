@@ -118,6 +118,8 @@ export function MadrasaFeeReminderModal({
             style={styles.primaryBtn}
             onPress={handleOpenWhatsAppBilling}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Pay madrasa fee on WhatsApp"
           >
             <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
             <Text style={styles.primaryBtnText}>Pay Fee & Activate Madrasa</Text>
@@ -127,6 +129,8 @@ export function MadrasaFeeReminderModal({
             style={styles.secondaryBtn}
             onPress={onDismiss}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Remind me later about madrasa fee"
           >
             <Text style={styles.secondaryBtnText}>Remind Me Later (Continue Using)</Text>
           </TouchableOpacity>

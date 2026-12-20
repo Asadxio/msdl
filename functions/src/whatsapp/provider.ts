@@ -24,6 +24,8 @@ export class DisabledWhatsAppProvider implements WhatsAppProvider {
     _payload: WhatsAppMessagePayload,
     _credentialsOverride?: any
   ): Promise<WhatsAppSendResult> {
+    void _payload;
+    void _credentialsOverride;
     return {
       success: false,
       status: "disabled",
@@ -35,6 +37,7 @@ export class DisabledWhatsAppProvider implements WhatsAppProvider {
   }
 
   public async getHealth(_credentialsOverride?: any): Promise<WhatsAppProviderHealth> {
+    void _credentialsOverride;
     return {
       providerType: "disabled",
       status: "DISABLED",

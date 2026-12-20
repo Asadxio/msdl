@@ -125,6 +125,8 @@ export default function HadithLibraryIndexScreen() {
           style={[styles.tabItem, activeTab === 'collections' && styles.tabItemActive]}
           onPress={() => setActiveTab('collections')}
           accessibilityRole="tab"
+          accessibilityLabel="Hadith collections tab"
+          accessibilityState={{ selected: activeTab === 'collections' }}
         >
           <Ionicons
             name="library-outline"
@@ -143,6 +145,8 @@ export default function HadithLibraryIndexScreen() {
             loadSavedData();
           }}
           accessibilityRole="tab"
+          accessibilityLabel="Bookmarked hadiths tab"
+          accessibilityState={{ selected: activeTab === 'bookmarks' }}
         >
           <Ionicons
             name="bookmark-outline"
@@ -161,6 +165,8 @@ export default function HadithLibraryIndexScreen() {
             loadSavedData();
           }}
           accessibilityRole="tab"
+          accessibilityLabel="Recently viewed hadiths tab"
+          accessibilityState={{ selected: activeTab === 'recent' }}
         >
           <Ionicons
             name="time-outline"
@@ -196,6 +202,8 @@ export default function HadithLibraryIndexScreen() {
                 <TouchableOpacity
                   style={styles.searchResultCard}
                   onPress={() => openHadithDirect(item.bookId, item.hadithNumber)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${item.bookId} Hadith ${item.hadithNumber}`}
                 >
                   <View style={styles.cardHeaderRow}>
                     <Text style={styles.bookBadge}>{item.bookId.toUpperCase()}</Text>
@@ -309,7 +317,7 @@ export default function HadithLibraryIndexScreen() {
                     </View>
                     <View style={styles.statChip}>
                       <Ionicons name="sparkles-outline" size={13} color={COLORS.gold} />
-                      <Text style={styles.statChipText}>Arba'een</Text>
+                      <Text style={styles.statChipText}>Arba&apos;een</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={18} color={COLORS.primary} style={{ marginLeft: 'auto' }} />
                   </View>
@@ -334,6 +342,8 @@ export default function HadithLibraryIndexScreen() {
             <TouchableOpacity
               style={styles.savedCard}
               onPress={() => openHadithDirect(item.bookId, item.hadithNumber)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open saved ${item.bookName} Hadith ${item.hadithNumber}`}
             >
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.bookBadge}>{item.bookName}</Text>
@@ -364,6 +374,8 @@ export default function HadithLibraryIndexScreen() {
             <TouchableOpacity
               style={styles.savedCard}
               onPress={() => openHadithDirect(item.bookId, item.hadithNumber)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open recent ${item.bookName} Hadith ${item.hadithNumber}`}
             >
               <View style={styles.cardHeaderRow}>
                 <Text style={styles.bookBadge}>{item.bookName}</Text>

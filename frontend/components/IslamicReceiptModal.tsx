@@ -112,7 +112,7 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
                 <Text style={styles.headerSub}>{activeOrg?.name || 'Suffah Digital Madrasa'}</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close payment receipt">
               <Ionicons name="close" size={22} color={COLORS.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -221,6 +221,8 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
             <TouchableOpacity
               style={styles.whatsappBtn}
               onPress={handleWhatsAppShare}
+              accessibilityRole="button"
+              accessibilityLabel="Send receipt to parent on WhatsApp"
             >
               <Ionicons name="logo-whatsapp" size={18} color="#FFF" />
               <Text style={styles.whatsappBtnText}>Send to Parent WhatsApp</Text>
@@ -230,6 +232,9 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
               style={styles.shareBtn}
               onPress={handleExportShare}
               disabled={exporting}
+              accessibilityRole="button"
+              accessibilityLabel="Export HTML receipt"
+              accessibilityState={{ disabled: exporting, busy: exporting }}
             >
               {exporting ? (
                 <ActivityIndicator size="small" color="#005F46" />

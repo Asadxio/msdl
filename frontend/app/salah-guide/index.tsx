@@ -223,6 +223,7 @@ export default function SalahGuideScreen() {
           style={[styles.modeTab, activeTab === 'steps' && styles.modeTabActive]}
           onPress={() => setActiveTab('steps')}
           accessibilityRole="tab"
+          accessibilityLabel="14 steps Salah guide tab"
           accessibilityState={{ selected: activeTab === 'steps' }}
         >
           <Ionicons
@@ -239,6 +240,7 @@ export default function SalahGuideScreen() {
           style={[styles.modeTab, activeTab === 'rakah' && styles.modeTabActive]}
           onPress={() => setActiveTab('rakah')}
           accessibilityRole="tab"
+          accessibilityLabel="Rak'ah table guide tab"
           accessibilityState={{ selected: activeTab === 'rakah' }}
         >
           <Ionicons
@@ -247,7 +249,7 @@ export default function SalahGuideScreen() {
             color={activeTab === 'rakah' ? COLORS.white : COLORS.textSecondary}
           />
           <Text style={[styles.modeTabText, activeTab === 'rakah' && styles.modeTabTextActive]}>
-            رکعات گائیڈ (Rak'ah Table)
+            رکعات گائیڈ (Rak&apos;ah Table)
           </Text>
         </TouchableOpacity>
       </View>
@@ -258,7 +260,7 @@ export default function SalahGuideScreen() {
           <View style={styles.rakahHeader}>
             <Text style={styles.rakahTitle}>پانچوں وقت کی نمازوں کی رکعات</Text>
             <Text style={styles.rakahSubtitle}>
-              Complete breakdown of Fard, Sunnah Mu'akkadah, Wajib, and Nafl prayers
+              Complete breakdown of Fard, Sunnah Mu&apos;akkadah, Wajib, and Nafl prayers
             </Text>
           </View>
 
@@ -331,7 +333,7 @@ export default function SalahGuideScreen() {
                 accessibilityLabel="Shafi'i and General Sunnah"
               >
                 <Text style={[styles.fiqhPillText, fiqh === 'shafii' && styles.fiqhPillTextActive]}>
-                  شافعی / جمہور (Shafi'i)
+                  شافعی / جمہور (Shafi&apos;i)
                 </Text>
               </TouchableOpacity>
             </View>

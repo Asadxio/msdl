@@ -84,6 +84,9 @@ export default function UmrahHajjScreen() {
         <TouchableOpacity
           style={[styles.tabBtn, mainTab === 'guide' && { backgroundColor: colors.primary }]}
           onPress={() => setMainTab('guide')}
+          accessibilityRole="tab"
+          accessibilityLabel="Step-by-step guide tab"
+          accessibilityState={{ selected: mainTab === 'guide' }}
         >
           <Text style={[styles.tabText, { color: mainTab === 'guide' ? '#FFFFFF' : colors.text }]}>
             Step-by-Step Guide
@@ -92,6 +95,9 @@ export default function UmrahHajjScreen() {
         <TouchableOpacity
           style={[styles.tabBtn, mainTab === 'counter' && { backgroundColor: colors.primary }]}
           onPress={() => setMainTab('counter')}
+          accessibilityRole="tab"
+          accessibilityLabel="Tawaf and Sa'i counter tab"
+          accessibilityState={{ selected: mainTab === 'counter' }}
         >
           <Text style={[styles.tabText, { color: mainTab === 'counter' ? '#FFFFFF' : colors.text }]}>
             Tawaf & Sa’i Counter
@@ -119,6 +125,9 @@ export default function UmrahHajjScreen() {
                       },
                     ]}
                     onPress={() => setRitualFilter(rf)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show ${rf === 'Madinah' ? 'Madinah Ziyarat' : `${rf} steps`}`}
+                    accessibilityState={{ selected: active }}
                   >
                     <Text style={[styles.filterText, { color: active ? '#FFFFFF' : colors.text }]}>
                       {rf === 'Madinah' ? 'Madinah Ziyarat' : `${rf} Steps`}
@@ -176,6 +185,9 @@ export default function UmrahHajjScreen() {
                       },
                     ]}
                     onPress={() => persistCounter(m, 0)}
+                    accessibilityRole="button"
+                    accessibilityLabel={m === 'tawaf' ? 'Select Tawaf 7 rounds counter' : "Select Sa'i 7 laps counter"}
+                    accessibilityState={{ selected: active }}
                   >
                     <Text style={[styles.filterText, { color: active ? '#FFFFFF' : colors.text }]}>
                       {m === 'tawaf' ? 'Tawaf (Kaaba 7 Rounds)' : 'Sa’i (Safa ↔ Marwah 7 Laps)'}
@@ -203,6 +215,9 @@ export default function UmrahHajjScreen() {
                   style={styles.counterActionBtn}
                   onPress={() => handleStepRound(-1)}
                   disabled={completedRounds <= 0}
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease completed rounds by one"
+                  accessibilityState={{ disabled: completedRounds <= 0 }}
                 >
                   <Ionicons name="remove" size={22} color="#FFFFFF" />
                 </TouchableOpacity>
@@ -211,6 +226,9 @@ export default function UmrahHajjScreen() {
                   style={styles.counterPlusBtn}
                   onPress={() => handleStepRound(1)}
                   disabled={completedRounds >= 7}
+                  accessibilityRole="button"
+                  accessibilityLabel={completedRounds >= 7 ? 'All seven rounds completed' : `Complete round ${completedRounds + 1} of 7`}
+                  accessibilityState={{ disabled: completedRounds >= 7 }}
                 >
                   <Text style={styles.counterPlusText}>
                     {completedRounds >= 7 ? 'Completed ✓' : 'Complete Round +1'}
@@ -220,6 +238,8 @@ export default function UmrahHajjScreen() {
                 <TouchableOpacity
                   style={styles.counterActionBtn}
                   onPress={() => persistCounter(counterMode, 0)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Reset round counter to zero"
                 >
                   <Ionicons name="refresh" size={20} color="#FDE047" />
                 </TouchableOpacity>

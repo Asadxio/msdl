@@ -8,13 +8,14 @@ import {
   Animated,
   PanResponder,
   ActivityIndicator,
-  Image,
   AppState,
   TouchableOpacity,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
-import { Video, ResizeMode, Audio, type AVPlaybackStatus } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { Audio, type AudioSound, type AVPlaybackStatus } from '@/lib/audioEngine';
 import { Ionicons } from '@expo/vector-icons';
 import {
   clearAsyncOp,
@@ -30,6 +31,54 @@ import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
 
 const DEFAULT_IMAGE_DURATION_MS = 5000;
 const AUDIO_STATUS_DURATION_MS = 30000;
+
+function StatusVideoSlide({
+  uri,
+  paused,
+  style,
+  onReady,
+}: {
+  uri: string;
+  paused: boolean;
+  style: any;
+  onReady: () => void;
+}) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+    if (!paused) {
+      p.play();
+    }
+  });
+
+  useEffect(() => {
+    const statusSub = player.addListener('statusChange', (event: any) => {
+      const nextStatus = event?.status;
+      if (nextStatus === 'readyToPlay' || nextStatus === 'error') {
+        onReady();
+      }
+    });
+    return () => {
+      statusSub?.remove?.();
+    };
+  }, [player, onReady]);
+
+  useEffect(() => {
+    if (paused) {
+      player.pause();
+    } else {
+      player.play();
+    }
+  }, [player, paused]);
+
+  return (
+    <VideoView
+      player={player}
+      style={style}
+      contentFit="cover"
+      nativeControls={false}
+    />
+  );
+}
 
 export default function StatusPlayer() {
   const router = useRouter();
@@ -56,7 +105,7 @@ export default function StatusPlayer() {
   const timerRef = useRef<any>(null);
   const mountedRef = useRef(true);
   const prefetchSeqRef = useRef(0);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<AudioSound | null>(null);
 
   // Sound wave animation for audio playback
   const waveAnim = useRef(new Animated.Value(0.4)).current;
@@ -65,7 +114,7 @@ export default function StatusPlayer() {
 
   // Play audio when status is of type audio
   useEffect(() => {
-    let activeSound: Audio.Sound | null = null;
+    let activeSound: AudioSound | null = null;
     let isCancelled = false;
 
     const startAudio = async () => {
@@ -210,7 +259,7 @@ export default function StatusPlayer() {
       const opId = `status_player_prefetch_${++prefetchSeqRef.current}`;
       trackAsyncOp(opId);
       trackMediaRef(next.media_url);
-      Image.prefetch(next.media_url)
+      Image.prefetch(next.media_url, 'memory-disk')
         .catch(() => {})
         .finally(() => {
           clearAsyncOp(opId);
@@ -297,6 +346,9 @@ export default function StatusPlayer() {
         <TouchableOpacity
           onPress={() => goBackOrReplace(router, '/status')}
           style={styles.closeBtn}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Close status viewer"
         >
           <Ionicons name="close" size={24} color="#ffffff" />
         </TouchableOpacity>
@@ -314,13 +366,12 @@ export default function StatusPlayer() {
       >
         <View style={styles.mediaWrap}>
           {current.media_type === 'video' ? (
-            <Video
-              source={{ uri: current.media_url }}
+            <StatusVideoSlide
+              key={`${index}_${current.media_url}`}
+              uri={current.media_url}
+              paused={paused}
               style={styles.media}
-              shouldPlay={!paused}
-              resizeMode={ResizeMode.COVER}
-              onLoad={() => setLoading(false)}
-              onError={() => setLoading(false)}
+              onReady={() => setLoading(false)}
             />
           ) : current.media_type === 'audio' ? (
             <View style={styles.audioPlayerContainer}>
@@ -374,7 +425,10 @@ export default function StatusPlayer() {
             <Image
               source={{ uri: current.media_url }}
               style={styles.media}
+              contentFit="contain"
+              cachePolicy="memory-disk"
               onLoadEnd={() => setLoading(false)}
+              accessibilityLabel={current.text || 'Story image'}
             />
           ) : (
             <View style={styles.center}>

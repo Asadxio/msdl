@@ -18,7 +18,18 @@ import type { UserProfile } from '@/context/AuthContext';
 import { dispatchNotification } from '@/lib/dispatchNotification';
 import { ENROLLMENT_DOC_ID_SEPARATOR, allowsLegacyCourseAccessWhenEnrollmentMissing, getEnrollmentDocId, isActiveEnrollmentForUserCourse } from '@/lib/enrollments';
 import { dispatchLiveClass10MinReminder } from '@/lib/liveClassNotifications';
+import { DEFAULT_ORGANIZATION_ID, getActiveOrganizationIdSync } from '@/lib/tenantContext';
 import { getAgoraAppId } from './agoraVoice';
+
+function resolveLiveClassOrgId(explicitOrgId?: string | null, profile?: UserProfile | null): string {
+  const fromExplicit = String(explicitOrgId || '').trim();
+  if (fromExplicit) return fromExplicit;
+  const fromProfile = String(profile?.organization_id || '').trim();
+  if (fromProfile) return fromProfile;
+  const fromSync = String(getActiveOrganizationIdSync() || '').trim();
+  if (fromSync) return fromSync;
+  return DEFAULT_ORGANIZATION_ID;
+}
 
 export { dispatchLiveClass10MinReminder };
 
@@ -125,8 +136,10 @@ export async function startLiveClass(input: LiveClassCreateInput): Promise<strin
     throw new Error('Invalid Google Meet URL. Please provide a valid link (e.g. https://meet.google.com/abc-defg-hij)');
   }
 
+  const orgId = resolveLiveClassOrgId(input.organizationId, input.profile);
   const activeQ = query(
     collection(db, 'live_classes'),
+    where('organization_id', '==', orgId),
     where('course_id', '==', input.courseId),
     where('status', '==', 'live'),
     limit(1)
@@ -151,8 +164,7 @@ export async function startLiveClass(input: LiveClassCreateInput): Promise<strin
     current_ayah_or_page: 1,
     highlighted_words: [],
     recitation_queue: [],
-    // organization_id: only written when provided by caller's authorized org context
-    ...(input.organizationId ? { organization_id: input.organizationId } : {}),
+    organization_id: orgId,
     started_at: serverTimestamp(),
     created_at: serverTimestamp(),
     updated_at: serverTimestamp(),
@@ -387,9 +399,15 @@ export function subscribeLiveClass(classId: string, onUpdate: (data: LiveClass |
   });
 }
 
-export function subscribeActiveLiveClass(courseId: string, callback: (liveClass: LiveClass | null) => void): Unsubscribe {
+export function subscribeActiveLiveClass(
+  courseId: string,
+  callback: (liveClass: LiveClass | null) => void,
+  organizationId?: string,
+): Unsubscribe {
+  const orgId = resolveLiveClassOrgId(organizationId);
   const q = query(
     collection(db, 'live_classes'),
+    where('organization_id', '==', orgId),
     where('course_id', '==', courseId),
     where('status', '==', 'live'),
     limit(1),
@@ -399,9 +417,15 @@ export function subscribeActiveLiveClass(courseId: string, callback: (liveClass:
   }, () => callback(null));
 }
 
-export function subscribeLiveClasses(courseId: string, onUpdate: (classes: LiveClass[]) => void): Unsubscribe {
+export function subscribeLiveClasses(
+  courseId: string,
+  onUpdate: (classes: LiveClass[]) => void,
+  organizationId?: string,
+): Unsubscribe {
+  const orgId = resolveLiveClassOrgId(organizationId);
   const q = query(
     collection(db, 'live_classes'),
+    where('organization_id', '==', orgId),
     where('course_id', '==', courseId),
     orderBy('created_at', 'desc')
   );
@@ -454,25 +478,36 @@ export function buildScopedLiveClassQueries(options: ScopedLiveClassesOptions): 
   }
 
   const role = String(profile.role || '').toLowerCase().trim();
+  const resolvedOrgId = String(organizationId || profile.organization_id || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
 
   // ?? 1. Admins & Super Admins: Institutional listing ??
-  if (role === 'admin' || role === 'super_admin') {
+  if (role === 'super_admin') {
     const baseCol = collection(db, 'live_classes');
+    // Preserve cross-org visibility for super_admin unless explicitly scoped to a non-default tenant
     const q = (!isDefaultOrg && organizationId)
-      ? query(baseCol, where('organization_id', '==', organizationId), orderBy('status', 'asc'))
+      ? query(baseCol, where('organization_id', '==', resolvedOrgId), orderBy('status', 'asc'))
       : query(baseCol, orderBy('status', 'asc'));
     return { type: 'admin', queries: [q] };
   }
 
-  // ?? 2. Teachers: Own hosted classes + assigned courses ??
+  if (role === 'admin') {
+    const baseCol = collection(db, 'live_classes');
+    // Firestore strict rules require organization_id constraint even for default org mslb-main
+    const q = query(baseCol, where('organization_id', '==', resolvedOrgId), orderBy('status', 'asc'));
+    return { type: 'admin', queries: [q] };
+  }
+
+  // ?? 2. Teachers: Own hosted classes + assigned courses (always org-scoped) ??
   if (role === 'teacher' || role === 'assistant_teacher') {
     const queries: any[] = [];
     const baseCol = collection(db, 'live_classes');
 
     // Query 1: Classes hosted by this teacher
-    const hostQ = (!isDefaultOrg && organizationId)
-      ? query(baseCol, where('organization_id', '==', organizationId), where('teacher_id', '==', userUid))
-      : query(baseCol, where('teacher_id', '==', userUid));
+    const hostQ = query(
+      baseCol,
+      where('organization_id', '==', resolvedOrgId),
+      where('teacher_id', '==', userUid),
+    );
     queries.push(hostQ);
 
     // Query 2: Classes for assigned courses (chunked <= 25)
@@ -480,16 +515,18 @@ export function buildScopedLiveClassQueries(options: ScopedLiveClassesOptions): 
     const CHUNK_SIZE = 25;
     for (let i = 0; i < validAssigned.length; i += CHUNK_SIZE) {
       const chunk = validAssigned.slice(i, i + CHUNK_SIZE);
-      const courseQ = (!isDefaultOrg && organizationId)
-        ? query(baseCol, where('organization_id', '==', organizationId), where('course_id', 'in', chunk))
-        : query(baseCol, where('course_id', 'in', chunk));
+      const courseQ = query(
+        baseCol,
+        where('organization_id', '==', resolvedOrgId),
+        where('course_id', 'in', chunk),
+      );
       queries.push(courseQ);
     }
 
     return { type: 'teacher', queries };
   }
 
-  // ?? 3. Students: ONLY actively enrolled courses ??
+  // ?? 3. Students: ONLY actively enrolled courses (always org-scoped) ??
   if (role === 'student') {
     const validEnrolled = Array.from(new Set(enrolledCourseIds.map((c) => String(c || '').trim()).filter(Boolean)));
     // If student has 0 active enrollments, NEVER execute an open query!
@@ -502,9 +539,11 @@ export function buildScopedLiveClassQueries(options: ScopedLiveClassesOptions): 
     const CHUNK_SIZE = 25;
     for (let i = 0; i < validEnrolled.length; i += CHUNK_SIZE) {
       const chunk = validEnrolled.slice(i, i + CHUNK_SIZE);
-      const courseQ = (!isDefaultOrg && organizationId)
-        ? query(baseCol, where('organization_id', '==', organizationId), where('course_id', 'in', chunk))
-        : query(baseCol, where('course_id', 'in', chunk));
+      const courseQ = query(
+        baseCol,
+        where('organization_id', '==', resolvedOrgId),
+        where('course_id', 'in', chunk),
+      );
       queries.push(courseQ);
     }
 

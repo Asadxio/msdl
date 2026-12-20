@@ -9,5 +9,7 @@ module.exports = {
     '^react-native$': '<rootDir>/test/reactNativeMock.js',
     '^expo/virtual/env$': '<rootDir>/test/expoVirtualEnv.js',
     '^expo-updates$': '<rootDir>/test/expoUpdatesMock.js',
+    '^@expo-google-fonts/.*$': '<rootDir>/test/expoGoogleFontsMock.js',
+    '\\.(jpg|jpeg|png|gif|webp|svg|ttf|otf|mp3|wav)$': '<rootDir>/test/assetMock.js',
   },
 };

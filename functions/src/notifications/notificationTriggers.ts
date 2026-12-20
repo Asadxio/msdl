@@ -16,6 +16,7 @@ import { FieldValue, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { db } from "../config/admin";
 import { collections } from "../shared/firestore";
 import { deliverPushNotificationInternal } from "./sendNotification";
+import { filterEligibleRecipients } from "./notificationPreferences";
 
 async function getActiveEnrolledUidsForCourse(courseId: string, organizationId?: string, maxDocs = 5000): Promise<string[]> {
   const uidSet = new Set<string>();
@@ -74,21 +75,24 @@ export const onUserApprovalTrigger = onDocumentUpdated(
       const dedupeId = `approval_push_${userId}`;
       const orgId = afterData.organization_id || "mslb-main";
 
-      // 1. Deliver native FCM push
-      await deliverPushNotificationInternal({
-        recipientUids: [userId],
-        title,
-        body,
-        channelId: "announcements",
-        organizationId: orgId,
-        sentByUid: "system",
-        dedupeId,
-        data: {
-          type: "approval",
-          route,
-          user_id: userId,
-        },
-      }).catch((err) => logger.warn(`[onUserApprovalTrigger] Push delivery error:`, err));
+      // 1. Deliver native FCM push (account approval bypasses quiet hours, respects explicit channel opt-out)
+      const eligibleApprovalUids = await filterEligibleRecipients([userId], "announcements", { bypassQuietHours: true });
+      if (eligibleApprovalUids.length > 0) {
+        await deliverPushNotificationInternal({
+          recipientUids: eligibleApprovalUids,
+          title,
+          body,
+          channelId: "announcements",
+          organizationId: orgId,
+          sentByUid: "system",
+          dedupeId,
+          data: {
+            type: "approval",
+            route,
+            user_id: userId,
+          },
+        }).catch((err) => logger.warn("[onUserApprovalTrigger] Push delivery error:", err));
+      }
 
       // 2. Write in-app notification doc
       try {
@@ -110,7 +114,7 @@ export const onUserApprovalTrigger = onDocumentUpdated(
           created_at_ms: Date.now(),
         });
       } catch (err) {
-        logger.warn(`[onUserApprovalTrigger] Failed to write in-app notification:`, err);
+        logger.warn("[onUserApprovalTrigger] Failed to write in-app notification:", err);
       }
     }
   }
@@ -164,27 +168,30 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
         const studentName = studentSnap.exists ? studentSnap.data()?.name || "A student" : "A student";
 
         const title = "📝 New Assignment Submitted";
-        const body = `${studentName} has submitted an assignment for "${courseData.name || 'Course'}".`;
+        const body = `${studentName} has submitted an assignment for "${courseData.name || "Course"}".`;
         const route = `/course/${courseId}`;
         const dedupeId = `sub_created_${submissionId}`;
 
-        // Deliver push to teacher(s)
-        await deliverPushNotificationInternal({
-          recipientUids: teacherIds,
-          title,
-          body,
-          channelId: "academic",
-          organizationId: courseData.organization_id || "mslb-main",
-          sentByUid: studentUid,
-          dedupeId,
-          data: {
-            type: "assignment_submitted",
-            submission_id: submissionId,
-            assignment_id: assignmentId,
-            course_id: courseId,
-            route,
-          },
-        });
+        // Deliver push to eligible teacher(s) (respects assignments opt-out & quiet hours)
+        const eligibleTeacherIds = await filterEligibleRecipients(teacherIds, "assignments");
+        if (eligibleTeacherIds.length > 0) {
+          await deliverPushNotificationInternal({
+            recipientUids: eligibleTeacherIds,
+            title,
+            body,
+            channelId: "academic",
+            organizationId: courseData.organization_id || "mslb-main",
+            sentByUid: studentUid,
+            dedupeId,
+            data: {
+              type: "assignment_submitted",
+              submission_id: submissionId,
+              assignment_id: assignmentId,
+              course_id: courseId,
+              route,
+            },
+          });
+        }
 
         // Write in-app notification doc for each teacher
         const targetOrg = courseData.organization_id || "mslb-main";
@@ -210,7 +217,7 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
           )
         );
       } catch (err) {
-        logger.error(`[onSubmissionWrittenTrigger] Error notifying teacher on submission:`, err);
+        logger.error("[onSubmissionWrittenTrigger] Error notifying teacher on submission:", err);
       }
     }
 
@@ -235,23 +242,26 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
         const route = courseId ? `/course/${courseId}` : "/(tabs)/courses";
         const dedupeId = `sub_reviewed_${submissionId}`;
 
-        // Deliver push to student
-        await deliverPushNotificationInternal({
-          recipientUids: [studentUid],
-          title,
-          body,
-          channelId: "academic",
-          organizationId: targetOrg,
-          sentByUid: afterData.reviewer_id || "teacher",
-          dedupeId,
-          data: {
-            type: "assignment_reviewed",
-            submission_id: submissionId,
-            grade: String(afterData.grade || ""),
-            route,
-            ...(courseId ? { course_id: courseId } : {}),
-          },
-        });
+        // Deliver push to eligible student (respects assignments opt-out & quiet hours)
+        const eligibleStudentUids = await filterEligibleRecipients([studentUid], "assignments");
+        if (eligibleStudentUids.length > 0) {
+          await deliverPushNotificationInternal({
+            recipientUids: eligibleStudentUids,
+            title,
+            body,
+            channelId: "academic",
+            organizationId: targetOrg,
+            sentByUid: afterData.reviewer_id || "teacher",
+            dedupeId,
+            data: {
+              type: "assignment_reviewed",
+              submission_id: submissionId,
+              grade: String(afterData.grade || ""),
+              route,
+              ...(courseId ? { course_id: courseId } : {}),
+            },
+          });
+        }
 
         // Write in-app notification doc
         await collections.notifications().add({
@@ -272,7 +282,7 @@ export const onSubmissionWrittenTrigger = onDocumentWritten(
           created_at_ms: Date.now(),
         });
       } catch (err) {
-        logger.error(`[onSubmissionWrittenTrigger] Error notifying student on review:`, err);
+        logger.error("[onSubmissionWrittenTrigger] Error notifying student on review:", err);
       }
     }
   }
@@ -305,27 +315,30 @@ export const onLiveClassWrittenTrigger = onDocumentWritten(
         if (studentUids.length === 0) return;
 
         const classTitle = afterData.title || "Live Dars";
-        const title = `🔴 لائیو کلاس شروع ہو چکی ہے (Class is LIVE!)`;
+        const title = "🔴 لائیو کلاس شروع ہو چکی ہے (Class is LIVE!)";
         const body = `"${classTitle}" has started! Tap to join your class now.`;
         const route = `/live-class/${classId}`;
         const dedupeId = `live_start_${classId}_${Date.now().toString().slice(0, 8)}`;
 
-        // Deliver native FCM push to enrolled students
-        await deliverPushNotificationInternal({
-          recipientUids: studentUids,
-          title,
-          body,
-          channelId: "calls",
-          organizationId: afterData.organization_id || "mslb-main",
-          sentByUid: afterData.teacher_id || "teacher",
-          dedupeId,
-          data: {
-            type: "live_class_started",
-            live_class_id: classId,
-            course_id: courseId,
-            route,
-          },
-        });
+        // Deliver native FCM push to eligible enrolled students (respects live_class opt-out & quiet hours)
+        const eligibleLiveUids = await filterEligibleRecipients(studentUids, "live_class");
+        if (eligibleLiveUids.length > 0) {
+          await deliverPushNotificationInternal({
+            recipientUids: eligibleLiveUids,
+            title,
+            body,
+            channelId: "calls",
+            organizationId: afterData.organization_id || "mslb-main",
+            sentByUid: afterData.teacher_id || "teacher",
+            dedupeId,
+            data: {
+              type: "live_class_started",
+              live_class_id: classId,
+              course_id: courseId,
+              route,
+            },
+          });
+        }
 
         // Write broadcast/in-app notification record
         await collections.notifications().add({
@@ -346,7 +359,7 @@ export const onLiveClassWrittenTrigger = onDocumentWritten(
           created_at_ms: Date.now(),
         });
       } catch (err) {
-        logger.error(`[onLiveClassWrittenTrigger] Error dispatching live class push:`, err);
+        logger.error("[onLiveClassWrittenTrigger] Error dispatching live class push:", err);
       }
     }
   }
@@ -395,27 +408,30 @@ export const onLessonWrittenTrigger = onDocumentWritten(
       }
 
       const lessonTitle = afterData.title || "نیا سبق";
-      const title = `📖 نیا سبق دستیاب ہے (New Lesson Uploaded)`;
+      const title = "📖 نیا سبق دستیاب ہے (New Lesson Uploaded)";
       const body = `"${lessonTitle}" has been uploaded to "${courseTitle}". Tap to start learning now!`;
       const route = `/course/${courseId}`;
       const dedupeId = `lesson_notif_${lessonId}`;
 
-      // Deliver native FCM push to enrolled students
-      await deliverPushNotificationInternal({
-        recipientUids: studentUids,
-        title,
-        body,
-        channelId: "academic",
-        organizationId: courseData.organization_id || "mslb-main",
-        sentByUid: afterData.created_by || afterData.teacher_id || "system",
-        dedupeId,
-        data: {
-          type: "lesson_uploaded",
-          lesson_id: lessonId,
-          course_id: courseId,
-          route,
-        },
-      });
+      // Deliver native FCM push to eligible enrolled students (respects academic/assignments opt-out & quiet hours)
+      const eligibleLessonUids = await filterEligibleRecipients(studentUids, "academic");
+      if (eligibleLessonUids.length > 0) {
+        await deliverPushNotificationInternal({
+          recipientUids: eligibleLessonUids,
+          title,
+          body,
+          channelId: "academic",
+          organizationId: courseData.organization_id || "mslb-main",
+          sentByUid: afterData.created_by || afterData.teacher_id || "system",
+          dedupeId,
+          data: {
+            type: "lesson_uploaded",
+            lesson_id: lessonId,
+            course_id: courseId,
+            route,
+          },
+        });
+      }
 
       // Write in-app notification doc for targeted students
       await collections.notifications().add({
@@ -436,7 +452,7 @@ export const onLessonWrittenTrigger = onDocumentWritten(
         created_at_ms: Date.now(),
       });
     } catch (err) {
-      logger.error(`[onLessonWrittenTrigger] Error notifying students on lesson publish:`, err);
+      logger.error("[onLessonWrittenTrigger] Error notifying students on lesson publish:", err);
     }
   }
 );
@@ -474,27 +490,30 @@ export const onAssignmentCreatedTrigger = onDocumentWritten(
 
       const assignmentTitle = afterData.title || "اسائنمنٹ";
       const dueDateStr = afterData.due_date ? ` (Due: ${afterData.due_date})` : "";
-      const title = `📝 نیا ہوم ورک / اسائنمنٹ (New Assignment)`;
+      const title = "📝 نیا ہوم ورک / اسائنمنٹ (New Assignment)";
       const body = `A new assignment "${assignmentTitle}" has been posted in "${courseTitle}".${dueDateStr} Please review and submit on time.`;
       const route = `/course/${courseId}`;
       const dedupeId = `assign_created_${assignmentId}`;
 
-      // Deliver native FCM push
-      await deliverPushNotificationInternal({
-        recipientUids: studentUids,
-        title,
-        body,
-        channelId: "academic",
-        organizationId: courseData.organization_id || "mslb-main",
-        sentByUid: afterData.created_by || "teacher",
-        dedupeId,
-        data: {
-          type: "assignment_created",
-          assignment_id: assignmentId,
-          course_id: courseId,
-          route,
-        },
-      });
+      // Deliver native FCM push to eligible enrolled students (respects assignments opt-out & quiet hours)
+      const eligibleAssignUids = await filterEligibleRecipients(studentUids, "assignments");
+      if (eligibleAssignUids.length > 0) {
+        await deliverPushNotificationInternal({
+          recipientUids: eligibleAssignUids,
+          title,
+          body,
+          channelId: "academic",
+          organizationId: courseData.organization_id || "mslb-main",
+          sentByUid: afterData.created_by || "teacher",
+          dedupeId,
+          data: {
+            type: "assignment_created",
+            assignment_id: assignmentId,
+            course_id: courseId,
+            route,
+          },
+        });
+      }
 
       // Write in-app notification doc
       await collections.notifications().add({
@@ -515,7 +534,7 @@ export const onAssignmentCreatedTrigger = onDocumentWritten(
         created_at_ms: Date.now(),
       });
     } catch (err) {
-      logger.error(`[onAssignmentCreatedTrigger] Error notifying students on assignment:`, err);
+      logger.error("[onAssignmentCreatedTrigger] Error notifying students on assignment:", err);
     }
   }
 );
@@ -542,26 +561,29 @@ export const onCertificateIssuedTrigger = onDocumentWritten(
 
     try {
       const courseName = afterData.course_name || afterData.course_title || "Course";
-      const title = `🎓 مبارک ہو! سند جاری ہو گئی (Certificate Issued)`;
+      const title = "🎓 مبارک ہو! سند جاری ہو گئی (Certificate Issued)";
       const body = `ماشاءاللہ! Congratulations! Your official Sanad / Certificate for "${courseName}" has been issued. Tap to view and download.`;
       const route = `/certificate/${certificateId}`;
       const dedupeId = `cert_issued_${certificateId}`;
 
-      // Deliver native FCM push
-      await deliverPushNotificationInternal({
-        recipientUids: [studentUid],
-        title,
-        body,
-        channelId: "academic",
-        organizationId: afterData.organization_id || "mslb-main",
-        sentByUid: "system",
-        dedupeId,
-        data: {
-          type: "certificate_issued",
-          certificate_id: certificateId,
-          route,
-        },
-      });
+      // Deliver native FCM push (certificate milestone bypasses quiet hours, respects announcements opt-out)
+      const eligibleCertUids = await filterEligibleRecipients([studentUid], "announcements", { bypassQuietHours: true });
+      if (eligibleCertUids.length > 0) {
+        await deliverPushNotificationInternal({
+          recipientUids: eligibleCertUids,
+          title,
+          body,
+          channelId: "academic",
+          organizationId: afterData.organization_id || "mslb-main",
+          sentByUid: "system",
+          dedupeId,
+          data: {
+            type: "certificate_issued",
+            certificate_id: certificateId,
+            route,
+          },
+        });
+      }
 
       // Write in-app notification doc
       await collections.notifications().add({
@@ -582,7 +604,7 @@ export const onCertificateIssuedTrigger = onDocumentWritten(
         created_at_ms: Date.now(),
       });
     } catch (err) {
-      logger.error(`[onCertificateIssuedTrigger] Error notifying student on certificate:`, err);
+      logger.error("[onCertificateIssuedTrigger] Error notifying student on certificate:", err);
     }
   }
 );
@@ -657,21 +679,24 @@ async function notifyOrgAdmins(params: {
     return 0;
   }
 
-  await deliverPushNotificationInternal({
-    recipientUids,
-    title,
-    body,
-    channelId: "default",
-    organizationId: orgId,
-    sentByUid: actorUid,
-    dedupeId,
-    data: {
-      type: event,
-      organization_id: orgId,
-      route,
-      ...extraData,
-    },
-  }).catch((err) => logger.warn(`[${logTag}] Push delivery warning:`, err));
+  const eligibleAdminUids = await filterEligibleRecipients(recipientUids, "admin");
+  if (eligibleAdminUids.length > 0) {
+    await deliverPushNotificationInternal({
+      recipientUids: eligibleAdminUids,
+      title,
+      body,
+      channelId: "default",
+      organizationId: orgId,
+      sentByUid: actorUid,
+      dedupeId,
+      data: {
+        type: event,
+        organization_id: orgId,
+        route,
+        ...extraData,
+      },
+    }).catch((err) => logger.warn(`[${logTag}] Push delivery warning:`, err));
+  }
 
   await Promise.allSettled(
     recipientUids.map((adminUid) =>
@@ -743,7 +768,7 @@ export const onPaymentSubmittedNotifyAdminsTrigger = onDocumentWritten(
         logger.info(`[onPaymentSubmittedNotifyAdminsTrigger] Notified ${notifiedCount} admin(s) for payment ${paymentId}`);
       }
     } catch (err) {
-      logger.error(`[onPaymentSubmittedNotifyAdminsTrigger] Error notifying admins:`, err);
+      logger.error("[onPaymentSubmittedNotifyAdminsTrigger] Error notifying admins:", err);
     }
   }
 );
@@ -786,8 +811,14 @@ export const onPrivacyRequestCreatedAlertTrigger = onDocumentCreated(
         return;
       }
 
+      const eligibleSuperAdminUids = await filterEligibleRecipients(recipientUids, "admin", { bypassQuietHours: true });
+      if (eligibleSuperAdminUids.length === 0) {
+        logger.info(`[onPrivacyRequestCreatedAlertTrigger] All super admin recipients opted out of admin push for requestId=${requestId}`);
+        return;
+      }
+
       const result = await deliverPushNotificationInternal({
-        recipientUids,
+        recipientUids: eligibleSuperAdminUids,
         title,
         body,
         channelId: "default",

@@ -1,4 +1,4 @@
-import { ScreenRefreshControl } from "@/components/ui";
+import { AccessibleBarChart, ScreenRefreshControl, SegmentedControl } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -20,6 +20,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { exportAdminCsvAndShare, ExportType } from '@/lib/adminExportService';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { isDonationPayment, normalizePaymentAmountInr } from '@/lib/paymentAmount';
+import { buildScopedAttendanceConstraints } from '@/lib/attendanceQueries';
 
 type AnalyticsMetrics = {
   // Users
@@ -177,9 +178,14 @@ export default function AdminAnalyticsScreen() {
             : query(collection(db, 'quiz_results'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
         getDocs(
-          isDefaultOrg
-            ? query(collection(db, 'attendance'), limit(2000))
-            : query(collection(db, 'attendance'), where('organization_id', '==', tenantId), limit(2000))
+          query(
+            collection(db, 'attendance'),
+            ...buildScopedAttendanceConstraints({
+              role: 'admin',
+              organizationId: tenantId,
+              maxLimit: 2000,
+            })
+          )
         ).catch(() => ({ forEach: () => {} })),
         getDocs(
           isDefaultOrg
@@ -325,7 +331,14 @@ export default function AdminAnalyticsScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} testID="analytics-back-btn">
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Close analytics dashboard"
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={styles.backBtn}
+          onPress={() => goBackOrReplace(router, '/more')}
+          testID="analytics-back-btn"
+        >
           <Ionicons name="close" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
@@ -337,6 +350,10 @@ export default function AdminAnalyticsScreen() {
           ) : null}
         </View>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Refresh analytics"
+          accessibilityState={{ disabled: loading, busy: loading }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           onPress={() => { void loadAnalytics(); }}
           style={styles.refreshBtn}
           testID="analytics-refresh-btn"
@@ -366,37 +383,32 @@ export default function AdminAnalyticsScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-          {/* 12.4 — Date Range Filter Pills */}
+          {/* 12.4 — Date Range Filter Segmented Control */}
           <View style={styles.filterPillsContainer}>
             <Text style={styles.filterSectionLabel}>Date Range (وقت کا دورانیہ):</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
-              {(['7d', '30d', '90d', '1y'] as const).map((filterKey) => {
-                const labels: Record<string, string> = {
-                  '7d': '7 Days (ہفتہ)',
-                  '30d': '30 Days (ماہ)',
-                  '90d': '3 Months (سہ ماہی)',
-                  '1y': '1 Year (سالانہ)',
-                };
-                const isSelected = dateFilter === filterKey;
-                return (
-                  <TouchableOpacity
-                    key={filterKey}
-                    style={[styles.pillBtn, isSelected && styles.pillBtnActive]}
-                    onPress={() => setDateFilter(filterKey)}
-                  >
-                    <Text style={[styles.pillText, isSelected && styles.pillTextActive]}>
-                      {labels[filterKey]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <SegmentedControl
+              testID="analytics-date-range-segmented"
+              accessibilityLabel="Analytics date range"
+              scrollable
+              compact
+              value={dateFilter}
+              onChange={(val) => setDateFilter(val)}
+              options={[
+                { value: '7d', label: '7 Days', accessibilityLabel: 'Date range 7 Days' },
+                { value: '30d', label: '30 Days', accessibilityLabel: 'Date range 30 Days' },
+                { value: '90d', label: '3 Months', accessibilityLabel: 'Date range 3 Months' },
+                { value: '1y', label: '1 Year', accessibilityLabel: 'Date range 1 Year' },
+              ]}
+            />
           </View>
 
           {/* 1-CLICK EXCEL / CSV EXPORT */}
           <SectionHeader title="1-Click Reports & Excel Export (ایکسل شیٹس)" icon="download-outline" />
           <View style={styles.exportRow}>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Export attendance register as CSV"
+              accessibilityState={{ disabled: exportingType !== null || exportingCourseId !== null, busy: exportingType === 'attendance' }}
               style={[styles.exportCard, { borderColor: '#10B981', backgroundColor: '#ECFDF5' }]}
               onPress={() => handleExport('attendance')}
               disabled={exportingType !== null || exportingCourseId !== null}
@@ -417,6 +429,9 @@ export default function AdminAnalyticsScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Export all quiz marks as CSV"
+              accessibilityState={{ disabled: exportingType !== null || exportingCourseId !== null, busy: exportingType === 'quiz_marks' }}
               style={[styles.exportCard, { borderColor: '#8B5CF6', backgroundColor: '#F5F3FF' }]}
               onPress={() => handleExport('quiz_marks')}
               disabled={exportingType !== null || exportingCourseId !== null}
@@ -449,6 +464,9 @@ export default function AdminAnalyticsScreen() {
                   return (
                     <TouchableOpacity
                       key={c.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Export quiz marks for ${c.name}`}
+                      accessibilityState={{ disabled: exportingCourseId !== null || exportingType !== null, busy: isExportingThis }}
                       style={[styles.courseExportPill, isExportingThis && styles.courseExportPillActive]}
                       onPress={() => handleExport('quiz_marks', c.id, c.name)}
                       disabled={exportingCourseId !== null || exportingType !== null}
@@ -562,6 +580,56 @@ export default function AdminAnalyticsScreen() {
               <Text style={styles.metricLabel}>Failed</Text>
               <Text style={[styles.metricValue, { color: COLORS.error }]}>{metrics.failedPayments}</Text>
             </View>
+          </View>
+
+          <View style={{ gap: 10, marginTop: 4 }}>
+            <AccessibleBarChart
+              testID="analytics-users-chart"
+              title="Member & Role Distribution"
+              subtitle={`Verified counts (${dateFilter} active window)`}
+              data={[
+                { key: 'students', label: 'Students', value: metrics.totalStudents, color: '#1565C0' },
+                { key: 'teachers', label: 'Teachers', value: metrics.totalTeachers, color: '#7B1FA2' },
+                { key: 'admins', label: 'Admins', value: metrics.totalAdmins, color: '#E65100' },
+                { key: 'active', label: `Active (${dateFilter})`, value: metrics.activeUsers30d, color: COLORS.primary },
+              ]}
+              emptyMessage="No user records found for this organization."
+            />
+            <AccessibleBarChart
+              testID="analytics-attendance-chart"
+              title="Student Attendance Breakdown"
+              subtitle={`${metrics.attendancePct}% overall attendance rate`}
+              variant="stacked"
+              data={[
+                { key: 'present', label: 'Present', value: metrics.presentCount, color: '#059669' },
+                { key: 'absent', label: 'Absent', value: metrics.absentCount, color: '#DC2626' },
+              ]}
+              emptyMessage="No attendance records logged yet."
+            />
+            <AccessibleBarChart
+              testID="analytics-revenue-chart"
+              title="Fee Collection & Donations"
+              subtitle={`₹${metrics.monthlyRevenue.toLocaleString('en-IN', { minimumFractionDigits: 0 })} verified this month`}
+              variant="stacked"
+              data={[
+                {
+                  key: 'fees',
+                  label: 'Academic Fees',
+                  value: metrics.totalFees,
+                  formattedValue: `₹${metrics.totalFees.toLocaleString('en-IN', { minimumFractionDigits: 0 })}`,
+                  color: COLORS.primary,
+                },
+                {
+                  key: 'donations',
+                  label: 'Donations',
+                  value: metrics.totalDonations,
+                  formattedValue: `₹${metrics.totalDonations.toLocaleString('en-IN', { minimumFractionDigits: 0 })}`,
+                  color: '#C6A15B',
+                },
+              ]}
+              emptyMessage="No verified payment transactions yet."
+              footerNote="Monthly admissions time-series and exam score histograms are omitted until backed by server-side rollups."
+            />
           </View>
 
           <View style={{ height: 24 }} />

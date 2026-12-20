@@ -8,7 +8,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
   Alert,
   StatusBar,
@@ -18,6 +17,14 @@ import {
   Modal,
   TextInput,
 } from "react-native";
+import { Image } from "expo-image";
+import { CourseTabBar } from "@/components/course/CourseTabBar";
+import { CourseDetailSkeleton } from "@/components/ui";
+import { CourseOverviewTab } from "@/components/course/CourseOverviewTab";
+import { CourseLiveRecTab } from "@/components/course/CourseLiveRecTab";
+import { CourseAudioDarsTab } from "@/components/course/CourseAudioDarsTab";
+import { CourseCurriculumTab } from "@/components/course/CourseCurriculumTab";
+import { CourseFormModals } from "@/components/course/CourseFormModals";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { goBackOrReplace } from "@/lib/navigation";
 import { UniversalShareStudioModal } from "@/components/share/UniversalShareStudioModal";
@@ -27,7 +34,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { Audio } from "expo-av";
+import { Audio, type AudioSound } from "@/lib/audioEngine";
 import { WebView } from "react-native-webview";
 import {
   COLORS,
@@ -62,6 +69,8 @@ import {
 import { saveDarsPlaybackPosition, loadDarsPlaybackPosition } from "@/lib/quranStorage";
 import { enrollInFreeCourse } from "@/lib/razorpayFunctions";
 import { isAuthoritativelyFreeCourse } from "@/lib/officialCourses";
+import { DEFAULT_ORGANIZATION_ID } from "@/lib/tenantContext";
+import { useToast } from "@/components/ui/ToastProvider";
 
 
 
@@ -117,6 +126,7 @@ export default function CourseDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const courseId = Array.isArray(id) ? id[0] : id;
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { isMiniPlayerVisible, currentTrack, stopTrack: stopGlobalTrack } = useGlobalAudio();
   const hasActiveMiniPlayer = isMiniPlayerVisible && Boolean(currentTrack);
@@ -186,7 +196,7 @@ export default function CourseDetailScreen() {
   const [audioDuration, setAudioDuration] = useState(0);
   const [audioSpeed, setAudioSpeed] = useState(1.0);
   const audioSpeedRef = useRef(1.0);
-  const audioSoundRef = useRef<Audio.Sound | null>(null);
+  const audioSoundRef = useRef<AudioSound | null>(null);
 
   const course = courses.find((c) => c.id === courseId);
   const rawClassTime = course?.class_time || course?.time || "";
@@ -258,14 +268,16 @@ export default function CourseDetailScreen() {
   };
 
 
+  const courseOrgId = String(course?.organization_id || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+
   useEffect(() => {
     if (!courseId || isLockedForStudent) {
       setActiveLiveClass(null);
       return;
     }
-    const unsub = subscribeActiveLiveClass(courseId, setActiveLiveClass);
+    const unsub = subscribeActiveLiveClass(courseId, setActiveLiveClass, courseOrgId);
     return unsub;
-  }, [courseId, isLockedForStudent]);
+  }, [courseId, isLockedForStudent, courseOrgId]);
 
   useEffect(() => {
     if (!courseId || isLockedForStudent) {
@@ -616,10 +628,7 @@ export default function CourseDetailScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading course...</Text>
-        </View>
+        <CourseDetailSkeleton />
       </View>
     );
   }
@@ -629,6 +638,8 @@ export default function CourseDetailScreen() {
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TouchableOpacity
           style={styles.errorBackBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back to courses"
           onPress={() => goBackOrReplace(router, "/(tabs)/courses")}
         >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
@@ -644,6 +655,8 @@ export default function CourseDetailScreen() {
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <TouchableOpacity
           style={styles.errorBackBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back to courses"
           onPress={() => goBackOrReplace(router, "/(tabs)/courses")}
         >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
@@ -654,10 +667,11 @@ export default function CourseDetailScreen() {
     );
   }
 
-  const teacher = teachers.find((t) =>
-    (course.teacher_name || "").includes(
-      (t.name || "").split(" ").slice(-2).join(" "),
-    ),
+  const teacher = teachers.find(
+    (t) =>
+      (course.teacher_id &&
+        (t.id === course.teacher_id || t.user_uid === course.teacher_id || t.teacher_id === course.teacher_id)) ||
+      (course.teacher_name && t.name && t.name.trim().toLowerCase() === course.teacher_name.trim().toLowerCase()),
   );
   const getAudioLessonTeacherName = (teacherId: string) => {
     const match = teachers.find((t) => t.id === teacherId || (t as any).user_id === teacherId || (t as any).uid === teacherId);
@@ -756,6 +770,7 @@ export default function CourseDetailScreen() {
         teacherName: profile.name || user.email || "Teacher",
         meetUrl: meetUrlInput.trim(),
         profile,
+        organizationId: courseOrgId,
       });
       safePushLiveClass(classId);
     } catch (e: any) {
@@ -806,7 +821,7 @@ export default function CourseDetailScreen() {
         fileUrl: externalFileUrl.trim(),
       });
       if (ok) {
-        Alert.alert("Submitted", "Assignment submitted successfully.");
+        showToast({ type: 'success', message: 'Assignment submitted successfully.' });
         setSubmissionModalVisible(false);
       } else {
         Alert.alert("Error", "Unable to submit assignment. Please try again.");
@@ -889,10 +904,9 @@ export default function CourseDetailScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top, justifyContent: "center", alignItems: "center" }]}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         <StatusBar barStyle="dark-content" />
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={{ marginTop: SPACING.md, color: COLORS.textMuted, fontSize: 14 }}>Loading course details...</Text>
+        <CourseDetailSkeleton />
       </View>
     );
   }
@@ -904,6 +918,8 @@ export default function CourseDetailScreen() {
         <TouchableOpacity
           style={{ flexDirection: "row", alignItems: "center", marginTop: SPACING.md, gap: 8 }}
           onPress={() => goBackOrReplace(router, "/(tabs)/courses")}
+          accessibilityRole="button"
+          accessibilityLabel="Return to courses"
         >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
           <Text style={{ color: COLORS.textMain, fontWeight: "700", fontSize: 15 }}>Return to Courses</Text>
@@ -923,6 +939,8 @@ export default function CourseDetailScreen() {
               borderRadius: RADIUS.full,
             }}
             onPress={() => goBackOrReplace(router, "/(tabs)/courses")}
+            accessibilityRole="button"
+            accessibilityLabel="Browse all courses"
           >
             <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14 }}>Browse All Courses</Text>
           </TouchableOpacity>
@@ -940,7 +958,7 @@ export default function CourseDetailScreen() {
       >
         <View style={styles.heroWrapper}>
           <Image
-            source={{ uri: getCourseImage(courseIndex) }}
+            source={getCourseImage(courseIndex)}
             style={styles.heroImage}
           />
           <LinearGradient
@@ -952,6 +970,8 @@ export default function CourseDetailScreen() {
           <TouchableOpacity
             style={[styles.backBtn, { top: insets.top + 10 }]}
             onPress={() => goBackOrReplace(router, "/(tabs)/courses")}
+            accessibilityRole="button"
+            accessibilityLabel="Back to courses"
             testID="course-detail-back-btn"
             activeOpacity={0.8}
           >
@@ -982,1042 +1002,148 @@ export default function CourseDetailScreen() {
 
         
         {/* ─── Segmented Navigation Tabs ─── */}
-        <View style={styles.tabBarContainer}>
-          <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'overview' && styles.tabItemActive]}
-            onPress={() => setActiveTab('overview')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="book-outline" size={15} color={activeTab === 'overview' ? '#FFF' : '#C8A84E'} />
-            <Text style={[styles.tabItemText, activeTab === 'overview' && styles.tabItemTextActive]}>Overview</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'live' && styles.tabItemActive]}
-            onPress={() => setActiveTab('live')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="videocam-outline" size={15} color={activeTab === 'live' ? '#FFF' : '#C8A84E'} />
-            <Text style={[styles.tabItemText, activeTab === 'live' && styles.tabItemTextActive]}>Live & Rec</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'audio' && styles.tabItemActive]}
-            onPress={() => setActiveTab('audio')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="headset-outline" size={15} color={activeTab === 'audio' ? '#FFF' : '#C8A84E'} />
-            <Text style={[styles.tabItemText, activeTab === 'audio' && styles.tabItemTextActive]}>Audio Dars</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'curriculum' && styles.tabItemActive]}
-            onPress={() => setActiveTab('curriculum')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="layers-outline" size={15} color={activeTab === 'curriculum' ? '#FFF' : '#C8A84E'} />
-            <Text style={[styles.tabItemText, activeTab === 'curriculum' && styles.tabItemTextActive]}>Curriculum</Text>
-          </TouchableOpacity>
-        </View>
+        <CourseTabBar activeTab={activeTab} onSelectTab={setActiveTab} />
 
         <View style={styles.body}>
           {/* ══════════════════ TAB 1: OVERVIEW ══════════════════ */}
           {activeTab === 'overview' && (
-            <>
-              {/* Progress Summary Card */}
-              {safeProgress && (
-                <View style={styles.progressSummaryCard}>
-                  <View style={styles.progressSummaryHeader}>
-                    <Text style={styles.progressSummaryTitle}>Your Learning Progress</Text>
-                    {(() => {
-                      const total = safeModules.reduce((acc, m) => acc + (Array.isArray(getLessonsForModule(m.id)) ? getLessonsForModule(m.id).length : 0), 0);
-                      const completed = Object.values(safeProgress).filter(p => p?.completed).length;
-                      const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-                      return (
-                        <View style={{ width: '100%' }}>
-                          {pct === 100 && (
-                            <View style={styles.completedBadgeLarge}>
-                              <Ionicons name="trophy" size={14} color="#FFFFFF" />
-                              <Text style={styles.completedBadgeLargeText}>Completed</Text>
-                            </View>
-                          )}
-                          <View style={{ width: '100%', marginTop: SPACING.sm }}>
-                            <View style={styles.progressSummaryTrack}>
-                              <View style={[styles.progressSummaryFill, { width: `${Math.min(100, pct)}%` }]} />
-                            </View>
-                            <View style={styles.progressSummaryStats}>
-                              <Text style={styles.progressSummaryStatText}>{completed} completed</Text>
-                              <Text style={styles.progressSummaryStatText}>{pct}%</Text>
-                              <Text style={styles.progressSummaryStatText}>{Math.max(0, total - completed)} remaining</Text>
-                            </View>
-                          </View>
-                        </View>
-                      );
-                    })()}
-                  </View>
-                </View>
-              )}
-
-              {/* Teacher Card */}
-              <TouchableOpacity
-                style={styles.teacherCard}
-                testID="course-detail-teacher-link"
-                activeOpacity={0.8}
-                onPress={() => {
-                  if (teacher?.id) safePush(`/teacher/${teacher.id}`);
-                }}
-              >
-                {teacher && (
-                  <Image
-                    source={{ uri: getTeacherAvatar(teacher.id) }}
-                    style={styles.teacherAvatar}
-                  />
-                )}
-                <View style={styles.teacherInfo}>
-                  <Text style={styles.teacherLabel}>Instructor / Ustaadha</Text>
-                  <Text style={styles.teacherNameText}>{course.teacher_name}</Text>
-                </View>
-                {teacher && (
-                  <Ionicons
-                    name="chevron-forward"
-                    size={20}
-                    color={COLORS.textMuted}
-                  />
-                )}
-              </TouchableOpacity>
-
-              {/* Schedule Card */}
-              <View style={styles.infoCard} testID="course-detail-schedule">
-                <View style={styles.infoCardHeader}>
-                  <View style={styles.iconCircle}>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={20}
-                      color={COLORS.primary}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.infoCardTitle}>Class Schedule & Timings</Text>
-                    <Text style={styles.infoCardSubValue}>Weekly regular recitation sessions</Text>
-                  </View>
-                </View>
-                <View style={styles.scheduleDetailRow}>
-                  <View style={styles.scheduleBadge}>
-                    <Ionicons name="time-outline" size={14} color="#005F46" />
-                    <Text style={styles.scheduleBadgeText}>{classTimeLabel || "Schedule to be announced"}</Text>
-                  </View>
-                  {course.schedule ? (
-                    <View style={[styles.scheduleBadge, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-                      <Ionicons name="calendar" size={14} color="#92400E" />
-                      <Text style={[styles.scheduleBadgeText, { color: '#92400E' }]}>{formatScheduleDay(course.schedule)}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-
-              {/* Live Classroom & Conference Card */}
-              <View style={styles.infoCard} testID="course-detail-meet-link">
-                <View style={styles.infoCardHeader}>
-                  <View style={[styles.iconCircle, { backgroundColor: activeLiveClass ? '#DCFCE7' : '#FEF2F2' }]}>
-                    <Ionicons
-                      name={activeLiveClass ? "radio" : "videocam"}
-                      size={20}
-                      color={activeLiveClass ? "#16A34A" : "#EF4444"}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.infoCardTitle}>
-                      {activeLiveClass ? "Interactive Classroom (Live Now)" : "Live Classroom & Conferencing"}
-                    </Text>
-                    <Text style={styles.infoCardSubValue}>
-                      {activeLiveClass
-                        ? "Ustaadha is currently teaching inside the app"
-                        : "Purdah audio recitation board with Meet backup"}
-                    </Text>
-                  </View>
-                </View>
-                <TouchableOpacity
-                  style={[styles.launchMeetBtn, activeLiveClass ? { backgroundColor: '#16A34A' } : { backgroundColor: COLORS.primary }]}
-                  onPress={() => {
-                    if (isLockedForStudent) {
-                      Alert.alert("Class Enrollment Required", "Please enroll in this class to attend live conferencing sessions.");
-                      return;
-                    }
-                    if (activeLiveClass?.id) {
-                      safePushLiveClass(activeLiveClass.id);
-                    } else if (meetLink) {
-                      Alert.alert(
-                        "Live Classroom Offline",
-                        "Interactive app classroom is currently offline. Would you like to open the external Google Meet backup link?",
-                        [
-                          { text: "Cancel", style: "cancel" },
-                          { text: "Open Meet", onPress: () => { void openExternalLink(meetLink); } },
-                        ]
-                      );
-                    } else {
-                      Alert.alert("Classroom Offline", "Interactive class will be activated when your teacher starts the session.");
-                    }
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name={activeLiveClass ? "radio" : "school-outline"} size={18} color="#FFF" />
-                  <Text style={styles.launchMeetBtnText}>
-                    {activeLiveClass ? "Enter In-App Live Classroom" : "Check Live Classroom"}
-                  </Text>
-                </TouchableOpacity>
-
-                {meetLink ? (
-                  <TouchableOpacity
-                    style={styles.meetBackupLinkBtn}
-                    onPress={() => {
-                      if (isLockedForStudent) {
-                        Alert.alert("Class Enrollment Required", "Please enroll in this class to attend live conferencing sessions.");
-                        return;
-                      }
-                      void openExternalLink(meetLink);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="logo-google" size={13} color={COLORS.primary} />
-                    <Text style={styles.meetBackupLinkText}>
-                      Open External Google Meet Link
-                    </Text>
-                    <Ionicons name="open-outline" size={12} color={COLORS.primary} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              {/* Academic Subjects & Faculty Assigned Card */}
-              {Array.isArray(course.subjects) && course.subjects.length > 0 ? (
-                <View style={styles.infoCard}>
-                  <View style={styles.infoCardHeader}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#ECFDF5' }]}>
-                      <Ionicons name="library" size={20} color="#059669" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={styles.infoCardTitle}>Academic Topics & Faculty</Text>
-                        <View style={{ backgroundColor: 'rgba(5, 150, 105, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                          <Text style={{ fontSize: 10, fontWeight: '600', color: '#059669' }}>Provisional</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.infoCardSubValue}>Academic curriculum & assigned faculty (Official syllabus pending board approval)</Text>
-                    </View>
-                  </View>
-                  <View style={{ gap: 8, marginTop: 4 }}>
-                    {course.subjects.map((sub, idx) => (
-                      <View key={sub.id || idx} style={styles.subjectRow}>
-                        <View style={styles.subjectIconBox}>
-                          <Ionicons name="book-outline" size={16} color="#059669" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.subjectTitle}>{sub.name}</Text>
-                          {sub.schedule ? <Text style={styles.subjectSchedule}>{sub.schedule}</Text> : null}
-                        </View>
-                        <TouchableOpacity
-                          style={styles.subjectTeacherBadge}
-                          onPress={() => {
-                            if (sub.teacher_id) {
-                              router.push(`/chat/${sub.teacher_id}` as any);
-                            } else {
-                              router.push('/(tabs)/chats');
-                            }
-                          }}
-                          activeOpacity={0.8}
-                          accessibilityLabel={`Chat with ${sub.teacher_name || 'Ustaadha'}`}
-                        >
-                          <Ionicons name="chatbubbles-outline" size={12} color={COLORS.primary} />
-                          <Text style={styles.subjectTeacherText}>{sub.teacher_name || 'Assigned Ustaadha'}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              ) : null}
-
-              {/* About this Course Card */}
-              <View style={styles.infoCard} testID="course-detail-description">
-                <View style={styles.infoCardHeader}>
-                  <View style={styles.iconCircle}>
-                    <Ionicons
-                      name="document-text-outline"
-                      size={20}
-                      color={COLORS.primary}
-                    />
-                  </View>
-                  <Text style={styles.infoCardTitle}>About this Course</Text>
-                </View>
-                <Text style={styles.descriptionText}>
-                  {course.description || "Course syllabus and educational details are being structured."}
-                </Text>
-              </View>
-
-              {/* Enrollment Required Notice for Unenrolled Students */}
-              {isLockedForStudent ? (
-                course.status === 'inactive' ? (
-                  <View style={[styles.enrollPromptCard, { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' }]}>
-                    <View style={[styles.enrollPromptIconCircle, { backgroundColor: '#E2E8F0' }]}>
-                      <Ionicons name="pause-circle" size={24} color="#64748B" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.enrollPromptTitle, { color: '#334155' }]}>Admissions Currently Paused</Text>
-                      <Text style={[styles.enrollPromptSub, { color: '#64748B' }]}>
-                        This course is currently marked inactive by administration. New student enrollments are temporarily closed.
-                      </Text>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.enrollPromptCard}>
-                    <View style={styles.enrollPromptIconCircle}>
-                      <Ionicons name="lock-closed" size={22} color="#D97706" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.enrollPromptTitle}>Enrollment Required for Full Access</Text>
-                      <Text style={styles.enrollPromptSub}>
-                        Admission Fee: ₹{course.admission_fee ?? 100} • Course Fee: {isAuthoritativelyFreeCourse(course) ? "FREE (بلامعاوضہ)" : `₹${course.course_fee ?? course.fee ?? 500}`}
-                      </Text>
-                      <Text style={[styles.enrollPromptSub, { marginTop: 4 }]}>
-                        To attend live purdah classrooms, listen to audio dars lectures, and submit assignments, please enroll in this class.
-                      </Text>
-                    </View>
-                    {isAuthoritativelyFreeCourse(course) ? (
-                      <TouchableOpacity
-                        style={[styles.enrollPromptBtn, { backgroundColor: '#059669' }]}
-                        onPress={handleFreeEnroll}
-                        disabled={enrollingFree}
-                        activeOpacity={0.85}
-                      >
-                        {enrollingFree ? (
-                          <ActivityIndicator size="small" color="#FFF" />
-                        ) : (
-                          <>
-                            <Text style={styles.enrollPromptBtnText}>Enroll Free</Text>
-                            <Ionicons name="checkmark-circle-outline" size={14} color="#FFF" />
-                          </>
-                        )}
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity
-                        style={styles.enrollPromptBtn}
-                        onPress={() => router.push({ pathname: '/payment', params: { courseId: course.id } })}
-                        activeOpacity={0.85}
-                      >
-                        <Text style={styles.enrollPromptBtnText}>Pay Fee & Unlock Course</Text>
-                        <Ionicons name="arrow-forward" size={14} color="#FFF" />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )
-              ) : null}
-            </>
+            <CourseOverviewTab
+              course={course}
+              teacher={teacher}
+              safeProgress={safeProgress}
+              safeModules={safeModules}
+              getLessonsForModule={getLessonsForModule}
+              classTimeLabel={classTimeLabel}
+              formatScheduleDay={formatScheduleDay}
+              activeLiveClass={activeLiveClass}
+              meetLink={meetLink}
+              isLockedForStudent={isLockedForStudent}
+              enrollingFree={enrollingFree}
+              onPressTeacher={(teacherId) => safePush(`/teacher/${teacherId}`)}
+              onOpenLiveClass={safePushLiveClass}
+              onOpenExternalLink={(url) => { void openExternalLink(url); }}
+              onOpenSubjectChat={(teacherId) =>
+                router.push(teacherId ? (`/chat/${teacherId}` as any) : '/(tabs)/chats')
+              }
+              onFreeEnroll={handleFreeEnroll}
+              onPayAndEnroll={(cId) => router.push({ pathname: '/payment', params: { courseId: cId } })}
+              onShowAlert={(title, message, buttons) => Alert.alert(title, message, buttons)}
+              styles={styles}
+            />
           )}
 
           {/* ══════════════════ TAB 2: LIVE & RECORDINGS ══════════════════ */}
           {activeTab === 'live' && (
-            isLockedForStudent ? (
-              <View style={styles.lockedGateCard}>
-                <View style={styles.lockedGateIconCircle}>
-                  <Ionicons name="lock-closed" size={32} color="#D97706" />
-                </View>
-                <Text style={styles.lockedGateTitle}>Live Classroom Locked</Text>
-                <Text style={styles.lockedGateArabic}>Official Enrollment Required</Text>
-                <Text style={styles.lockedGateDesc}>
-                  Live interactive purdah classrooms and recordings archive are restricted to officially enrolled students of this class.
-                </Text>
-                <View style={styles.lockedGateActionRow}>
-                  <TouchableOpacity
-                    style={styles.lockedGatePrimaryBtn}
-                    onPress={() => router.push({ pathname: '/payment', params: { courseId: course.id } })}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="card-outline" size={16} color="#FFF" />
-                    <Text style={styles.lockedGatePrimaryBtnText}>Pay Fee & Unlock Course (Instant Access)</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.lockedGateSecondaryBtn}
-                    onPress={() => router.push('/(tabs)/chats')}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="chatbubbles-outline" size={16} color={COLORS.primary} />
-                    <Text style={styles.lockedGateSecondaryBtnText}>Contact Administration</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <>
-                {/* Live Session Banner */}
-                <View style={styles.liveClassBanner}>
-                  <View style={styles.liveClassBannerHeader}>
-                    <View style={[styles.pulseDot, !activeLiveClass && { backgroundColor: '#F59E0B' }]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.liveClassBannerTitle}>
-                        {activeLiveClass ? "Live Session in Progress" : "Interactive Purdah Classroom"}
-                      </Text>
-                      <View style={styles.classroomBadgeRow}>
-                        <View style={styles.purdahSafeBadge}>
-                          <Ionicons name="shield-checkmark" size={11} color="#065F46" />
-                          <Text style={styles.purdahSafeBadgeText}>Purdah Protected (Audio-Only)</Text>
-                        </View>
-                        {activeLiveClass ? (
-                          <View style={styles.liveNowPill}>
-                            <Text style={styles.liveNowPillText}>TEACHER ONLINE</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  </View>
-                  <Text style={styles.liveClassBannerSub}>
-                    {activeLiveClass
-                      ? "Your Ustaadha is currently teaching inside the app classroom. Tap below to join interactive recitation and Tajweed whiteboard."
-                      : "Interactive classroom is currently offline. When your Ustaadha starts class, enrolled students will receive an instant notification."}
-                  </Text>
-                  <View style={styles.liveClassActions}>
-                    {canManageClass ? (
-                      <TouchableOpacity
-                        style={[styles.startLiveBtn, startingLiveClass && styles.disabledBtn]}
-                        activeOpacity={0.8}
-                        disabled={startingLiveClass}
-                        onPress={activeLiveClass ? () => safePushLiveClass(activeLiveClass.id) : openStartClassModal}
-                      >
-                        {startingLiveClass ? (
-                          <ActivityIndicator size="small" color={COLORS.primary} />
-                        ) : (
-                          <Ionicons name={activeLiveClass ? "radio" : "videocam"} size={20} color="#FFFFFF" />
-                        )}
-                        <Text style={styles.joinBtnText}>{activeLiveClass ? "Enter Live Classroom" : "Start Live Class"}</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                    <TouchableOpacity
-                      style={[styles.joinBtn, isLockedForStudent ? styles.lockedClassBtn : (activeLiveClass ? styles.liveNowBtn : styles.offlineClassBtn)]}
-                      testID="banner-join-class-btn"
-                      activeOpacity={0.8}
-                      onPress={handleJoinClass}
-                    >
-                      <Ionicons name={isLockedForStudent ? "lock-closed" : (activeLiveClass ? "radio" : "school-outline")} size={20} color="#FFFFFF" />
-                      <Text style={styles.joinBtnText}>
-                        {isLockedForStudent ? "Enrollment Required" : (activeLiveClass ? "Join Live Classroom Now" : "Class Status: Offline")}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {/* Secondary Discrete Option: External Google Meet (Backup Link) */}
-                    {meetLink ? (
-                      <TouchableOpacity
-                        style={styles.meetBackupLinkBtn}
-                        onPress={() => { void openExternalLink(meetLink); }}
-                        activeOpacity={0.7}
-                      >
-                        <Ionicons name="logo-google" size={14} color={COLORS.primary} />
-                        <Text style={styles.meetBackupLinkText}>
-                          Open External Google Meet (Alternative / Backup)
-                        </Text>
-                        <Ionicons name="open-outline" size={12} color={COLORS.primary} />
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                </View>
-
-                {/* Class Recordings Archive */}
-                <View style={styles.infoCard}>
-                  <View style={styles.infoCardHeader}>
-                    <View style={styles.iconCircle}>
-                      <Ionicons name="mic-outline" size={20} color={COLORS.primary} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.infoCardTitle}>Class Recordings Archive</Text>
-                      <Text style={styles.infoCardSubValue}>Recorded live sessions for revision</Text>
-                    </View>
-                  </View>
-                  {generalRecordings.length === 0 ? (
-                    <EmptyState
-                      icon="videocam-outline"
-                      title="No Recordings Available"
-                      message="Past live session recordings and lecture archives will be published here once available."
-                    />
-                  ) : (
-                    generalRecordings.map((rec) => (
-                      <TouchableOpacity
-                        key={rec.id}
-                        style={styles.recordingRow}
-                        onPress={() => void openRecordingPlayer(rec.file_url, rec.id, rec.title)}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.recordingTitle}>
-                            {rec.title || "Recording"}
-                          </Text>
-                          <Text style={styles.recordingDesc}>
-                            {rec.description || "Tap to play recording"}
-                          </Text>
-                        </View>
-                        <Ionicons
-                          name="play-circle-outline"
-                          size={24}
-                          color={COLORS.primary}
-                        />
-                      </TouchableOpacity>
-                    ))
-                  )}
-                </View>
-              </>
-            )
+            <CourseLiveRecTab
+              courseId={course.id}
+              isLockedForStudent={isLockedForStudent}
+              activeLiveClass={activeLiveClass}
+              canManageClass={canManageClass}
+              startingLiveClass={startingLiveClass}
+              meetLink={meetLink}
+              generalRecordings={generalRecordings}
+              onPayAndEnroll={(cId) => router.push({ pathname: '/payment', params: { courseId: cId } })}
+              onContactAdmin={() => router.push('/(tabs)/chats')}
+              onStartLiveClass={openStartClassModal}
+              onEnterLiveClass={safePushLiveClass}
+              onJoinClass={handleJoinClass}
+              onOpenExternalLink={(url) => { void openExternalLink(url); }}
+              onOpenRecording={(url, recId, title) => { void openRecordingPlayer(url, recId, title); }}
+              styles={styles}
+            />
           )}
 
           {/* ══════════════════ TAB 3: AUDIO DARS ══════════════════ */}
           {activeTab === 'audio' && (
-            isLockedForStudent ? (
-              <View style={styles.lockedGateCard}>
-                <View style={styles.lockedGateIconCircle}>
-                  <Ionicons name="lock-closed" size={32} color="#D97706" />
-                </View>
-                <Text style={styles.lockedGateTitle}>Audio Dars Lectures Locked</Text>
-                <Text style={styles.lockedGateArabic}>Official Enrollment Required</Text>
-                <Text style={styles.lockedGateDesc}>
-                  Audio recordings and summary dars lectures uploaded by ustaadhas are restricted to enrolled students.
-                </Text>
-                <View style={styles.lockedGateActionRow}>
-                  <TouchableOpacity
-                    style={styles.lockedGatePrimaryBtn}
-                    onPress={() => router.push({ pathname: '/payment', params: { courseId: course.id } })}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="card-outline" size={16} color="#FFF" />
-                    <Text style={styles.lockedGatePrimaryBtnText}>Pay Fee & Unlock Course (Instant Access)</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.lockedGateSecondaryBtn}
-                    onPress={() => router.push('/(tabs)/chats')}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="chatbubbles-outline" size={16} color={COLORS.primary} />
-                    <Text style={styles.lockedGateSecondaryBtnText}>Contact Administration</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.infoCard} testID="course-audio-lessons">
-                <View style={styles.infoCardHeader}>
-                  <View style={styles.iconCircle}>
-                    <Ionicons name="headset-outline" size={20} color={COLORS.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.infoCardTitle}>Audio Lessons & Lectures</Text>
-                    <Text style={styles.infoCardSubValue}>Teacher-uploaded Dars summaries for revision</Text>
-                  </View>
-                  {canManageClass ? (
-                    <View style={styles.audioHeaderActions}>
-                      <TouchableOpacity style={styles.audioUploadBtn} onPress={openAudioUploadModal}>
-                        <Ionicons name="link-outline" size={16} color={COLORS.goldText} />
-                        <Text style={styles.audioUploadBtnText}>Add Link</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ) : null}
-                </View>
-                <TextInput
-                  value={audioSearch}
-                  onChangeText={setAudioSearch}
-                  placeholder="Search audio lessons by title..."
-                  placeholderTextColor={COLORS.textMuted}
-                  style={styles.audioSearchInput}
-                />
-                {activeAudioLesson ? (
-                  <View style={styles.audioPlayerCard}>
-                    <Text style={styles.audioPlayerTitle} numberOfLines={1}>{activeAudioLesson.title}</Text>
-                    <Text style={styles.audioPlayerMeta}>{formatAudioDuration(audioPosition)} / {formatAudioDuration(audioDuration || activeAudioLesson.duration)}</Text>
-                    <View style={styles.audioProgressTrack}>
-                      <View style={[styles.audioProgressFill, { width: `${Math.min(100, Math.max(0, (audioPosition / Math.max(1, audioDuration || activeAudioLesson.duration)) * 100))}%` }]} />
-                    </View>
-                    <View style={styles.audioControlRow}>
-                      <TouchableOpacity style={styles.audioControlBtn} onPress={() => seekAudioLesson(-15)}>
-                        <Ionicons name="play-back" size={18} color={COLORS.primary} />
-                        <Text style={styles.audioControlText}>15s</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.audioMainControlBtn} onPress={audioPlaying ? pauseAudioLesson : () => playAudioLesson(activeAudioLesson)}>
-                        <Ionicons name={audioPlaying ? "pause" : "play"} size={20} color="#fff" />
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.audioControlBtn} onPress={() => seekAudioLesson(15)}>
-                        <Text style={styles.audioControlText}>15s</Text>
-                        <Ionicons name="play-forward" size={18} color={COLORS.primary} />
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.audioSpeedBtn} onPress={handleCycleAudioSpeed}>
-                        <Text style={styles.audioSpeedBtnText}>{audioSpeed}x</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.audioControlBtn} onPress={() => downloadAudioLesson(activeAudioLesson)}>
-                        <Ionicons name="download-outline" size={18} color={COLORS.primary} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : null}
-                {loadingAudioLessons && audioLessons.length === 0 ? (
-                  <ActivityIndicator size="small" color={COLORS.primary} />
-                ) : audioLessons.length === 0 ? (
-                  <EmptyState
-                    icon="headset-outline"
-                    title="No Audio Lectures"
-                    message="Revision podcasts and audio summaries will be shared here by your instructor."
-                  />
-                ) : (
-                  audioLessons.map((lesson) => (
-                    <View key={lesson.id} style={styles.audioLessonRow}>
-                      <TouchableOpacity style={styles.audioLessonPlayArea} onPress={() => playAudioLesson(lesson)}>
-                        <Ionicons name={activeAudioLesson?.id === lesson.id && audioPlaying ? "pause-circle" : "play-circle-outline"} size={28} color={COLORS.primary} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.recordingTitle}>{lesson.title}</Text>
-                          <Text style={styles.recordingDesc}>By {getAudioLessonTeacherName(lesson.teacher_id)} • {formatAudioUploadDate(lesson.upload_date)}</Text>
-                          <Text style={styles.recordingDesc}>{formatAudioDuration(lesson.duration)} • {formatFileSize(lesson.file_size)}</Text>
-                          {lesson.description ? <Text style={styles.recordingDesc} numberOfLines={2}>{lesson.description}</Text> : null}
-                        </View>
-                      </TouchableOpacity>
-                      <View style={styles.audioLessonActions}>
-                        <TouchableOpacity style={styles.audioIconBtn} onPress={() => downloadAudioLesson(lesson)}>
-                          <Ionicons name="download-outline" size={18} color={COLORS.primary} />
-                        </TouchableOpacity>
-                        {canManageClass ? (
-                          <>
-                            <TouchableOpacity style={styles.audioIconBtn} onPress={() => openAudioEditModal(lesson)}>
-                              <Ionicons name="create-outline" size={18} color={COLORS.primary} />
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.audioIconBtn} onPress={() => confirmDeleteAudioLesson(lesson)}>
-                              <Ionicons name="trash-outline" size={18} color={COLORS.error} />
-                            </TouchableOpacity>
-                          </>
-                        ) : null}
-                      </View>
-                    </View>
-                  ))
-                )}
-                {audioHasMore ? (
-                  <TouchableOpacity style={styles.loadMoreBtn} disabled={loadingAudioLessons} onPress={() => { void loadAudioLessons(false); }}>
-                    {loadingAudioLessons ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.loadMoreText}>Load more audio lessons</Text>}
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            )
+            <CourseAudioDarsTab
+              courseId={course.id}
+              isLockedForStudent={isLockedForStudent}
+              canManageClass={canManageClass}
+              audioSearch={audioSearch}
+              onChangeAudioSearch={setAudioSearch}
+              audioLessons={audioLessons}
+              loadingAudioLessons={loadingAudioLessons}
+              audioHasMore={audioHasMore}
+              activeAudioLesson={activeAudioLesson}
+              audioPlaying={audioPlaying}
+              audioPosition={audioPosition}
+              audioDuration={audioDuration}
+              audioSpeed={audioSpeed}
+              formatAudioDuration={formatAudioDuration}
+              formatAudioUploadDate={formatAudioUploadDate}
+              formatFileSize={formatFileSize}
+              getAudioLessonTeacherName={getAudioLessonTeacherName}
+              onPayAndEnroll={(cId) => router.push({ pathname: '/payment', params: { courseId: cId } })}
+              onContactAdmin={() => router.push('/(tabs)/chats')}
+              onOpenUploadModal={openAudioUploadModal}
+              onPlayLesson={playAudioLesson}
+              onPauseLesson={pauseAudioLesson}
+              onSeekLesson={seekAudioLesson}
+              onCycleSpeed={handleCycleAudioSpeed}
+              onDownloadLesson={downloadAudioLesson}
+              onEditLesson={openAudioEditModal}
+              onDeleteLesson={confirmDeleteAudioLesson}
+              onLoadMore={() => { void loadAudioLessons(false); }}
+              styles={styles}
+            />
           )}
 
           {/* ══════════════════ TAB 4: CURRICULUM ══════════════════ */}
           {activeTab === 'curriculum' && (
-            isLockedForStudent ? (
-              <View style={styles.lockedGateCard}>
-                <View style={styles.lockedGateIconCircle}>
-                  <Ionicons name="lock-closed" size={32} color="#D97706" />
-                </View>
-                <Text style={styles.lockedGateTitle}>Sabaq Curriculum Locked</Text>
-                <Text style={styles.lockedGateArabic}>Official Enrollment Required</Text>
-                <Text style={styles.lockedGateDesc}>
-                  Structured sabaq lessons, recitation notes, and assignment submissions are reserved for enrolled students.
-                </Text>
-                <View style={styles.lockedGateActionRow}>
-                  <TouchableOpacity
-                    style={styles.lockedGatePrimaryBtn}
-                    onPress={() => router.push({ pathname: '/payment', params: { courseId: course.id } })}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="card-outline" size={16} color="#FFF" />
-                    <Text style={styles.lockedGatePrimaryBtnText}>Pay Fee & Unlock Course (Instant Access)</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.lockedGateSecondaryBtn}
-                    onPress={() => router.push('/(tabs)/chats')}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="chatbubbles-outline" size={16} color={COLORS.primary} />
-                    <Text style={styles.lockedGateSecondaryBtnText}>Contact Administration</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.infoCard} testID="course-learning-structure">
-                <View style={styles.infoCardHeader}>
-                  <View style={styles.iconCircle}>
-                    <Ionicons
-                      name="layers-outline"
-                      size={20}
-                      color={COLORS.primary}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.infoCardTitle}>Syllabus & Sabaq Lessons</Text>
-                    <Text style={styles.infoCardSubValue}>Structured course modules and assignments</Text>
-                  </View>
-                </View>
-              {safeModules.length === 0 ? (
-                <EmptyState
-                  icon="layers-outline"
-                  title="Curriculum Under Development"
-                  message="The course modules, lessons, and assignments are currently being structured by the instructor."
-                />
-              ) : (
-                safeModules.map((module) => {
-                  const moduleLessonsRaw = getLessonsForModule(module.id);
-                  const moduleLessons = Array.isArray(moduleLessonsRaw)
-                    ? moduleLessonsRaw
-                    : [];
-                  const completedCount = moduleLessons.filter(
-                    (lesson) => safeProgress[lesson.id]?.completed,
-                  ).length;
-                  return (
-                    <View key={module.id} style={styles.moduleBlock}>
-                      <Text style={styles.moduleTitle}>{module.title}</Text>
-                      <Text style={styles.moduleMeta}>
-                        {completedCount}/{moduleLessons.length} completed
-                      </Text>
-                      {moduleLessons.map((lesson) => {
-                        const done = !!safeProgress[lesson.id]?.completed;
-                        const lessonAssignmentsRaw = getAssignmentsForLesson(
-                          lesson.id,
-                        );
-                        const lessonAssignments = Array.isArray(
-                          lessonAssignmentsRaw,
-                        )
-                          ? lessonAssignmentsRaw
-                          : [];
-                        const isExpanded = expandedLessonId === lesson.id;
-                        const lessonRecordings = (
-                          Array.isArray(recordings) ? recordings : []
-                        ).filter((rec) => rec.lesson_id === lesson.id);
-                        return (
-                          <View key={lesson.id}>
-                            <ScalePressable
-                              style={[
-                                styles.lessonRow,
-                                done && styles.lessonRowDone,
-                              ]}
-                              onPress={async () => {
-                                try {
-                                  await markLessonOpened(lesson);
-                                } catch (e) {
-                                  console.log(
-                                    "[CourseDetail] markLessonOpened ERROR:",
-                                    e,
-                                  );
-                                  Alert.alert("Error", "Something went wrong");
-                                } finally {
-                                  setExpandedLessonId((prev) =>
-                                    prev === lesson.id ? null : lesson.id,
-                                  );
-                                }
-                              }}
-                              testID={`lesson-${lesson.id}`}
-                            >
-                              <View style={{ flex: 1 }}>
-                                <Text style={styles.lessonTitle}>
-                                  {lesson.title}
-                                </Text>
-                                <Text style={styles.lessonMeta}>
-                                  {lesson.duration_minutes
-                                    ? `${lesson.duration_minutes} min`
-                                    : "Tap to open lesson"}
-                                </Text>
-                              </View>
-                              <Ionicons
-                                name={isExpanded ? "chevron-up" : "chevron-down"}
-                                size={18}
-                                color={COLORS.textMuted}
-                              />
-                              <Ionicons
-                                name={
-                                  done ? "checkmark-circle" : "ellipse-outline"
-                                }
-                                size={20}
-                                color={done ? COLORS.primary : COLORS.textMuted}
-                              />
-                            </ScalePressable>
-                            {isExpanded ? (
-                              <View style={styles.lessonDetailCard}>
-                                <TouchableOpacity
-                                  style={styles.completeBtn}
-                                  onPress={async () => {
-                                    try {
-                                      await markLessonComplete(lesson);
-                                    } catch (e) {
-                                      console.log(
-                                        "[CourseDetail] markLessonComplete ERROR:",
-                                        e,
-                                      );
-                                      Alert.alert(
-                                        "Error",
-                                        "Something went wrong",
-                                      );
-                                    }
-                                  }}
-                                >
-                                  <Ionicons
-                                    name="checkmark-done"
-                                    size={16}
-                                    color="#fff"
-                                  />
-                                  <Text style={styles.completeBtnText}>
-                                    {done ? "Completed" : "Mark lesson complete"}
-                                  </Text>
-                                </TouchableOpacity>
-
-                                {/* 🤖 Direct Sabaq AI Tutor Helper Link */}
-                                <TouchableOpacity
-                                  style={styles.askTutorLessonBtn}
-                                  onPress={() => {
-                                    router.push({
-                                      pathname: "/ai-assistant",
-                                      params: {
-                                        courseTitle: course?.name || "Course",
-                                        lessonTitle: lesson.title,
-                                      },
-                                    } as any);
-                                  }}
-                                  activeOpacity={0.85}
-                                >
-                                  <Ionicons name="sparkles" size={15} color="#C8A84E" />
-                                  <Text style={styles.askTutorLessonBtnText}>Ask AI Sabaq Tutor</Text>
-                                </TouchableOpacity>
-                                <View style={styles.lessonRecordingBlock}>
-                                  <Text style={styles.lessonRecordingTitle}>
-                                    Class Recordings
-                                  </Text>
-                                  {lessonRecordings.length === 0 ? (
-                                    <Text style={styles.infoCardSubValue}>
-                                      No recording attached to this lesson yet.
-                                    </Text>
-                                  ) : (
-                                    lessonRecordings.map((rec) => (
-                                      <TouchableOpacity
-                                        key={rec.id}
-                                        style={styles.recordingRow}
-                                        onPress={() =>
-                                          void openRecordingPlayer(rec.file_url, rec.id, rec.title)
-                                        }
-                                      >
-                                        <View style={{ flex: 1 }}>
-                                          <Text style={styles.recordingTitle}>
-                                            {rec.title || "Recording"}
-                                          </Text>
-                                          <Text style={styles.recordingDesc}>
-                                            {rec.description || "Tap to play"}
-                                          </Text>
-                                        </View>
-                                        <Ionicons
-                                          name="play-circle-outline"
-                                          size={22}
-                                          color={COLORS.primary}
-                                        />
-                                      </TouchableOpacity>
-                                    ))
-                                  )}
-                                </View>
-                                {lessonAssignments.length === 0 ? (
-                                  <Text style={styles.infoCardSubValue}>
-                                    No assignments in this lesson yet.
-                                  </Text>
-                                ) : (
-                                  lessonAssignments.map((assignment) => {
-                                    const mySubmission =
-                                      getSubmissionForAssignment(assignment.id);
-                                    const assignmentSubmissionsRaw = isReviewer
-                                      ? getSubmissionsForAssignment(assignment.id)
-                                      : [];
-                                    const assignmentSubmissions = Array.isArray(
-                                      assignmentSubmissionsRaw,
-                                    )
-                                      ? assignmentSubmissionsRaw
-                                      : [];
-                                  
-                                    return (
-                                      <View
-                                        key={assignment.id}
-                                        style={styles.assignmentCard}
-                                      >
-                                        <Text style={styles.assignmentTitle}>
-                                          {assignment.title}
-                                        </Text>
-                                        <Text style={styles.assignmentDesc}>
-                                          {assignment.description ||
-                                            "No description provided."}
-                                        </Text>
-                                        {assignment.due_date ? (
-                                          <Text style={styles.assignmentDue}>
-                                            Due: {assignment.due_date}
-                                          </Text>
-                                        ) : null}
-                                        {assignment.file_url ? (
-                                          <TouchableOpacity
-                                            onPress={() => {
-                                              void openExternalLink(
-                                                assignment.file_url || "",
-                                              );
-                                            }}
-                                          >
-                                            <Text style={styles.assignmentLink}>
-                                              Open assignment file
-                                            </Text>
-                                          </TouchableOpacity>
-                                        ) : null}
-                                        {!isReviewer ? (
-                                          <View
-                                            style={styles.studentSubmissionBlock}
-                                          >
-                                            <Text style={styles.assignmentStatus}>
-                                              Status:{" "}
-                                              {mySubmission?.status ||
-                                                "not_submitted"}
-                                            </Text>
-                                            {mySubmission?.feedback ? (
-                                              <Text
-                                                style={styles.assignmentFeedback}
-                                              >
-                                                Feedback: {mySubmission.feedback}
-                                              </Text>
-                                            ) : null}
-                                            {mySubmission?.grade ? (
-                                              <Text
-                                                style={styles.assignmentGrade}
-                                              >
-                                                Marks: {mySubmission.grade}
-                                              </Text>
-                                            ) : null}
-                                            <TouchableOpacity
-                                              style={styles.assignmentActionBtn}
-                                              onPress={() => { void openSubmissionModal(assignment.id); }}
-                                            >
-                                              <Text
-                                                style={
-                                                  styles.assignmentActionText
-                                                }
-                                              >
-                                                {mySubmission
-                                                  ? "Update submission"
-                                                  : "Submit assignment"}
-                                              </Text>
-                                            </TouchableOpacity>
-                                          </View>
-                                        ) : (
-                                          <View style={styles.reviewerBlock}>
-                                            <Text style={styles.assignmentStatus}>
-                                              Submissions:{" "}
-                                              {assignmentSubmissions.length}
-                                            </Text>
-                                            {assignmentSubmissions.length ===
-                                            0 ? (
-                                              <Text
-                                                style={styles.infoCardSubValue}
-                                              >
-                                                No student submissions yet.
-                                              </Text>
-                                            ) : null}
-                                            {assignmentSubmissions
-                                              .slice(0, 6)
-                                              .map((submission) => (
-                                                <View
-                                                  key={submission.id}
-                                                  style={
-                                                    styles.reviewerSubmissionRow
-                                                  }
-                                                >
-                                                  <View style={{ flex: 1 }}>
-                                                    <Text
-                                                      style={
-                                                        styles.reviewerSubmissionMeta
-                                                      }
-                                                    >
-                                                      Student:{" "}
-                                                      {submission.user_id}
-                                                    </Text>
-                                                    <Text
-                                                      style={
-                                                        styles.reviewerSubmissionMeta
-                                                      }
-                                                    >
-                                                      Status: {submission.status}
-                                                    </Text>
-                                                    {submission.text_answer ? (
-                                                      <Text
-                                                        style={
-                                                          styles.reviewerSubmissionText
-                                                        }
-                                                        numberOfLines={2}
-                                                      >
-                                                        {submission.text_answer}
-                                                      </Text>
-                                                    ) : null}
-                                                    {submission.file_url ? (
-                                                      <TouchableOpacity
-                                                        onPress={() => {
-                                                          void openExternalLink(
-                                                            submission.file_url ||
-                                                              "",
-                                                          );
-                                                        }}
-                                                      >
-                                                        <Text
-                                                          style={
-                                                            styles.assignmentLink
-                                                          }
-                                                        >
-                                                          Open submitted file
-                                                        </Text>
-                                                      </TouchableOpacity>
-                                                    ) : null}
-                                                    {submission.feedback ? (
-                                                      <Text
-                                                        style={
-                                                          styles.assignmentFeedback
-                                                        }
-                                                      >
-                                                        Feedback:{" "}
-                                                        {submission.feedback}
-                                                      </Text>
-                                                    ) : null}
-                                                    {submission.grade ? (
-                                                      <Text
-                                                        style={
-                                                          styles.assignmentGrade
-                                                        }
-                                                      >
-                                                        Marks: {submission.grade}
-                                                      </Text>
-                                                    ) : null}
-                                                  </View>
-                                                  <TouchableOpacity
-                                                    style={styles.reviewBtn}
-                                                    onPress={() =>
-                                                      openReviewModal(
-                                                        submission.id,
-                                                        submission.feedback,
-                                                        submission.grade,
-                                                      )
-                                                    }
-                                                  >
-                                                    <Text
-                                                      style={styles.reviewBtnText}
-                                                    >
-                                                      {submission.status ===
-                                                      "reviewed"
-                                                        ? "Edit Review"
-                                                        : "Review"}
-                                                    </Text>
-                                                  </TouchableOpacity>
-                                                </View>
-                                              ))}
-                                          </View>
-                                        )}
-                                      </View>
-                                    );
-                                  })
-                                )}
-                              </View>
-                            ) : null}
-                          </View>
-                        );
-                      })}
-                    </View>
-                  );
-                })
-              )}
-            </View>
-          )
-        )}
+            <CourseCurriculumTab
+              courseId={course.id}
+              courseName={course?.name || 'Course'}
+              isLockedForStudent={isLockedForStudent}
+              safeModules={safeModules}
+              safeProgress={safeProgress}
+              recordings={recordings}
+              expandedLessonId={expandedLessonId}
+              isReviewer={isReviewer}
+              getLessonsForModule={getLessonsForModule}
+              getAssignmentsForLesson={getAssignmentsForLesson}
+              getSubmissionForAssignment={getSubmissionForAssignment}
+              getSubmissionsForAssignment={getSubmissionsForAssignment}
+              onPayAndEnroll={(cId) => router.push({ pathname: '/payment', params: { courseId: cId } })}
+              onContactAdmin={() => router.push('/(tabs)/chats')}
+              onToggleLesson={async (lesson) => {
+                try {
+                  await markLessonOpened(lesson);
+                } catch (e) {
+                  console.log('[CourseDetail] markLessonOpened ERROR:', e);
+                  Alert.alert('Error', 'Something went wrong');
+                } finally {
+                  setExpandedLessonId((prev) => (prev === lesson.id ? null : lesson.id));
+                }
+              }}
+              onCompleteLesson={async (lesson) => {
+                try {
+                  await markLessonComplete(lesson);
+                } catch (e) {
+                  console.log('[CourseDetail] markLessonComplete ERROR:', e);
+                  Alert.alert('Error', 'Something went wrong');
+                }
+              }}
+              onAskAiTutor={(courseTitle, lessonTitle) => {
+                router.push({
+                  pathname: '/ai-assistant',
+                  params: { courseTitle, lessonTitle },
+                } as any);
+              }}
+              onOpenRecording={(url, recId, title) => { void openRecordingPlayer(url, recId, title); }}
+              onOpenExternalLink={(url) => { void openExternalLink(url); }}
+              onOpenSubmissionModal={(assignmentId) => { void openSubmissionModal(assignmentId); }}
+              onOpenReviewModal={openReviewModal}
+              styles={styles}
+            />
+          )}
 
           {/* Floating Bottom Quick Action */}
           <View style={styles.floatingActionRow}>
             {meetLink && !isLockedForStudent ? (
               <TouchableOpacity
                 style={styles.meetQuickActionBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Open Google Meet link for this course"
                 onPress={() => { void openExternalLink(meetLink); }}
                 activeOpacity={0.85}
               >
@@ -2028,6 +1154,8 @@ export default function CourseDetailScreen() {
             <TouchableOpacity
               style={[styles.mainJoinActionBtn, isLockedForStudent ? styles.lockedClassBtn : (activeLiveClass ? styles.liveNowBtn : styles.offlineClassBtn)]}
               testID="join-class-btn"
+              accessibilityRole="button"
+              accessibilityLabel={isLockedForStudent ? "Enrollment required to join live class" : (activeLiveClass ? "Join live classroom now" : "Live classroom is offline")}
               activeOpacity={0.88}
               onPress={handleJoinClass}
             >
@@ -2040,155 +1168,39 @@ export default function CourseDetailScreen() {
         </View>
       </ScrollView>
 
-      <Modal
-        visible={submissionModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSubmissionModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Submit Assignment</Text>
-            <TextInput
-              style={[styles.modalInput, styles.modalTextArea]}
-              value={submissionText}
-              onChangeText={setSubmissionText}
-              placeholder="Write your answer..."
-              multiline
-            />
-
-            <TextInput
-              style={styles.modalInput}
-              value={externalFileUrl}
-              onChangeText={setExternalFileUrl}
-              placeholder="Or paste PDF/Image URL"
-              autoCapitalize="none"
-            />
-            <View style={styles.modalActionRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setSubmissionModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSubmitBtn}
-                onPress={submitAssignmentHandler}
-                disabled={submittingAssignment}
-              >
-                {submittingAssignment ? (
-                  <ActivityIndicator size="small" color={COLORS.primary} />
-                ) : (
-                  <Text style={styles.modalSubmitText}>Submit</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={reviewModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setReviewModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Review Submission</Text>
-            <TextInput
-              style={[styles.modalInput, styles.modalTextArea]}
-              value={reviewFeedback}
-              onChangeText={setReviewFeedback}
-              placeholder="Write feedback..."
-              multiline
-            />
-            <TextInput
-              style={styles.modalInput}
-              value={reviewGrade}
-              onChangeText={setReviewGrade}
-              placeholder="Marks / Grade (optional)"
-            />
-            <View style={styles.modalActionRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setReviewModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalSubmitBtn}
-                onPress={reviewSubmissionHandler}
-                disabled={reviewing}
-              >
-                {reviewing ? (
-                  <ActivityIndicator size="small" color={COLORS.primary} />
-                ) : (
-                  <Text style={styles.modalSubmitText}>Save Review</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={audioLessonModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => { setAudioLessonModalVisible(false); resetAudioLessonForm(); }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{editingAudioLesson ? "Edit Audio Lesson" : "Upload Audio Lesson"}</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={audioTitle}
-              onChangeText={setAudioTitle}
-              placeholder="Lesson title"
-              placeholderTextColor={COLORS.textMuted}
-            />
-            <TextInput
-              style={[styles.modalInput, styles.modalTextArea]}
-              value={audioDescription}
-              onChangeText={setAudioDescription}
-              placeholder="Description (optional)"
-              placeholderTextColor={COLORS.textMuted}
-              multiline
-            />
-            {!editingAudioLesson ? (
-              <>
-                <TextInput
-                  style={styles.modalInput}
-                  value={audioUrlInput}
-                  onChangeText={setAudioUrlInput}
-                  placeholder="Paste external audio URL..."
-                  placeholderTextColor={COLORS.textMuted}
-                  autoCapitalize="none"
-                />
-              </>
-            ) : null}
-            {audioUploadError ? (
-              <View style={styles.retryBox}>
-                <Text style={styles.errorTextSmall}>{audioUploadError}</Text>
-              </View>
-            ) : null}
-            <View style={styles.modalActionRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => { setAudioLessonModalVisible(false); resetAudioLessonForm(); }}
-                disabled={audioUploading}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalSubmitBtn} onPress={saveAudioLesson} disabled={audioUploading}>
-                {audioUploading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.modalSubmitText}>{editingAudioLesson ? "Save" : "Upload"}</Text>}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <CourseFormModals
+        submissionModalVisible={submissionModalVisible}
+        submissionText={submissionText}
+        externalFileUrl={externalFileUrl}
+        submittingAssignment={submittingAssignment}
+        onChangeSubmissionText={setSubmissionText}
+        onChangeExternalFileUrl={setExternalFileUrl}
+        onCloseSubmissionModal={() => setSubmissionModalVisible(false)}
+        onSubmitAssignment={submitAssignmentHandler}
+        reviewModalVisible={reviewModalVisible}
+        reviewFeedback={reviewFeedback}
+        reviewGrade={reviewGrade}
+        reviewing={reviewing}
+        onChangeReviewFeedback={setReviewFeedback}
+        onChangeReviewGrade={setReviewGrade}
+        onCloseReviewModal={() => setReviewModalVisible(false)}
+        onReviewSubmission={reviewSubmissionHandler}
+        audioLessonModalVisible={audioLessonModalVisible}
+        editingAudioLesson={editingAudioLesson}
+        audioTitle={audioTitle}
+        audioDescription={audioDescription}
+        audioUrlInput={audioUrlInput}
+        audioUploadError={audioUploadError}
+        audioUploading={audioUploading}
+        onChangeAudioTitle={setAudioTitle}
+        onChangeAudioDescription={setAudioDescription}
+        onChangeAudioUrlInput={setAudioUrlInput}
+        onCloseAudioLessonModal={() => {
+          setAudioLessonModalVisible(false);
+          resetAudioLessonForm();
+        }}
+        onSaveAudioLesson={saveAudioLesson}
+      />
 
       <Modal
         visible={playerVisible}
@@ -2199,7 +1211,10 @@ export default function CourseDetailScreen() {
           <View style={[styles.playerTopBar, { paddingTop: insets.top + 8 }]}>
             <TouchableOpacity
               style={styles.playerCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close class recording player"
               onPress={() => setPlayerVisible(false)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Ionicons name="close" size={20} color={COLORS.textMain} />
             </TouchableOpacity>
@@ -2222,6 +1237,8 @@ export default function CourseDetailScreen() {
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <TouchableOpacity
                   style={styles.infoBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open recording externally"
                   onPress={() => {
                     void openExternalLink(playerSourceUrl || playerUrl);
                   }}
@@ -2230,6 +1247,8 @@ export default function CourseDetailScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.infoBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Download or open recording"
                   onPress={() => {
                     void openExternalLink(playerSourceUrl || playerUrl);
                   }}
@@ -2252,7 +1271,12 @@ export default function CourseDetailScreen() {
           <View style={styles.startClassModalContent}>
             <View style={styles.startClassModalHeader}>
               <Text style={styles.startClassModalTitle}>Start Live Class</Text>
-              <TouchableOpacity onPress={() => setMeetUrlModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setMeetUrlModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close start live class modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Ionicons name="close" size={24} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
@@ -2273,6 +1297,9 @@ export default function CourseDetailScreen() {
             />
             <TouchableOpacity
               style={[styles.startClassPrimaryModalBtn, { marginTop: 24 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Start live class"
+              accessibilityState={{ disabled: startingLiveClass, busy: startingLiveClass }}
               onPress={handleStartLiveClass}
               disabled={startingLiveClass}
             >
@@ -2819,8 +1846,6 @@ const styles = StyleSheet.create({
   },
   loadMoreBtn: { alignItems: "center", paddingVertical: 10 },
   loadMoreText: { color: COLORS.primary, fontWeight: "800", fontSize: 13 },
-  retryBox: { gap: 8 },
-  errorTextSmall: { color: COLORS.error, fontSize: 12, fontWeight: "700" },
   recorderPanel: {
     borderWidth: 1,
     borderColor: "#CFE9DB",
@@ -2865,30 +1890,6 @@ const styles = StyleSheet.create({
   },
   recorderStopText: { color: "#fff", fontWeight: "800", fontSize: 12 },
 
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "flex-end",
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    padding: SPACING.md,
-    gap: 10,
-    borderTopWidth: 1,
-    borderColor: COLORS.border,
-  },
-  modalTitle: { fontSize: 16, fontWeight: "800", color: COLORS.textMain },
-  modalInput: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: 10,
-    color: COLORS.textMain,
-    backgroundColor: COLORS.surfaceAlt,
-  },
-  modalTextArea: { minHeight: 90, textAlignVertical: "top" },
   secondaryModalBtn: {
     borderWidth: 1,
     borderColor: COLORS.goldText,
@@ -2901,23 +1902,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontSize: 13,
   },
-  modalActionRow: { flexDirection: "row", gap: 10 },
-  modalCancelBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingVertical: 11,
-    alignItems: "center",
-  },
-  modalCancelText: { color: COLORS.textMain, fontWeight: "700" },
-  modalSubmitBtn: {
-    flex: 1,
-    backgroundColor: COLORS.goldBg,
-    borderRadius: RADIUS.full,
-    paddingVertical: 11,
-    alignItems: "center",
-  },
   assignmentUploadProgress: {
     fontSize: 12,
     fontWeight: "700",
@@ -2925,7 +1909,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: SPACING.sm,
   },
-  modalSubmitText: { color: COLORS.goldText, fontWeight: "700" },
   playerContainer: { flex: 1, backgroundColor: "#000" },
   playerTopBar: {
     flexDirection: "row",

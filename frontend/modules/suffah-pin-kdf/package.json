@@ -1,0 +1,7 @@
+{
+  "name": "suffah-pin-kdf",
+  "version": "1.0.0",
+  "description": "Local Expo module for non-blocking native PBKDF2-HMAC-SHA256 PIN key derivation",
+  "main": "index.ts",
+  "private": true
+}

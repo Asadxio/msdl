@@ -30,6 +30,7 @@ import { isValidHttpsUrl, normalizeGoogleDriveFileUrl } from '@/lib/links';
 import { withTimeout } from '@/lib/errors';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 const INITIAL_BOOKS = [
   {
@@ -56,6 +57,7 @@ const INITIAL_BOOKS = [
 
 export default function AddBookScreen() {
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { books, addBook, refetchBooks } = useData();
   const { profile } = useAuth();
@@ -117,7 +119,7 @@ export default function AddBookScreen() {
       const downloadUrl = await getDownloadURL(sRef);
 
       setPdfUrl(downloadUrl);
-      Alert.alert('PDF Ready', `"${fileName}" has been successfully uploaded and attached.`);
+      showToast({ type: 'success', message: `"${fileName}" uploaded and attached.` });
     } catch (err: any) {
       console.error('[AddBook] Failed to upload PDF:', err);
       Alert.alert('Upload Error', err?.message || 'Could not upload PDF file. You can still paste a link manually.');
@@ -233,7 +235,7 @@ export default function AddBookScreen() {
         }
       }
       await refetchBooks();
-      Alert.alert('Success', `${added} books added to library`);
+      showToast({ type: 'success', message: `${added} books added to library.` });
     } catch (err: any) {
       Alert.alert('Error', 'Failed to seed books: ' + (err?.message || 'Unknown error'));
     } finally {
@@ -317,6 +319,8 @@ export default function AddBookScreen() {
         <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
           <TouchableOpacity
             style={styles.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close add book screen"
             onPress={() => goBackOrReplace(router, '/more')}
             testID="add-book-back-btn"
           >
@@ -347,6 +351,9 @@ export default function AddBookScreen() {
           {/* Seed Initial Books */}
           <TouchableOpacity
             style={styles.seedBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Load sample Islamic books"
+            accessibilityState={{ disabled: seeding, busy: seeding }}
             testID="seed-books-btn"
             activeOpacity={0.8}
             onPress={handleSeedBooks}
@@ -405,6 +412,9 @@ export default function AddBookScreen() {
             {/* Native 1-Tap Document Picker Button */}
             <TouchableOpacity
               style={[styles.pdfPickerBtn, uploadingPdf && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityLabel={selectedFileName ? `Selected PDF ${selectedFileName}. Tap to replace` : 'Select PDF file from phone'}
+              accessibilityState={{ disabled: uploadingPdf, busy: uploadingPdf }}
               onPress={handlePickAndUploadPdf}
               disabled={uploadingPdf}
               activeOpacity={0.85}
@@ -459,7 +469,12 @@ export default function AddBookScreen() {
                 onFocus={() => setFocusedField('newCategory')}
                 onBlur={() => setFocusedField(null)}
               />
-              <TouchableOpacity style={styles.smallBtn} onPress={addCategory}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Add category"
+                style={styles.smallBtn}
+                onPress={addCategory}
+              >
                 <Text style={styles.smallBtnText}>Add</Text>
               </TouchableOpacity>
             </View>
@@ -467,6 +482,9 @@ export default function AddBookScreen() {
               {categories.map((cat) => (
                 <View key={cat.id} style={styles.categoryRow}>
                   <TouchableOpacity
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Select category ${cat.name}`}
+                    accessibilityState={{ selected: category === cat.id }}
                     style={[styles.categoryChip, category === cat.id && styles.categoryChipActive]}
                     onPress={() => setCategory(cat.id)}
                     testID={`category-chip-${cat.name}`}
@@ -475,10 +493,20 @@ export default function AddBookScreen() {
                       {cat.name}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => { setEditingCategoryId(cat.id); setEditingCategoryName(cat.name); }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit category ${cat.name}`}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => { setEditingCategoryId(cat.id); setEditingCategoryName(cat.name); }}
+                  >
                     <Ionicons name="create-outline" size={16} color={COLORS.primary} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => deleteCategory(cat)}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete category ${cat.name}`}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => deleteCategory(cat)}
+                  >
                     <Ionicons name="trash-outline" size={16} color={COLORS.error} />
                   </TouchableOpacity>
                 </View>
@@ -495,7 +523,12 @@ export default function AddBookScreen() {
                   onFocus={() => setFocusedField('editCategory')}
                   onBlur={() => setFocusedField(null)}
                 />
-                <TouchableOpacity style={styles.smallBtn} onPress={saveEditedCategory}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Save edited category name"
+                  style={styles.smallBtn}
+                  onPress={saveEditedCategory}
+                >
                   <Text style={styles.smallBtnText}>Save</Text>
                 </TouchableOpacity>
               </View>
@@ -504,6 +537,9 @@ export default function AddBookScreen() {
 
           {/* Save Button */}
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Save book to library"
+            accessibilityState={{ disabled: saving || !title || !pdfUrl || (!category && !newCategory.trim()), busy: saving }}
             style={[styles.saveBtn, (!title || !pdfUrl || (!category && !newCategory.trim())) && styles.saveBtnDisabled]}
             testID="save-book-btn"
             activeOpacity={0.8}

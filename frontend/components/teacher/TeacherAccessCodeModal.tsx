@@ -115,7 +115,7 @@ export function TeacherAccessCodeModal({
                 <Text style={styles.modalSubTitle}>استاد کوڈ درج کریں</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={handleClose} style={styles.closeBtn} activeOpacity={0.7}>
+            <TouchableOpacity onPress={handleClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Close teacher access code dialog">
               <Ionicons name="close" size={22} color={COLORS.textMuted} />
             </TouchableOpacity>
           </View>
@@ -144,7 +144,7 @@ export function TeacherAccessCodeModal({
                     editable={!loading}
                   />
                   {code.length > 0 && !loading && (
-                    <TouchableOpacity onPress={() => setCode('')} style={styles.clearBtn}>
+                    <TouchableOpacity onPress={() => setCode('')} style={styles.clearBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Clear teacher access code">
                       <Ionicons name="close-circle" size={20} color={COLORS.textMuted} />
                     </TouchableOpacity>
                   )}
@@ -162,6 +162,9 @@ export function TeacherAccessCodeModal({
                   onPress={handleVerify}
                   disabled={!code.trim() || loading}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Verify code and activate teacher profile"
+                  accessibilityState={{ disabled: !code.trim() || loading, busy: loading }}
                 >
                   {loading ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
@@ -215,6 +218,8 @@ export function TeacherAccessCodeModal({
                   style={styles.doneBtn}
                   onPress={handleFinish}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open teacher dashboard"
                 >
                   <Text style={styles.doneBtnText}>Open Teacher Dashboard</Text>
                   <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />

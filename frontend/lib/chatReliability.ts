@@ -19,6 +19,7 @@ export type QueueItem = {
   read_by: string[];
   media_local_uri?: string;
   media_url?: string;
+  media_path?: string;
   media_name?: string;
   media_size?: number;
   mime_type?: string;

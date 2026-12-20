@@ -31,10 +31,12 @@ import {
 } from '@/lib/fatawa';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function DarUlIftaaScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId, activeOrg } = useActiveOrganization();
 
@@ -187,10 +189,10 @@ export default function DarUlIftaaScreen() {
       setAskTitle('');
       setAskQuestion('');
       setModalVisible(false);
-      Alert.alert(
-        'Question Submitted',
-        `Your question has been received by Dar-ul-Iftaa of ${activeOrg?.name || 'the Madrasa'}. Certified scholars will provide guidance shortly.`
-      );
+      showToast({
+        type: 'success',
+        message: `Question received by Dar-ul-Iftaa (${activeOrg?.name || 'the Madrasa'}).`,
+      });
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Could not submit your question.');
     } finally {
@@ -289,7 +291,12 @@ export default function DarUlIftaaScreen() {
           clearButtonMode="while-editing"
         />
         {searchQuery ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={() => setSearchQuery('')}
+          >
             <Ionicons name="close-circle" size={18} color="#94A3B8" />
           </TouchableOpacity>
         ) : null}
@@ -298,6 +305,9 @@ export default function DarUlIftaaScreen() {
       {/* Tabs */}
       <View style={styles.tabContainer}>
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel={`My questions, ${myQuestions.length}`}
+          accessibilityState={{ selected: activeTab === 'my_questions' }}
           style={[styles.tabButton, activeTab === 'my_questions' && styles.tabButtonActive]}
           onPress={() => setActiveTab('my_questions')}
         >
@@ -314,6 +324,9 @@ export default function DarUlIftaaScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityLabel="Public fatwa library"
+          accessibilityState={{ selected: activeTab === 'public_library' }}
           style={[styles.tabButton, activeTab === 'public_library' && styles.tabButtonActive]}
           onPress={() => setActiveTab('public_library')}
         >
@@ -340,6 +353,9 @@ export default function DarUlIftaaScreen() {
           <View style={styles.categoryFilterWrap}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
               <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityLabel="Filter all topics"
+                accessibilityState={{ selected: selectedCategory === 'all' }}
                 style={[styles.categoryChip, selectedCategory === 'all' && styles.categoryChipActive]}
                 onPress={() => setSelectedCategory('all')}
               >
@@ -350,6 +366,9 @@ export default function DarUlIftaaScreen() {
               {categoriesList.map((cat) => (
                 <TouchableOpacity
                   key={cat.key}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`Filter topic ${cat.title}`}
+                  accessibilityState={{ selected: selectedCategory === cat.key }}
                   style={[styles.categoryChip, selectedCategory === cat.key && styles.categoryChipActive]}
                   onPress={() => setSelectedCategory(cat.key)}
                 >
@@ -381,6 +400,8 @@ export default function DarUlIftaaScreen() {
               </Text>
               {!searchQuery && (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Ask new fiqh question"
                   style={styles.emptyActionBtn}
                   onPress={() => setModalVisible(true)}
                 >
@@ -397,6 +418,8 @@ export default function DarUlIftaaScreen() {
               return (
                 <TouchableOpacity
                   key={q.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open question ${q.title}, ${isAnswered ? 'answered' : 'under review'}`}
                   style={styles.questionCard}
                   onPress={() => router.push(`/fatawa/${q.id}` as any)}
                   activeOpacity={0.8}
@@ -463,6 +486,8 @@ export default function DarUlIftaaScreen() {
               return (
                 <TouchableOpacity
                   key={q.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ruling ${q.title}`}
                   style={styles.questionCard}
                   onPress={() => router.push(`/fatawa/${q.id}` as any)}
                   activeOpacity={0.8}
@@ -549,6 +574,9 @@ export default function DarUlIftaaScreen() {
                     return (
                       <TouchableOpacity
                         key={cat.key}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Category ${cat.title}`}
+                        accessibilityState={{ selected }}
                         style={[styles.catGridItem, selected && styles.catGridItemSelected]}
                         onPress={() => setAskCategory(cat.key)}
                       >
@@ -601,6 +629,9 @@ export default function DarUlIftaaScreen() {
 
                 {/* Submit Button */}
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Submit question to Dar-ul-Iftaa"
+                  accessibilityState={{ disabled: submitting, busy: submitting }}
                   style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
                   onPress={handleAskSubmit}
                   disabled={submitting}

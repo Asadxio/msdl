@@ -3,13 +3,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, ScrollView, Share, StyleSheet,
+  ActivityIndicator, FlatList, Platform, Share, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Audio } from 'expo-av';
+import { Audio, type AudioSound } from '@/lib/audioEngine';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
+import {
+  QURAN_READING_THEMES,
+  QuranAyatRow,
+  type QuranReadingThemeId,
+} from '@/components/quran/QuranAyatRow';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 import {
@@ -30,6 +36,7 @@ import {
   getReciterById,
 } from '@/lib/quranExtrasService';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
+import { QuranReaderSettingsOverlay } from '@/components/quran/QuranReaderSettingsOverlay';
 import { QariPickerModal } from '@/components/quran/QariPickerModal';
 import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
 import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
@@ -95,6 +102,8 @@ export default function QuranReaderScreen() {
   const [hifzSelfTestMode, setHifzSelfTestMode] = useState(false);
   const [revealedTranslations, setRevealedTranslations] = useState<Set<number>>(new Set());
   const [jumpAyatInput, setJumpAyatInput] = useState('');
+  const [readingTheme, setReadingTheme] = useState<QuranReadingThemeId>('paper');
+  const readingPalette = QURAN_READING_THEMES[readingTheme];
 
   useEffect(() => {
     hifzLoopCountRef.current = hifzLoopCount;
@@ -107,7 +116,7 @@ export default function QuranReaderScreen() {
   const [downloadedSizeMb, setDownloadedSizeMb] = useState<number>(0);
 
   // Audio Player & Speed / Resume State
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
+  const [sound, setSound] = useState<AudioSound | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [playingAyatNum, setPlayingAyatNum] = useState<number | null>(null); // null = full surah or none
   const [isFullSurahPlaying, setIsFullSurahPlaying] = useState(false);
@@ -117,11 +126,9 @@ export default function QuranReaderScreen() {
   const [dismissResumeBanner, setDismissResumeBanner] = useState(false);
   const playbackSpeedRef = useRef(1.0);
 
-  const scrollRef = useRef<ScrollView>(null);
-  const ayatHeights = useRef<Record<number, number>>({});
-  const ayatOffsets = useRef<Record<number, number>>({});
+  const flatListRef = useRef<FlatList<QuranAyat>>(null);
   const scrolledToInitial = useRef(false);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<AudioSound | null>(null);
   const surahDataRef = useRef<SurahData | null>(null);
   const autoAdvanceRef = useRef(true);
   const [autoAdvance, setAutoAdvance] = useState(true);
@@ -185,6 +192,13 @@ export default function QuranReaderScreen() {
   useEffect(() => {
     getPreferredQariId().then((id) => setSelectedQari(getReciterById(id)));
     getPreferredTafsirEdition().then((slug) => setTafsirEditionSlug(slug));
+    AsyncStorage.getItem('@msdl_quran_reading_theme')
+      .then((val) => {
+        if (val === 'paper' || val === 'white' || val === 'sepia' || val === 'night') {
+          setReadingTheme(val);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -202,15 +216,14 @@ export default function QuranReaderScreen() {
   }, [surahNum, selectedQari]);
 
   const scrollToAyat = useCallback((ayatNum: number) => {
-    const y = ayatOffsets.current[ayatNum];
-    if (y !== undefined && scrollRef.current) {
-      scrollRef.current.scrollTo({ y: Math.max(0, y - 24), animated: true });
-    } else {
-      let approxY = 0;
-      for (let i = 1; i < ayatNum; i++) {
-        approxY += (ayatHeights.current[i] || 150);
+    const list = surahDataRef.current?.ayats || [];
+    const idx = list.findIndex((a) => a.number === ayatNum);
+    if (idx >= 0 && flatListRef.current) {
+      try {
+        flatListRef.current.scrollToIndex({ index: idx, animated: true, viewPosition: 0.15 });
+      } catch {
+        flatListRef.current.scrollToOffset({ offset: idx * 180, animated: true });
       }
-      scrollRef.current?.scrollTo({ y: Math.max(0, approxY - 24), animated: true });
     }
   }, []);
 
@@ -760,13 +773,10 @@ export default function QuranReaderScreen() {
       <View style={styles.headerRow}>
         <TouchableOpacity
           style={styles.headerBtn}
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/quran');
-            }
-          }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => goBackOrReplace(router, '/quran')}
         >
           <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
         </TouchableOpacity>
@@ -782,7 +792,13 @@ export default function QuranReaderScreen() {
             )}
           </View>
         </View>
-        <TouchableOpacity style={styles.headerBtn} onPress={() => setShowSettings(true)}>
+        <TouchableOpacity
+          style={styles.headerBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Reader settings"
+          onPress={() => setShowSettings(true)}
+        >
           <Ionicons name="options-outline" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
@@ -804,6 +820,8 @@ export default function QuranReaderScreen() {
           <View style={styles.resumeActions}>
             <TouchableOpacity
               style={styles.resumeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Resume listening from verse ${resumeCandidate.ayatNumber}`}
               onPress={() => {
                 setDismissResumeBanner(true);
                 if (resumeCandidate.isFullSurah) {
@@ -818,6 +836,9 @@ export default function QuranReaderScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.resumeDismissBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss resume banner"
               onPress={() => setDismissResumeBanner(true)}
             >
               <Ionicons name="close" size={16} color="#94A3B8" />
@@ -828,7 +849,14 @@ export default function QuranReaderScreen() {
 
       {/* Top Controls Bar */}
       <View style={styles.statusBar}>
-        <TouchableOpacity onPress={() => navigateSurah(-1)} disabled={surahNum <= 1}>
+        <TouchableOpacity
+          onPress={() => navigateSurah(-1)}
+          disabled={surahNum <= 1}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Previous Surah"
+          accessibilityState={{ disabled: surahNum <= 1 }}
+        >
           <Ionicons name="chevron-back" size={18} color={surahNum > 1 ? '#C8A84E' : '#334155'} />
         </TouchableOpacity>
 
@@ -858,6 +886,9 @@ export default function QuranReaderScreen() {
           style={[styles.audioPillBtn, isFullSurahPlaying && styles.audioPillBtnActive]}
           onPress={() => { void playFullSurahAudio(); }}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={isFullSurahPlaying ? 'Pause full Surah audio' : 'Play full Surah audio'}
+          accessibilityState={{ selected: isFullSurahPlaying }}
         >
           {audioLoading && isFullSurahPlaying ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
@@ -898,7 +929,7 @@ export default function QuranReaderScreen() {
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => navigateSurah(1)} disabled={surahNum >= 114}>
+        <TouchableOpacity onPress={() => navigateSurah(1)} disabled={surahNum >= 114} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Next surah" accessibilityState={{ disabled: surahNum >= 114 }}>
           <Ionicons name="chevron-forward" size={18} color={surahNum < 114 ? '#C8A84E' : '#334155'} />
         </TouchableOpacity>
       </View>
@@ -960,127 +991,66 @@ export default function QuranReaderScreen() {
           <Text style={[styles.loadingText, { marginTop: 4, marginBottom: 16, fontSize: 13, color: '#94A3B8' }]}>
             Please check internet connection & tap Try Again
           </Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={loadSurah} activeOpacity={0.8}>
+          <TouchableOpacity style={styles.retryBtn} onPress={loadSurah} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Retry loading surah">
             <Ionicons name="reload" size={16} color="#002E23" style={{ marginRight: 6 }} />
             <Text style={styles.retryBtnText}>Try Again</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + (playingAyatNum !== null || isFullSurahPlaying || audioLoading ? 128 : 30) }]}
+        <FlatList
+          ref={flatListRef}
+          data={surahData?.ayats || []}
+          keyExtractor={(item) => String(item.number)}
+          style={{ backgroundColor: readingPalette.screenBg }}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              backgroundColor: readingPalette.screenBg,
+              paddingTop: 12,
+              paddingBottom: insets.bottom + (playingAyatNum !== null || isFullSurahPlaying || audioLoading ? 128 : 30),
+            },
+          ]}
           showsVerticalScrollIndicator={false}
-        >
-          {/* Bismillah */}
-          {showBismillah && (
-            <View style={styles.bismillahCard}>
-              <Text style={styles.bismillahText}>بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ</Text>
-              {showRoman && <Text style={styles.bismillahRoman}>Bismillāhi r-raḥmāni r-raḥīm</Text>}
-            </View>
-          )}
-
-          {/* Ayats */}
-          {(surahData?.ayats || []).map((ayat) => {
-            const isBookmark = bookmarkedAyats.has(ayat.number);
-            const isThisAyatPlaying = isPlayingAudio && playingAyatNum === ayat.number;
-
-            return (
-              <View
-                key={ayat.number}
-                style={[styles.ayatCard, isThisAyatPlaying && styles.ayatCardPlaying]}
-                onLayout={(e) => {
-                  ayatOffsets.current[ayat.number] = e.nativeEvent.layout.y;
-                  ayatHeights.current[ayat.number] = e.nativeEvent.layout.height;
-                }}
-              >
-                <View style={styles.ayatHeader}>
-                  <View style={styles.ayatNumBadge}>
-                    <Text style={styles.ayatNumText}>{ayat.number}</Text>
-                  </View>
-
-                  <View style={styles.ayatActions}>
-                    {/* Tafsir Button */}
-                    <TouchableOpacity
-                      onPress={() => setTafsirTargetAyat(ayat)}
-                      style={styles.tafsirPillBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Read Tafsir for verse ${ayat.number}`}
-                    >
-                      <Ionicons name="book-outline" size={13} color="#005F46" />
-                      <Text style={styles.tafsirPillText}>Tafsir</Text>
-                    </TouchableOpacity>
-
-                    {/* Audio Tilawat Play Button for this Ayat */}
-                    <TouchableOpacity
-                      onPress={() => playAyatAudio(ayat.number)}
-                      style={[styles.actionBtn, isThisAyatPlaying && styles.actionBtnActive]}
-                    >
-                      <Ionicons
-                        name={isThisAyatPlaying ? 'volume-high' : 'play-outline'}
-                        size={16}
-                        color={isThisAyatPlaying ? '#005F46' : '#64748B'}
-                      />
-                    </TouchableOpacity>
-
-                    {/* Bookmark Button */}
-                    <TouchableOpacity onPress={() => handleBookmarkToggle(ayat)} style={styles.actionBtn}>
-                      <Ionicons
-                        name={isBookmark ? 'bookmark' : 'bookmark-outline'}
-                        size={16}
-                        color={isBookmark ? '#C8A84E' : '#64748B'}
-                      />
-                    </TouchableOpacity>
-
-                    {/* Share Button */}
-                    <TouchableOpacity onPress={() => handleShare(ayat)} style={styles.actionBtn}>
-                      <Ionicons name="share-outline" size={16} color="#64748B" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Arabic Text */}
-                <Text style={[styles.arabicText, { fontSize, lineHeight: fontSize * 2 }]}>{ayat.arabic}</Text>
-
-                {hifzSelfTestMode && !revealedTranslations.has(ayat.number) ? (
-                  <TouchableOpacity
-                    style={[styles.romanContainer, { alignItems: 'center', borderLeftColor: '#C8A84E' }]}
-                    onPress={() =>
-                      setRevealedTranslations((prev) => new Set([...prev, ayat.number]))
-                    }
-                  >
-                    <Text style={[styles.romanText, { fontWeight: '700', color: '#005F46' }]}>
-                      Hifz Self-Test Mode • Tap to Peek Translation
-                    </Text>
-                  </TouchableOpacity>
-                ) : (
-                  <>
-                    {/* Roman Urdu Transliteration Section */}
-                    {showRoman && ayat.roman ? (
-                      <View style={styles.romanContainer}>
-                        <View style={styles.sectionHeaderBadge}>
-                          <Ionicons name="text-outline" size={12} color="#4F46E5" />
-                          <Text style={styles.sectionBadgeLabel}>Roman</Text>
-                        </View>
-                        <Text style={styles.romanText}>{ayat.roman}</Text>
-                      </View>
-                    ) : null}
-
-                    {/* Urdu Tarjuma Section */}
-                    {ayat.urduMeaning ? (
-                      <View style={styles.urduContainer}>
-                        <View style={styles.sectionHeaderBadge}>
-                          <Ionicons name="book-outline" size={12} color="#005F46" />
-                          <Text style={[styles.sectionBadgeLabel, { color: '#005F46' }]}>اردو ترجمہ</Text>
-                        </View>
-                        <Text style={styles.urduText}>{ayat.urduMeaning}</Text>
-                      </View>
-                    ) : null}
-                  </>
-                )}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          onScrollToIndexFailed={(info) => {
+            setTimeout(() => {
+              flatListRef.current?.scrollToOffset({
+                offset: info.averageItemLength * info.index,
+                animated: true,
+              });
+            }, 80);
+          }}
+          ListHeaderComponent={
+            showBismillah ? (
+              <View style={[styles.bismillahCard, { marginBottom: 12 }]}>
+                <Text style={styles.bismillahText}>بِسۡمِ اللّٰہِ الرَّحۡمٰنِ الرَّحِیۡمِ</Text>
+                {showRoman && <Text style={styles.bismillahRoman}>Bismillāhi r-raḥmāni r-raḥīm</Text>}
               </View>
-            );
-          })}
-        </ScrollView>
+            ) : null
+          }
+          renderItem={({ item: ayat }) => (
+            <QuranAyatRow
+              ayat={ayat}
+              fontSize={fontSize}
+              showRoman={showRoman}
+              isBookmarked={bookmarkedAyats.has(ayat.number)}
+              isPlaying={isPlayingAudio && playingAyatNum === ayat.number}
+              hifzSelfTestMode={hifzSelfTestMode}
+              isTranslationRevealed={revealedTranslations.has(ayat.number)}
+              palette={readingPalette}
+              onOpenTafsir={setTafsirTargetAyat}
+              onPlayAyat={playAyatAudio}
+              onToggleBookmark={handleBookmarkToggle}
+              onShareAyat={handleShare}
+              onRevealTranslation={(ayatNum) =>
+                setRevealedTranslations((prev) => new Set([...prev, ayatNum]))
+              }
+            />
+          )}
+        />
       )}
 
       {/* Compact 2-Tier Floating Audio Player Bar (Zero-clipping across phones & tablets) */}
@@ -1289,110 +1259,54 @@ export default function QuranReaderScreen() {
       )}
 
       {/* Settings Panel */}
-      {showSettings && (
-        <View style={styles.settingsOverlay}>
-          <TouchableOpacity style={styles.settingsDismiss} onPress={() => setShowSettings(false)} />
-          <View style={styles.settingsPanel}>
-            <View style={styles.settingsHandle} />
-            <Text style={styles.settingsTitle}>Reader ترتیب & Madrasa Hifz Tools</Text>
-            <View style={styles.settingsRow}>
-              <Text style={styles.settingsLabel}>Roman Urdu دکھائیں</Text>
-              <TouchableOpacity
-                style={[styles.toggle, showRoman && styles.toggleOn]}
-                onPress={async () => {
-                  const v = !showRoman;
-                  setShowRoman(v);
-                  await saveShowRoman(v);
-                  await updateReadingPreferences({ showTransliteration: v });
-                }}
-              >
-                <View style={[styles.toggleThumb, showRoman && styles.toggleThumbOn]} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.settingsRow}>
-              <Text style={styles.settingsLabel}>Hifz Self-Test (Hide Translations)</Text>
-              <TouchableOpacity
-                style={[styles.toggle, hifzSelfTestMode && styles.toggleOn]}
-                onPress={() => {
-                  setRevealedTranslations(new Set());
-                  setHifzSelfTestMode((v) => !v);
-                }}
-              >
-                <View style={[styles.toggleThumb, hifzSelfTestMode && styles.toggleThumbOn]} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.settingsRow}>
-              <Text style={styles.settingsLabel}>Verse Repeat (Hifz Loop)</Text>
-            </View>
-            <View style={styles.fontSizeRow}>
-              {[1, 3, 5, 7, 0].map((cnt) => (
-                <TouchableOpacity
-                  key={cnt}
-                  style={[styles.fontBtn, hifzLoopCount === cnt && styles.fontBtnActive]}
-                  onPress={() => setHifzLoopCount(cnt)}
-                >
-                  <Text style={[styles.fontBtnText, hifzLoopCount === cnt && { color: '#FFFFFF' }]}>
-                    {cnt === 0 ? 'Infinite ∞' : cnt === 1 ? 'Off (1x)' : `${cnt}x`}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={styles.settingsRow}>
-              <Text style={styles.settingsLabel}>Jump to Ayat (1–{surahData?.totalAyat || surahMeta?.totalAyat || 1})</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <TextInput
-                  style={{
-                    borderWidth: 1,
-                    borderColor: '#CBD5E1',
-                    borderRadius: 8,
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    minWidth: 64,
-                    textAlign: 'center',
-                    color: '#0F172A',
-                  }}
-                  keyboardType="number-pad"
-                  placeholder="#"
-                  value={jumpAyatInput}
-                  onChangeText={setJumpAyatInput}
-                />
-                <TouchableOpacity
-                  style={[styles.fontBtn, styles.fontBtnActive]}
-                  onPress={() => {
-                    const target = parseInt(jumpAyatInput.trim(), 10);
-                    const maxAyat = surahData?.totalAyat || surahMeta?.totalAyat || 286;
-                    if (target >= 1 && target <= maxAyat) {
-                      scrollToAyat(target);
-                      setShowSettings(false);
-                      setJumpAyatInput('');
-                    }
-                  }}
-                >
-                  <Text style={[styles.fontBtnText, { color: '#FFFFFF' }]}>Go</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            <View style={styles.settingsRow}>
-              <Text style={styles.settingsLabel}>عربی فونٹ سائز: {fontSize}px</Text>
-            </View>
-            <View style={styles.fontSizeRow}>
-              {[16, 18, 20, 22, 26, 30].map((size) => (
-                <TouchableOpacity
-                  key={size}
-                  style={[styles.fontBtn, fontSize === size && styles.fontBtnActive]}
-                  onPress={async () => {
-                    setFontSize(size);
-                    await saveFontSize(size);
-                    await updateReadingPreferences({ arabicFontSize: size });
-                  }}
-                >
-                  <Text style={[styles.fontBtnText, fontSize === size && { color: '#FFFFFF' }]}>A{size}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-      )}
+      <QuranReaderSettingsOverlay
+        visible={showSettings}
+        showRoman={showRoman}
+        hifzSelfTestMode={hifzSelfTestMode}
+        hifzLoopCount={hifzLoopCount}
+        totalAyat={surahData?.totalAyat || surahMeta?.totalAyat || 1}
+        jumpAyatInput={jumpAyatInput}
+        readingTheme={readingTheme}
+        fontSize={fontSize}
+        onDismiss={() => setShowSettings(false)}
+        onToggleRoman={() => {
+          void (async () => {
+            const v = !showRoman;
+            setShowRoman(v);
+            await saveShowRoman(v);
+            await updateReadingPreferences({ showTransliteration: v });
+          })();
+        }}
+        onToggleHifzSelfTest={() => {
+          setRevealedTranslations(new Set());
+          setHifzSelfTestMode((v) => !v);
+        }}
+        onSelectLoopCount={setHifzLoopCount}
+        onChangeJumpAyat={setJumpAyatInput}
+        onJumpToAyat={() => {
+          const target = parseInt(jumpAyatInput.trim(), 10);
+          const maxAyat = surahData?.totalAyat || surahMeta?.totalAyat || 286;
+          if (target >= 1 && target <= maxAyat) {
+            scrollToAyat(target);
+            setShowSettings(false);
+            setJumpAyatInput('');
+          }
+        }}
+        onSelectTheme={(themeKey) => {
+          void (async () => {
+            setReadingTheme(themeKey);
+            await AsyncStorage.setItem('@msdl_quran_reading_theme', themeKey).catch(() => {});
+          })();
+        }}
+        onSelectFontSize={(size) => {
+          void (async () => {
+            setFontSize(size);
+            await saveFontSize(size);
+            await updateReadingPreferences({ arabicFontSize: size });
+          })();
+        }}
+        styles={styles}
+      />
 
       {/* Tafsir Bottom Sheet Modal */}
       <TafsirBottomSheet

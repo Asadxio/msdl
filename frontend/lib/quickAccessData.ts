@@ -17,7 +17,7 @@ export interface QuickAccessService {
 export const ALL_QUICK_ACCESS_SERVICES: QuickAccessService[] = [
   // ── Learning & Academics ──
   { name: 'My Courses', subtitle: 'Your Courses', icon: 'school-outline', route: '/(tabs)/courses' },
-  { name: 'Live Classes', subtitle: 'Join Class', icon: 'videocam-outline', route: '/live-class' },
+  { name: 'Live Classes', subtitle: 'Join Class', icon: 'radio-outline', route: '/live-class' },
   { name: 'Dars Audio', subtitle: 'Recordings', icon: 'headset-outline', route: '/recordings' },
   { name: 'Quiz', subtitle: 'Test & Revise', icon: 'help-circle-outline', route: '/(tabs)/quiz' },
   { name: 'Flashcards', subtitle: 'Revise & Learn', icon: 'layers-outline', route: '/flashcards' },

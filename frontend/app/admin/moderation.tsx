@@ -8,7 +8,6 @@ import { goBackOrReplace } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 /* eslint-disable react-hooks/exhaustive-deps */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { hasPermission } from '@/lib/rbac';
 import { ADMIN_DEFAULT_PAGE_SIZE, fetchCursorPage } from '@/lib/adminPagination';
 import { db } from '@/lib/firebase';
@@ -107,14 +106,28 @@ export default function ModerationDashboard() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          onPress={() => goBackOrReplace(router, '/more')}
+        >
           <Ionicons name="chevron-back" size={22} color={COLORS.primary} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Moderation Queue</Text>
           <Text style={styles.subtitle}>Review user reports & enforce platform safety</Text>
         </View>
-        <TouchableOpacity style={styles.refreshBtn} onPress={() => { void load('reset'); }} disabled={loading}>
+        <TouchableOpacity
+          style={styles.refreshBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh moderation queue"
+          accessibilityState={{ disabled: loading, busy: loading }}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          onPress={() => { void load('reset'); }}
+          disabled={loading}
+        >
           {loading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}
         </TouchableOpacity>
       </View>
@@ -130,7 +143,12 @@ export default function ModerationDashboard() {
             onChangeText={setQ}
           />
           {q.length > 0 && (
-            <TouchableOpacity onPress={() => setQ('')}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={() => setQ('')}
+            >
               <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
@@ -142,6 +160,9 @@ export default function ModerationDashboard() {
             {(['pending', 'under_review', 'actioned', 'dismissed'] as const).map((s) => (
               <TouchableOpacity
                 key={s}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter status ${s.replace('_', ' ')}`}
+                accessibilityState={{ selected: state === s }}
                 style={[styles.tabChip, state === s && styles.tabChipActive]}
                 onPress={() => setState(s)}
               >
@@ -159,6 +180,9 @@ export default function ModerationDashboard() {
             {(['all', 'low', 'medium', 'high'] as const).map((s) => (
               <TouchableOpacity
                 key={s}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter severity ${s}`}
+                accessibilityState={{ selected: severity === s }}
                 style={[styles.tabChip, severity === s && styles.tabChipActive]}
                 onPress={() => setSeverity(s)}
               >
@@ -217,6 +241,9 @@ export default function ModerationDashboard() {
 
               <View style={styles.actionsRow}>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Warn user ${item.accused_user_id || 'Unknown'}`}
+                  accessibilityState={{ disabled: isBusy }}
                   style={[styles.actionBtn, styles.warnBtn, isBusy && styles.btnDisabled]}
                   disabled={isBusy}
                   onPress={() => act(item, 'warn_user')}
@@ -226,6 +253,9 @@ export default function ModerationDashboard() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Temporarily suspend user ${item.accused_user_id || 'Unknown'}`}
+                  accessibilityState={{ disabled: isBusy }}
                   style={[styles.actionBtn, styles.suspendBtn, isBusy && styles.btnDisabled]}
                   disabled={isBusy}
                   onPress={() => act(item, 'temporary_suspension')}
@@ -235,6 +265,9 @@ export default function ModerationDashboard() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Dismiss report against ${item.accused_user_id || 'Unknown'}`}
+                  accessibilityState={{ disabled: isBusy }}
                   style={[styles.actionBtn, styles.dismissBtn, isBusy && styles.btnDisabled]}
                   disabled={isBusy}
                   onPress={() => act(item, 'dismiss_report')}
@@ -249,11 +282,21 @@ export default function ModerationDashboard() {
         ListFooterComponent={
           items.length > 0 ? (
             <View style={styles.paginationRow}>
-              <TouchableOpacity style={styles.pageBtn} onPress={() => void load('prev')}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Previous page of reports"
+                style={styles.pageBtn}
+                onPress={() => void load('prev')}
+              >
                 <Ionicons name="arrow-back" size={16} color={COLORS.primary} />
                 <Text style={styles.pageBtnText}>Previous</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.pageBtn} onPress={() => void load('next')}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Next page of reports"
+                style={styles.pageBtn}
+                onPress={() => void load('next')}
+              >
                 <Text style={styles.pageBtnText}>Next Page</Text>
                 <Ionicons name="arrow-forward" size={16} color={COLORS.primary} />
               </TouchableOpacity>

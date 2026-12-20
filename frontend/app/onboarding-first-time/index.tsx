@@ -117,7 +117,7 @@ export default function OnboardingFirstTime() {
           ))}
         </View>
         <View style={styles.controlsRow}>
-          <TouchableOpacity onPress={prev} disabled={index === 0} style={styles.controlLeft}>
+          <TouchableOpacity onPress={prev} disabled={index === 0} style={styles.controlLeft} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Previous onboarding slide" accessibilityState={{ disabled: index === 0 }}>
             <Ionicons name="chevron-back" size={20} color={index === 0 ? '#ccc' : COLORS.primary} />
           </TouchableOpacity>
           <TouchableOpacity onPress={next} style={styles.nextBtn} accessibilityLabel={index === SCREEN_KEYS.length - 1 ? 'Done' : 'Next'}>

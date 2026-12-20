@@ -1,11 +1,11 @@
 /**
  * MSLB Authentication & Authorization Helpers for Cloud Functions
- * 
- * Server-side role verification using Firestore user document.
- * Admin authorization is based on trusted Firestore role field — never client-controlled.
+ *
+ * Server-side verification combining Firebase Custom Claims + Firestore user state
+ * and optional MFA verification for super-admin operations.
  */
 import { https, logger } from "firebase-functions/v2";
-import { auth } from "../config/admin";
+import { auth, db } from "../config/admin";
 import { collections } from "../shared/firestore";
 import { unauthenticatedError, permissionDeniedError } from "../shared/errors";
 import type { UserRole } from "../shared/types";
@@ -13,18 +13,28 @@ import type { UserRole } from "../shared/types";
 export interface VerifiedUser {
   uid: string;
   email: string;
+  emailVerified: boolean;
   role: UserRole;
   organization_id?: string;
+  mfaVerified: boolean;
+  signInSecondFactor: string | null;
+  customClaimsRole?: string;
+  isSuperAdminClaim: boolean;
+}
+
+export interface RequireAuthOptions {
+  /** Allow self-service privacy deletion workflows even when suspended */
+  allowSuspended?: boolean;
 }
 
 /**
  * Verify that the request comes from an authenticated Firebase user.
- * Returns uid, email, and role from Firestore user document.
- * 
- * IMPORTANT: Role is read from Firestore (trusted server-side) — NOT from client token claims alone.
+ * Combines Firebase Custom Claims (for super_admin when emailVerified) with
+ * authoritative Firestore `users/{uid}` role & account status checks.
  */
 export async function requireAuthenticatedUser(
-  request: https.CallableRequest
+  request: https.CallableRequest,
+  options?: RequireAuthOptions
 ): Promise<VerifiedUser> {
   const hasAuth = Boolean(request.auth);
   const authUid = request.auth?.uid ?? "null";
@@ -36,57 +46,157 @@ export async function requireAuthenticatedUser(
   }
 
   const { uid, token } = request.auth;
-  const email = token.email ?? "";
+  const email = typeof token.email === "string" ? token.email : "";
+  const emailVerified = Boolean(token.email_verified);
+  const signInSecondFactor =
+    typeof (token as any)?.firebase?.sign_in_second_factor === "string"
+      ? (token as any).firebase.sign_in_second_factor
+      : null;
+  const mfaVerified = Boolean(signInSecondFactor);
+  const customClaimsRole = typeof (token as any)?.role === "string" ? String((token as any).role).trim() : undefined;
+  const isSuperAdminClaim =
+    emailVerified &&
+    (token as any)?.super_admin === true &&
+    customClaimsRole === "super_admin";
 
-  // Unconditional authority for platform owner
-  if (email.trim().toLowerCase() === "sumraftm@gmail.com") {
-    return { uid, email, role: "super_admin", organization_id: "mslb-main" };
-  }
-
-  // Read role from Firestore (server-side trust boundary)
+  // Read authoritative user document from Firestore (status + org + role)
   const userSnap = await collections.users().doc(uid).get();
   if (!userSnap.exists) {
-    logger.warn(`[requireAuthenticatedUser] Firestore users doc not found for uid=${uid}; returning authenticated base role.`);
-    // Allow newly created authenticated users without a profile yet (e.g. during onboarding / organization registration)
-    return { uid, email, role: "student" as UserRole, organization_id: "mslb-main" };
+    if (isSuperAdminClaim) {
+      return {
+        uid,
+        email,
+        emailVerified,
+        role: "super_admin",
+        organization_id: typeof (token as any)?.org_id === "string" ? (token as any).org_id : "mslb-main",
+        mfaVerified,
+        signInSecondFactor,
+        customClaimsRole,
+        isSuperAdminClaim,
+      };
+    }
+    logger.warn(`[requireAuthenticatedUser] Firestore users doc not found for uid=${uid}; returning base student context.`);
+    return {
+      uid,
+      email,
+      emailVerified,
+      role: "student" as UserRole,
+      organization_id: "mslb-main",
+      mfaVerified,
+      signInSecondFactor,
+      customClaimsRole,
+      isSuperAdminClaim: false,
+    };
   }
 
   const userData = userSnap.data()!;
-  const role = (userData.role ?? "student") as UserRole;
-  const status = (userData.status ?? "pending") as string;
-  const organization_id = typeof userData.organization_id === "string" && userData.organization_id.trim()
-    ? userData.organization_id.trim()
-    : "mslb-main";
+  const status = String(userData.status ?? "pending").trim().toLowerCase();
+  const organization_id =
+    typeof userData.organization_id === "string" && userData.organization_id.trim()
+      ? userData.organization_id.trim()
+      : (typeof (token as any)?.org_id === "string" && (token as any).org_id.trim()
+          ? String((token as any).org_id).trim()
+          : "mslb-main");
 
-  // Reject deactivated or rejected users — they must not access any Cloud Functions
-  if (status === "deactivated" || status === "rejected") {
+  // Reject deactivated, rejected, deleted, or suspended users from active backend RPCs
+  if (status === "deactivated" || status === "rejected" || status === "deleted") {
     logger.warn(`[requireAuthenticatedUser] Access denied: uid=${uid} status=${status}`);
     throw unauthenticatedError();
   }
+  if (status === "suspended" && !options?.allowSuspended) {
+    logger.warn(`[requireAuthenticatedUser] Suspended account blocked: uid=${uid}`);
+    throw permissionDeniedError("Your account is currently suspended.");
+  }
 
-  return { uid, email, role, organization_id };
+  const docRole = (userData.role ?? "student") as UserRole;
+  // Verified Custom Claim takes precedence if account is active/approved
+  let effectiveRole: UserRole = docRole;
+  if (isSuperAdminClaim && (status === "approved" || status === "active")) {
+    effectiveRole = "super_admin";
+  }
+
+  // Unverified accounts cannot hold privileged staff authority on server RPCs
+  if (
+    !emailVerified &&
+    ["super_admin", "admin", "moderator", "teacher", "assistant_teacher"].includes(effectiveRole)
+  ) {
+    effectiveRole = "student";
+  }
+
+  return {
+    uid,
+    email,
+    emailVerified,
+    role: effectiveRole,
+    organization_id,
+    mfaVerified,
+    signInSecondFactor,
+    customClaimsRole,
+    isSuperAdminClaim,
+  };
 }
 
 /**
  * Verify that the request comes from an admin or super_admin user.
- * Rejects students and teachers.
- * 
- * CRITICAL: Role is verified from Firestore — a client CANNOT self-elevate.
+ * Rejects students, teachers, and unverified callers.
  */
 export async function requireAdminUser(
   request: https.CallableRequest
 ): Promise<VerifiedUser> {
   const user = await requireAuthenticatedUser(request);
 
-  if (user.role !== "admin" && user.role !== "super_admin") {
-    // Log security event
+  if (!user.emailVerified || (user.role !== "admin" && user.role !== "super_admin")) {
     await collections.securityEvents().add({
       event: "admin_function_access_denied",
       uid: user.uid,
       role: user.role,
+      emailVerified: user.emailVerified,
       createdAtMs: Date.now(),
     });
-    throw permissionDeniedError("Admin role required.");
+    throw permissionDeniedError("Verified admin role required.");
+  }
+
+  return user;
+}
+
+/**
+ * Verify that the caller is a platform super_admin (via Custom Claims or verified server doc)
+ * and enforce MFA when security policy requires it.
+ */
+export async function requireSuperAdminUser(
+  request: https.CallableRequest,
+  options?: { requireMfa?: boolean }
+): Promise<VerifiedUser> {
+  const user = await requireAdminUser(request);
+  if (user.role !== "super_admin") {
+    await collections.securityEvents().add({
+      event: "super_admin_function_access_denied",
+      uid: user.uid,
+      role: user.role,
+      createdAtMs: Date.now(),
+    });
+    throw permissionDeniedError("Super Admin authority required.");
+  }
+
+  let policyRequiresMfa = Boolean(options?.requireMfa);
+  if (!policyRequiresMfa) {
+    try {
+      const secSnap = await db.collection("app_settings").doc("security_policy").get();
+      if (secSnap.exists && secSnap.data()?.enforce_super_admin_mfa === true) {
+        policyRequiresMfa = true;
+      }
+    } catch {
+      // Fail open on optional policy lookup only when not explicitly required
+    }
+  }
+
+  if (policyRequiresMfa && !user.mfaVerified) {
+    await collections.securityEvents().add({
+      event: "super_admin_mfa_required_denied",
+      uid: user.uid,
+      createdAtMs: Date.now(),
+    });
+    throw permissionDeniedError("Multi-factor authentication (MFA) is required for super-admin operations.");
   }
 
   return user;
@@ -94,7 +204,6 @@ export async function requireAdminUser(
 
 /**
  * Verify Firebase ID token directly (for HTTP functions / webhooks).
- * Used when the caller is NOT a Firebase callable (e.g., Razorpay webhook).
  */
 export async function verifyIdToken(idToken: string): Promise<{ uid: string; email: string }> {
   try {

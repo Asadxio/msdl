@@ -1,4 +1,6 @@
+import { ENV } from '@/config/environments';
 import { auth } from '@/lib/firebase';
+import { maskUid, redactSensitiveText } from '@/lib/logSanitizer';
 
 type FirestoreDebugContext = {
   collection: string;
@@ -15,21 +17,28 @@ function getErrorCode(error: unknown): string {
 }
 
 function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) return redactSensitiveText(error.message);
   const maybe = error as { message?: unknown } | undefined;
-  return typeof maybe?.message === 'string' ? maybe.message : 'Unknown Firestore error';
+  return typeof maybe?.message === 'string' ? redactSensitiveText(maybe.message) : 'Unknown Firestore error';
 }
 
 export function logFirestoreFailure(context: FirestoreDebugContext, error: unknown): void {
-  console.log('[FirestoreDebug]', {
+  const isProd = ENV === 'production';
+  const uid = auth.currentUser?.uid ? (isProd ? maskUid(auth.currentUser.uid) : auth.currentUser.uid) : null;
+  const payload = {
     collection: context.collection,
     operation: context.operation,
-    path: context.path || '',
-    query: context.query || '',
-    uid: auth.currentUser?.uid,
+    path: redactSensitiveText(context.path || ''),
+    query: redactSensitiveText(context.query || ''),
+    uid,
     role: context.role || null,
     status: context.status || null,
     errorCode: getErrorCode(error),
     errorMessage: getErrorMessage(error),
-  });
+  };
+  if (isProd) {
+    console.warn('[FirestoreDebug]', payload);
+  } else {
+    console.log('[FirestoreDebug]', payload);
+  }
 }

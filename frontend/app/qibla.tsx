@@ -574,7 +574,7 @@ export default function QiblaScreen() {
             <Text style={styles.modalEyebrow}>✦ Qibla Direction System</Text>
             <Text style={styles.modalTitle}>Choose Finder Mode</Text>
 
-            <TouchableOpacity style={styles.entryOption} onPress={openGoogleQiblaFinder} accessibilityRole="button" testID="google-qibla-finder-option">
+            <TouchableOpacity style={styles.entryOption} onPress={openGoogleQiblaFinder} accessibilityRole="button" accessibilityLabel="Open Google Camera AR Qibla finder" testID="google-qibla-finder-option">
               <View style={styles.entryIconWrap}><Ionicons name="camera" size={22} color={GOLD_PRIMARY} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.entryTitle}>Google Camera AR</Text>
@@ -583,7 +583,7 @@ export default function QiblaScreen() {
               <View style={styles.entryTag}><Text style={styles.entryTagTxt}>AR</Text></View>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.entryOption, styles.entryOptionGold]} onPress={openCompassMode} accessibilityRole="button" testID="compass-qibla-direction-option">
+            <TouchableOpacity style={[styles.entryOption, styles.entryOptionGold]} onPress={openCompassMode} accessibilityRole="button" accessibilityLabel="Open high-precision Qibla compass" testID="compass-qibla-direction-option">
               <View style={[styles.entryIconWrap, { backgroundColor: 'rgba(0,0,0,0.15)' }]}><Ionicons name="compass" size={22} color={DARK_BG} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.entryTitle, { color: DARK_BG }]}>High-Precision Compass</Text>
@@ -603,14 +603,14 @@ export default function QiblaScreen() {
       >
           {/* HEADER */}
           <View style={styles.headerRow}>
-            <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')}>
+            <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} accessibilityRole="button" accessibilityLabel="Go back">
               <Ionicons name="chevron-back" size={20} color={GOLD_PRIMARY} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={styles.eyebrow}>✦ Islamic Utilities</Text>
               <Text style={styles.title}>Qibla Direction</Text>
             </View>
-            <TouchableOpacity style={styles.modesBtn} onPress={() => setEntryVisible(true)}>
+            <TouchableOpacity style={styles.modesBtn} onPress={() => setEntryVisible(true)} accessibilityRole="button" accessibilityLabel="Switch Qibla finder mode">
               <Ionicons name="apps-outline" size={13} color={GOLD_PRIMARY} style={{ marginRight: 5 }} />
               <Text style={styles.modesBtnTxt}>Modes</Text>
             </TouchableOpacity>
@@ -808,7 +808,7 @@ export default function QiblaScreen() {
                 <Text style={styles.coordVal}>{formatCoordinate(location.longitude, 'lng')}</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.refreshBtn} onPress={() => refreshLocation().catch(() => {})}>
+            <TouchableOpacity style={styles.refreshBtn} onPress={() => refreshLocation().catch(() => {})} accessibilityRole="button" accessibilityLabel="Refresh GPS coordinates">
               {location.permission === 'requesting'
                 ? <ActivityIndicator color={DARK_BG} size="small" />
                 : <><Ionicons name="refresh" size={14} color={DARK_BG} style={{ marginRight: 6 }} /><Text style={styles.refreshTxt}>Refresh Coordinates</Text></>
@@ -818,12 +818,12 @@ export default function QiblaScreen() {
 
           {/* ACTION BUTTONS */}
           <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actionCard} onPress={openGoogleQiblaFinder}>
+            <TouchableOpacity style={styles.actionCard} onPress={openGoogleQiblaFinder} accessibilityRole="button" accessibilityLabel="Open Google Qibla AR camera">
               <View style={styles.actionIconWrap}><Ionicons name="camera" size={22} color={GOLD_PRIMARY} /></View>
               <Text style={styles.actionTitle}>AR Camera</Text>
               <Text style={styles.actionSub}>Google Qibla AR</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionCard} onPress={() => { setMapError(false); setMapMode((v) => !v); }}>
+            <TouchableOpacity style={styles.actionCard} onPress={() => { setMapError(false); setMapMode((v) => !v); }} accessibilityRole="button" accessibilityLabel={mapMode ? 'Hide Qibla map view' : 'Show Qibla map view'} accessibilityState={{ expanded: mapMode }}>
               <View style={styles.actionIconWrap}><Ionicons name="map" size={22} color={GOLD_PRIMARY} /></View>
               <Text style={styles.actionTitle}>{mapMode ? 'Hide Map' : 'Map View'}</Text>
               <Text style={styles.actionSub}>Qibla bearing line</Text>

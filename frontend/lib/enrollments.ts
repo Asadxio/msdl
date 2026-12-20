@@ -42,43 +42,50 @@ export function filterEnrolledCourses<T extends { id: string }>(
 }
 
 /**
- * Filter courses to those assigned to a teacher.
- * Checks teacher_id, teacher_name, assigned_courses, and course subjects.
+ * Filter courses to those assigned to a teacher using strict UID / teacher_id /
+ * explicit course assignments (never vulnerable substring matching on display names).
  */
-export function filterTeacherAssignedCourses<T extends { id: string; name?: string; teacher_name?: string; teacher_id?: string; subjects?: Array<{ teacher_id?: string; teacher_name?: string }> }>(
+export function filterTeacherAssignedCourses<T extends { id: string; name?: string; organization_id?: string; teacher_name?: string; teacher_id?: string; assigned_teachers?: string[]; subjects?: Array<{ teacher_id?: string; teacher_name?: string }> }>(
   courses: T[],
-  teacher: { id?: string; name?: string; teacher_id?: string; assigned_courses?: string[]; courses?: string[] } | null | undefined,
+  teacher: { id?: string; user_uid?: string; name?: string; teacher_id?: string; organization_id?: string; assigned_courses?: string[]; courses?: string[] } | null | undefined,
   userUid?: string
 ): T[] {
   if (!courses || !Array.isArray(courses)) return [];
-  if (!teacher && !userUid) return courses;
+  if (!teacher && !userUid) return [];
 
-  const teacherNameNorm = String(teacher?.name || '').trim().toLowerCase();
   const assignedList = Array.isArray(teacher?.assigned_courses)
     ? teacher.assigned_courses.map((s) => String(s || '').trim().toLowerCase())
     : (Array.isArray(teacher?.courses) ? teacher.courses.map((s) => String(s || '').trim().toLowerCase()) : []);
+  const teacherOrg = teacher?.organization_id ? String(teacher.organization_id).trim() : '';
 
   return courses.filter((c) => {
-    // 1. Direct teacher_id match (by UID, doc id, or institutional teacher_id)
+    if (teacherOrg && c.organization_id && String(c.organization_id).trim() !== teacherOrg) {
+      return false;
+    }
+
+    // 1. Direct UID / teacher_id / assigned_teachers array match
     if (userUid && c.teacher_id && String(c.teacher_id).trim() === userUid) return true;
     if (teacher?.id && c.teacher_id && String(c.teacher_id).trim() === teacher.id) return true;
+    if (teacher?.user_uid && c.teacher_id && String(c.teacher_id).trim() === teacher.user_uid) return true;
     if (teacher?.teacher_id && c.teacher_id && String(c.teacher_id).trim() === teacher.teacher_id) return true;
+    if (Array.isArray(c.assigned_teachers)) {
+      if (userUid && c.assigned_teachers.includes(userUid)) return true;
+      if (teacher?.id && c.assigned_teachers.includes(teacher.id)) return true;
+      if (teacher?.teacher_id && c.assigned_teachers.includes(teacher.teacher_id)) return true;
+    }
 
-    // 2. Direct teacher_name match
-    if (teacherNameNorm && c.teacher_name && String(c.teacher_name).trim().toLowerCase().includes(teacherNameNorm)) return true;
-
-    // 3. Assigned course ID or course name match
+    // 2. Assigned course ID or exact course name match (no arbitrary substring matching)
     const courseIdNorm = String(c.id || '').trim().toLowerCase();
     const courseNameNorm = String(c.name || '').trim().toLowerCase();
-    if (assignedList.some((a) => a === courseIdNorm || a === courseNameNorm || courseNameNorm.includes(a))) return true;
+    if (assignedList.some((a) => a.length > 0 && (a === courseIdNorm || a === courseNameNorm))) return true;
 
-    // 4. Subject-level teacher assignment
+    // 3. Subject-level teacher assignment by ID
     if (Array.isArray(c.subjects)) {
       const subjectMatch = c.subjects.some((sub) => {
         if (userUid && sub.teacher_id && String(sub.teacher_id).trim() === userUid) return true;
         if (teacher?.id && sub.teacher_id && String(sub.teacher_id).trim() === teacher.id) return true;
+        if (teacher?.user_uid && sub.teacher_id && String(sub.teacher_id).trim() === teacher.user_uid) return true;
         if (teacher?.teacher_id && sub.teacher_id && String(sub.teacher_id).trim() === teacher.teacher_id) return true;
-        if (teacherNameNorm && sub.teacher_name && String(sub.teacher_name).trim().toLowerCase().includes(teacherNameNorm)) return true;
         return false;
       });
       if (subjectMatch) return true;

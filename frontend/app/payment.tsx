@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Linking, ActivityIndicator, KeyboardAvoidingView, Platform, Modal, Image,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Linking, ActivityIndicator, KeyboardAvoidingView, Platform, Modal, Image as RNImage,
 } from "react-native";
+import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -14,6 +15,13 @@ import { collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, where, ad
 import { httpsCallable } from "firebase/functions";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from "@/constants/theme";
+import { useDesignTokens } from "@/theme/designSystem";
+import { PaymentStepIndicator } from "@/components/payment/PaymentStepIndicator";
+import { PaymentStepConfigure } from "@/components/payment/PaymentStepConfigure";
+import { PaymentStepReview } from "@/components/payment/PaymentStepReview";
+import { PaymentStepGateway } from "@/components/payment/PaymentStepGateway";
+import { PaymentStepSuccess } from "@/components/payment/PaymentStepSuccess";
+import { BankAccountDetailsCard } from "@/components/payment/BankAccountDetailsCard";
 import { useAuth } from "@/context/AuthContext";
 import { isFounderEmail } from "@/lib/founderPolicy";
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from "@/lib/tenantContext";
@@ -29,6 +37,7 @@ import { extractUtrFromClipboardText, formatMonthlyDueDateLabel, isDonationPayme
 import { generateQrSvgDataUri } from "@/lib/qrGenerator";
 import { SUFFAH_SUPPORT_EMAIL } from "@/lib/links";
 import { triggerLightHaptic, triggerSuccessHaptic } from "@/lib/motion";
+import { useToast } from "@/components/ui/ToastProvider";
 
 type PaymentDomain = "academic_fee" | "donation";
 type AcademicFeeType = "course_fee" | "admission_fee";
@@ -52,6 +61,8 @@ interface PaymentHistoryItem {
 export default function PaymentFlowScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { colors } = useDesignTokens();
+  const { showToast } = useToast();
   const params = useLocalSearchParams<{ courseId?: string; domain?: string }>();
   const { user, profile, authLoading } = useAuth();
   const isAdmin = profile?.role === "admin" || profile?.role === "super_admin";
@@ -200,7 +211,7 @@ export default function PaymentFlowScreen() {
       }
       setFeesAmount(val);
       setAdminSaveMessage("Fee settings saved successfully!");
-      Alert.alert("Saved", "Standard academic fee and donation appeal note updated successfully.");
+      showToast({ type: 'success', message: 'Fee and donation appeal note saved.' });
     } catch (e: any) {
       Alert.alert("Save Failed", e?.message || "Could not save fee settings.");
     } finally {
@@ -317,7 +328,7 @@ export default function PaymentFlowScreen() {
       await Clipboard.setStringAsync(directUpiVpa);
       setUpiCopied(true);
       setTimeout(() => setUpiCopied(false), 3000);
-      Alert.alert("UPI ID Copied", `${directUpiVpa} copied to clipboard! You can paste this in Google Pay, PhonePe, or Paytm.`);
+      showToast({ type: 'success', message: `UPI ID copied: ${directUpiVpa}` });
     } catch {
       Alert.alert("Madrasa UPI ID", directUpiVpa);
     }
@@ -900,19 +911,27 @@ export default function PaymentFlowScreen() {
   }, [paymentHistory, historyTab]);
 
   return (
-    <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, "/more")}>
-          <Ionicons name="arrow-back" size={18} color={COLORS.text} />
-          <Text style={styles.backText}>Back</Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + SPACING.sm, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => goBackOrReplace(router, "/more")}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={18} color={colors.textMain} />
+          <Text style={[styles.backText, { color: colors.textMain }]}>Back</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Payment & Donations</Text>
-        <Text style={styles.subtitle}>Clean, Separate & Authoritative Payments</Text>
+        <Text style={[styles.title, { color: colors.textMain }]}>Payment &amp; Donations</Text>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>Clean, Separate &amp; Authoritative Payments</Text>
 
         {/* Domain Segmented Switcher */}
-        <View style={styles.domainSwitcher}>
+        <View style={[styles.domainSwitcher, { backgroundColor: colors.surfaceAlt }]}>
           <TouchableOpacity
-            style={[styles.domainTab, activeDomain === "academic_fee" && styles.domainTabActive]}
+            style={[styles.domainTab, activeDomain === "academic_fee" && [styles.domainTabActive, { backgroundColor: colors.primary }]]}
+            accessibilityRole="tab"
+            accessibilityLabel="Academic fees tab"
+            accessibilityState={{ selected: activeDomain === "academic_fee" }}
             onPress={() => {
               setActiveDomain("academic_fee");
               setStep(1);
@@ -922,15 +941,18 @@ export default function PaymentFlowScreen() {
             <Ionicons
               name="school-outline"
               size={16}
-              color={activeDomain === "academic_fee" ? "#FFFFFF" : COLORS.textMuted}
+              color={activeDomain === "academic_fee" ? "#FFFFFF" : colors.textMuted}
             />
-            <Text style={[styles.domainTabText, activeDomain === "academic_fee" && styles.domainTabTextActive]}>
+            <Text style={[styles.domainTabText, { color: activeDomain === "academic_fee" ? "#FFFFFF" : colors.textMuted }]}>
               Academic Fees
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.domainTab, activeDomain === "donation" && styles.domainTabActive]}
+            style={[styles.domainTab, activeDomain === "donation" && [styles.domainTabActive, { backgroundColor: colors.primary }]]}
+            accessibilityRole="tab"
+            accessibilityLabel="Donations and Zakat tab"
+            accessibilityState={{ selected: activeDomain === "donation" }}
             onPress={() => {
               setActiveDomain("donation");
               setStep(1);
@@ -940,10 +962,10 @@ export default function PaymentFlowScreen() {
             <Ionicons
               name="heart-outline"
               size={16}
-              color={activeDomain === "donation" ? "#FFFFFF" : COLORS.textMuted}
+              color={activeDomain === "donation" ? "#FFFFFF" : colors.textMuted}
             />
-            <Text style={[styles.domainTabText, activeDomain === "donation" && styles.domainTabTextActive]}>
-              Donations & Zakat
+            <Text style={[styles.domainTabText, { color: activeDomain === "donation" ? "#FFFFFF" : colors.textMuted }]}>
+              Donations &amp; Zakat
             </Text>
           </TouchableOpacity>
         </View>
@@ -951,715 +973,129 @@ export default function PaymentFlowScreen() {
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="always">
-          {/* Step Dots */}
-          <View style={styles.stepRow}>
-            {[1, 2, 3, 4].map((item) => (
-              <View key={item} style={[styles.stepDot, step >= (item as 1 | 2 | 3 | 4) && styles.stepDotActive]} />
-            ))}
-          </View>
+          {/* Labeled Step Progress */}
+          <PaymentStepIndicator currentStep={step} />
 
           {/* STEP 1: CONFIGURE PAYMENT */}
           {step === 1 ? (
-            <View style={styles.card}>
-              {activeDomain === "academic_fee" ? (
-                <>
-                  {isOrgLoaded ? (
-                    <StudentFeeDueCard
-                      organizationId={activeOrg?.id}
-                      organizationName={activeOrg?.name}
-                      monthlyFee={monthlyFeeVal}
-                      upiConfigured={hasUpiConfigured}
-                      bankConfigured={hasBankConfigured}
-                    />
-                  ) : null}
-
-                  <View style={styles.sectionHeaderRow}>
-                    <Ionicons name="school" size={20} color={COLORS.primary} />
-                    <Text style={styles.cardTitle}>Academic Course & Fee Selection</Text>
-                  </View>
-
-                  {upiLoading ? (
-                    <View style={styles.donationNoticeBox}>
-                      <ActivityIndicator size="small" color={COLORS.primary} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.donationNoticeText}>
-                          Loading your madrasa payment settings...
-                        </Text>
-                      </View>
-                    </View>
-                  ) : !hasManualPayMethod ? (
-                    <View style={styles.donationNoticeBox}>
-                      <Ionicons name="alert-circle" size={20} color="#B45309" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
-                          Your madrasa has not added a UPI ID or Bank details yet
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {/* 1-Tap Quick Monthly Fee Pay Card (Ghalati 6 Fix) */}
-                  {monthlyFeeVal > 0 ? (
-                  <View style={styles.quickFeePayCard}>
-                    <View style={styles.quickFeeHeaderRow}>
-                      <View style={styles.quickFeeIconBox}>
-                        <Ionicons name="card" size={20} color="#059669" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.quickFeeTitle}>
-                          {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}
-                        </Text>
-                        <Text style={styles.quickFeeSub}>
-                          Monthly Madrasa Fee • ماہانہ فیس ({new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}) · Due {formatMonthlyDueDateLabel()}
-                        </Text>
-                      </View>
-                      <View style={styles.quickFeeAmountBadge}>
-                        <Text style={styles.quickFeeAmountBadgeText}>₹{monthlyFeeVal}</Text>
-                      </View>
-                    </View>
-
-                    <Text style={styles.quickFeeNotice}>
-                      Instant fee clearance via your UPI app (Google Pay, PhonePe, Paytm, BHIM). No forms, no waiting timers.
-                    </Text>
-
-                    {/* Instant App Launchers */}
-                    <View style={styles.quickUpiAppRow}>
-                      <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#5F259F' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
-                        onPress={() => launchSpecificUpiApp('phonepe', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
-                        disabled={!hasUpiConfigured}
-                        activeOpacity={0.8}
-                      >
-                        <Ionicons name="flash" size={13} color="#5F259F" />
-                        <Text style={[styles.quickUpiAppBtnText, { color: '#5F259F' }]}>PhonePe</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#1A73E8' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
-                        onPress={() => launchSpecificUpiApp('gpay', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
-                        disabled={!hasUpiConfigured}
-                        activeOpacity={0.8}
-                      >
-                        <Ionicons name="logo-google" size={13} color="#1A73E8" />
-                        <Text style={[styles.quickUpiAppBtnText, { color: '#1A73E8' }]}>GPay</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#00B9F5' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
-                        onPress={() => launchSpecificUpiApp('paytm', monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
-                        disabled={!hasUpiConfigured}
-                        activeOpacity={0.8}
-                      >
-                        <Ionicons name="wallet-outline" size={13} color="#00B9F5" />
-                        <Text style={[styles.quickUpiAppBtnText, { color: '#00B9F5' }]}>Paytm</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.quickUpiAppBtn, { borderColor: '#059669' }, !hasUpiConfigured && styles.primaryBtnDisabled]}
-                        onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
-                        disabled={!hasUpiConfigured}
-                        activeOpacity={0.8}
-                      >
-                        <Ionicons name="qr-code-outline" size={13} color="#059669" />
-                        <Text style={[styles.quickUpiAppBtnText, { color: '#059669' }]}>Any UPI</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <TouchableOpacity
-                      style={[styles.instantPayNowBtn, !hasManualPayMethod && styles.primaryBtnDisabled]}
-                      onPress={() => handleOpenDirectUpiModal(monthlyFeeVal, `Monthly Fee (${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })})`)}
-                      disabled={!hasManualPayMethod}
-                      activeOpacity={0.85}
-                    >
-                      <Ionicons name={hasUpiConfigured ? "flash" : "business"} size={18} color="#FFFFFF" />
-                      <Text style={styles.instantPayNowBtnText}>
-                        {hasUpiConfigured
-                          ? `1-Tap Pay ₹${monthlyFeeVal} via UPI (فوری فیس ادا کریں)`
-                          : hasBankConfigured
-                            ? `Pay ₹${monthlyFeeVal} via Bank Transfer (NEFT / IMPS)`
-                            : "Your madrasa has not added a UPI ID or Bank details yet"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  ) : null}
-
-                  <Text style={[styles.label, { marginTop: SPACING.md }]}>
-                    Or Select Specific Course / Exam (دیگر کورس منتخب کریں)
-                  </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.courseChipsScroll}>
-                    {courses.map((course) => {
-                      const isSelected = selectedCourseId === course.id;
-                      const fee = course.course_fee ?? (isMslbOrg ? 500 : (feesAmount || orgStandardFee || 0));
-                      return (
-                        <TouchableOpacity
-                          key={course.id}
-                          style={[styles.courseCardChip, isSelected && styles.courseCardChipActive]}
-                          onPress={() => setSelectedCourseId(course.id)}
-                        >
-                          <Text style={[styles.courseCardName, isSelected && styles.courseCardNameActive]}>
-                            {course.name}
-                          </Text>
-                          <View style={[styles.courseFeeBadge, isSelected && styles.courseFeeBadgeActive]}>
-                            <Text style={[styles.courseFeeText, isSelected && styles.courseFeeTextActive]}>
-                              {fee === 0 ? "FREE" : `₹${fee}`}
-                            </Text>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-
-                  {/* Free Course Special Treatment */}
-                  {isFreeCourse ? (
-                    <View style={styles.freeCourseBox}>
-                      <Ionicons name="sparkles" size={24} color="#059669" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.freeCourseTitle}>100% Free Short Course!</Text>
-                        <Text style={styles.freeCourseSubtitle}>
-                          No payment or gateway fee required. Click below to enroll immediately.
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.freeEnrollBtn}
-                        onPress={handleFreeCourseEnrollment}
-                        disabled={freeEnrolling}
-                      >
-                        {freeEnrolling ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <Text style={styles.freeEnrollBtnText}>Enroll Free</Text>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    <>
-                      <Text style={styles.label}>2. Fee Component (فیس کی مد)</Text>
-                      <View style={styles.choiceRow}>
-                        <TouchableOpacity
-                          style={[styles.choiceChip, academicType === "course_fee" && styles.choiceChipActive]}
-                          onPress={() => setAcademicType("course_fee")}
-                        >
-                          <Text style={[styles.choiceText, academicType === "course_fee" && styles.choiceTextActive]}>
-                            Course Fee (₹{courseFeeVal})
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.choiceChip, academicType === "admission_fee" && styles.choiceChipActive]}
-                          onPress={() => setAcademicType("admission_fee")}
-                        >
-                          <Text style={[styles.choiceText, academicType === "admission_fee" && styles.choiceTextActive]}>
-                            Admission Fee (₹{admissionFeeVal})
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-
-                      {/* Authoritative Breakdown Box */}
-                      <View style={styles.breakdownBox}>
-                        <Text style={styles.breakdownTitle}>Official Fee Breakdown</Text>
-                        <View style={styles.breakdownRow}>
-                          <Text style={styles.breakdownLabel}>Selected Course:</Text>
-                          <Text style={styles.breakdownValue}>{selectedCourse?.name || "Course"}</Text>
-                        </View>
-                        <View style={styles.breakdownRow}>
-                          <Text style={styles.breakdownLabel}>
-                            {academicType === "admission_fee" ? "Admission Fee:" : "Tuition / Course Fee:"}
-                          </Text>
-                          <Text style={styles.breakdownValue}>₹{payableAcademicAmount}</Text>
-                        </View>
-                        <View style={[styles.breakdownRow, styles.breakdownTotalRow]}>
-                          <Text style={styles.breakdownTotalLabel}>Total Payable (کل رقم):</Text>
-                          <Text style={styles.breakdownTotalValue}>₹{payableAcademicAmount}</Text>
-                        </View>
-                      </View>
-
-                      <TouchableOpacity
-                        style={[styles.primaryBtn, (!hasManualPayMethod && !isMslbOrg) && styles.primaryBtnDisabled]}
-                        onPress={onContinueToReview}
-                        disabled={!hasManualPayMethod && !isMslbOrg}
-                      >
-                        <Text style={styles.primaryBtnText}>
-                          {upiLoading
-                            ? "Loading payment settings..."
-                            : (!hasManualPayMethod && !isMslbOrg)
-                              ? "Your madrasa has not added a UPI ID or Bank details yet"
-                              : `Continue to Review (₹${payableAcademicAmount})`}
-                        </Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
-                </>
-              ) : (
-                /* DOMAIN B: DONATIONS & ISLAMIC FUNDS */
-                <>
-                  <View style={styles.sectionHeaderRow}>
-                    <Ionicons name="heart-circle" size={22} color={COLORS.primary} />
-                    <Text style={styles.cardTitle}>Islamic Welfare Funds & Donations</Text>
-                  </View>
-                  <Text style={styles.islamicBismillah}>بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</Text>
-
-                  <Text style={styles.label}>1. Choose Fund / Category (شعبہ منتخب کریں)</Text>
-                  <View style={styles.choiceRow}>
-                    {[
-                      { key: "sadqah", label: "Sadqah Jariyah (صدقہ جاریہ)" },
-                      { key: "zakat", label: "Zakat Fund (زکوٰۃ فنڈ)" },
-                      { key: "fitrah", label: "Sadaqat-ul-Fitr (فطرہ)" },
-                      { key: "langar", label: "Student Food / Langar (طعام)" },
-                      { key: "donation_other", label: "General Madrasa Support (عام عطیہ)" },
-                    ].map((f) => (
-                      <TouchableOpacity
-                        key={f.key}
-                        style={[styles.choiceChip, donationType === f.key && styles.choiceChipActive]}
-                        onPress={() => setDonationType(f.key as DonationType)}
-                      >
-                        <Text style={[styles.choiceText, donationType === f.key && styles.choiceTextActive]}>
-                          {f.label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  <Text style={styles.label}>2. Donation Amount (عطیہ کی رقم - INR)</Text>
-                  <View style={styles.presetsRow}>
-                    {["500", "1000", "2500", "5000"].map((preset) => (
-                      <TouchableOpacity
-                        key={preset}
-                        style={[styles.presetBtn, donationAmount === preset && styles.presetBtnActive]}
-                        onPress={() => setDonationAmount(preset)}
-                      >
-                        <Text style={[styles.presetBtnText, donationAmount === preset && styles.presetBtnTextActive]}>
-                          ₹{Number(preset).toLocaleString()}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  <TextInput
-                    style={styles.input}
-                    keyboardType="numeric"
-                    value={donationAmount}
-                    onChangeText={setDonationAmount}
-                    placeholder="Enter custom amount (min ₹10)"
-                    placeholderTextColor={COLORS.textMuted}
+            <PaymentStepConfigure
+              activeDomain={activeDomain}
+              activeOrgName={activeOrg?.name}
+              monthlyFeeVal={monthlyFeeVal}
+              upiLoading={upiLoading}
+              hasUpiConfigured={hasUpiConfigured}
+              hasBankConfigured={hasBankConfigured}
+              hasManualPayMethod={hasManualPayMethod}
+              isMslbOrg={isMslbOrg}
+              courses={courses}
+              selectedCourseId={selectedCourseId}
+              selectedCourse={selectedCourse}
+              feesAmount={feesAmount}
+              orgStandardFee={orgStandardFee}
+              isFreeCourse={isFreeCourse}
+              freeEnrolling={freeEnrolling}
+              academicType={academicType}
+              courseFeeVal={courseFeeVal}
+              admissionFeeVal={admissionFeeVal}
+              payableAcademicAmount={payableAcademicAmount}
+              donationType={donationType}
+              donationAmount={donationAmount}
+              donorNote={donorNote}
+              payableDonationAmount={payableDonationAmount}
+              onSelectCourse={setSelectedCourseId}
+              onSelectAcademicType={setAcademicType}
+              onLaunchUpiApp={launchSpecificUpiApp}
+              onOpenDirectUpiModal={(amount, note) => {
+                if (amount !== undefined) handleOpenDirectUpiModal(amount, note);
+                else void handleOpenDirectUpiModal();
+              }}
+              onFreeEnroll={handleFreeCourseEnrollment}
+              onSelectDonationType={(t) => setDonationType(t)}
+              onChangeDonationAmount={setDonationAmount}
+              onChangeDonorNote={setDonorNote}
+              onContinueToReview={onContinueToReview}
+              headerBanner={
+                isOrgLoaded ? (
+                  <StudentFeeDueCard
+                    organizationId={activeOrg?.id}
+                    organizationName={activeOrg?.name}
+                    monthlyFee={monthlyFeeVal}
+                    upiConfigured={hasUpiConfigured}
+                    bankConfigured={hasBankConfigured}
                   />
-
-                  <Text style={styles.label}>3. Donor Note / Intention (اختیاری نیت یا دعا)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={donorNote}
-                    onChangeText={setDonorNote}
-                    placeholder="e.g. Sadqah on behalf of parents"
-                    placeholderTextColor={COLORS.textMuted}
-                  />
-
-                  <View style={styles.donationNoticeBox}>
-                    <Ionicons name="shield-checkmark" size={20} color="#005F46" />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#005F46", marginBottom: 2 }]}>
-                        100% Confidential Donation • صدقہ خفیہ
-                      </Text>
-                      <Text style={styles.donationNoticeText}>
-                        Your donation is strictly private. In accordance with Islamic principles of sincere charity (Ikhlas), donor identity and contribution amounts are never displayed on public feeds or shared with other users. Only the authorized madrasa administration can access incoming contributions.
-                      </Text>
-                    </View>
-                  </View>
-
-                  {upiLoading ? (
-                    <View style={styles.donationNoticeBox}>
-                      <ActivityIndicator size="small" color={COLORS.primary} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.donationNoticeText}>
-                          Loading your madrasa payment settings...
-                        </Text>
-                      </View>
-                    </View>
-                  ) : !hasManualPayMethod ? (
-                    <View style={styles.donationNoticeBox}>
-                      <Ionicons name="alert-circle" size={20} color="#B45309" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
-                          Your madrasa has not added a UPI ID or Bank details yet
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  <TouchableOpacity
-                    style={[styles.primaryBtn, !hasManualPayMethod && styles.primaryBtnDisabled]}
-                    onPress={onContinueToReview}
-                    disabled={!hasManualPayMethod}
-                  >
-                    <Text style={styles.primaryBtnText}>
-                      {upiLoading
-                        ? "Loading payment settings..."
-                        : hasManualPayMethod
-                          ? `Continue to Donate (₹${payableDonationAmount.toLocaleString()})`
-                          : "Your madrasa has not added a UPI ID or Bank details yet"}
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
+                ) : null
+              }
+              styles={styles}
+            />
           ) : null}
 
           {/* STEP 2: REVIEW SUMMARY */}
           {step === 2 ? (
-            <View style={styles.card}>
-              <View style={styles.sectionHeaderRow}>
-                <Ionicons name="checkmark-done-circle-outline" size={22} color={COLORS.primary} />
-                <Text style={styles.cardTitle}>
-                  {activeDomain === "academic_fee" ? "Course Admission Review" : "Charitable Contribution Review"}
-                </Text>
-              </View>
-
-              <View style={styles.reviewBox}>
-                <View style={styles.reviewRow}>
-                  <Text style={styles.reviewLabel}>Domain:</Text>
-                  <Text style={styles.reviewValue}>
-                    {activeDomain === "academic_fee" ? "Academic Tuition Fee" : "Islamic Charitable Donation"}
-                  </Text>
-                </View>
-
-                {activeDomain === "academic_fee" ? (
-                  <>
-                    <View style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>Course:</Text>
-                      <Text style={styles.reviewValue}>{selectedCourse?.name || selectedCourseId}</Text>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>Fee Type:</Text>
-                      <Text style={styles.reviewValue}>
-                        {academicType === "admission_fee" ? "Admission Fee" : "Tuition Fee"}
-                      </Text>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>Standard Course Fee:</Text>
-                      <Text style={styles.reviewAmount}>₹{currentTotalAmount.toLocaleString()}</Text>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <View style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>Fund Category:</Text>
-                      <Text style={styles.reviewValue}>{donationType.toUpperCase()}</Text>
-                    </View>
-                    {donorNote ? (
-                      <View style={styles.reviewRow}>
-                        <Text style={styles.reviewLabel}>Note:</Text>
-                        <Text style={styles.reviewValue}>{donorNote}</Text>
-                      </View>
-                    ) : null}
-                    <View style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>Donation Total:</Text>
-                      <Text style={styles.reviewAmount}>₹{currentTotalAmount.toLocaleString()}</Text>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <Text style={styles.reviewLabel}>Channel:</Text>
-                      <Text style={styles.reviewValue}>External Web Browser (Play Store Policy)</Text>
-                    </View>
-                  </>
-                )}
-              </View>
-
-              {/* PAYMENT METHOD SELECTION */}
-              <View style={styles.paymentMethodsContainer}>
-                <Text style={styles.paymentMethodsHeading}>Choose Payment Method (طریقہ کار منتخب کریں)</Text>
-
-                {/* OPTION 1: DIRECT UPI APPS (1-TAP) */}
-                {upiLoading ? (
-                  <View style={styles.donationNoticeBox}>
-                    <ActivityIndicator size="small" color={COLORS.primary} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.donationNoticeText}>
-                        Loading your madrasa payment settings...
-                      </Text>
-                    </View>
-                  </View>
-                ) : !hasManualPayMethod ? (
-                  <View style={styles.donationNoticeBox}>
-                    <Ionicons name="alert-circle" size={20} color="#B45309" />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.donationNoticeText, { fontWeight: "700", color: "#92400E" }]}>
-                        Your madrasa has not added a UPI ID or Bank details yet
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
-
-                <TouchableOpacity
-                  style={[styles.directUpiCard, !hasManualPayMethod && styles.primaryBtnDisabled]}
-                  onPress={() => { void handleOpenDirectUpiModal(); }}
-                  disabled={!hasManualPayMethod}
-                  activeOpacity={0.88}
-                >
-                  <View style={styles.directUpiHeaderRow}>
-                    <View style={styles.upiBadgeRow}>
-                      <View style={styles.directUpiIconWrap}>
-                        <Ionicons name={hasUpiConfigured ? "flash" : "business"} size={18} color="#FFFFFF" />
-                      </View>
-                      <View>
-                        <Text style={styles.directUpiCardTitle}>
-                          {hasUpiConfigured ? "1-Tap Direct UPI Apps" : "Direct Bank Transfer (NEFT / IMPS)"}
-                        </Text>
-                        <Text style={styles.directUpiCardSubtitle}>
-                          {hasUpiConfigured
-                            ? `Google Pay • PhonePe • Paytm • BHIM${hasBankConfigured ? " • Bank Transfer" : ""}`
-                            : `${activeOrg?.bank_name || "Official Madrasa Bank"} • Account & IFSC + Screenshot`}
-                        </Text>
-                      </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#059669" />
-                  </View>
-
-                  {hasUpiConfigured ? (
-                    <View style={styles.upiAppsPillsRow}>
-                      <View style={[styles.upiAppPill, { borderColor: "#5F259F" }]}>
-                        <Text style={[styles.upiAppPillText, { color: "#5F259F" }]}>PhonePe</Text>
-                      </View>
-                      <View style={[styles.upiAppPill, { borderColor: "#1A73E8" }]}>
-                        <Text style={[styles.upiAppPillText, { color: "#1A73E8" }]}>Google Pay</Text>
-                      </View>
-                      <View style={[styles.upiAppPill, { borderColor: "#00B9F5" }]}>
-                        <Text style={[styles.upiAppPillText, { color: "#00B9F5" }]}>Paytm</Text>
-                      </View>
-                      <View style={[styles.upiAppPill, { borderColor: "#E05E2B" }]}>
-                        <Text style={[styles.upiAppPillText, { color: "#E05E2B" }]}>BHIM UPI</Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.directUpiBtn}>
-                    <Ionicons name={hasUpiConfigured ? "phone-portrait-outline" : "business-outline"} size={16} color="#FFFFFF" />
-                    <Text style={styles.directUpiBtnText}>
-                      {hasUpiConfigured
-                        ? `Pay ₹${currentTotalAmount.toLocaleString()} via UPI Apps`
-                        : `Pay ₹${currentTotalAmount.toLocaleString()} via Bank Transfer`}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-
-                {/* OPTION 2: RAZORPAY GATEWAY (MSLB ONLY) */}
-                {isMslbOrg ? (
-                  <TouchableOpacity
-                    style={[styles.razorpayCard, openingPayment && styles.primaryBtnDisabled]}
-                    onPress={onInitiateRazorpayPayment}
-                    disabled={openingPayment}
-                    activeOpacity={0.88}
-                  >
-                    <View style={styles.directUpiHeaderRow}>
-                      <View style={styles.upiBadgeRow}>
-                        <View style={[styles.directUpiIconWrap, { backgroundColor: COLORS.primary }]}>
-                          <Ionicons name="card" size={18} color="#FFFFFF" />
-                        </View>
-                        <View>
-                          <Text style={styles.directUpiCardTitle}>Razorpay Gateway</Text>
-                          <Text style={styles.directUpiCardSubtitle}>Instant Auto-Access • Cards, UPI, NetBanking</Text>
-                        </View>
-                      </View>
-                      {openingPayment ? (
-                        <ActivityIndicator size="small" color={COLORS.primary} />
-                      ) : (
-                        <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
-                      )}
-                    </View>
-
-                    <View style={styles.upiAppsPillsRow}>
-                      <View style={styles.razorpayPill}>
-                        <Ionicons name="card-outline" size={12} color={COLORS.textMuted} />
-                        <Text style={styles.razorpayPillText}>Debit / Credit Card</Text>
-                      </View>
-                      <View style={styles.razorpayPill}>
-                        <Ionicons name="business-outline" size={12} color={COLORS.textMuted} />
-                        <Text style={styles.razorpayPillText}>Net Banking</Text>
-                      </View>
-                      <View style={styles.razorpayPill}>
-                        <Ionicons name="wallet-outline" size={12} color={COLORS.textMuted} />
-                        <Text style={styles.razorpayPillText}>Wallets</Text>
-                      </View>
-                    </View>
-
-                    <View style={[styles.primaryBtn, { marginTop: 4 }]}>
-                      <View style={styles.btnRow}>
-                        <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
-                        <Text style={styles.primaryBtnText}>
-                          Pay ₹{currentTotalAmount.toLocaleString()} with Razorpay
-                        </Text>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              {activeDomain === "academic_fee" ? (
-                <>
-                  <TouchableOpacity
-                    style={[styles.secondaryConcessionBtn, concessionLoading && styles.primaryBtnDisabled]}
-                    onPress={handleScholarshipConcessionRequest}
-                    disabled={concessionLoading}
-                  >
-                    {concessionLoading ? (
-                      <ActivityIndicator size="small" color={COLORS.primary} />
-                    ) : (
-                      <View style={styles.btnRow}>
-                        <Ionicons name="school-outline" size={16} color={COLORS.primary} />
-                        <Text style={styles.secondaryConcessionText}>
-                          Need Financial Aid / Concession? Apply Here
-                        </Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-
-                  <TouchableOpacity style={styles.contactAdmissionsLink} onPress={handleContactAdmissions}>
-                    <Ionicons name="mail-outline" size={14} color={COLORS.textMuted} />
-                    <Text style={styles.contactAdmissionsText}>Contact Admissions Desk</Text>
-                  </TouchableOpacity>
-                </>
-              ) : hasDonationUrl ? (
-                <TouchableOpacity
-                  style={styles.secondaryBtn}
-                  onPress={onProceedToDonationWeb}
-                >
-                  <View style={styles.btnRow}>
-                    <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
-                    <Text style={styles.secondaryBtnText}>
-                      Or Donate via External Web Browser
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ) : null}
-
-              <TouchableOpacity style={styles.secondaryBtn} onPress={() => setStep(1)}>
-                <Text style={styles.secondaryBtnText}>Modify Selection</Text>
-              </TouchableOpacity>
-            </View>
+            <PaymentStepReview
+              activeDomain={activeDomain}
+              selectedCourseName={selectedCourse?.name || selectedCourseId}
+              academicType={academicType}
+              donationType={donationType}
+              donorNote={donorNote}
+              currentTotalAmount={currentTotalAmount}
+              upiLoading={upiLoading}
+              hasManualPayMethod={hasManualPayMethod}
+              hasUpiConfigured={hasUpiConfigured}
+              hasBankConfigured={hasBankConfigured}
+              bankName={activeOrg?.bank_name}
+              isMslbOrg={isMslbOrg}
+              openingPayment={openingPayment}
+              concessionLoading={concessionLoading}
+              hasDonationUrl={hasDonationUrl}
+              onOpenDirectUpiModal={() => { void handleOpenDirectUpiModal(); }}
+              onInitiateRazorpay={onInitiateRazorpayPayment}
+              onRequestConcession={handleScholarshipConcessionRequest}
+              onContactAdmissions={handleContactAdmissions}
+              onProceedToDonationWeb={onProceedToDonationWeb}
+              onModifySelection={() => setStep(1)}
+              styles={styles}
+            />
           ) : null}
 
           {/* STEP 3: PAYMENT IN PROGRESS / GATEWAY WINDOW */}
           {step === 3 ? (
-            <View style={styles.card}>
-              <View style={styles.statusCenter}>
-                {verifyingPayment ? (
-                  <>
-                    <ActivityIndicator size="large" color="#10B981" />
-                    <Text style={styles.statusTitle}>Verifying Payment & Granting Access...</Text>
-                    <Text style={styles.statusDescription}>
-                      Mubarak! Razorpay payment received. Finalizing your course enrollment now.
-                    </Text>
-                  </>
-                ) : (
-                  <>
-                    <ActivityIndicator size="large" color={COLORS.primary} />
-                    <Text style={styles.statusTitle}>Razorpay Gateway Active</Text>
-                    <Text style={styles.statusDescription}>
-                      Please complete your payment of ₹{currentTotalAmount.toLocaleString()} in the Razorpay window. Your access will unlock automatically.
-                    </Text>
-
-                    <TouchableOpacity
-                      style={[styles.primaryBtn, { width: "100%", marginTop: SPACING.md }]}
-                      onPress={() => setCheckoutModalVisible(true)}
-                    >
-                      <View style={styles.btnRow}>
-                        <Ionicons name="open-outline" size={18} color="#FFFFFF" />
-                        <Text style={styles.primaryBtnText}>Open Razorpay Window</Text>
-                      </View>
-                    </TouchableOpacity>
-
-                    {waitingTimeout ? (
-                      <View style={styles.timeoutNotice}>
-                        <Ionicons name="time-outline" size={18} color="#92400E" />
-                        <Text style={styles.timeoutText}>
-                          Payment verification is taking a moment. If you completed the payment, your course access will update automatically.
-                        </Text>
-                        <TouchableOpacity style={styles.refreshBtn} onPress={loadHistory}>
-                          <Ionicons name="refresh" size={14} color={COLORS.primary} />
-                          <Text style={styles.refreshBtnText}>Check Payment Status</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : null}
-
-                    <TouchableOpacity style={styles.cancelLink} onPress={() => setStep(2)}>
-                      <Text style={styles.cancelLinkText}>Back to Review</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
-            </View>
+            <PaymentStepGateway
+              verifyingPayment={verifyingPayment}
+              currentTotalAmount={currentTotalAmount}
+              waitingTimeout={waitingTimeout}
+              onOpenCheckout={() => setCheckoutModalVisible(true)}
+              onCheckStatus={loadHistory}
+              onBackToReview={() => setStep(2)}
+              styles={styles}
+            />
           ) : null}
-
-
 
           {/* STEP 4: SUCCESS CONFIRMATION */}
           {step === 4 ? (
-            <View style={styles.card}>
-              <View style={styles.statusCenter}>
-                <View style={styles.successBadge}>
-                  <Ionicons name="checkmark-circle" size={60} color="#10B981" />
-                </View>
-
-                {activeDomain === "academic_fee" ? (
-                  <>
-                    <Text style={styles.successTitle}>Academic Fee Paid Successfully!</Text>
-                    <Text style={styles.successSubtitle}>
-                      Mubarak! Your enrollment in {selectedCourse?.name || "your course"} is now active. Lessons and quizzes are unlocked.
-                    </Text>
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.successTitle}>Jazakumullahu Khairan!</Text>
-                    <Text style={styles.islamicDuaText}>جَزَاكُمُ اللَّهُ خَيْرًا وَأَحْسَنَ الْجَزَاء</Text>
-                    <Text style={styles.successSubtitle}>
-                      Your donation of ₹{payableDonationAmount.toLocaleString()} has been received and dedicated to the {donationType.toUpperCase()} fund.
-                    </Text>
-                  </>
-                )}
-
-                {/* View Official Receipt Button */}
-                <TouchableOpacity
-                  style={[styles.primaryBtn, { width: "100%", marginTop: SPACING.md, marginBottom: SPACING.xs }]}
-                  onPress={() => {
-                    const latest = paymentHistory.find((p) => p.id === currentPaymentId) || {
-                      id: currentPaymentId || "RCP-" + Date.now().toString(36).toUpperCase(),
-                      payment_domain: activeDomain,
-                      payment_type: activeDomain === "donation" ? donationType : academicType,
-                      amount: currentTotalAmount,
-                      course_name: selectedCourse?.name,
-                      state: "succeeded",
-                    };
-                    openReceiptModal(latest as any);
-                  }}
-                >
-                  <View style={styles.btnRow}>
-                    <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.primaryBtnText}>View My Private Receipt</Text>
-                  </View>
-                </TouchableOpacity>
-
-                {activeDomain === "academic_fee" ? (
-                  <TouchableOpacity
-                    style={[styles.secondaryBtn, { width: "100%", marginTop: 6 }]}
-                    onPress={() => router.replace("/(tabs)/courses")}
-                  >
-                    <Text style={styles.secondaryBtnText}>Go to My Courses</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.secondaryBtn, { width: "100%", marginTop: 6 }]}
-                    onPress={() => router.replace("/(tabs)")}
-                  >
-                    <Text style={styles.secondaryBtnText}>Back to Home</Text>
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  style={{ marginTop: 12, padding: 8 }}
-                  onPress={() => {
-                    setStep(1);
-                    loadHistory().catch(() => {});
-                  }}
-                >
-                  <Text style={{ fontSize: 13, color: COLORS.textMuted, fontWeight: "600" }}>Make Another Contribution</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            <PaymentStepSuccess
+              activeDomain={activeDomain}
+              selectedCourseName={selectedCourse?.name}
+              payableDonationAmount={payableDonationAmount}
+              donationType={donationType}
+              onViewReceipt={() => {
+                const latest = paymentHistory.find((p) => p.id === currentPaymentId) || {
+                  id: currentPaymentId || 'RCP-' + Date.now().toString(36).toUpperCase(),
+                  payment_domain: activeDomain,
+                  payment_type: activeDomain === 'donation' ? donationType : academicType,
+                  amount: currentTotalAmount,
+                  course_name: selectedCourse?.name,
+                  state: 'succeeded',
+                };
+                openReceiptModal(latest as any);
+              }}
+              onGoToCourses={() => router.replace('/(tabs)/courses')}
+              onBackToHome={() => router.replace('/(tabs)')}
+              onMakeAnother={() => {
+                setStep(1);
+                loadHistory().catch(() => {});
+              }}
+              styles={styles}
+            />
           ) : null}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -1670,6 +1106,8 @@ export default function PaymentFlowScreen() {
               style={styles.cleanReceiptRow}
               onPress={() => router.push('/payment-history')}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="View my private payment receipts"
             >
               <Ionicons name="receipt-outline" size={15} color={COLORS.primary} />
               <Text style={styles.cleanReceiptRowText}>Looking for your past payment receipts? View My Private Receipts</Text>
@@ -1714,6 +1152,9 @@ export default function PaymentFlowScreen() {
                 style={[styles.primaryBtn, { marginTop: 12 }]}
                 onPress={handleSaveAdminFeeSettings}
                 disabled={savingAdminSettings}
+                accessibilityRole="button"
+                accessibilityLabel="Save fee and donation settings"
+                accessibilityState={{ disabled: savingAdminSettings, busy: savingAdminSettings }}
               >
                 {savingAdminSettings ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1728,6 +1169,8 @@ export default function PaymentFlowScreen() {
               <TouchableOpacity
                 style={styles.adminAuditBtn}
                 onPress={() => router.push('/admin/payments')}
+                accessibilityRole="button"
+                accessibilityLabel="Open admin payment ledger and audits"
               >
                 <Ionicons name="receipt-outline" size={16} color={COLORS.primary} />
                 <Text style={styles.adminAuditBtnText}>Open Admin Payment Ledger & Audits</Text>
@@ -1750,7 +1193,7 @@ export default function PaymentFlowScreen() {
               <Ionicons name="shield-checkmark" size={20} color={COLORS.primary} />
               <Text style={styles.title}>Secure Razorpay Checkout</Text>
             </View>
-            <TouchableOpacity style={{ padding: 8 }} onPress={() => setCheckoutModalVisible(false)}>
+            <TouchableOpacity style={{ padding: 8 }} onPress={() => setCheckoutModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close payment checkout">
               <Ionicons name="close" size={24} color={COLORS.text} />
             </TouchableOpacity>
           </View>
@@ -1909,6 +1352,9 @@ export default function PaymentFlowScreen() {
               </View>
               <TouchableOpacity
                 style={styles.directUpiCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close direct payment modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 onPress={() => setDirectUpiModalVisible(false)}
               >
                 <Ionicons name="close" size={20} color={COLORS.text} />
@@ -1939,6 +1385,8 @@ export default function PaymentFlowScreen() {
               <View style={styles.directUpiAppGrid}>
                 <TouchableOpacity
                   style={[styles.directUpiAppBtn, { borderColor: "#5F259F" }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pay with PhonePe"
                   onPress={() => launchSpecificUpiApp("phonepe")}
                   activeOpacity={0.8}
                 >
@@ -1950,6 +1398,8 @@ export default function PaymentFlowScreen() {
 
                 <TouchableOpacity
                   style={[styles.directUpiAppBtn, { borderColor: "#1A73E8" }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pay with Google Pay"
                   onPress={() => launchSpecificUpiApp("gpay")}
                   activeOpacity={0.8}
                 >
@@ -1961,6 +1411,8 @@ export default function PaymentFlowScreen() {
 
                 <TouchableOpacity
                   style={[styles.directUpiAppBtn, { borderColor: "#00B9F5" }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pay with Paytm"
                   onPress={() => launchSpecificUpiApp("paytm")}
                   activeOpacity={0.8}
                 >
@@ -1972,6 +1424,8 @@ export default function PaymentFlowScreen() {
 
                 <TouchableOpacity
                   style={[styles.directUpiAppBtn, { borderColor: "#059669" }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Pay with any installed UPI app"
                   onPress={() => launchSpecificUpiApp("universal")}
                   activeOpacity={0.8}
                 >
@@ -1994,6 +1448,8 @@ export default function PaymentFlowScreen() {
                 </View>
                 <TouchableOpacity
                   style={[styles.upiCopyBtn, upiCopied && styles.upiCopyBtnActive]}
+                  accessibilityRole="button"
+                  accessibilityLabel={upiCopied ? "UPI ID copied" : "Copy official UPI ID"}
                   onPress={handleCopyUpiId}
                 >
                   <Ionicons
@@ -2009,7 +1465,8 @@ export default function PaymentFlowScreen() {
 
               {/* DYNAMIC QR CODE */}
               <View style={styles.qrCodeBox}>
-                <Image
+                <RNImage
+                  accessibilityLabel="UPI payment QR code"
                   source={{
                     uri: generateQrSvgDataUri(
                       `upi://pay?pa=${directUpiVpa}&pn=${encodeURIComponent(activeOrg?.upi_name || activeOrg?.name || 'Suffah Madrasa')}&am=${directUpiAmountOverride ?? currentTotalAmount}&cu=INR&tn=${encodeURIComponent(
@@ -2032,84 +1489,26 @@ export default function PaymentFlowScreen() {
 
               {/* OFFICIAL MADRASA BANK ACCOUNT (NEFT / IMPS / NETBANKING) */}
               {(Boolean(activeOrg?.account_number) || Boolean(activeOrg?.bank_name)) && (
-                <View style={styles.bankAccountCard}>
-                  <View style={styles.bankHeaderRow}>
-                    <Ionicons name="business" size={18} color="#005F46" />
-                    <Text style={styles.bankHeaderTitle}>Official Madrasa Bank Account (NEFT / IMPS)</Text>
-                  </View>
-                  <Text style={styles.bankSubtitle}>
-                    You may also transfer fees directly via NetBanking / IMPS / NEFT to {activeOrg?.name || 'the Madrasa'}:
-                  </Text>
-
-                  {Boolean(activeOrg?.account_holder) && (
-                    <View style={styles.bankDetailRow}>
-                      <Text style={styles.bankDetailLabel}>Beneficiary Name:</Text>
-                      <Text style={styles.bankDetailValue} selectable>{activeOrg?.account_holder}</Text>
-                    </View>
-                  )}
-
-                  {Boolean(activeOrg?.bank_name) && (
-                    <View style={styles.bankDetailRow}>
-                      <Text style={styles.bankDetailLabel}>Bank Name:</Text>
-                      <Text style={styles.bankDetailValue}>{activeOrg?.bank_name}</Text>
-                    </View>
-                  )}
-
-                  {Boolean(activeOrg?.account_number) && (
-                    <View style={styles.bankDetailRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.bankDetailLabel}>Account Number:</Text>
-                        <Text style={[styles.bankDetailValue, { fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace', fontWeight: '800' }]} selectable>
-                          {activeOrg?.account_number}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={[styles.bankCopyBtn, copiedBankAcc && styles.bankCopyBtnActive]}
-                        onPress={async () => {
-                          await Clipboard.setStringAsync(activeOrg?.account_number || '');
-                          setCopiedBankAcc(true);
-                          setTimeout(() => setCopiedBankAcc(false), 2500);
-                        }}
-                      >
-                        <Ionicons name={copiedBankAcc ? "checkmark" : "copy-outline"} size={14} color={copiedBankAcc ? "#10B981" : COLORS.primary} />
-                        <Text style={[styles.bankCopyBtnText, copiedBankAcc && { color: "#10B981" }]}>
-                          {copiedBankAcc ? "Copied" : "Copy"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {Boolean(activeOrg?.ifsc_code) && (
-                    <View style={styles.bankDetailRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.bankDetailLabel}>IFSC Code:</Text>
-                        <Text style={[styles.bankDetailValue, { fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace', fontWeight: '800' }]} selectable>
-                          {activeOrg?.ifsc_code}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={[styles.bankCopyBtn, copiedIfsc && styles.bankCopyBtnActive]}
-                        onPress={async () => {
-                          await Clipboard.setStringAsync(activeOrg?.ifsc_code || '');
-                          setCopiedIfsc(true);
-                          setTimeout(() => setCopiedIfsc(false), 2500);
-                        }}
-                      >
-                        <Ionicons name={copiedIfsc ? "checkmark" : "copy-outline"} size={14} color={copiedIfsc ? "#10B981" : COLORS.primary} />
-                        <Text style={[styles.bankCopyBtnText, copiedIfsc && { color: "#10B981" }]}>
-                          {copiedIfsc ? "Copied" : "Copy"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {Boolean(activeOrg?.fee_instructions) && (
-                    <View style={styles.feeInstructionsBox}>
-                      <Ionicons name="information-circle" size={16} color="#D97706" />
-                      <Text style={styles.feeInstructionsText}>{activeOrg?.fee_instructions}</Text>
-                    </View>
-                  )}
-                </View>
+                <BankAccountDetailsCard
+                  organizationName={activeOrg?.name}
+                  accountHolder={activeOrg?.account_holder}
+                  bankName={activeOrg?.bank_name}
+                  accountNumber={activeOrg?.account_number}
+                  ifscCode={activeOrg?.ifsc_code}
+                  feeInstructions={activeOrg?.fee_instructions}
+                  copiedBankAcc={copiedBankAcc}
+                  copiedIfsc={copiedIfsc}
+                  onCopyAccountNumber={async () => {
+                    await Clipboard.setStringAsync(activeOrg?.account_number || '');
+                    setCopiedBankAcc(true);
+                    setTimeout(() => setCopiedBankAcc(false), 2500);
+                  }}
+                  onCopyIfsc={async () => {
+                    await Clipboard.setStringAsync(activeOrg?.ifsc_code || '');
+                    setCopiedIfsc(true);
+                    setTimeout(() => setCopiedIfsc(false), 2500);
+                  }}
+                />
               )}
 
               {/* STEP 3: SUBMIT UTR / REFERENCE + OPTIONAL SCREENSHOT PROOF */}
@@ -2153,7 +1552,7 @@ export default function PaymentFlowScreen() {
                 <View style={styles.proofPickerRow}>
                   {directUpiProofUri ? (
                     <View style={styles.proofPreviewWrap}>
-                      <Image source={{ uri: directUpiProofUri }} style={styles.proofThumb} resizeMode="cover" />
+                      <Image source={{ uri: directUpiProofUri }} style={styles.proofThumb} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel="Uploaded payment proof thumbnail" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.proofReadyTitle}>Screenshot Attached</Text>
                         <Text style={styles.proofReadySub}>Helps Admin verify your payment faster</Text>
@@ -2185,6 +1584,9 @@ export default function PaymentFlowScreen() {
                     styles.primaryBtn,
                     (!directUpiUtr.trim() || directUpiSubmitting) && styles.primaryBtnDisabled,
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Submit UPI payment proof"
+                  accessibilityState={{ disabled: !directUpiUtr.trim() || directUpiSubmitting, busy: directUpiSubmitting }}
                   onPress={handleSubmitDirectUpiPayment}
                   disabled={!directUpiUtr.trim() || directUpiSubmitting}
                 >
@@ -2928,95 +2330,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flex: 1,
     marginLeft: 8,
-  },
-  bankAccountCard: {
-    backgroundColor: '#F0FDF4',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    marginTop: SPACING.md,
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-  },
-  bankHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  bankHeaderTitle: {
-    ...TYPOGRAPHY.heading,
-    fontSize: 14,
-    color: '#065F46',
-    fontWeight: '800',
-  },
-  bankSubtitle: {
-    ...TYPOGRAPHY.body,
-    fontSize: 12,
-    color: '#047857',
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  bankDetailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  bankDetailLabel: {
-    ...TYPOGRAPHY.label,
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
-  bankDetailValue: {
-    ...TYPOGRAPHY.body,
-    fontSize: 13,
-    color: COLORS.text,
-    fontWeight: '700',
-    marginTop: 1,
-  },
-  bankCopyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F1F5F9',
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-  },
-  bankCopyBtnActive: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#10B981',
-  },
-  bankCopyBtnText: {
-    ...TYPOGRAPHY.label,
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  feeInstructionsBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FFFBEB',
-    borderRadius: RADIUS.md,
-    padding: 10,
-    marginTop: 8,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  feeInstructionsText: {
-    ...TYPOGRAPHY.body,
-    fontSize: 12,
-    color: '#92400E',
-    flex: 1,
-    lineHeight: 17,
   },
   quickFeePayCard: {
     backgroundColor: '#F0FDF4',

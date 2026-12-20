@@ -203,6 +203,8 @@ export function LiveClassChatDrawer({
 
     return (
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${isSelf ? 'Your' : item.sender_name + "'s"} message: ${item.is_deleted ? 'deleted' : item.text}. Long press for actions`}
         onLongPress={() => handleOpenMessageActions(item)}
         style={({ pressed }) => [
           styles.msgRow,
@@ -262,6 +264,8 @@ export function LiveClassChatDrawer({
               <Text style={styles.msgTime}>{formatMessageTime(item.created_at)}</Text>
               {(isTeacher || isSelf) && (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Message options for ${isSelf ? 'your' : item.sender_name + "'s"} message`}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   onPress={() => handleOpenMessageActions(item)}
                   style={styles.moreBtn}
@@ -378,6 +382,9 @@ export function LiveClassChatDrawer({
               {isTeacher && (
                 <TouchableOpacity
                   style={styles.unpinBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Unpin classroom announcement"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   onPress={() => togglePinLiveClassMessage(classId, pinnedMessage.id, false)}
                 >
                   <Ionicons name="close-circle" size={18} color="#B45309" />
@@ -444,6 +451,9 @@ export function LiveClassChatDrawer({
                 {isTeacher && (
                   <View style={styles.teacherComposerToolbar}>
                     <TouchableOpacity
+                      accessibilityRole="switch"
+                      accessibilityLabel="Send as official announcement"
+                      accessibilityState={{ checked: isAnnouncement }}
                       style={[
                         styles.announcementToggle,
                         isAnnouncement && styles.announcementToggleActive,
@@ -523,6 +533,8 @@ export function LiveClassChatDrawer({
           onRequestClose={() => setActionSheetVisible(false)}
         >
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close message actions"
             style={styles.actionModalOverlay}
             onPress={() => setActionSheetVisible(false)}
           >
@@ -536,7 +548,12 @@ export function LiveClassChatDrawer({
 
               {/* Pin / Unpin (Teacher only) */}
               {isTeacher && activeMessage && !activeMessage.is_deleted && (
-                <TouchableOpacity style={styles.actionBtn} onPress={handleTogglePin}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={activeMessage.is_pinned ? 'Unpin announcement' : 'Pin message as announcement'}
+                  style={styles.actionBtn}
+                  onPress={handleTogglePin}
+                >
                   <Ionicons
                     name={activeMessage.is_pinned ? 'pin-outline' : 'pin'}
                     size={18}
@@ -552,7 +569,12 @@ export function LiveClassChatDrawer({
               {isTeacher &&
                 activeMessage &&
                 activeMessage.sender_id !== currentUserId && (
-                  <TouchableOpacity style={styles.actionBtn} onPress={handleToggleMuteSender}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={mutedChatUids.includes(activeMessage.sender_id) ? `Unmute ${activeMessage.sender_name} from chat` : `Mute ${activeMessage.sender_name} from chat`}
+                    style={styles.actionBtn}
+                    onPress={handleToggleMuteSender}
+                  >
                     <Ionicons
                       name={
                         mutedChatUids.includes(activeMessage.sender_id)
@@ -572,13 +594,20 @@ export function LiveClassChatDrawer({
 
               {/* Delete Message (Author or Teacher) */}
               {activeMessage && !activeMessage.is_deleted && (
-                <TouchableOpacity style={styles.actionBtn} onPress={handleDeleteMessage}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete message"
+                  style={styles.actionBtn}
+                  onPress={handleDeleteMessage}
+                >
                   <Ionicons name="trash-outline" size={18} color="#DC2626" />
                   <Text style={[styles.actionBtnText, { color: '#DC2626' }]}>Delete Message</Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Cancel message action"
                 style={[styles.actionBtn, styles.actionCancelBtn]}
                 onPress={() => setActionSheetVisible(false)}
               >

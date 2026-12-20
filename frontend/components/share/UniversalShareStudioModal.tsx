@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Modal,
   Platform,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OffscreenPngRasterizer, type PngRasterJob } from '@/components/OffscreenPngRasterizer';
@@ -149,7 +149,8 @@ export function UniversalShareStudioModal({
         <Image
           source={require('@/assets/images/mslb_logo.png')}
           style={styles.previewLogo}
-          resizeMode="contain"
+          contentFit="contain"
+          accessibilityLabel="SUFFAH Madrasa emblem"
         />
       );
     }
@@ -158,7 +159,9 @@ export function UniversalShareStudioModal({
         <Image
           source={{ uri: activeOrg.logo_url.trim() }}
           style={[styles.previewLogo, { borderRadius: 24 }]}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          accessibilityLabel={`${orgName || 'Madrasa'} logo`}
         />
       );
     }
@@ -199,7 +202,12 @@ export function UniversalShareStudioModal({
             <Text style={styles.headerTitle}>SUFFAH Share Studio</Text>
             <Text style={styles.headerSub}>Text & High-Res PNG Export</Text>
           </View>
-          <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
+          <TouchableOpacity
+            style={styles.resetBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Reset share card customizations"
+            onPress={handleReset}
+          >
             <Ionicons name="refresh" size={14} color="#005F46" />
             <Text style={styles.resetBtnText}>Reset</Text>
           </TouchableOpacity>
@@ -358,6 +366,9 @@ export function UniversalShareStudioModal({
               return (
                 <TouchableOpacity
                   key={dest.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Share destination ${dest.label}`}
+                  accessibilityState={{ selected }}
                   style={[styles.destPill, selected && { borderColor: dest.color, backgroundColor: '#F0FDF4' }]}
                   onPress={() => setDestination(dest.id)}
                 >
@@ -383,6 +394,9 @@ export function UniversalShareStudioModal({
               return (
                 <TouchableOpacity
                   key={tab.id}
+                  accessibilityRole="tab"
+                  accessibilityLabel={tab.label}
+                  accessibilityState={{ selected: active }}
                   style={[styles.tabPill, active && styles.tabPillActive]}
                   onPress={() => setStudioTab(tab.id as any)}
                 >
@@ -402,6 +416,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={tpl.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Template ${tpl.label}`}
+                      accessibilityState={{ selected }}
                       style={[
                         styles.tplChip,
                         { backgroundColor: tpl.paperColor, borderColor: selected ? '#D4AF37' : '#CBD5E1' },
@@ -420,6 +437,9 @@ export function UniversalShareStudioModal({
                 {SHARE_BG_SWATCHES.map((swatch) => (
                   <TouchableOpacity
                     key={swatch}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Background color ${swatch}`}
+                    accessibilityState={{ selected: config.backgroundColor === swatch }}
                     style={[
                       styles.swatch,
                       { backgroundColor: swatch },
@@ -444,6 +464,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={pat.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Pattern style ${pat.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionChipActive]}
                       onPress={() => setConfig((p) => ({ ...p, patternStyle: pat.id }))}
                     >
@@ -456,6 +479,7 @@ export function UniversalShareStudioModal({
               <View style={styles.switchRow}>
                 <Text style={styles.switchLabel}>Background Artwork Pattern</Text>
                 <Switch
+                  accessibilityLabel="Background artwork pattern"
                   value={config.backgroundImageTint}
                   onValueChange={(v) => setConfig((p) => ({ ...p, backgroundImageTint: v }))}
                   trackColor={{ true: '#005F46' }}
@@ -479,6 +503,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={f.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Font family ${f.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionChipActive]}
                       onPress={() => setConfig((p) => ({ ...p, fontFamily: f.id }))}
                     >
@@ -501,6 +528,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={s.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Font size ${s.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionChipActive]}
                       onPress={() => setConfig((p) => ({ ...p, fontSize: s.id }))}
                     >
@@ -523,6 +553,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={a.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Text alignment ${a.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionChipActive]}
                       onPress={() => setConfig((p) => ({ ...p, textAlignment: a.id }))}
                     >
@@ -537,6 +570,9 @@ export function UniversalShareStudioModal({
                 {SHARE_TEXT_SWATCHES.map((swatch) => (
                   <TouchableOpacity
                     key={swatch}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Text color ${swatch}`}
+                    accessibilityState={{ selected: config.textColor === swatch }}
                     style={[
                       styles.swatch,
                       { backgroundColor: swatch },
@@ -564,6 +600,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={l.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Card layout ${l.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionChipActive]}
                       onPress={() => setConfig((p) => ({ ...p, layoutStyle: l.id }))}
                     >
@@ -587,6 +626,9 @@ export function UniversalShareStudioModal({
                   return (
                     <TouchableOpacity
                       key={lp.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Logo position ${lp.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionChipActive]}
                       onPress={() => setConfig((p) => ({ ...p, logoPosition: lp.id }))}
                     >
@@ -599,6 +641,7 @@ export function UniversalShareStudioModal({
               <View style={styles.switchRow}>
                 <Text style={styles.switchLabel}>Borders & Islamic Ornaments</Text>
                 <Switch
+                  accessibilityLabel="Borders and Islamic ornaments"
                   value={config.showBorderAndOrnaments}
                   onValueChange={(v) => setConfig((p) => ({ ...p, showBorderAndOrnaments: v }))}
                   trackColor={{ true: '#005F46' }}
@@ -608,6 +651,7 @@ export function UniversalShareStudioModal({
               <View style={styles.switchRow}>
                 <Text style={styles.switchLabel}>Show Attribution & Madrasa Seal</Text>
                 <Switch
+                  accessibilityLabel="Show attribution and madrasa seal"
                   value={config.showAttribution}
                   onValueChange={(v) => setConfig((p) => ({ ...p, showAttribution: v }))}
                   trackColor={{ true: '#005F46' }}
@@ -621,6 +665,9 @@ export function UniversalShareStudioModal({
         <View style={styles.actionFooter}>
           <TouchableOpacity
             style={styles.textShareBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Share as formatted text"
+            accessibilityState={{ disabled: sharingText, busy: sharingText }}
             onPress={() => void handleShareText()}
             disabled={sharingText}
           >
@@ -630,6 +677,9 @@ export function UniversalShareStudioModal({
 
           <TouchableOpacity
             style={styles.pngShareBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Share as high-resolution PNG image"
+            accessibilityState={{ disabled: exportingImage, busy: exportingImage }}
             onPress={handleSharePng}
             disabled={exportingImage}
           >

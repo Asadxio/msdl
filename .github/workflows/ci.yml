@@ -2,7 +2,14 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [ main, work ]
+    branches: [ main, work, remediation/master-quality ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   frontend:
@@ -12,15 +19,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
       - name: TypeScript check
         working-directory: frontend
         run: npx tsc --noEmit
+      - name: ESLint check
+        working-directory: frontend
+        run: npx eslint --quiet .
       - name: Run frontend Jest tests
         working-directory: frontend
-        run: npx jest --no-coverage
+        run: npx jest --no-coverage --ci
 
   functions:
     runs-on: ubuntu-latest
@@ -29,22 +41,52 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'functions/package-lock.json'
       - name: Install functions deps
         working-directory: functions
         run: npm ci
       - name: Build functions
         working-directory: functions
         run: npm run build
-      - name: Run functions unit checks
+      - name: ESLint check (src)
+        # Legacy CommonJS tests/scripts have warning debt tracked under P0-01B; gate strict TS source at 0 errors.
         working-directory: functions
-        run: |
-          node tests/phase14_final_play_store_pre_submission.test.js
-          node tests/batch3_agora_and_ai_limits.test.js
-          node tests/phase65_welcome_onboarding_system.test.js
-          node tests/phase65_2_self_hosted_whatsapp_audit.test.js
-          node tests/phase65_3_firebase_welcome_system.test.js
-          node tests/phase78_notification_delivery_end_to_end.test.js
-          node tests/phase79_multitenant_quiz_ai_isolation.test.js
-          node tests/notificationTriggers.test.js
-          node tests/quizFunctions.test.js
+        run: npx eslint --quiet --ext .ts src
+      - name: Run all functions unit suites (68 suites)
+        working-directory: functions
+        run: node scripts/runTests.js --suite unit
+
+  functions-emulator:
+    needs: functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'functions/package-lock.json'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Cache Firebase Emulator binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-15.28.2-${{ runner.os }}
+          restore-keys: |
+            firebase-emulators-
+      - name: Install functions deps
+        working-directory: functions
+        run: npm ci
+      - name: Build functions
+        working-directory: functions
+        run: npm run build
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools@15.28.2
+      - name: Run all Firebase Emulator suites (28 suites)
+        run: firebase emulators:exec --project madrasa-app-50d6c --only auth,firestore,database,storage "node functions/scripts/runTests.js --suite emulator"
 

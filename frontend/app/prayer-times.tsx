@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { ScreenRefreshControl } from "@/components/ui";
+import { useToast } from '@/components/ui/ToastProvider';
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -123,6 +124,7 @@ const sc = StyleSheet.create({
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function PrayerTimesScreen() {
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
 
   const [settings, setSettings]           = useState<PrayerSettings>(DEFAULT_PRAYER_SETTINGS);
@@ -236,7 +238,7 @@ export default function PrayerTimesScreen() {
         }
       } catch { /**/ }
       await savePrayerSettings({ ...settings, locationMode: 'auto', latitude, longitude, altitude: altitude || 0, city, state, country, method: methodOverride as any, shafaqType, asrFactor });
-      Alert.alert('Location Updated', `${city}, ${country}`);
+      showToast({ type: 'success', message: `Location updated: ${city}, ${country}` });
     } catch { Alert.alert('Error', 'Unable to detect location.'); }
     finally { setStatus('ready'); }
   }, [settings, methodOverride, shafaqType, asrFactor]);
@@ -251,7 +253,7 @@ export default function PrayerTimesScreen() {
         let city = searchQuery, state = '', country = '';
         try { const r = await Location.reverseGeocodeAsync({ latitude, longitude }); if (r?.length) { city = r[0].city || r[0].district || searchQuery; state = r[0].region || ''; country = r[0].country || ''; } } catch { /**/ }
         await savePrayerSettings({ ...settings, locationMode: 'search', latitude, longitude, altitude: altitude || 0, city, state, country, method: methodOverride as any, shafaqType, asrFactor });
-        Alert.alert('Location Found', `${city}, ${country}`);
+        showToast({ type: 'success', message: `Location found: ${city}, ${country}` });
         setSettingsModal(false);
       } else { Alert.alert('Not Found', 'Try a different city name.'); }
     } catch { Alert.alert('Search Failed', 'An error occurred.'); }
@@ -263,7 +265,7 @@ export default function PrayerTimesScreen() {
     if (isNaN(lat) || lat < -90 || lat > 90) { Alert.alert('Invalid Latitude', 'Must be -90 to 90.'); return; }
     if (isNaN(lng) || lng < -180 || lng > 180) { Alert.alert('Invalid Longitude', 'Must be -180 to 180.'); return; }
     await savePrayerSettings({ ...settings, locationMode: 'manual', latitude: lat, longitude: lng, altitude: alt, city: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, state: alt > 0 ? `Alt: ${alt}m` : 'Manual', country: 'Override', method: methodOverride as any, shafaqType, asrFactor });
-    Alert.alert('Saved', 'Manual coordinates applied.'); setSettingsModal(false);
+    showToast({ type: 'success', message: 'Manual coordinates applied.' }); setSettingsModal(false);
   };
 
   const handleApplyCalc = async (m?: string, sh?: 'ahmar' | 'abyad', asr?: 1 | 2) => {
@@ -282,12 +284,12 @@ export default function PrayerTimesScreen() {
     await savePrayerAlarmsConfig(nextConfig);
     const count = await scheduleOfflinePrayerAlarms(settings, nextConfig);
     if (key === 'enabled') {
-      Alert.alert(
-        nextConfig.enabled ? 'Prayer Alarms Enabled' : 'Prayer Alarms Disabled',
-        nextConfig.enabled
-          ? `Alhamdulillah! ${count} offline prayer alerts have been scheduled on your device.`
-          : 'Offline prayer notifications have been turned off.'
-      );
+      showToast({
+        type: nextConfig.enabled ? 'success' : 'info',
+        message: nextConfig.enabled
+          ? `Scheduled ${count} offline prayer alerts on your device.`
+          : 'Offline prayer notifications turned off.',
+      });
     }
   };
 
@@ -403,14 +405,26 @@ export default function PrayerTimesScreen() {
     <View style={[s.screen, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity style={s.hBtn} onPress={() => goBackOrReplace(router, '/more')}>
+        <TouchableOpacity
+          style={s.hBtn}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => goBackOrReplace(router, '/more')}
+        >
           <Ionicons name="arrow-back" size={20} color={W} />
         </TouchableOpacity>
         <View style={s.hCenter}>
           <Text style={s.hArabic}>PRAYER SCHEDULE</Text>
           <Text style={s.hSub}>Prayer Times · Tauqeet-Level</Text>
         </View>
-        <TouchableOpacity style={[s.hBtn, isCurrentlyMakruh && s.hBtnRed]} onPress={() => setSettingsModal(true)}>
+        <TouchableOpacity
+          style={[s.hBtn, isCurrentlyMakruh && s.hBtnRed]}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={isCurrentlyMakruh ? 'Makruh time warning. Open prayer settings' : 'Open prayer settings'}
+          onPress={() => setSettingsModal(true)}
+        >
           {isCurrentlyMakruh
             ? <Animated.View style={{ opacity: pulseAnim }}><Ionicons name="warning" size={18} color={RED} /></Animated.View>
             : <Ionicons name="settings-outline" size={18} color={W} />}
@@ -427,7 +441,15 @@ export default function PrayerTimesScreen() {
         ] as const).map(tab => {
           const sel = activeTab === tab.id;
           return (
-            <TouchableOpacity key={tab.id} style={[s.tab, sel && s.tabSel]} onPress={() => setActiveTab(tab.id)} activeOpacity={0.8}>
+            <TouchableOpacity
+              key={tab.id}
+              style={[s.tab, sel && s.tabSel]}
+              onPress={() => setActiveTab(tab.id)}
+              activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: sel }}
+              accessibilityLabel={`${tab.label} tab`}
+            >
               <Ionicons name={tab.icon} size={13} color={sel ? BG : W50} />
               <Text style={[s.tabTxt, sel && s.tabTxtSel]}>{tab.label}</Text>
             </TouchableOpacity>
@@ -446,7 +468,7 @@ export default function PrayerTimesScreen() {
           <View style={s.loadBox}>
             <Ionicons name="alert-circle-outline" size={48} color={RED} />
             <Text style={s.loadTxt}>Error calculating prayer times.</Text>
-            <TouchableOpacity style={s.retryBtn} onPress={() => setSettings(DEFAULT_PRAYER_SETTINGS)}><Text style={s.retryTxt}>Try Again</Text></TouchableOpacity>
+            <TouchableOpacity style={s.retryBtn} onPress={() => setSettings(DEFAULT_PRAYER_SETTINGS)} accessibilityRole="button" accessibilityLabel="Retry loading prayer times"><Text style={s.retryTxt}>Try Again</Text></TouchableOpacity>
           </View>
         ) : (
           <>
@@ -568,6 +590,8 @@ export default function PrayerTimesScreen() {
                             style={[s.alarmStatusPill, alarmConfig.enabled && s.alarmStatusPillActive]}
                             onPress={() => setSettingsModal(true)}
                             activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel={alarmConfig.enabled ? 'Prayer alarm enabled, tap to configure' : 'Prayer alarm disabled, tap to configure'}
                           >
                             <Ionicons
                               name={alarmConfig.enabled ? 'notifications' : 'notifications-off-outline'}
@@ -786,7 +810,7 @@ export default function PrayerTimesScreen() {
                 <View style={s.targetRow}>
                   <Text style={s.targetLbl}>Daily Target:</Text>
                   {[1,2,3,5].map(t => (
-                    <TouchableOpacity key={t} style={[s.targetBtn, qazaTarget === t && s.targetBtnSel]} onPress={() => setQazaTarget(t)}>
+                    <TouchableOpacity key={t} style={[s.targetBtn, qazaTarget === t && s.targetBtnSel]} onPress={() => setQazaTarget(t)} accessibilityRole="button" accessibilityLabel={`Set daily Qaza target to ${t}`} accessibilityState={{ selected: qazaTarget === t }}>
                       <Text style={[s.targetBtnTxt, qazaTarget === t && { color: BG }]}>{t}</Text>
                     </TouchableOpacity>
                   ))}
@@ -797,7 +821,7 @@ export default function PrayerTimesScreen() {
                   <View style={s.qazaTodayHdr}>
                     <Ionicons name="checkmark-circle" size={20} color={EMRD} />
                     <View style={{ flex: 1 }}>
-                      <Text style={s.qazaTodayTitle}>آج ادا کردہ قضاء (Today's Qaza Completed)</Text>
+                      <Text style={s.qazaTodayTitle}>آج ادا کردہ قضاء (Today&apos;s Qaza Completed)</Text>
                       <Text style={s.qazaTodaySub}>روزانہ قضاء ادا کر کے اپنے ذمہ سے فرض سبکدوش کریں</Text>
                     </View>
                     <View style={s.qazaTodayBadge}>
@@ -902,7 +926,13 @@ export default function PrayerTimesScreen() {
           <View style={s.modalBox}>
             <View style={s.modalHdr}>
               <Text style={s.modalTitle}>Prayer Times Settings</Text>
-              <TouchableOpacity onPress={() => setSettingsModal(false)} style={{ padding: 4 }}><Ionicons name="close" size={22} color={W} /></TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setSettingsModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close prayer times settings"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ padding: 4 }}
+              ><Ionicons name="close" size={22} color={W} /></TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={{ gap: 12, padding: SPACING.lg }} showsVerticalScrollIndicator={false}>
               {/* ─── Offline Prayer Alarms (نماز الارم) ─── */}
@@ -914,6 +944,9 @@ export default function PrayerTimesScreen() {
                   </View>
                   <TouchableOpacity
                     style={[s.alarmMasterToggle, alarmConfig.enabled && s.alarmMasterToggleActive]}
+                    accessibilityRole="switch"
+                    accessibilityLabel="Offline prayer alarms"
+                    accessibilityState={{ checked: alarmConfig.enabled }}
                     onPress={() => handleToggleAlarm('enabled')}
                     activeOpacity={0.8}
                   >
@@ -936,6 +969,9 @@ export default function PrayerTimesScreen() {
                         return (
                           <TouchableOpacity
                             key={item.mins}
+                            accessibilityRole="radio"
+                            accessibilityLabel={`Alarm timing: ${item.label}`}
+                            accessibilityState={{ selected: sel }}
                             style={[s.reminderPill, sel && s.reminderPillActive]}
                             onPress={() => handleSetReminderMinutes(item.mins)}
                           >
@@ -961,6 +997,9 @@ export default function PrayerTimesScreen() {
                         return (
                           <TouchableOpacity
                             key={p.key}
+                            accessibilityRole="checkbox"
+                            accessibilityLabel={`${p.name} alert`}
+                            accessibilityState={{ checked: active }}
                             style={[s.prayerToggleChip, active && s.prayerToggleChipActive]}
                             onPress={() => handleToggleAlarm(p.key)}
                           >
@@ -988,6 +1027,9 @@ export default function PrayerTimesScreen() {
                   return (
                     <TouchableOpacity
                       key={tid}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Card theme ${tcfg.label}`}
+                      accessibilityState={{ selected: active }}
                       style={[
                         s.locTab,
                         active && s.locTabSel,
@@ -1009,7 +1051,14 @@ export default function PrayerTimesScreen() {
                 const label = key === 'auto' ? 'Auto (Location Based)' : (PRAYER_METHODS[key]?.method || key);
                 const sel = methodOverride === key;
                 return (
-                  <TouchableOpacity key={key} style={[s.settItem, sel && s.settItemSel]} onPress={() => handleApplyCalc(key)}>
+                  <TouchableOpacity
+                    key={key}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Calculation method ${label}`}
+                    accessibilityState={{ selected: sel }}
+                    style={[s.settItem, sel && s.settItemSel]}
+                    onPress={() => handleApplyCalc(key)}
+                  >
                     <Text style={[s.settItemTxt, sel && { color: GOLD, fontWeight: '800' }]}>{label}</Text>
                     {sel && <Ionicons name="checkmark-circle" size={18} color={GOLD} />}
                   </TouchableOpacity>
@@ -1017,14 +1066,28 @@ export default function PrayerTimesScreen() {
               })}
               <Text style={s.settLabel}>Asr Juristic Method</Text>
               {[{ val: 2 as const, label: 'Hanafi (Double Shadow)' }, { val: 1 as const, label: 'Shafi\'i / Majority (Single Shadow)' }].map(opt => (
-                <TouchableOpacity key={opt.val} style={[s.settItem, asrFactor === opt.val && s.settItemSel]} onPress={() => handleApplyCalc(undefined, undefined, opt.val)}>
+                <TouchableOpacity
+                  key={opt.val}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Asr method ${opt.label}`}
+                  accessibilityState={{ selected: asrFactor === opt.val }}
+                  style={[s.settItem, asrFactor === opt.val && s.settItemSel]}
+                  onPress={() => handleApplyCalc(undefined, undefined, opt.val)}
+                >
                   <Text style={[s.settItemTxt, asrFactor === opt.val && { color: GOLD, fontWeight: '800' }]}>{opt.label}</Text>
                   {asrFactor === opt.val && <Ionicons name="checkmark-circle" size={18} color={GOLD} />}
                 </TouchableOpacity>
               ))}
               <Text style={s.settLabel}>Isha Twilight Angle</Text>
               {[{ val: 'abyad' as const, label: 'Shafaq Abyad (18°) — Hanafi' }, { val: 'ahmar' as const, label: 'Shafaq Ahmar (15°) — Majority' }].map(opt => (
-                <TouchableOpacity key={opt.val} style={[s.settItem, shafaqType === opt.val && s.settItemSel]} onPress={() => handleApplyCalc(undefined, opt.val)}>
+                <TouchableOpacity
+                  key={opt.val}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Isha twilight angle ${opt.label}`}
+                  accessibilityState={{ selected: shafaqType === opt.val }}
+                  style={[s.settItem, shafaqType === opt.val && s.settItemSel]}
+                  onPress={() => handleApplyCalc(undefined, opt.val)}
+                >
                   <Text style={[s.settItemTxt, shafaqType === opt.val && { color: GOLD, fontWeight: '800' }]}>{opt.label}</Text>
                   {shafaqType === opt.val && <Ionicons name="checkmark-circle" size={18} color={GOLD} />}
                 </TouchableOpacity>
@@ -1032,13 +1095,25 @@ export default function PrayerTimesScreen() {
               <Text style={s.settLabel}>Location Settings</Text>
               <View style={s.locTabRow}>
                 {(['auto','search','manual'] as const).map(mode => (
-                  <TouchableOpacity key={mode} style={[s.locTab, locationTab === mode && s.locTabSel]} onPress={() => setLocationTab(mode)}>
+                  <TouchableOpacity
+                    key={mode}
+                    accessibilityRole="tab"
+                    accessibilityLabel={`Location mode: ${mode === 'auto' ? 'GPS' : mode === 'search' ? 'Search' : 'Manual'}`}
+                    accessibilityState={{ selected: locationTab === mode }}
+                    style={[s.locTab, locationTab === mode && s.locTabSel]}
+                    onPress={() => setLocationTab(mode)}
+                  >
                     <Text style={[s.locTabTxt, locationTab === mode && s.locTabTxtSel]}>{mode === 'auto' ? 'GPS' : mode === 'search' ? 'Search' : 'Manual'}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
               {locationTab === 'auto' && (
-                <TouchableOpacity style={s.settBtn} onPress={() => { handleAutoDetect(); setSettingsModal(false); }}>
+                <TouchableOpacity
+                  style={s.settBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Detect location via GPS"
+                  onPress={() => { handleAutoDetect(); setSettingsModal(false); }}
+                >
                   <Ionicons name="location-outline" size={18} color={BG} />
                   <Text style={s.settBtnTxt}>Locate via GPS</Text>
                 </TouchableOpacity>
@@ -1046,7 +1121,14 @@ export default function PrayerTimesScreen() {
               {locationTab === 'search' && (
                 <>
                   <TextInput style={s.textInput} placeholder="City Name (e.g. Karachi, London)" placeholderTextColor={W50} value={searchQuery} onChangeText={setSearchQuery} />
-                  <TouchableOpacity style={s.settBtn} onPress={handleSearch} disabled={searching}>
+                  <TouchableOpacity
+                    style={s.settBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Search city"
+                    accessibilityState={{ disabled: searching, busy: searching }}
+                    onPress={handleSearch}
+                    disabled={searching}
+                  >
                     {searching ? <ActivityIndicator size="small" color={BG} /> : <><Ionicons name="search" size={18} color={BG} /><Text style={s.settBtnTxt}>Search City</Text></>}
                   </TouchableOpacity>
                 </>
@@ -1059,7 +1141,12 @@ export default function PrayerTimesScreen() {
                   </View>
                   <Text style={s.fieldLbl}>Altitude (meters)</Text>
                   <TextInput style={s.textInput} keyboardType="numeric" placeholder="0" placeholderTextColor={W50} value={manualAlt} onChangeText={setManualAlt} />
-                  <TouchableOpacity style={s.settBtn} onPress={handleManualSave}>
+                  <TouchableOpacity
+                    style={s.settBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save manual location coordinates"
+                    onPress={handleManualSave}
+                  >
                     <Ionicons name="checkmark" size={18} color={BG} />
                     <Text style={s.settBtnTxt}>Save Settings</Text>
                   </TouchableOpacity>

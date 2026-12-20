@@ -1,10 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  Alert,
+  AppState,
+  I18nManager,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SHADOWS, SPACING } from '@/constants/theme';
 import { PrayerTime } from '@/lib/prayerTimes';
 import { PRAYER_HERO_THEMES, type PrayerHeroThemeId } from '@/lib/prayerStorage';
+import { useLanguage } from '@/context/LanguageContext';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 import {
   computeRemainingMs,
   formatCountdownHms,
@@ -50,10 +62,15 @@ export function PrayerTimesHeroCard({
   noHorizontalMargin,
 }: PrayerTimesHeroCardProps) {
   const router = useRouter();
+  const { t, isRTL, isNastaliq } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [liveTimer, setLiveTimer] = useState<LivePrayerTimerState>(INITIAL_LIVE_TIMER_STATE);
   const theme = PRAYER_HERO_THEMES[themeId] || PRAYER_HERO_THEMES.emerald;
   const isLightTheme = theme.id === 'ivory';
+  const rtlActive = isRTL || Boolean(I18nManager?.isRTL);
+  const forwardChevron = rtlActive ? 'chevron-back' : 'chevron-forward';
+  const isNarrow = width < 390 || fontScale >= 1.2;
 
   const refreshTimerState = useCallback(async () => {
     const loaded = await loadLivePrayerTimerState(Date.now());
@@ -81,6 +98,12 @@ export function PrayerTimesHeroCard({
   }, [activeRemainingMs, liveTimer.status]);
 
   const nextPrayerLabel = nextPrayer ? (nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name) : '';
+  const currentPrayerLabel = currentPrayer
+    ? currentPrayer.name === 'Zuhr'
+      ? 'Dhuhr'
+      : currentPrayer.name
+    : '';
+  const nextCountdownMs = nextPrayer ? Math.max(0, nextPrayer.time.getTime() - now.getTime()) : 0;
 
   const handleStartLiveTimer = async () => {
     if (!nextPrayer) return;
@@ -121,11 +144,17 @@ export function PrayerTimesHeroCard({
       name,
       time: match?.time,
       isCurrent: currentPrayer?.name === name,
-      isPast: match?.time ? match.time.getTime() < now.getTime() && currentPrayer?.name !== name : false,
+      isNext: nextPrayer?.name === name,
+      isPast: match?.time
+        ? match.time.getTime() < now.getTime() && currentPrayer?.name !== name
+        : false,
     };
   });
 
-  const locationDisplay = city ? `${city}${state && state !== 'Permission needed' ? `, ${state}` : ''}` : 'Location Setting';
+  const locationDisplay = city
+    ? `${city}${state && state !== 'Permission needed' ? `, ${state}` : ''}`
+    : 'Location Setting';
+  const highContrastAccent = isLightTheme ? theme.accent : '#FDE68A';
 
   return (
     <View
@@ -135,30 +164,34 @@ export function PrayerTimesHeroCard({
         { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
       ]}
     >
-      {/* Clean Architectural Top Accent Border (Replaces Mosque Artwork Bitmap) */}
       <View style={[styles.topAccentBar, { backgroundColor: theme.accent }]} />
 
-      {/* Content */}
       <View style={styles.contentWrap}>
-        {/* Header Row */}
+        {/* Header Row: City + Compact Actions */}
         <View style={styles.headerRow}>
           <View style={styles.locationCol}>
             <View style={styles.titleRow}>
-              <Ionicons name="time" size={16} color={theme.accent} />
-              <Text style={[styles.cardTitle, { color: theme.accent }]}>PRAYER TIMES</Text>
+              <Ionicons name="time" size={14} color={theme.accent} />
+              <Text style={[styles.cardTitle, { color: theme.accent }]} numberOfLines={1}>
+                {t('home.prayerTimes', 'PRAYER TIMES').toUpperCase()}
+              </Text>
             </View>
 
             {isLocationUnavailable ? (
               <TouchableOpacity
-                style={[styles.locationPromptBadge, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+                style={[
+                  styles.locationPromptBadge,
+                  { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                ]}
                 onPress={() => router.push('/prayer-times')}
-                hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
                 accessibilityRole="button"
                 accessibilityLabel="Enable Location or Select City"
                 activeOpacity={0.8}
               >
                 <Ionicons name="location" size={12} color={theme.accent} />
-                <Text style={[styles.locationPromptText, { color: theme.accent }]}>Select City • Enable</Text>
+                <Text style={[styles.locationPromptText, { color: theme.accent }]}>
+                  Select City • Enable
+                </Text>
               </TouchableOpacity>
             ) : (
               <Text style={[styles.locationText, { color: theme.textMuted }]} numberOfLines={1}>
@@ -167,46 +200,57 @@ export function PrayerTimesHeroCard({
             )}
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={styles.headerActions}>
             <TouchableOpacity
-              style={[styles.viewAllBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
+              style={[
+                styles.iconPillBtn,
+                { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+              ]}
               onPress={() => setShowThemePicker((prev) => !prev)}
-              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Customize Prayer Card Theme"
+              accessibilityState={{ expanded: showThemePicker }}
               activeOpacity={0.8}
             >
-              <Ionicons name="color-palette-outline" size={14} color={theme.accent} />
+              <Ionicons name="color-palette-outline" size={16} color={theme.accent} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.viewAllBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
+              style={[
+                styles.iconPillBtn,
+                { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+              ]}
               onPress={() => router.push('/azaan-audio' as any)}
-              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Azaan Audio & Notifications"
               activeOpacity={0.8}
             >
-              <Ionicons name="notifications-outline" size={13} color={theme.accent} />
-              <Text style={[styles.viewAllText, { color: theme.accent }]}>Azaan</Text>
+              <Ionicons name="notifications-outline" size={16} color={theme.accent} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.viewAllBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
+              style={[
+                styles.viewAllBtn,
+                { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+              ]}
               onPress={() => router.push('/prayer-times')}
-              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="View All Prayer Times and Compass"
               activeOpacity={0.8}
             >
               <Text style={[styles.viewAllText, { color: theme.accent }]}>Times</Text>
-              <Ionicons name="chevron-forward" size={14} color={theme.accent} />
+              <Ionicons name={forwardChevron} size={14} color={theme.accent} />
             </TouchableOpacity>
           </View>
         </View>
 
         {showThemePicker && (
-          <View style={[styles.themePickerRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
+          <View
+            style={[
+              styles.themePickerRow,
+              { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+            ]}
+          >
             {(Object.keys(PRAYER_HERO_THEMES) as PrayerHeroThemeId[]).map((tid) => {
               const cfg = PRAYER_HERO_THEMES[tid];
               const selected = theme.id === tid;
@@ -222,9 +266,20 @@ export function PrayerTimesHeroCard({
                     setShowThemePicker(false);
                   }}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${cfg.label || tid} prayer card theme`}
+                  accessibilityState={{ selected }}
                 >
-                  <View style={[styles.themeSwatch, { backgroundColor: cfg.cardBg, borderColor: cfg.accent }]} />
-                  <Text style={[styles.themeChipLabel, { color: theme.textPrimary }]} numberOfLines={1}>
+                  <View
+                    style={[
+                      styles.themeSwatch,
+                      { backgroundColor: cfg.cardBg, borderColor: cfg.accent },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.themeChipLabel, { color: theme.textPrimary }]}
+                    numberOfLines={1}
+                  >
                     {cfg.label.split(' ')[1] || cfg.label}
                   </Text>
                 </TouchableOpacity>
@@ -233,25 +288,95 @@ export function PrayerTimesHeroCard({
           </View>
         )}
 
-        {/* Current & Next Prayer Focus */}
+        {/* Next-Prayer Prominent Hero Focus */}
         {!isLocationUnavailable && currentPrayer && nextPrayer ? (
           <>
-            <View style={[styles.prayerFocusRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
-              {/* Current */}
-              <View style={styles.focusCol}>
-                <Text style={[styles.focusLabel, { color: theme.accent }]}>CURRENT PRAYER</Text>
-                <Text style={[styles.focusName, { color: theme.textPrimary }]}>{currentPrayer.name === 'Zuhr' ? 'Dhuhr' : currentPrayer.name}</Text>
-                <Text style={[styles.focusTime, { color: theme.textMuted }]}>{formatTime(currentPrayer.time)}</Text>
+            <View
+              style={[
+                styles.nextHeroPanel,
+                { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+              ]}
+            >
+              <View style={styles.nextHeroTopRow}>
+                <View style={styles.nextHeroMain}>
+                  <Text style={[styles.nextEyebrow, { color: highContrastAccent }]}>
+                    {t('home.nextPrayer', 'Next Prayer').toUpperCase()}
+                  </Text>
+                  <View style={styles.nextTitleLine}>
+                    <Text style={[styles.nextName, { color: theme.textPrimary }]} numberOfLines={1}>
+                      {nextPrayerLabel}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.nextTime,
+                        { color: highContrastAccent },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatTime(nextPrayer.time)}
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.countdownPill,
+                    { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                  ]}
+                  onPress={() => router.push('/prayer-times')}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Next prayer ${nextPrayerLabel} in ${formatCountdownHms(nextCountdownMs)}`}
+                >
+                  <Ionicons name="hourglass-outline" size={14} color={highContrastAccent} />
+                  <Text
+                    style={[styles.countdownPillText, { color: highContrastAccent }]}
+                    numberOfLines={1}
+                  >
+                    {formatCountdownHms(nextCountdownMs)}
+                  </Text>
+                </TouchableOpacity>
               </View>
 
-              <View style={[styles.focusDivider, { backgroundColor: theme.borderColor }]} />
+              <View style={styles.currentMetaRow}>
+                <Text style={[styles.currentMetaText, { color: theme.textMuted }]} numberOfLines={1}>
+                  {`${t('home.currentPrayer', 'Current')}: ${currentPrayerLabel} (${formatTime(currentPrayer.time)})`}
+                </Text>
 
-              {/* Next */}
-              <View style={styles.focusCol}>
-                <Text style={[styles.focusLabel, { color: theme.accent }]}>NEXT PRAYER</Text>
-                <Text style={[styles.focusName, { color: theme.textPrimary }]}>{nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name}</Text>
-                <Text style={[styles.focusTime, { color: theme.textMuted }]}>{formatTime(nextPrayer.time)}</Text>
+                {liveTimer.status === 'idle' ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.pinTimerPill,
+                      { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                    ]}
+                    onPress={() => {
+                      void handleStartLiveTimer();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Start ongoing countdown notification for ${nextPrayerLabel}`}
+                  >
+                    <Ionicons name="notifications-outline" size={13} color={highContrastAccent} />
+                    <Text style={[styles.pinTimerText, { color: highContrastAccent }]}>
+                      {t('home.pinTimer', 'Pin Timer')}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
+
+              {!!urduCountdown && (
+                <Text
+                  style={[
+                    styles.urduCountdownNote,
+                    {
+                      color: theme.textMuted,
+                      fontFamily: isNastaliq ? SUFFAH_FONT_FAMILIES.urduRegular : undefined,
+                    },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {urduCountdown}
+                </Text>
+              )}
             </View>
 
             {/* Prayer Window Progress */}
@@ -267,126 +392,126 @@ export function PrayerTimesHeroCard({
               />
             </View>
 
-            {/* Urdu Countdown Banner */}
-            {!!urduCountdown && (
-              <TouchableOpacity
-                style={[styles.countdownBanner, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
-                onPress={() => router.push('/prayer-times')}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="View prayer countdown schedule"
+            {/* Expanded Live Timer Controls ONLY when running or paused */}
+            {liveTimer.status !== 'idle' && (
+              <View
+                style={[
+                  styles.liveTimerRow,
+                  { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+                ]}
               >
-                <Ionicons name="hourglass-outline" size={14} color={theme.accent} />
-                <Text style={[styles.countdownText, { color: isLightTheme ? theme.accent : '#FDE68A' }]}>{urduCountdown}</Text>
-                <Ionicons name="chevron-forward" size={12} color={theme.accent} />
-              </TouchableOpacity>
-            )}
-
-            {/* Background Ongoing Notification Countdown Controls (#9) */}
-            <View style={[styles.liveTimerRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
-              <View style={styles.liveTimerLeft}>
-                <Ionicons
-                  name={liveTimer.status === 'running' ? 'timer' : liveTimer.status === 'paused' ? 'pause-circle-outline' : 'notifications-outline'}
-                  size={15}
-                  color={theme.accent}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.liveTimerTitle, { color: theme.textPrimary }]} numberOfLines={1}>
-                    {liveTimer.status === 'idle'
-                      ? `Live ${nextPrayerLabel} Countdown`
-                      : `${liveTimer.label}: ${formatCountdownHms(activeRemainingMs)}`}
-                  </Text>
-                  <Text style={[styles.liveTimerSub, { color: theme.textMuted }]} numberOfLines={1}>
-                    {liveTimer.status === 'running'
-                      ? 'Active on Lock Screen & Notification bar'
-                      : liveTimer.status === 'paused'
-                        ? 'Timer paused'
-                        : 'Pin countdown outside app'}
-                  </Text>
+                <View style={styles.liveTimerLeft}>
+                  <Ionicons
+                    name={liveTimer.status === 'running' ? 'timer' : 'pause-circle-outline'}
+                    size={16}
+                    color={highContrastAccent}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[styles.liveTimerTitle, { color: theme.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {`${liveTimer.label}: ${formatCountdownHms(activeRemainingMs)}`}
+                    </Text>
+                    <Text style={[styles.liveTimerSub, { color: theme.textMuted }]} numberOfLines={1}>
+                      {liveTimer.status === 'running'
+                        ? 'Active on Lock Screen & Notification bar'
+                        : 'Timer paused'}
+                    </Text>
+                  </View>
                 </View>
-              </View>
 
-              {liveTimer.status === 'idle' ? (
-                <TouchableOpacity
-                  style={[styles.liveTimerBtn, { backgroundColor: theme.accent }]}
-                  onPress={() => {
-                    void handleStartLiveTimer();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Start ongoing countdown notification for ${nextPrayerLabel}`}
-                >
-                  <Text style={[styles.liveTimerBtnTxt, { color: theme.btnText }]}>Start</Text>
-                </TouchableOpacity>
-              ) : (
                 <View style={styles.liveTimerActionGroup}>
                   <TouchableOpacity
-                    style={[styles.liveTimerMiniBtn, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+                    style={[
+                      styles.liveTimerMiniBtn,
+                      { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                    ]}
                     onPress={() => {
                       void handlePauseOrResume();
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={liveTimer.status === 'running' ? 'Pause countdown timer' : 'Resume countdown timer'}
+                    accessibilityLabel={
+                      liveTimer.status === 'running'
+                        ? 'Pause countdown timer'
+                        : 'Resume countdown timer'
+                    }
                   >
                     <Ionicons
                       name={liveTimer.status === 'running' ? 'pause' : 'play'}
-                      size={13}
-                      color={theme.accent}
+                      size={16}
+                      color={highContrastAccent}
                     />
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.liveTimerMiniBtn, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+                    style={[
+                      styles.liveTimerMiniBtn,
+                      { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                    ]}
                     onPress={() => {
                       void handleStopLiveTimer();
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Stop countdown timer"
                   >
-                    <Ionicons name="stop" size={13} color={theme.accent} />
+                    <Ionicons name="stop" size={16} color={highContrastAccent} />
                   </TouchableOpacity>
                 </View>
-              )}
-            </View>
+              </View>
+            )}
 
-            {/* 5 Daily Prayers Timeline */}
-            <View style={styles.timelineRow}>
-              {dailyPrayers.map((dp) => (
-                <View
-                  key={dp.name}
-                  style={[
-                    styles.timelineItem,
-                    { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
-                    dp.isCurrent && { backgroundColor: theme.activeBg, borderColor: theme.accent },
-                    dp.isPast && styles.timelineItemPast,
-                  ]}
-                >
-                  <Text
+            {/* 5 Daily Prayers Timeline (Scrollable on 360dp / large fontScale, equal width otherwise) */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.timelineRow}
+            >
+              {dailyPrayers.map((dp) => {
+                const highlight = dp.isNext || dp.isCurrent;
+                return (
+                  <View
+                    key={dp.name}
                     style={[
-                      styles.timelineName,
-                      { color: dp.isCurrent ? theme.textPrimary : theme.textMuted },
+                      styles.timelineItem,
+                      isNarrow && styles.timelineItemNarrow,
+                      { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+                      dp.isNext && { backgroundColor: theme.activeBg, borderColor: theme.accent },
+                      dp.isCurrent &&
+                        !dp.isNext && { borderColor: theme.borderColor, borderWidth: 1.5 },
+                      dp.isPast && styles.timelineItemPast,
                     ]}
-                    numberOfLines={1}
                   >
-                    {dp.name === 'Zuhr' ? 'Dhuhr' : dp.name}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.timelineTime,
-                      { color: dp.isCurrent ? (isLightTheme ? theme.accent : '#FDE68A') : theme.textPrimary },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit={true}
-                  >
-                    {dp.time ? formatTime(dp.time) : '--:--'}
-                  </Text>
-                  {dp.isCurrent && <View style={[styles.currentDot, { backgroundColor: theme.accent }]} />}
-                </View>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.timelineName,
+                        { color: highlight ? theme.textPrimary : theme.textMuted },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {dp.name === 'Zuhr' ? 'Dhuhr' : dp.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.timelineTime,
+                        { color: dp.isNext ? highContrastAccent : theme.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {dp.time ? formatTime(dp.time) : '--:--'}
+                    </Text>
+                    {dp.isNext && (
+                      <View style={[styles.currentDot, { backgroundColor: theme.accent }]} />
+                    )}
+                  </View>
+                );
+              })}
+            </ScrollView>
           </>
         ) : (
           <View style={[styles.fallbackBox, { backgroundColor: theme.surfaceBg }]}>
             <Text style={[styles.fallbackText, { color: theme.textMuted }]}>
-              Enable location or select your city in settings to see accurate prayer times and adhan reminders.
+              Enable location or select your city in settings to see accurate prayer times and adhan
+              reminders.
             </Text>
             <TouchableOpacity
               style={[styles.fallbackBtn, { backgroundColor: theme.accent }]}
@@ -409,7 +534,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#043C32',
     borderRadius: 20,
     marginHorizontal: SPACING.lg,
-    marginTop: SPACING.lg,
+    marginTop: SPACING.md,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(198, 161, 91, 0.3)',
@@ -419,6 +544,79 @@ const styles = StyleSheet.create({
     height: 3,
     width: '100%',
     opacity: 0.9,
+  },
+  contentWrap: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 14,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  locationCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  cardTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
+  locationText: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  locationPromptBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 36,
+    borderRadius: 12,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+  },
+  locationPromptText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconPillBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  viewAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  viewAllText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   themePickerRow: {
     flexDirection: 'row',
@@ -433,8 +631,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    minHeight: 40,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -446,150 +645,110 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   themeChipLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  contentWrap: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  locationCol: {
-    flex: 1,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  cardTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#C6A15B',
-    letterSpacing: 1.2,
-  },
-  locationText: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.85)',
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  locationPromptBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(198, 161, 91, 0.2)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    marginTop: 4,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: 'rgba(198, 161, 91, 0.4)',
-  },
-  locationPromptText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#D8C28A',
   },
-  viewAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-  },
-  viewAllText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#D8C28A',
-  },
-  prayerFocusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(0, 0, 0, 0.2)',
+  nextHeroPanel: {
     borderRadius: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: 'rgba(198, 161, 91, 0.2)',
+    gap: 8,
   },
-  focusCol: {
+  nextHeroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  nextHeroMain: {
     flex: 1,
+    minWidth: 140,
   },
-  focusLabel: {
-    fontSize: 12,
+  nextEyebrow: {
+    fontSize: 11.5,
     fontWeight: '800',
-    color: '#D8C28A',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
-  focusName: {
+  nextTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  nextName: {
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  nextTime: {
     fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  countdownPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  countdownPillText: {
+    fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: 1,
+    fontVariant: ['tabular-nums'],
   },
-  focusTime: {
-    fontSize: 12,
+  currentMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  currentMetaText: {
+    fontSize: 12.5,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.85)',
-    marginTop: 1,
+    flexShrink: 1,
   },
-  focusDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    marginHorizontal: 10,
+  pinTimerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minHeight: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  pinTimerText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  urduCountdownNote: {
+    fontSize: 12.5,
+    lineHeight: 20,
+    fontWeight: '600',
   },
   progressTrack: {
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    height: 4,
     borderRadius: 2,
-    marginTop: 8,
+    marginTop: 10,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#C6A15B',
     borderRadius: 2,
-  },
-  countdownBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(7, 91, 73, 0.5)',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    minHeight: 48,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 161, 91, 0.3)',
-  },
-  countdownText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FDE68A',
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 6,
   },
   liveTimerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -603,54 +762,46 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   liveTimerTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   liveTimerSub: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 1,
-  },
-  liveTimerBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  liveTimerBtnTxt: {
-    fontSize: 11,
-    fontWeight: '800',
   },
   liveTimerActionGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   liveTimerMiniBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   timelineRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexGrow: 1,
     marginTop: 10,
-    gap: 4,
+    gap: 6,
   },
   timelineItem: {
     flex: 1,
+    minWidth: 62,
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 10,
-    paddingVertical: 6,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
   },
-  timelineItemCurrent: {
-    backgroundColor: 'rgba(198, 161, 91, 0.25)',
-    borderColor: '#C6A15B',
+  timelineItemNarrow: {
+    flex: 0,
+    minWidth: 74,
   },
   timelineItemPast: {
     opacity: 0.65,
@@ -658,42 +809,31 @@ const styles = StyleSheet.create({
   timelineName: {
     fontSize: 12,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.75)',
-  },
-  timelineNameCurrent: {
-    color: '#FFFFFF',
   },
   timelineTime: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FFFFFF',
     marginTop: 2,
-  },
-  timelineTimeCurrent: {
-    color: '#FDE68A',
+    fontVariant: ['tabular-nums'],
   },
   currentDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#C6A15B',
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
     marginTop: 4,
   },
   fallbackBox: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
     borderRadius: 14,
     padding: SPACING.md,
     alignItems: 'center',
   },
   fallbackText: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
     lineHeight: 20,
   },
   fallbackBtn: {
     marginTop: 10,
-    backgroundColor: '#C6A15B',
     paddingHorizontal: 16,
     paddingVertical: 10,
     minHeight: 48,
@@ -701,8 +841,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   fallbackBtnText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
-    color: '#043C32',
   },
 });

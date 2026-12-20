@@ -304,6 +304,8 @@ export default function AdminPrivacyRequestsScreen() {
         <TouchableOpacity
           style={styles.backBtn}
           onPress={() => goBackOrReplace(router, '/more')}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <Ionicons name="chevron-back" size={22} color={COLORS.primary} />
         </TouchableOpacity>
@@ -317,6 +319,9 @@ export default function AdminPrivacyRequestsScreen() {
             void loadRequests();
           }}
           disabled={loading}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh privacy requests"
+          accessibilityState={{ disabled: loading, busy: loading }}
         >
           {loading ? (
             <ActivityIndicator size="small" color={COLORS.primary} />
@@ -425,6 +430,9 @@ export default function AdminPrivacyRequestsScreen() {
                       style={styles.retryBtn}
                       disabled={updatingId === item.id}
                       onPress={() => confirmUpdate(item, 'processing')}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry account deletion process"
+                      accessibilityState={{ disabled: updatingId === item.id }}
                     >
                       <Ionicons name="reload" size={14} color="#fff" />
                       <Text style={styles.retryBtnText}>Retry Deletion Process</Text>
@@ -450,6 +458,9 @@ export default function AdminPrivacyRequestsScreen() {
                         ]}
                         disabled={updatingId === item.id || active || !allowedNext}
                         onPress={() => confirmUpdate(item, state)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Set request status to ${state}`}
+                        accessibilityState={{ selected: active, disabled: updatingId === item.id || active || !allowedNext }}
                       >
                         <Text
                           style={[

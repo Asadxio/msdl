@@ -67,12 +67,13 @@ test('R1-05: dataLoading does not suppress Pull-to-Refresh (RefreshControl alway
 test('R2-01: Admin bypass requires role == super_admin or owner (not regular student)', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
   assert.ok(rules.includes("isSuperAdmin()") || rules.includes("isOwner()"), 'Owner/SuperAdmin bypass check exists');
-  assert.ok(rules.includes("roleOf(request.auth.uid) == 'super_admin'"), 'Super admin role checked explicitly');
+  assert.ok(rules.includes("u.get('role', '') == 'super_admin'") && rules.includes("request.auth.token.get('role', '') == 'super_admin'"), 'Super admin role checked explicitly via verified user doc and custom claim');
 });
 
-test('R2-02: Admin/Owner check requires server-controlled UID or trusted founder email', () => {
+test('R2-02: Admin/Owner check requires verified email and custom claims/founder flag (no hardcoded email bypass)', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes("isOwner()") && (rules.includes("request.auth.token.email.lower() in") || rules.includes("request.auth.token.email in")), 'Owner check validates explicit trusted founder emails');
+  assert.ok(rules.includes("function isFounder()") && rules.includes("request.auth.token.email_verified == true"), 'Founder check requires verified email');
+  assert.ok(rules.includes("hasSuperAdminClaimToken()") && rules.includes("u.get('founder', false) == true"), 'Founder check validates custom claims or server-managed founder flag');
 });
 
 test('R2-03: Admin bypass requires status == approved or active (server-controlled)', () => {

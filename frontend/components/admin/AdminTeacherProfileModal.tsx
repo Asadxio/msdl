@@ -21,6 +21,7 @@ import {
 } from '@/lib/teacherIdentity';
 import { allocateNextTeacherId } from '@/lib/teacherIdCounter';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 
@@ -38,6 +39,7 @@ export function AdminTeacherProfileModal({
   onTeacherSaved,
 }: AdminTeacherProfileModalProps) {
   const { profile: adminProfile } = useAuth();
+  const { showToast } = useToast();
   const router = useRouter();
 
   const [name, setName] = useState('');
@@ -138,7 +140,7 @@ export function AdminTeacherProfileModal({
                 updated_at: sTs(),
               });
               setVerificationStatus('verified');
-              Alert.alert('Credentials Verified ✓', `${name || 'Teacher'}'s credentials have been marked as verified.`);
+              showToast({ type: 'success', message: `${name || 'Teacher'}'s credentials marked as verified.` });
               onTeacherSaved?.();
             } catch (err: any) {
               Alert.alert('Verification Failed', err?.message || 'Could not update verification status.');
@@ -177,7 +179,7 @@ export function AdminTeacherProfileModal({
                 updated_at: sTs(),
               });
               setVerificationStatus('pending');
-              Alert.alert('Verification Revoked', `${name || 'Teacher'}'s credentials are now marked as pending.`);
+              showToast({ type: 'info', message: `${name || 'Teacher'}'s credentials set back to pending.` });
               onTeacherSaved?.();
             } catch (err: any) {
               Alert.alert('Revoke Failed', err?.message || 'Could not revoke verification.');
@@ -241,7 +243,7 @@ export function AdminTeacherProfileModal({
       };
 
       await saveTeacherProfileAsAdmin(canonicalTeacher, adminProfile);
-      Alert.alert('Success ✓', `Faculty profile for "${name.trim()}" (${teacherId}) saved.`);
+      showToast({ type: 'success', message: `Faculty profile for "${name.trim()}" (${teacherId}) saved.` });
       onTeacherSaved?.();
       onClose();
     } catch (err: any) {
@@ -262,11 +264,21 @@ export function AdminTeacherProfileModal({
       >
         {/* Top Header */}
         <View style={styles.topHeader}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Close faculty editor"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={onClose}
+            style={styles.closeBtn}
+            activeOpacity={0.7}
+          >
             <Ionicons name="close" size={24} color={COLORS.textMain} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Admin Faculty Editor</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Save faculty profile"
+            accessibilityState={{ disabled: saving, busy: saving }}
             onPress={handleSave}
             disabled={saving}
             style={[styles.saveTopBtn, saving && { opacity: 0.6 }]}
@@ -308,6 +320,9 @@ export function AdminTeacherProfileModal({
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Generate next teacher ID"
+              accessibilityState={{ disabled: generatingId, busy: generatingId }}
               style={styles.genIdBtn}
               onPress={handleAutoGenerateId}
               disabled={generatingId}
@@ -333,10 +348,12 @@ export function AdminTeacherProfileModal({
               <Text style={styles.accessCodeText}>{teacherId || 'TCH-????'}</Text>
               <TouchableOpacity
                 style={styles.copyCodeBtn}
+                accessibilityRole="button"
+                accessibilityLabel={teacherId ? `Copy teacher code ${teacherId}` : 'Copy teacher code'}
                 onPress={async () => {
                   if (teacherId) {
                     await Clipboard.setStringAsync(teacherId);
-                    Alert.alert('Copied! ✓', `Teacher Code "${teacherId}" copied to clipboard. Share this with ${name || 'the teacher'} on WhatsApp.`);
+                    showToast({ type: 'success', message: `Copied teacher code "${teacherId}" to clipboard.` });
                   }
                 }}
               >
@@ -404,6 +421,9 @@ export function AdminTeacherProfileModal({
               {(['approved', 'active', 'pending', 'deactivated'] as const).map((s) => (
                 <TouchableOpacity
                   key={s}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Account status ${s}`}
+                  accessibilityState={{ selected: status === s }}
                   style={[styles.statusPill, status === s && styles.statusPillActive]}
                   onPress={() => setStatus(s)}
                 >
@@ -450,6 +470,9 @@ export function AdminTeacherProfileModal({
             <View style={styles.credActionRow}>
               {verificationStatus !== 'verified' ? (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Verify teacher credentials"
+                  accessibilityState={{ disabled: saving }}
                   style={[styles.credVerifyBtn, saving && { opacity: 0.6 }]}
                   onPress={handleVerifyCredentials}
                   disabled={saving}
@@ -459,6 +482,9 @@ export function AdminTeacherProfileModal({
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Revoke teacher credential verification"
+                  accessibilityState={{ disabled: saving }}
                   style={[styles.credRevokeBtn, saving && { opacity: 0.6 }]}
                   onPress={handleRevokeVerification}
                   disabled={saving}
@@ -592,6 +618,8 @@ export function AdminTeacherProfileModal({
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Configure course syllabus and subjects"
               style={styles.manageAcademicsLinkBtn}
               onPress={() => {
                 onClose();
@@ -604,6 +632,9 @@ export function AdminTeacherProfileModal({
 
           {/* Save Button */}
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Save full faculty profile"
+            accessibilityState={{ disabled: saving, busy: saving }}
             style={styles.bottomSaveBtn}
             onPress={handleSave}
             disabled={saving}

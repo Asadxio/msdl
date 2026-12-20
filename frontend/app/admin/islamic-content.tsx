@@ -26,9 +26,11 @@ import { getDuaCategories } from '@/lib/duasService';
 import { getAllNames } from '@/lib/asmaUlHusnaService';
 import { getSalahSteps } from '@/lib/salahGuideService';
 import { getAzaanRecitations } from '@/lib/azaanAudioService';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AdminIslamicContentScreen() {
   const router = useRouter();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const isAdmin =
@@ -49,19 +51,7 @@ export default function AdminIslamicContentScreen() {
   const salahSteps = getSalahSteps();
   const azaans = getAzaanRecitations();
 
-  useEffect(() => {
-    if (profile && !isAdmin) {
-      router.replace('/unauthorized?required=admin');
-    }
-  }, [profile, isAdmin, router]);
-
-  useEffect(() => {
-    calculateCacheUsage();
-  }, []);
-
-  if (profile && !isAdmin) return null;
-
-  const calculateCacheUsage = async () => {
+  const calculateCacheUsage = useCallback(async () => {
     try {
       const keys = await AsyncStorage.getAllKeys();
       const islamicKeys = keys.filter(
@@ -83,44 +73,16 @@ export default function AdminIslamicContentScreen() {
     } catch {
       setCacheSizeKb(0);
     }
-  };
+  }, []);
 
-  const handleClearCache = async () => {
-    Alert.alert(
-      'Clear Offline Cache',
-      'This will remove downloaded Hadith chapters and offline counter logs. Local seed data will remain intact. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear Cache',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const keys = await AsyncStorage.getAllKeys();
-              const islamicKeys = keys.filter((k) => k.startsWith('@suffah_hadith_v1_'));
-              await AsyncStorage.multiRemove(islamicKeys);
-              if (Platform.OS !== 'web') {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-              }
-              await calculateCacheUsage();
-              Alert.alert('Cache Cleared', 'Offline downloaded Hadith data removed successfully.');
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to clear cache');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleRunIntegrityAudit = async () => {
+  const handleRunIntegrityAudit = useCallback(async () => {
     setVerifying(true);
     setAuditResult(null);
 
     // Simulate integrity scan across all 5 datasets
     setTimeout(() => {
       let issues = 0;
-      let logs = [];
+      const logs: string[] = [];
 
       // 1. Hadith collections check
       logs.push(`✓ Hadith: Verified 7 canonical Kutub as-Sittah collections.`);
@@ -159,21 +121,63 @@ export default function AdminIslamicContentScreen() {
           logs.join('\n')
       );
     }, 1200);
-  };
+  }, [duaCategories, names.length, salahSteps.length]);
 
   const handleRefresh = useCallback(async () => {
     try {
       await calculateCacheUsage();
       if (activeTab === 'audit') {
-        handleRunIntegrityAudit();
+        void handleRunIntegrityAudit();
       }
     } catch (err) {
       console.warn('[AdminIslamicContent] pull to refresh error:', err);
       throw err;
     }
-  }, [activeTab]);
+  }, [activeTab, calculateCacheUsage, handleRunIntegrityAudit]);
 
   const { refreshing, onRefresh } = usePullToRefresh(handleRefresh);
+
+  useEffect(() => {
+    if (profile && !isAdmin) {
+      router.replace('/unauthorized?required=admin');
+    }
+  }, [profile, isAdmin, router]);
+
+  useEffect(() => {
+    if (!profile || isAdmin) {
+      void calculateCacheUsage();
+    }
+  }, [profile, isAdmin, calculateCacheUsage]);
+
+  if (profile && !isAdmin) return null;
+
+  const handleClearCache = async () => {
+    Alert.alert(
+      'Clear Offline Cache',
+      'This will remove downloaded Hadith chapters and offline counter logs. Local seed data will remain intact. Continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear Cache',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const keys = await AsyncStorage.getAllKeys();
+              const islamicKeys = keys.filter((k) => k.startsWith('@suffah_hadith_v1_'));
+              await AsyncStorage.multiRemove(islamicKeys);
+              if (Platform.OS !== 'web') {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              }
+              await calculateCacheUsage();
+              showToast({ type: 'success', message: 'Offline Hadith cache cleared.' });
+            } catch (e: any) {
+              Alert.alert('Error', e.message || 'Failed to clear cache');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -202,6 +206,7 @@ export default function AdminIslamicContentScreen() {
           style={[styles.tab, activeTab === 'overview' && styles.tabActive]}
           onPress={() => setActiveTab('overview')}
           accessibilityRole="tab"
+          accessibilityLabel="Islamic content overview tab"
           accessibilityState={{ selected: activeTab === 'overview' }}
         >
           <Ionicons
@@ -218,6 +223,7 @@ export default function AdminIslamicContentScreen() {
           style={[styles.tab, activeTab === 'audit' && styles.tabActive]}
           onPress={() => setActiveTab('audit')}
           accessibilityRole="tab"
+          accessibilityLabel="Islamic content audit tab"
           accessibilityState={{ selected: activeTab === 'audit' }}
         >
           <Ionicons
@@ -234,6 +240,7 @@ export default function AdminIslamicContentScreen() {
           style={[styles.tab, activeTab === 'cache' && styles.tabActive]}
           onPress={() => setActiveTab('cache')}
           accessibilityRole="tab"
+          accessibilityLabel="Islamic content cache storage tab"
           accessibilityState={{ selected: activeTab === 'cache' }}
         >
           <Ionicons
@@ -326,7 +333,7 @@ export default function AdminIslamicContentScreen() {
               <View style={styles.metricContent}>
                 <Text style={styles.metricTitle}>Salah Guide & Step Player</Text>
                 <Text style={styles.metricSubtitle}>
-                  14 Form Steps • Dual Fiqh (Hanafi & Shafi'i) • Complete Rak'ah Table
+                  14 Form Steps • Dual Fiqh (Hanafi & Shafi&apos;i) • Complete Rak&apos;ah Table
                 </Text>
                 <View style={styles.badgeRow}>
                   <View style={styles.activePill}>

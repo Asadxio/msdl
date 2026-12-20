@@ -1,5 +1,6 @@
-import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '@/lib/firebase';
 import { withTimeout } from '@/lib/errors';
 import { normalizeRole } from '@/lib/roles';
 import type { UserProfile } from '@/context/AuthContext';
@@ -64,50 +65,18 @@ export async function applyModerationDecision(input: {
   if (!(MODERATION_ACTIONS as readonly string[]).includes(input.action)) throw new Error('invalid_action');
   const actorRole = normalizeRole(input.actorProfile?.role, 'mod.action.actor');
   if (!canModerateTarget(actorRole, input.targetRole)) throw new Error('insufficient_scope');
-  const now = Date.now();
-  const duration = Math.max(0, Number(input.durationMinutes || 0));
-  const until = duration > 0 ? new Date(now + duration * 60_000) : null;
 
-  const batch = writeBatch(db);
-
-  const actionDocRef = doc(collection(db, 'moderation_actions'));
-  batch.set(actionDocRef, {
-    actor_uid: input.actorUid,
-    actor_role: actorRole,
-    target_uid: input.targetUid,
-    action: input.action,
-    severity: input.severity,
-    reason: input.reason,
-    duration_minutes: duration,
-    timestamps: { created_at_ms: now },
-    evidence_ref: input.reportId,
-    appeal_ref: '',
-    notes: input.notes || '',
-    request_id: input.requestId || '',
-    created_at: serverTimestamp(),
-  });
-
-  const reportRef = doc(db, 'moderation_reports', input.reportId);
-  batch.update(reportRef, {
-    state: input.action === 'dismiss_report' ? 'dismissed' : 'actioned',
-    moderation_notes: input.notes || '',
-    actioned_by: input.actorUid,
-    actioned_at: serverTimestamp(),
-    actioned_at_ms: now,
-  });
-
-  if (['temporary_suspension', 'permanent_suspension', 'mute_user', 'warn_user', 'shadow_restriction'].includes(input.action)) {
-    const userRef = doc(db, 'users', input.targetUid);
-    batch.update(userRef, {
-      moderation_state: input.action,
-      suspension_until: until,
-      moderated_at: serverTimestamp(),
-      moderation_reason: input.reason,
-    });
-  }
-
+  const callable = httpsCallable(functions, 'moderateUserAction');
   await withTimeout(
-    batch.commit(),
+    callable({
+      targetUid: input.targetUid,
+      action: input.action,
+      reason: input.reason,
+      reportId: input.reportId,
+      severity: input.severity,
+      durationMinutes: Math.max(0, Number(input.durationMinutes || 0)),
+      notes: input.notes || '',
+    }),
     12000,
     'Applying moderation decision timed out'
   );

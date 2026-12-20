@@ -149,6 +149,8 @@ export default function HadithReaderScreen() {
           style={styles.headerCenter}
           onPress={() => setShowChapterModal(true)}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={`Choose chapter of ${bookInfo.titleEnglish}, current chapter ${selectedChapter}`}
         >
           <Text style={styles.headerBookName}>{bookInfo.titleEnglish}</Text>
           <View style={styles.chapterBadgeRow}>
@@ -195,6 +197,8 @@ export default function HadithReaderScreen() {
         <TouchableOpacity
           style={styles.changeChapterChip}
           onPress={() => setShowChapterModal(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Change hadith chapter"
         >
           <Ionicons name="swap-horizontal" size={14} color={COLORS.primary} />
           <Text style={styles.changeChapterText}>Change Chapter</Text>
@@ -423,6 +427,9 @@ export default function HadithReaderScreen() {
                 style={[styles.pageNavBtn, page <= 1 && styles.pageNavBtnDisabled]}
                 onPress={() => page > 1 && setPage(page - 1)}
                 disabled={page <= 1}
+                accessibilityRole="button"
+                accessibilityLabel="Previous hadith page"
+                accessibilityState={{ disabled: page <= 1 }}
               >
                 <Ionicons name="arrow-back" size={16} color={page <= 1 ? '#94A3B8' : '#FFFFFF'} />
                 <Text style={[styles.pageNavText, page <= 1 && { color: '#94A3B8' }]}>Previous</Text>
@@ -433,6 +440,8 @@ export default function HadithReaderScreen() {
               <TouchableOpacity
                 style={styles.pageNavBtn}
                 onPress={() => setPage(page + 1)}
+                accessibilityRole="button"
+                accessibilityLabel="Next hadith page"
               >
                 <Text style={styles.pageNavText}>Next</Text>
                 <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
@@ -459,6 +468,9 @@ export default function HadithReaderScreen() {
               <TouchableOpacity
                 onPress={() => setShowChapterModal(false)}
                 style={styles.modalCloseBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close chapter selector"
               >
                 <Ionicons name="close" size={22} color={COLORS.textMain} />
               </TouchableOpacity>
@@ -474,7 +486,7 @@ export default function HadithReaderScreen() {
                 value={jumpHadithInput}
                 onChangeText={setJumpHadithInput}
               />
-              <TouchableOpacity style={styles.jumpBtn} onPress={handleJumpToHadith}>
+              <TouchableOpacity style={styles.jumpBtn} onPress={handleJumpToHadith} accessibilityRole="button" accessibilityLabel="Jump to entered hadith number">
                 <Text style={styles.jumpBtnText}>Go</Text>
               </TouchableOpacity>
             </View>
@@ -493,6 +505,9 @@ export default function HadithReaderScreen() {
                       setPage(1);
                       setShowChapterModal(false);
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open chapter ${item.chapterNumber}`}
+                    accessibilityState={{ selected: isSelected }}
                   >
                     <View style={[styles.chapterNumCircle, isSelected && styles.chapterNumCircleActive]}>
                       <Text style={[styles.chapterNumText, isSelected && { color: '#FFFFFF' }]}>

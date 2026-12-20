@@ -20,27 +20,27 @@
  * 3. Users whose codes fail during a rotation window simply request a fresh code.
  */
 
-import { onCall, CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import * as crypto from 'crypto';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { auth, db } from '../config/admin';
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import * as crypto from "crypto";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { auth, db } from "../config/admin";
 import {
   invalidArgumentError,
   notFoundError,
   failedPreconditionError,
   resourceExhaustedError,
   unauthenticatedError,
-} from '../shared/errors';
+} from "../shared/errors";
 import {
   sendAccountDeletionVerificationEmail,
   isEmailConfigured,
   EmailTransport,
   EmailDeliveryResult,
-} from '../services/emailDeliveryService';
+} from "../services/emailDeliveryService";
 import {
   PRIVACY_VERIFICATION_SECRET,
-} from '../config/secrets';
+} from "../config/secrets";
 
 // Durable rate limiting and abuse controls
 export const EMAIL_RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60-second cooldown per email
@@ -75,22 +75,22 @@ export interface VerifyCodeOptions {
  * test override parameter, or process.env.
  */
 export function getPrivacyVerificationSecret(optionsSecret?: string): string {
-  if (optionsSecret && typeof optionsSecret === 'string' && optionsSecret.trim().length > 0) {
+  if (optionsSecret && typeof optionsSecret === "string" && optionsSecret.trim().length > 0) {
     return optionsSecret.trim();
   }
   try {
     const val = PRIVACY_VERIFICATION_SECRET.value();
-    if (val && typeof val === 'string' && val.trim().length > 0) {
+    if (val && typeof val === "string" && val.trim().length > 0) {
       return val.trim();
     }
   } catch {
     // Secret not mounted or in emulator/test environment
   }
   const envVal = process.env.PRIVACY_VERIFICATION_SECRET;
-  if (envVal && typeof envVal === 'string' && envVal.trim().length > 0) {
+  if (envVal && typeof envVal === "string" && envVal.trim().length > 0) {
     return envVal.trim();
   }
-  return '';
+  return "";
 }
 
 /**
@@ -108,12 +108,12 @@ export function generateSixDigitVerificationCode(): string {
  */
 export function computeEmailRateLimitKey(normalizedEmail: string, secret: string): string {
   if (!secret) {
-    throw new Error('Verification secret is required to derive rate-limit key.');
+    throw new Error("Verification secret is required to derive rate-limit key.");
   }
   return crypto
-    .createHmac('sha256', secret)
-    .update(normalizedEmail.trim().toLowerCase(), 'utf8')
-    .digest('hex');
+    .createHmac("sha256", secret)
+    .update(normalizedEmail.trim().toLowerCase(), "utf8")
+    .digest("hex");
 }
 
 /**
@@ -122,12 +122,12 @@ export function computeEmailRateLimitKey(normalizedEmail: string, secret: string
  */
 export function computeVerificationCodeHmac(code: string, salt: string, secret: string): string {
   if (!secret) {
-    throw new Error('Verification secret is required for code HMAC computation.');
+    throw new Error("Verification secret is required for code HMAC computation.");
   }
   return crypto
-    .createHmac('sha256', secret)
-    .update(`${salt}:${code}`, 'utf8')
-    .digest('hex');
+    .createHmac("sha256", secret)
+    .update(`${salt}:${code}`, "utf8")
+    .digest("hex");
 }
 
 /**
@@ -138,8 +138,8 @@ export async function executeInitiatePublicDeletionVerification(
   options?: InitiateVerificationOptions
 ): Promise<{ success: boolean; message: string; delivery_status?: string; testCode?: string }> {
   const { requestId, email: rawEmail } = data;
-  if (!requestId || typeof requestId !== 'string') {
-    throw invalidArgumentError('A valid requestId is required.');
+  if (!requestId || typeof requestId !== "string") {
+    throw invalidArgumentError("A valid requestId is required.");
   }
 
   // 1. Resolve required Secret Manager verification secret (fails safely if missing)
@@ -148,40 +148,40 @@ export async function executeInitiatePublicDeletionVerification(
     logger.error(
       `[initiatePublicDeletionVerification] PRIVACY_VERIFICATION_SECRET is unavailable for requestId=${requestId}`
     );
-    throw failedPreconditionError('Verification service is temporarily unavailable. Please try again later.');
+    throw failedPreconditionError("Verification service is temporarily unavailable. Please try again later.");
   }
 
   // 2. Normalize email
-  const cleanEmail = rawEmail?.trim().toLowerCase() || '';
+  const cleanEmail = rawEmail?.trim().toLowerCase() || "";
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!cleanEmail || !emailRegex.test(cleanEmail)) {
-    throw invalidArgumentError('A valid email address is required.');
+    throw invalidArgumentError("A valid email address is required.");
   }
 
   // 3. Verify that the privacy_requests document exists
-  const reqRef = db.collection('privacy_requests').doc(requestId);
+  const reqRef = db.collection("privacy_requests").doc(requestId);
   const reqSnap = await reqRef.get();
   if (!reqSnap.exists) {
     throw notFoundError(`Privacy request document not found: ${requestId}`);
   }
 
   const reqData = reqSnap.data()!;
-  if (reqData.type !== 'deletion') {
+  if (reqData.type !== "deletion") {
     throw invalidArgumentError(`Privacy request '${requestId}' is not a deletion request.`);
   }
 
-  const storedEmail = (reqData.email || '').trim().toLowerCase();
+  const storedEmail = (reqData.email || "").trim().toLowerCase();
   if (storedEmail !== cleanEmail) {
-    throw invalidArgumentError('Provided email does not match the deletion request record.');
+    throw invalidArgumentError("Provided email does not match the deletion request record.");
   }
 
-  if (reqData.state === 'completed') {
-    throw failedPreconditionError('This deletion request has already been completed.');
+  if (reqData.state === "completed") {
+    throw failedPreconditionError("This deletion request has already been completed.");
   }
 
   // 4. Derive rate-limit identifier without storing raw email in document ID
   const emailRateLimitId = computeEmailRateLimitKey(cleanEmail, verificationSecret);
-  const emailRateLimitRef = db.collection('privacy_email_rate_limits').doc(emailRateLimitId);
+  const emailRateLimitRef = db.collection("privacy_email_rate_limits").doc(emailRateLimitId);
 
   // 5. Atomic Rate-Limiting & Abuse Prevention (Keyed by Email HMAC across all requestIds)
   if (!options?.skipRateLimitingForTesting) {
@@ -195,7 +195,7 @@ export async function executeInitiatePublicDeletionVerification(
         const lockoutUntil = rateData.lockout_until_ms || 0;
         if (now < lockoutUntil) {
           throw resourceExhaustedError(
-            'Too many failed verification attempts for this account. Please wait 1 hour before trying again.'
+            "Too many failed verification attempts for this account. Please wait 1 hour before trying again."
           );
         }
 
@@ -219,7 +219,7 @@ export async function executeInitiatePublicDeletionVerification(
         } else {
           if (requestsInWindow >= EMAIL_RATE_LIMIT_DAILY_CAP && !options?.fixedCode) {
             throw resourceExhaustedError(
-              'Daily verification request limit reached for this email address. Please try again tomorrow.'
+              "Daily verification request limit reached for this email address. Please try again tomorrow."
             );
           }
           requestsInWindow += 1;
@@ -256,7 +256,7 @@ export async function executeInitiatePublicDeletionVerification(
     const authUser = await auth.getUserByEmail(cleanEmail);
     targetUid = authUser.uid;
   } catch {
-    const userQuery = await db.collection('users').where('email', '==', cleanEmail).limit(1).get();
+    const userQuery = await db.collection("users").where("email", "==", cleanEmail).limit(1).get();
     if (!userQuery.empty) {
       targetUid = userQuery.docs[0].id;
     }
@@ -266,15 +266,15 @@ export async function executeInitiatePublicDeletionVerification(
   const code =
     options?.fixedCode ||
     (options?.codeGenerator ? options.codeGenerator() : generateSixDigitVerificationCode());
-  const salt = crypto.randomBytes(16).toString('hex');
+  const salt = crypto.randomBytes(16).toString("hex");
   const tokenHash = computeVerificationCodeHmac(code, salt, verificationSecret);
 
   const expiryMs = Date.now() + 15 * 60 * 1000; // 15 minutes
   const isEmulator =
-    process.env.FUNCTIONS_EMULATOR === 'true' ||
+    process.env.FUNCTIONS_EMULATOR === "true" ||
     Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 
-  const tokenRef = db.collection('privacy_verification_tokens').doc(requestId);
+  const tokenRef = db.collection("privacy_verification_tokens").doc(requestId);
 
   // 8. Evaluate email delivery readiness
   const emailReady = isEmailConfigured() || Boolean(options?.emailTransport);
@@ -292,29 +292,29 @@ export async function executeInitiatePublicDeletionVerification(
       target_uid: targetUid,
       token_hash: tokenHash,
       salt,
-      hash_algorithm: 'hmac-sha256',
+      hash_algorithm: "hmac-sha256",
       attempts: 0,
       max_attempts: 5,
       expires_at: Timestamp.fromMillis(expiryMs),
       verified: false,
       used: false,
-      delivery_status: 'not_configured',
+      delivery_status: "not_configured",
       created_at: FieldValue.serverTimestamp(),
       created_at_ms: Date.now(),
     });
     return {
       success: false,
-      delivery_status: 'not_configured',
+      delivery_status: "not_configured",
       message:
-        'Email delivery service is currently not configured or unavailable. Please contact privacy administration at privacy@madrasatussalikat.com for assistance.',
+        "Email delivery service is currently not configured or unavailable. Please contact privacy administration at privacy@madrasatussalikat.com for assistance.",
     };
   }
 
   // 9. Dispatch email if target account exists
   let deliveryResult: EmailDeliveryResult = {
     delivered: false,
-    provider: 'none',
-    status: 'not_configured',
+    provider: "none",
+    status: "not_configured",
   };
 
   if (targetUid) {
@@ -328,8 +328,8 @@ export async function executeInitiatePublicDeletionVerification(
     } else if (isEmulator) {
       deliveryResult = {
         delivered: true,
-        provider: 'mock',
-        status: 'sent',
+        provider: "mock",
+        status: "sent",
         messageId: `emulator-mock-${Date.now()}`,
       };
     }
@@ -338,13 +338,13 @@ export async function executeInitiatePublicDeletionVerification(
     // but report standard acknowledged state so attacker learns nothing.
     deliveryResult = {
       delivered: true,
-      provider: 'none',
-      status: 'skipped_no_account',
+      provider: "none",
+      status: "skipped_no_account",
     };
   }
 
   // Handle provider failure
-  if (targetUid && deliveryResult.status === 'failed') {
+  if (targetUid && deliveryResult.status === "failed") {
     await tokenRef.set({
       request_id: requestId,
       email_rate_limit_id: emailRateLimitId,
@@ -352,22 +352,22 @@ export async function executeInitiatePublicDeletionVerification(
       target_uid: targetUid,
       token_hash: tokenHash,
       salt,
-      hash_algorithm: 'hmac-sha256',
+      hash_algorithm: "hmac-sha256",
       attempts: 0,
       max_attempts: 5,
       expires_at: Timestamp.fromMillis(expiryMs),
       verified: false,
       used: false,
-      delivery_status: 'failed',
-      delivery_error: deliveryResult.error || 'Failed to dispatch verification email',
+      delivery_status: "failed",
+      delivery_error: deliveryResult.error || "Failed to dispatch verification email",
       created_at: FieldValue.serverTimestamp(),
       created_at_ms: Date.now(),
     });
     return {
       success: false,
-      delivery_status: 'failed',
+      delivery_status: "failed",
       message:
-        'Unable to deliver verification email at this time. Please verify your email address or try again later.',
+        "Unable to deliver verification email at this time. Please verify your email address or try again later.",
     };
   }
 
@@ -379,7 +379,7 @@ export async function executeInitiatePublicDeletionVerification(
     target_uid: targetUid,
     token_hash: tokenHash,
     salt,
-    hash_algorithm: 'hmac-sha256',
+    hash_algorithm: "hmac-sha256",
     attempts: 0,
     max_attempts: 5,
     expires_at: Timestamp.fromMillis(expiryMs),
@@ -401,7 +401,7 @@ export async function executeInitiatePublicDeletionVerification(
     success: true,
     delivery_status: deliveryResult.status,
     message:
-      'If an account is associated with this email address, a verification code has been dispatched. Please enter the 6-digit code to verify ownership.',
+      "If an account is associated with this email address, a verification code has been dispatched. Please enter the 6-digit code to verify ownership.",
     ...(isEmulator ? { testCode: code } : {}),
   };
 }
@@ -414,13 +414,13 @@ export async function executeVerifyPublicDeletionRequest(
   options?: VerifyCodeOptions
 ): Promise<{ success: boolean; message: string; hasAccount: boolean }> {
   const { requestId, code: rawCode } = data;
-  if (!requestId || typeof requestId !== 'string') {
-    throw invalidArgumentError('A valid requestId is required.');
+  if (!requestId || typeof requestId !== "string") {
+    throw invalidArgumentError("A valid requestId is required.");
   }
 
-  const code = rawCode?.trim() || '';
+  const code = rawCode?.trim() || "";
   if (!/^\d{6}$/.test(code)) {
-    throw invalidArgumentError('Please enter a valid 6-digit verification code.');
+    throw invalidArgumentError("Please enter a valid 6-digit verification code.");
   }
 
   // 1. Resolve required Secret Manager verification secret
@@ -429,39 +429,39 @@ export async function executeVerifyPublicDeletionRequest(
     logger.error(
       `[verifyPublicDeletionRequest] PRIVACY_VERIFICATION_SECRET is unavailable for requestId=${requestId}`
     );
-    throw failedPreconditionError('Verification service is temporarily unavailable. Please try again later.');
+    throw failedPreconditionError("Verification service is temporarily unavailable. Please try again later.");
   }
 
-  const tokenRef = db.collection('privacy_verification_tokens').doc(requestId);
+  const tokenRef = db.collection("privacy_verification_tokens").doc(requestId);
   const tokenSnap = await tokenRef.get();
   if (!tokenSnap.exists) {
-    throw notFoundError('Verification request not found. Please submit a new deletion request.');
+    throw notFoundError("Verification request not found. Please submit a new deletion request.");
   }
 
   const tokenData = tokenSnap.data()!;
 
   // 2. Replay check
   if (tokenData.used) {
-    throw failedPreconditionError('This verification code has already been used.');
+    throw failedPreconditionError("This verification code has already been used.");
   }
 
   // 3. Expiry check
   const expiryMs = tokenData.expires_at?.toMillis?.() || 0;
   if (Date.now() > expiryMs) {
-    throw failedPreconditionError('This verification code has expired. Please request a new code.');
+    throw failedPreconditionError("This verification code has expired. Please request a new code.");
   }
 
   // 4. Check if account/email-level lockout is active
   const emailRateLimitId = tokenData.email_rate_limit_id;
   let emailRateLimitRef: FirebaseFirestore.DocumentReference | null = null;
   if (emailRateLimitId) {
-    emailRateLimitRef = db.collection('privacy_email_rate_limits').doc(emailRateLimitId);
+    emailRateLimitRef = db.collection("privacy_email_rate_limits").doc(emailRateLimitId);
     const emailRateSnap = await emailRateLimitRef.get();
     if (emailRateSnap.exists) {
       const emailRateData = emailRateSnap.data()!;
       if (Date.now() < (emailRateData.lockout_until_ms || 0)) {
         throw resourceExhaustedError(
-          'Too many failed verification attempts for this account. Please wait 1 hour before trying again.'
+          "Too many failed verification attempts for this account. Please wait 1 hour before trying again."
         );
       }
     }
@@ -469,13 +469,13 @@ export async function executeVerifyPublicDeletionRequest(
 
   // 5. Max attempts check on this specific token
   if (tokenData.attempts >= tokenData.max_attempts) {
-    throw resourceExhaustedError('Too many failed verification attempts. Please submit a new deletion request.');
+    throw resourceExhaustedError("Too many failed verification attempts. Please submit a new deletion request.");
   }
 
   // 6. HMAC-SHA256 constant-time comparison
   const inputHash = computeVerificationCodeHmac(code, tokenData.salt, verificationSecret);
-  const expectedBuf = Buffer.from(tokenData.token_hash, 'hex');
-  const inputBuf = Buffer.from(inputHash, 'hex');
+  const expectedBuf = Buffer.from(tokenData.token_hash, "hex");
+  const inputBuf = Buffer.from(inputHash, "hex");
   const matches =
     expectedBuf.length === inputBuf.length && crypto.timingSafeEqual(expectedBuf, inputBuf);
 
@@ -507,7 +507,7 @@ export async function executeVerifyPublicDeletionRequest(
 
     const remaining = tokenData.max_attempts - (tokenData.attempts + 1);
     throw invalidArgumentError(
-      `Invalid verification code. ${remaining > 0 ? `${remaining} attempts remaining.` : 'Max attempts reached.'}`
+      `Invalid verification code. ${remaining > 0 ? `${remaining} attempts remaining.` : "Max attempts reached."}`
     );
   }
 
@@ -529,15 +529,15 @@ export async function executeVerifyPublicDeletionRequest(
       .catch(() => {});
   }
 
-  const reqRef = db.collection('privacy_requests').doc(requestId);
+  const reqRef = db.collection("privacy_requests").doc(requestId);
 
   if (tokenData.target_uid) {
     // Valid account found and ownership confirmed
     await reqRef.update({
-      verification_status: 'verified',
+      verification_status: "verified",
       target_uid: tokenData.target_uid,
       verified_at: FieldValue.serverTimestamp(),
-      verification_method: 'email_token_verified',
+      verification_method: "email_token_verified",
       updated_at: FieldValue.serverTimestamp(),
     });
 
@@ -548,15 +548,15 @@ export async function executeVerifyPublicDeletionRequest(
     return {
       success: true,
       message:
-        'Email ownership successfully verified. Your account deletion request has been authorized for processing.',
+        "Email ownership successfully verified. Your account deletion request has been authorized for processing.",
       hasAccount: true,
     };
   } else {
     // Email verified, but no matching account exists
     await reqRef.update({
-      verification_status: 'verified_no_account',
-      state: 'completed',
-      completion_notes: 'Requester email verified, but no registered account exists in MSLB.',
+      verification_status: "verified_no_account",
+      state: "completed",
+      completion_notes: "Requester email verified, but no registered account exists in MSLB.",
       completed_at: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp(),
     });
@@ -567,7 +567,7 @@ export async function executeVerifyPublicDeletionRequest(
 
     return {
       success: true,
-      message: 'Email ownership verified. No active student account exists for this email address.',
+      message: "Email ownership verified. No active student account exists for this email address.",
       hasAccount: false,
     };
   }
@@ -580,14 +580,14 @@ export async function executeVerifyPublicDeletionRequest(
  */
 export const initiatePublicDeletionVerification = onCall(
   {
-    region: 'us-central1',
+    region: "us-central1",
   },
   async (request: CallableRequest<InitiateVerificationData>) => {
     if (!request.auth) {
       throw unauthenticatedError();
     }
     return executeInitiatePublicDeletionVerification(
-      request.data ?? { requestId: '', email: '' }
+      request.data ?? { requestId: "", email: "" }
     );
   }
 );
@@ -599,12 +599,12 @@ export const initiatePublicDeletionVerification = onCall(
  */
 export const verifyPublicDeletionRequest = onCall(
   {
-    region: 'us-central1',
+    region: "us-central1",
   },
   async (request: CallableRequest<VerifyCodeData>) => {
     if (!request.auth) {
       throw unauthenticatedError();
     }
-    return executeVerifyPublicDeletionRequest(request.data ?? { requestId: '', code: '' });
+    return executeVerifyPublicDeletionRequest(request.data ?? { requestId: "", code: "" });
   }
 );

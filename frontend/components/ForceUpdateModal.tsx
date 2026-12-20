@@ -101,7 +101,7 @@ export function ForceUpdateModal({ status, onRefresh }: ForceUpdateModalProps) {
             <Text style={styles.title}>Scheduled Maintenance</Text>
             <Text style={styles.message}>{status.message}</Text>
             {onRefresh && (
-              <TouchableOpacity style={styles.primaryButton} onPress={onRefresh} activeOpacity={0.85}>
+              <TouchableOpacity style={styles.primaryButton} onPress={onRefresh} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Check app status again">
                 <Ionicons name="refresh-outline" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
                 <Text style={styles.primaryButtonText}>Check Status Again</Text>
               </TouchableOpacity>
@@ -153,6 +153,8 @@ export function ForceUpdateModal({ status, onRefresh }: ForceUpdateModalProps) {
               style={styles.primaryButton}
               onPress={() => handleOpenStore(status.updateUrl)}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Update Suffah on Google Play"
             >
               <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
               <Text style={styles.primaryButtonText}>Update on Google Play</Text>
@@ -187,6 +189,8 @@ export function ForceUpdateModal({ status, onRefresh }: ForceUpdateModalProps) {
                 style={styles.secondaryButton}
                 onPress={handleSnoozeSoftUpdate}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Remind me to update later"
               >
                 <Text style={styles.secondaryButtonText}>Later</Text>
               </TouchableOpacity>
@@ -195,6 +199,8 @@ export function ForceUpdateModal({ status, onRefresh }: ForceUpdateModalProps) {
                 style={[styles.primaryButton, { flex: 1.5, marginTop: 0 }]}
                 onPress={() => handleOpenStore(status.updateUrl)}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Update app now"
               >
                 <Ionicons name="logo-google-playstore" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.primaryButtonText}>Update Now</Text>

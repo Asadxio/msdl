@@ -164,16 +164,16 @@ async function runSuite() {
   await testEnv.clearFirestore();
   await withAdmin(setupFixtures);
 
-  const saContext = testEnv.authenticatedContext(SUPER_ADMIN.uid, { email: SUPER_ADMIN.email });
-  const adminAContext = testEnv.authenticatedContext(ADMIN_A.uid, { email: ADMIN_A.email });
-  const teacherAContext = testEnv.authenticatedContext(TEACHER_A.uid, { email: TEACHER_A.email });
-  const asstTeacherAContext = testEnv.authenticatedContext(ASSISTANT_TEACHER_A.uid, { email: ASSISTANT_TEACHER_A.email });
-  const studentAContext = testEnv.authenticatedContext(STUDENT_A.uid, { email: STUDENT_A.email });
-  const studentA2Context = testEnv.authenticatedContext(STUDENT_A2.uid, { email: STUDENT_A2.email });
+  const saContext = testEnv.authenticatedContext(SUPER_ADMIN.uid, { email: SUPER_ADMIN.email, email_verified: true });
+  const adminAContext = testEnv.authenticatedContext(ADMIN_A.uid, { email: ADMIN_A.email, email_verified: true });
+  const teacherAContext = testEnv.authenticatedContext(TEACHER_A.uid, { email: TEACHER_A.email, email_verified: true });
+  const asstTeacherAContext = testEnv.authenticatedContext(ASSISTANT_TEACHER_A.uid, { email: ASSISTANT_TEACHER_A.email, email_verified: true });
+  const studentAContext = testEnv.authenticatedContext(STUDENT_A.uid, { email: STUDENT_A.email, email_verified: true });
+  const studentA2Context = testEnv.authenticatedContext(STUDENT_A2.uid, { email: STUDENT_A2.email, email_verified: true });
 
-  const adminBContext = testEnv.authenticatedContext(ADMIN_B.uid, { email: ADMIN_B.email });
-  const teacherBContext = testEnv.authenticatedContext(TEACHER_B.uid, { email: TEACHER_B.email });
-  const studentBContext = testEnv.authenticatedContext(STUDENT_B.uid, { email: STUDENT_B.email });
+  const adminBContext = testEnv.authenticatedContext(ADMIN_B.uid, { email: ADMIN_B.email, email_verified: true });
+  const teacherBContext = testEnv.authenticatedContext(TEACHER_B.uid, { email: TEACHER_B.email, email_verified: true });
+  const studentBContext = testEnv.authenticatedContext(STUDENT_B.uid, { email: STUDENT_B.email, email_verified: true });
 
   // ==========================================================================
   // DOMAIN 1: FIRST-DAY ONBOARDING & SETUP CHECKLIST TRUTH (CR62-01 to CR62-10)
@@ -229,17 +229,20 @@ async function runSuite() {
     () => {
       const code = fs.readFileSync(path.join(repoRoot, 'frontend/components/admin/AdminDashboard.tsx'), 'utf8');
       assert(code.includes('isProfileDone = useMemo'), 'isProfileDone memo must be defined');
-      assert(code.includes('activeOrg.name'), 'Must verify activeOrg name');
+      assert(code.includes('if (!activeOrg) return false'), 'Must return false when activeOrg is missing');
     }
   );
 
   // CR62-05: Static Contract: Setup Checklist Item 1 complete when profile populated
   executeStaticContractTest(
     'CR62-05',
-    'AdminDashboard.tsx completes isProfileDone when phone, address, or email are set',
+    'AdminDashboard.tsx completes isProfileDone from authoritative org profile fields',
     () => {
       const code = fs.readFileSync(path.join(repoRoot, 'frontend/components/admin/AdminDashboard.tsx'), 'utf8');
-      assert(code.includes('activeOrg.phone || activeOrg.email || activeOrg.address'), 'isProfileDone must evaluate phone, email or address');
+      assert(
+        code.includes('activeOrg.about_madrasa') && code.includes('activeOrg.tagline') && code.includes('activeOrg.logo_url'),
+        'isProfileDone must evaluate authoritative profile fields'
+      );
     }
   );
 
@@ -250,7 +253,7 @@ async function runSuite() {
     () => {
       const code = fs.readFileSync(path.join(repoRoot, 'frontend/components/admin/AdminDashboard.tsx'), 'utf8');
       assert(code.includes('isClassDone = useMemo'), 'isClassDone memo must be defined');
-      assert(code.includes('courses.some'), 'isClassDone must check if courses exist for active tenant');
+      assert(code.includes('scopedCourses.some') || code.includes('courses.some'), 'isClassDone must check if courses exist for active tenant');
     }
   );
 
@@ -281,7 +284,7 @@ async function runSuite() {
     () => {
       const code = fs.readFileSync(path.join(repoRoot, 'frontend/components/admin/AdminDashboard.tsx'), 'utf8');
       assert(code.includes('isFacultyDone = useMemo'), 'isFacultyDone memo must be defined');
-      assert(code.includes('teachers.some'), 'isFacultyDone must check if teachers exist for active tenant');
+      assert(code.includes('scopedTeachers.length > 0') || code.includes('teachers.some'), 'isFacultyDone must check if teachers exist for active tenant');
     }
   );
 
@@ -456,8 +459,14 @@ async function runSuite() {
     'courses.tsx filters student catalog by organization_id for external madrasas',
     () => {
       const code = fs.readFileSync(path.join(repoRoot, 'frontend/app/(tabs)/courses.tsx'), 'utf8');
-      assert(code.includes('const userOrgId = profile?.organization_id || \'mslb-main\''), 'Must resolve userOrgId');
-      assert(code.includes('cOrg === userOrgId'), 'Must isolate catalog by userOrgId');
+      assert(
+        code.includes('const targetOrgId =') && code.includes('DEFAULT_ORGANIZATION_ID'),
+        'Must resolve targetOrgId with DEFAULT_ORGANIZATION_ID fallback'
+      );
+      assert(
+        code.includes('=== targetOrgId') || code.includes('cOrg !== targetOrgId'),
+        'Must isolate catalog by targetOrgId'
+      );
     }
   );
 
@@ -519,6 +528,7 @@ async function runSuite() {
     async () => {
       await adminAContext.firestore().collection('assignments').doc('assign_cr62_01').set({
         course_id: 'course_cr62_subjects',
+        organization_id: TENANT_A,
         title: 'Nahw Exercise 1 - Tarkib',
         description: 'Complete analysis of Ayat 1-5 of Surah Maryam',
         due_date: '2026-09-20',
@@ -536,6 +546,7 @@ async function runSuite() {
     async () => {
       await studentAContext.firestore().collection('submissions').doc('sub_cr62_01').set({
         assignment_id: 'assign_cr62_01',
+        organization_id: TENANT_A,
         user_id: STUDENT_A.uid,
         text_answer: 'Tarkib completed in notebook.',
         status: 'submitted',
@@ -553,7 +564,12 @@ async function runSuite() {
     'ALLOW',
     async () => {
       await asstTeacherAContext.firestore().collection('submissions').doc('sub_cr62_01').update({
+        assignment_id: 'assign_cr62_01',
+        user_id: STUDENT_A.uid,
+        organization_id: TENANT_A,
+        status: 'reviewed',
         text_answer: 'Tarkib completed in notebook. [Reviewed: Excellent Tarkib! Grade: A]',
+        reviewed_at: new Date(),
         updated_at: new Date()
       });
     }
@@ -645,6 +661,7 @@ async function runSuite() {
     async () => {
       await teacherAContext.firestore().collection('live_classes').doc('live_cr62_01').set({
         course_id: 'course_cr62_subjects',
+        organization_id: TENANT_A,
         title: 'Live Dars: Kafiya Discussion',
         teacher_id: TEACHER_A.uid,
         teacher_name: 'Ustaadha Fatima',
@@ -693,12 +710,16 @@ async function runSuite() {
   // CR62-34: Static Contract: send-push stamps organization_id and scopes recipients
   executeStaticContractTest(
     'CR62-34',
-    'send-push.tsx stamps organization_id and queries tenant members for universal broadcast',
+    'send-push.tsx stamps organization_id and queries tenant members for scoped broadcasts',
     () => {
       const code = fs.readFileSync(path.join(repoRoot, 'frontend/app/admin/send-push.tsx'), 'utf8');
       assert(code.includes('tenantOrgId'), 'Must resolve tenantOrgId');
       assert(code.includes('organization_id: tenantOrgId'), 'Must pass organization_id');
-      assert(code.includes('where(\'organization_id\', \'==\', tenantOrgId)'), 'Must query tenant members');
+      assert(
+        code.includes("where('organization_id', '==', tenantOrg)") ||
+          code.includes("where('organization_id', '==', activeOrgId)"),
+        'Must query tenant members by organization_id'
+      );
     }
   );
 
@@ -714,13 +735,18 @@ async function runSuite() {
     }
   );
 
-  // CR62-36: Static Contract: Global universal broadcast strictly reserved for Super Admin
+  // CR62-36: Static Contract: sendToAll is strictly tenant-scoped server-side by sendNotification.ts
   executeStaticContractTest(
     'CR62-36',
-    'send-push.tsx only permits sendToAll: true for Super Admin on default tenant',
+    'send-push.tsx passes organization_id and sendNotification.ts enforces callerOrg == targetOrg unless super_admin',
     () => {
-      const code = fs.readFileSync(path.join(repoRoot, 'frontend/app/admin/send-push.tsx'), 'utf8');
-      assert(code.includes('isDefaultOrg && isSuperAdmin'), 'Must check isDefaultOrg && isSuperAdmin for global broadcast');
+      const uiCode = fs.readFileSync(path.join(repoRoot, 'frontend/app/admin/send-push.tsx'), 'utf8');
+      const fnCode = fs.readFileSync(path.join(repoRoot, 'functions/src/notifications/sendNotification.ts'), 'utf8');
+      assert(uiCode.includes('organization_id: tenantOrgId'), 'UI must pass tenant organization_id');
+      assert(
+        fnCode.includes('!isSuper && targetOrg !== callerOrg'),
+        'Server must block non-super-admin cross-org sendToAll broadcasts'
+      );
     }
   );
 
@@ -896,7 +922,7 @@ async function runSuite() {
     'Pending student cannot create attendance or submissions (isVerified requires active/approved)',
     'DENY',
     async () => {
-      const pendingContext = testEnv.authenticatedContext('applicant_01', { email: 'applicant@darulilm.edu' });
+      const pendingContext = testEnv.authenticatedContext('applicant_01', { email: 'applicant@darulilm.edu', email_verified: true });
       await pendingContext.firestore().collection('submissions').doc('sub_pending_fail').set({
         assignment_id: 'assign_cr62_01',
         course_id: 'course_cr62_subjects',
@@ -929,7 +955,7 @@ async function runSuite() {
         created_at: new Date()
       }));
 
-      const rejectedContext = testEnv.authenticatedContext('rejected_student_uid', { email: 'rejected@example.com' });
+      const rejectedContext = testEnv.authenticatedContext('rejected_student_uid', { email: 'rejected@example.com', email_verified: true });
       await rejectedContext.firestore().collection('submissions').doc('sub_rejected_fail').set({
         assignment_id: 'assign_cr62_01',
         course_id: 'course_cr62_subjects',
@@ -958,7 +984,7 @@ async function runSuite() {
         created_at: new Date()
       }));
 
-      const deactTeacherContext = testEnv.authenticatedContext('deactivated_teacher_uid', { email: 'deactivated@darulilm.edu' });
+      const deactTeacherContext = testEnv.authenticatedContext('deactivated_teacher_uid', { email: 'deactivated@darulilm.edu', email_verified: true });
       await deactTeacherContext.firestore().collection('live_classes').doc('live_deact_fail').set({
         course_id: 'course_cr62_subjects',
         title: 'Unauthorized Live Class',
@@ -984,7 +1010,7 @@ async function runSuite() {
         status: 'suspended'
       }));
 
-      const suspAdminContext = testEnv.authenticatedContext('suspended_admin', { email: 'susp@darulilm.edu' });
+      const suspAdminContext = testEnv.authenticatedContext('suspended_admin', { email: 'susp@darulilm.edu', email_verified: true });
       await suspAdminContext.firestore().collection('courses').doc('course_susp_fail').set({
         name: 'Illegal Course',
         organization_id: TENANT_A,

@@ -120,7 +120,7 @@ export default function JoinCampusScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 16, paddingBottom: Math.max(insets.bottom, 20) }]}>
-      <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/select-madrasa')}>
+      <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/select-madrasa')} accessibilityRole="button" accessibilityLabel="Back to all madrasas">
         <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         <Text style={styles.backText}>All Madrasas</Text>
       </TouchableOpacity>
@@ -147,6 +147,8 @@ export default function JoinCampusScreen() {
               <TouchableOpacity
                 style={styles.primaryBtn}
                 onPress={() => router.replace('/(tabs)')}
+                accessibilityRole="button"
+                accessibilityLabel="Open campus dashboard"
               >
                 <Ionicons name="enter-outline" size={18} color="#FFFFFF" />
                 <Text style={styles.primaryText}>Open Campus Dashboard</Text>
@@ -158,6 +160,8 @@ export default function JoinCampusScreen() {
                   onPress={() =>
                     router.push({ pathname: '/auth/signup', params: { orgId: campus.id, orgName: campus.name } })
                   }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Create student account for ${campus.name}`}
                 >
                   <Ionicons name="person-add" size={18} color="#FFFFFF" />
                   <Text style={styles.primaryText}>Create Student Account</Text>
@@ -171,6 +175,8 @@ export default function JoinCampusScreen() {
                       params: { orgId: campus.id, orgName: campus.name, mode: 'teacher' },
                     })
                   }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Join ${campus.name} as teacher`}
                 >
                   <Ionicons name="key" size={18} color="#92400E" />
                   <Text style={styles.teacherText}>Join as Teacher (Teacher Code)</Text>
@@ -181,6 +187,8 @@ export default function JoinCampusScreen() {
                   onPress={() =>
                     router.push({ pathname: '/auth/login', params: { orgId: campus.id, orgName: campus.name } })
                   }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sign in to ${campus.name}`}
                 >
                   <Ionicons name="log-in-outline" size={18} color={COLORS.primary} />
                   <Text style={styles.outlineText}>Sign In</Text>
@@ -193,7 +201,7 @@ export default function JoinCampusScreen() {
             <Ionicons name="alert-circle-outline" size={44} color="#D97706" style={{ marginBottom: 10 }} />
             <Text style={styles.title}>Invite Link Not Found</Text>
             <Text style={styles.tagline}>{errorText}</Text>
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace('/select-madrasa')}>
+            <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace('/select-madrasa')} accessibilityRole="button" accessibilityLabel="Browse madrasa directory">
               <Ionicons name="search" size={18} color="#FFFFFF" />
               <Text style={styles.primaryText}>Browse Madrasa Directory</Text>
             </TouchableOpacity>

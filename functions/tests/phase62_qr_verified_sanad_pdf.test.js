@@ -1,6 +1,9 @@
 const assert = require('assert');
 const fs = require('fs');
 
+const path = require('path');
+const repoRoot = path.resolve(__dirname, '../../');
+
 console.log("================================================================");
 console.log("   PHASE 62 — QR-VERIFIED SHARABLE SANAD PDF MASTER SUITE       ");
 console.log("================================================================");
@@ -43,7 +46,7 @@ test("P62-01: Official Sanad verification URL targets active GitHub Pages portal
 
 // 2. HTML Template Print & PDF Invariants
 test("P62-02: HTML generator contains @media print landscape rules and PDF toolbar", () => {
-  const certGenSrc = fs.readFileSync('frontend/lib/certificateImageGenerator.ts', 'utf8');
+  const certGenSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/certificateImageGenerator.ts'), 'utf8');
   assert(certGenSrc.includes('@media print'), 'Must include @media print stylesheet');
   assert(certGenSrc.includes('size: A4 landscape'), 'Must specify A4 landscape print layout');
   assert(certGenSrc.includes('-webkit-print-color-adjust: exact'), 'Must force background graphics printing');
@@ -55,7 +58,7 @@ test("P62-02: HTML generator contains @media print landscape rules and PDF toolb
 
 // 3. SVG Template Quality Invariants
 test("P62-03: SVG generator embeds official QR code and seal with verified credentials", () => {
-  const certGenSrc = fs.readFileSync('frontend/lib/certificateImageGenerator.ts', 'utf8');
+  const certGenSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/certificateImageGenerator.ts'), 'utf8');
   assert(certGenSrc.includes('getSanadQrCodeUrl(cert.certificateId)'), 'SVG must embed official getSanadQrCodeUrl');
   assert(certGenSrc.includes('MSLB_LOGO_BASE64'), 'SVG must render official crest logo');
   assert(certGenSrc.includes('Scan to Verify Sanad'), 'SVG must instruct scanner');
@@ -63,14 +66,14 @@ test("P62-03: SVG generator embeds official QR code and seal with verified crede
 
 // 4. WhatsApp Sharing Live Link
 test("P62-04: WhatsApp sharing generator embeds official verification URL", () => {
-  const certGenSrc = fs.readFileSync('frontend/lib/certificateImageGenerator.ts', 'utf8');
+  const certGenSrc = fs.readFileSync(path.join(repoRoot, 'frontend/lib/certificateImageGenerator.ts'), 'utf8');
   assert(certGenSrc.includes('const verifyUrl = getSanadVerificationUrl(cert.certificateId);'), 'WhatsApp message must provide live URL');
   assert(certGenSrc.includes('Official Sanad PDF & Print'), 'Share sheet title must indicate PDF & Print');
 });
 
 // 5. Islamic Certificate Modal UI Invariants
 test("P62-05: Modal UI renders 1-Tap PDF Download / Print button", () => {
-  const modalSrc = fs.readFileSync('frontend/components/IslamicCertificateModal.tsx', 'utf8');
+  const modalSrc = fs.readFileSync(path.join(repoRoot, 'frontend/components/IslamicCertificateModal.tsx'), 'utf8');
   assert(modalSrc.includes('Download / Print Official PDF'), 'Modal must have explicit PDF Download / Print button');
   assert(modalSrc.includes('document-text'), 'Must use document icon');
 });

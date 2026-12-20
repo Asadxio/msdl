@@ -41,6 +41,8 @@ import {
   CreateAssignmentInput,
 } from '@/lib/teacherAcademics';
 import { goBackOrReplace } from '@/lib/navigation';
+import { useDesignTokens } from '@/theme/designSystem';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface LocalAssignment {
   id: string;
@@ -80,6 +82,8 @@ interface LocalSubmission {
 export default function TeacherAssignmentsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, isDark } = useDesignTokens();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { courses, teachers } = useData();
   const { activeOrgId } = useActiveOrganization();
@@ -333,7 +337,7 @@ export default function TeacherAssignmentsScreen() {
         return;
       }
 
-      Alert.alert('Assignment Published', 'Enrolled students have been notified of this new assignment.');
+      showToast({ type: 'success', message: 'Assignment published and students notified.' });
       setNewTitle('');
       setNewDescription('');
       setNewDueDate('');
@@ -377,7 +381,7 @@ export default function TeacherAssignmentsScreen() {
         return;
       }
 
-      Alert.alert('Evaluation Saved', 'Your marks and feedback have been shared with the student.');
+      showToast({ type: 'success', message: 'Evaluation saved — marks and feedback shared with the student.' });
       setSelectedSubmission(null);
       await loadData();
     } catch (err: any) {
@@ -388,26 +392,29 @@ export default function TeacherAssignmentsScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 8, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TouchableOpacity
-          style={styles.backBtn}
+          style={[styles.backBtn, { backgroundColor: colors.surfaceAlt }]}
           onPress={() => goBackOrReplace(router, '/(tabs)')}
+          accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
+          <Ionicons name="arrow-back" size={20} color={colors.textMain} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Assignments & Evaluations</Text>
-          <Text style={styles.headerSubtitle}>
+          <Text style={[styles.headerTitle, { color: colors.textMain }]}>Assignments &amp; Evaluations</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
             {assignments.length} Tasks Created • {submissions.filter((s) => s.status === 'submitted').length} Awaiting Review
           </Text>
         </View>
         <TouchableOpacity
-          style={styles.createTaskHeaderBtn}
+          style={[styles.createTaskHeaderBtn, { backgroundColor: colors.primary }]}
+          accessibilityRole="button"
+          accessibilityLabel="Create new assignment task"
           onPress={() => setCreateModalVisible(true)}
         >
           <Ionicons name="add" size={20} color="#FFFFFF" />
@@ -419,6 +426,9 @@ export default function TeacherAssignmentsScreen() {
       <View style={styles.tabsStrip}>
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'assignments' && styles.tabBtnActive]}
+          accessibilityRole="tab"
+          accessibilityLabel={`Created tasks, ${assignments.length}`}
+          accessibilityState={{ selected: activeTab === 'assignments' }}
           onPress={() => setActiveTab('assignments')}
         >
           <Ionicons
@@ -433,6 +443,9 @@ export default function TeacherAssignmentsScreen() {
 
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'submissions' && styles.tabBtnActive]}
+          accessibilityRole="tab"
+          accessibilityLabel={`Submissions, ${submissions.length}`}
+          accessibilityState={{ selected: activeTab === 'submissions' }}
           onPress={() => setActiveTab('submissions')}
         >
           <Ionicons
@@ -458,6 +471,9 @@ export default function TeacherAssignmentsScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           <TouchableOpacity
             style={[styles.filterPill, selectedCourseFilter === 'all' && styles.filterPillActive]}
+            accessibilityRole="tab"
+            accessibilityLabel="All classes"
+            accessibilityState={{ selected: selectedCourseFilter === 'all' }}
             onPress={() => setSelectedCourseFilter('all')}
           >
             <Text style={[styles.filterPillText, selectedCourseFilter === 'all' && styles.filterPillTextActive]}>
@@ -471,6 +487,9 @@ export default function TeacherAssignmentsScreen() {
               <TouchableOpacity
                 key={c.id}
                 style={[styles.filterPill, isSelected && styles.filterPillActive]}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter by class ${c.name}`}
+                accessibilityState={{ selected: isSelected }}
                 onPress={() => setSelectedCourseFilter(c.id)}
               >
                 <Text style={[styles.filterPillText, isSelected && styles.filterPillTextActive]}>
@@ -525,6 +544,8 @@ export default function TeacherAssignmentsScreen() {
                       {item.file_url ? (
                         <TouchableOpacity
                           style={styles.attachmentLink}
+                          accessibilityRole="link"
+                          accessibilityLabel={`Open reference material for ${item.title}`}
                           onPress={() => item.file_url && Linking.openURL(item.file_url).catch(() => {})}
                         >
                           <Ionicons name="attach" size={14} color={COLORS.primary} />
@@ -568,6 +589,8 @@ export default function TeacherAssignmentsScreen() {
                   </Text>
                   <TouchableOpacity
                     style={styles.initTaskBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Create new assignment"
                     onPress={() => setCreateModalVisible(true)}
                   >
                     <Ionicons name="add-circle" size={18} color="#FFFFFF" />
@@ -630,6 +653,8 @@ export default function TeacherAssignmentsScreen() {
                       {sub.file_url ? (
                         <TouchableOpacity
                           style={styles.subFileBtn}
+                          accessibilityRole="link"
+                          accessibilityLabel={`View submitted file from ${sub.student_name}`}
                           onPress={() => sub.file_url && Linking.openURL(sub.file_url).catch(() => {})}
                         >
                           <Ionicons name="document-attach-outline" size={16} color={COLORS.primary} />
@@ -659,6 +684,8 @@ export default function TeacherAssignmentsScreen() {
 
                         <TouchableOpacity
                           style={styles.reviewActionBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${sub.status === 'reviewed' ? 'Edit evaluation for' : 'Evaluate and grade'} ${sub.student_name}`}
                           onPress={() => handleOpenReview(sub)}
                         >
                           <Ionicons
@@ -702,7 +729,12 @@ export default function TeacherAssignmentsScreen() {
           <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 20 }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Create New Assignment</Text>
-              <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close create assignment modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setCreateModalVisible(false)}
+              >
                 <Ionicons name="close" size={20} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -721,6 +753,9 @@ export default function TeacherAssignmentsScreen() {
                     {scope.assignedCourses.map((c) => (
                       <TouchableOpacity
                         key={c.id}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Assign to class ${c.name}`}
+                        accessibilityState={{ selected: newCourseId.toLowerCase() === c.id.toLowerCase() }}
                         style={[
                           styles.smallPill,
                           newCourseId.toLowerCase() === c.id.toLowerCase() && styles.smallPillActive,
@@ -751,6 +786,9 @@ export default function TeacherAssignmentsScreen() {
                       {availableSubjectsForNew.map((sub) => (
                         <TouchableOpacity
                           key={sub.id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`Subject ${sub.name}`}
+                          accessibilityState={{ selected: newSubjectName === sub.name }}
                           style={[
                             styles.smallPill,
                             newSubjectName === sub.name && styles.smallPillActive,
@@ -825,6 +863,9 @@ export default function TeacherAssignmentsScreen() {
                 {/* Submit Button */}
                 <TouchableOpacity
                   style={[styles.publishBtn, savingAssignment && { opacity: 0.7 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Publish assignment"
+                  accessibilityState={{ disabled: savingAssignment, busy: savingAssignment }}
                   disabled={savingAssignment}
                   onPress={handleCreateAssignment}
                 >
@@ -862,7 +903,12 @@ export default function TeacherAssignmentsScreen() {
                   {selectedSubmission?.student_name} • {selectedSubmission?.assignment_title}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setSelectedSubmission(null)}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close evaluation modal"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setSelectedSubmission(null)}
+              >
                 <Ionicons name="close" size={20} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -886,6 +932,8 @@ export default function TeacherAssignmentsScreen() {
                   {selectedSubmission.file_url ? (
                     <TouchableOpacity
                       style={styles.subFileBtn}
+                      accessibilityRole="link"
+                      accessibilityLabel={`Open submitted file from ${selectedSubmission.student_name}`}
                       onPress={() => selectedSubmission.file_url && Linking.openURL(selectedSubmission.file_url).catch(() => {})}
                     >
                       <Ionicons name="open-outline" size={16} color={COLORS.primary} />
@@ -895,21 +943,78 @@ export default function TeacherAssignmentsScreen() {
                     </TouchableOpacity>
                   ) : null}
 
-                  {/* Marks / Grade Input */}
+                  {/* Marks / Grade Input + 1-Tap Rubric Chips */}
                   <View style={styles.formGroup}>
                     <Text style={styles.formLabel}>MARKS / GRADE (OPTIONAL)</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                      {['Mumtaz', 'Jayyid Jiddan', 'Jayyid', 'Maqbool', 'Needs Revision'].map((preset) => {
+                        const active = gradeInput.trim() === preset;
+                        return (
+                          <TouchableOpacity
+                            key={preset}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Set grade to ${preset}`}
+                            onPress={() => setGradeInput(preset)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 6,
+                              borderRadius: 999,
+                              borderWidth: 1,
+                              borderColor: active ? COLORS.primary : COLORS.border,
+                              backgroundColor: active ? COLORS.primary : COLORS.surface,
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : COLORS.textMain }}>
+                              {preset}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. 9/10, A+, or Mumtaz"
                       placeholderTextColor={COLORS.textMuted}
                       value={gradeInput}
                       onChangeText={setGradeInput}
+                      accessibilityLabel="Marks or grade"
                     />
                   </View>
 
-                  {/* Teacher Feedback Notes */}
+                  {/* Teacher Feedback Notes + Structured Rubric Quick Notes */}
                   <View style={styles.formGroup}>
                     <Text style={styles.formLabel}>TEACHER FEEDBACK & ADVICE *</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                      {[
+                        'MashAllah, clear Tajweed.',
+                        'Please revise Makharij carefully.',
+                        'Strong Hifz retention.',
+                        'Review lesson notes & resubmit.',
+                      ].map((snippet) => (
+                        <TouchableOpacity
+                          key={snippet}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Append feedback: ${snippet}`}
+                          onPress={() =>
+                            setFeedbackInput((prev) =>
+                              prev.trim() ? `${prev.trim()} ${snippet}` : snippet,
+                            )
+                          }
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            backgroundColor: '#ECFDF5',
+                            borderWidth: 1,
+                            borderColor: '#A7F3D0',
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '600', color: '#065F46' }}>
+                            + {snippet}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                     <TextInput
                       style={[styles.textInput, { height: 90, textAlignVertical: 'top' }]}
                       placeholder="Provide constructive feedback, pronunciation tips, or praise..."
@@ -917,6 +1022,7 @@ export default function TeacherAssignmentsScreen() {
                       multiline
                       value={feedbackInput}
                       onChangeText={setFeedbackInput}
+                      accessibilityLabel="Teacher feedback notes"
                     />
                   </View>
 
@@ -925,6 +1031,8 @@ export default function TeacherAssignmentsScreen() {
                     style={[styles.publishBtn, savingReview && { opacity: 0.7 }]}
                     disabled={savingReview}
                     onPress={handleSaveReview}
+                    accessibilityRole="button"
+                    accessibilityLabel="Submit evaluation"
                   >
                     {savingReview ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />

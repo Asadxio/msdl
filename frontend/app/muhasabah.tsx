@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   DailyMuhasabahLog,
@@ -43,6 +44,7 @@ export default function MuhasabahScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<TabMode>('muhasabah');
   const [logs, setLogs] = useState<Record<string, DailyMuhasabahLog>>({});
@@ -103,7 +105,7 @@ export default function MuhasabahScreen() {
       updatedAt: Date.now(),
     });
     setLogs(updated);
-    Alert.alert('Saved', 'Today’s Muhasabah reflection has been saved privately on your device.');
+    showToast({ type: 'success', message: 'Today’s Muhasabah reflection saved privately on your device.' });
   };
 
   const handleAddSadaqah = async () => {
@@ -148,6 +150,9 @@ export default function MuhasabahScreen() {
       <View style={[styles.tabRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'muhasabah' && { backgroundColor: colors.primary }]}
+          accessibilityRole="tab"
+          accessibilityLabel="Daily Muhasabah"
+          accessibilityState={{ selected: activeTab === 'muhasabah' }}
           onPress={() => setActiveTab('muhasabah')}
         >
           <Text style={[styles.tabText, { color: activeTab === 'muhasabah' ? '#FFFFFF' : colors.text }]}>
@@ -156,6 +161,9 @@ export default function MuhasabahScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'sadaqah' && { backgroundColor: colors.primary }]}
+          accessibilityRole="tab"
+          accessibilityLabel={`Sadaqah Log, ${sadaqahList.length} entries`}
+          accessibilityState={{ selected: activeTab === 'sadaqah' }}
           onPress={() => setActiveTab('sadaqah')}
         >
           <Text style={[styles.tabText, { color: activeTab === 'sadaqah' ? '#FFFFFF' : colors.text }]}>
@@ -185,6 +193,9 @@ export default function MuhasabahScreen() {
               return (
                 <TouchableOpacity
                   key={h.id}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`${h.labelEn}, ${h.category}`}
+                  accessibilityState={{ checked }}
                   style={[
                     styles.habitRow,
                     {
@@ -228,6 +239,8 @@ export default function MuhasabahScreen() {
               />
               <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+                accessibilityRole="button"
+                accessibilityLabel="Save daily reflection privately"
                 onPress={() => void handleSaveReflection()}
               >
                 <Text style={styles.primaryBtnText}>Save Daily Reflection</Text>
@@ -264,6 +277,9 @@ export default function MuhasabahScreen() {
                   {(['INR', 'USD', 'PKR', 'SAR'] as const).map((c) => (
                     <TouchableOpacity
                       key={c}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Currency ${c}`}
+                      accessibilityState={{ selected: sadCurrency === c }}
                       style={[
                         styles.currPill,
                         { backgroundColor: sadCurrency === c ? colors.primary : colors.surfaceAlt },
@@ -284,6 +300,9 @@ export default function MuhasabahScreen() {
                   return (
                     <TouchableOpacity
                       key={c}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Recipient category ${c}`}
+                      accessibilityState={{ selected: sel }}
                       style={[
                         styles.filterChip,
                         { backgroundColor: sel ? colors.primary : colors.background, borderColor: sel ? colors.gold : colors.border },
@@ -311,6 +330,8 @@ export default function MuhasabahScreen() {
 
               <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+                accessibilityRole="button"
+                accessibilityLabel="Log Sadaqah entry"
                 onPress={() => void handleAddSadaqah()}
               >
                 <Ionicons name="heart" size={16} color="#FFFFFF" />
@@ -332,7 +353,12 @@ export default function MuhasabahScreen() {
                     {new Date(item.dateIso).toLocaleDateString()}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => void deleteSadaqahEntry(item.id).then(setSadaqahList)}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete Sadaqah entry of ${item.currency} ${item.amount} for ${item.recipientCategory}`}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => void deleteSadaqahEntry(item.id).then(setSadaqahList)}
+                >
                   <Ionicons name="trash-outline" size={18} color={colors.error} />
                 </TouchableOpacity>
               </View>

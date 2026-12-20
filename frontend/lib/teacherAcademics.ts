@@ -430,12 +430,27 @@ export async function fetchTeacherStudentRoster(
       usnap.forEach((d) => userMap.set(d.id, d.data()));
     }
 
-    // Fetch Attendance records for these courses
+    // Fetch Attendance records for these courses (org-scoped so Firestore allow list succeeds)
     const rawAttendance: any[] = [];
-    for (const chunk of queryChunks) {
-      const attQ = query(collection(db, 'attendance'), where('course_id', 'in', chunk), limit(500));
-      const attSnap = await getDocs(attQ);
-      attSnap.forEach((d) => rawAttendance.push({ id: d.id, ...d.data() }));
+    const courseIdsByOrg = new Map<string, string[]>();
+    for (const cid of courseIdList) {
+      const cOrg = resolveTeacherCourseOrgId(scope, cid);
+      const bucket = courseIdsByOrg.get(cOrg) || [];
+      bucket.push(cid);
+      courseIdsByOrg.set(cOrg, bucket);
+    }
+    for (const [orgId, orgCourseIds] of courseIdsByOrg.entries()) {
+      for (let i = 0; i < orgCourseIds.length; i += 10) {
+        const chunk = orgCourseIds.slice(i, i + 10);
+        const attQ = query(
+          collection(db, 'attendance'),
+          where('organization_id', '==', orgId),
+          where('course_id', 'in', chunk),
+          limit(500)
+        );
+        const attSnap = await getDocs(attQ);
+        attSnap.forEach((d) => rawAttendance.push({ id: d.id, ...d.data() }));
+      }
     }
     const attendanceRecords = deduplicateAttendanceRecords(rawAttendance);
 

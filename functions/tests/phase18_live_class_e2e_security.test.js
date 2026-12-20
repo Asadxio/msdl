@@ -60,7 +60,11 @@ test('P18-03: Teacher can only create live classes for their own teacherId', () 
   const src = fs.readFileSync(path.join(repoRoot, 'frontend/lib/liveClasses.ts'), 'utf8');
   assert.ok(src.includes('teacher_id: input.teacherId'), 'Must bind teacher_id to input');
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes('request.resource.data.teacher_id == request.auth.uid'), 'Rules enforce teacher_id match');
+  assert.ok(
+    rules.includes('allow create: if isTenantCreatorOrAdmin(requestOrgId(), request.resource.data.teacher_id)') &&
+    rules.includes('let allowTeacher = isSignedIn() && creatorUid == request.auth.uid;'),
+    'Rules enforce tenant creator UID match for non-admin teacher live class creation'
+  );
 });
 
 test('P18-04: Cross-Teacher IDOR: Teacher A cannot end or modify Teacher B live class', () => {

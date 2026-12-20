@@ -66,9 +66,9 @@ test('P15-05: security_events_immutable client creation/update/deletion is stric
   assert.ok(/allow update,\s*delete:\s*if false;/.test(rules));
 });
 
-test('P15-06: Promoting user to admin or super_admin strictly requires isSuperAdmin()', () => {
+test('P15-06: Promoting user to admin or super_admin strictly requires isCallerSuperAdmin()', () => {
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  assert.ok(rules.includes("((request.resource.data.role in ['admin', 'super_admin']) ? isSuperAdmin() : true)"));
+  assert.ok(rules.includes("!(d.role in ['admin', 'super_admin'])") && rules.includes(") || isCallerSuperAdmin()"));
 });
 
 test('P15-07: Storage rules enforce owner UID matching on certificates and profile images', () => {
@@ -83,14 +83,17 @@ test('P15-07: Storage rules enforce owner UID matching on certificates and profi
 
 test('P15-08: createRazorpayOrder derives authoritative fee from Firestore and rejects client amount', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/createRazorpayOrder.ts'), 'utf8');
-  assert.ok(src.includes("db.collection('app_settings').doc('platform').get()"));
+  assert.ok(
+    src.includes("db.collection('app_settings').doc('platform').get()") ||
+    src.includes('db.collection("app_settings").doc("platform").get()')
+  );
   assert.ok(!src.includes('request.data.amount'));
 });
 
 test('P15-09: adminRefundPayment verifies admin role server-side and atomically revokes entitlements', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'functions/src/payments/adminRefundPayment.ts'), 'utf8');
   assert.ok(src.includes('const admin = await requireAdminUser(request)'));
-  assert.ok(src.includes("revoked_at") && src.includes("status: 'refunded'"));
+  assert.ok(src.includes('revoked_at') && (src.includes("status: 'refunded'") || src.includes('status: "refunded"')));
 });
 
 test('P15-10: RAZORPAY_KEY_SECRET is accessed exclusively from Secret Manager and never in client', () => {

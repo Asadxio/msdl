@@ -61,19 +61,19 @@ export function InAppReviewModal({
             Your 5-star review on Google Play helps more madrasas, teachers, and students discover authentic Islamic learning.
           </Text>
 
-          <TouchableOpacity style={styles.primaryButton} onPress={handleRate} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.primaryButton} onPress={handleRate} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Rate Suffah 5 stars on Google Play">
             <Ionicons name="logo-google-playstore" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
             <Text style={styles.primaryButtonText}>Rate 5 Stars on Google Play</Text>
           </TouchableOpacity>
 
           {onFeedback && (
-            <TouchableOpacity style={styles.secondaryButton} onPress={handleFeedback} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.secondaryButton} onPress={handleFeedback} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Send direct app feedback">
               <Ionicons name="chatbubble-ellipses-outline" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
               <Text style={styles.secondaryButtonText}>Send Direct Feedback</Text>
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity style={styles.laterButton} onPress={handleLater} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.laterButton} onPress={handleLater} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Dismiss review prompt for later">
             <Text style={styles.laterButtonText}>Maybe Later</Text>
           </TouchableOpacity>
         </View>

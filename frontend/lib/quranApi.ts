@@ -35,6 +35,35 @@ const ALQURAN_BASE = 'https://api.alquran.cloud/v1';
 const QURAN_COM_BASE = 'https://api.quran.com/api/v4';
 const BLOGGER_FEED_BASE = 'https://quran-roman-translation.blogspot.com/feeds/posts/default/-/';
 
+/**
+ * Optional self-hosted Roman Urdu JSON base URL (e.g.
+ * `https://suffah.nooreharam.com/data/quran/roman` serving `{n}.json`).
+ * Disabled by default until verified, licensed JSON files are uploaded to hosting
+ * (no unverified endpoints or wasted 404 requests).
+ */
+export function getSelfHostedRomanBaseUrl(): string {
+  const raw = String(process.env.EXPO_PUBLIC_ROMAN_QURAN_BASE_URL || '').trim().replace(/\/+$/, '');
+  return /^https:\/\/[a-z0-9.-]+/i.test(raw) ? raw : '';
+}
+
+export async function fetchRomanFromSelfHosted(surahNumber: number, baseUrl?: string): Promise<string[]> {
+  const safeBase = (baseUrl !== undefined ? baseUrl : getSelfHostedRomanBaseUrl()).trim().replace(/\/+$/, '');
+  if (!safeBase || !/^https:\/\/[a-z0-9.-]+/i.test(safeBase) || surahNumber < 1 || surahNumber > 114) {
+    return [];
+  }
+  try {
+    const resp = await fetchWithTimeout(`${safeBase}/${surahNumber}.json`, { headers: { Accept: 'application/json' } }, 5000);
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    const list = Array.isArray(json) ? json : Array.isArray(json?.romans) ? json.romans : [];
+    return list
+      .filter((entry: unknown): entry is string => typeof entry === 'string')
+      .map((entry: string) => entry.replace(/<[^>]+>/g, '').trim());
+  } catch {
+    return [];
+  }
+}
+
 // Known daily ayat pool (stored in app — offline guaranteed)
 const DAILY_AYAT_POOL: Array<{ surah: number; ayat: number; arabic: string; roman: string; urdu: string; name: string }> = [
   { surah: 2, ayat: 286, arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا', roman: 'La yukallifullahu nafsan illa wus-aha', urdu: 'اللہ کسی جان پر اس کی طاقت سے زیادہ بوجھ نہیں ڈالتا', name: 'Al-Baqarah' },
@@ -237,18 +266,19 @@ export async function fetchSurah(surahNumber: number, blogSlug: string, surahNam
     }
   }
 
-  // 4. Fetch Custom Roman Urdu from blogspot (best-effort, non-blocking)
-  if (blogSlug) {
-    try {
-      const romans = await fetchRomanFromBlogspot(blogSlug);
-      if (romans.length > 0) {
-        resultAyats.forEach((a, idx) => {
-          if (romans[idx]) a.roman = romans[idx];
-        });
-      }
-    } catch {
-      // Ignore blogspot failure — API roman transliteration is already present
+  // 4. Enrich with custom Roman Urdu (self-hosted when explicitly configured, else Blogspot fallback; non-blocking)
+  try {
+    let romans = await fetchRomanFromSelfHosted(surahNumber);
+    if (romans.length === 0 && blogSlug) {
+      romans = await fetchRomanFromBlogspot(blogSlug);
     }
+    if (romans.length > 0) {
+      resultAyats.forEach((a, idx) => {
+        if (romans[idx]) a.roman = romans[idx];
+      });
+    }
+  } catch {
+    // Ignore enrichment failure — API roman transliteration is already present
   }
 
   const surahData: SurahData = {

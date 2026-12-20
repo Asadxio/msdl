@@ -455,11 +455,22 @@ export function AdminCourseSyllabusModal({
                 {modules.length} Modules • {lessons.length} Lessons
               </Text>
             </View>
-            <TouchableOpacity style={styles.addHeaderBtn} onPress={openAddModule}>
+            <TouchableOpacity
+              style={styles.addHeaderBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Add new syllabus module"
+              onPress={openAddModule}
+            >
               <Ionicons name="add" size={16} color="#FFFFFF" />
               <Text style={styles.addHeaderBtnText}>Add Module</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close syllabus editor"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="close" size={22} color={COLORS.textMain} />
             </TouchableOpacity>
           </View>
@@ -502,6 +513,9 @@ export function AdminCourseSyllabusModal({
                         <TouchableOpacity
                           key={s.id}
                           style={[styles.chip, active && styles.chipActive]}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`Assign module to subject ${s.name}`}
+                          accessibilityState={{ selected: active }}
                           onPress={() => setModuleSubjectId(active ? '' : s.id)}
                         >
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>{s.name}</Text>
@@ -511,10 +525,22 @@ export function AdminCourseSyllabusModal({
                   </ScrollView>
                 ) : null}
                 <View style={styles.formActions}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setModuleFormOpen(false)}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel module changes"
+                    onPress={() => setModuleFormOpen(false)}
+                  >
                     <Text style={styles.cancelBtnText}>Cancel</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.saveBtn} onPress={handleSaveModule} disabled={saving}>
+                  <TouchableOpacity
+                    style={styles.saveBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={editingModuleId ? 'Update module' : 'Save new module'}
+                    accessibilityState={{ disabled: saving, busy: saving }}
+                    onPress={handleSaveModule}
+                    disabled={saving}
+                  >
                     {saving ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.saveBtnText}>Save Module</Text>}
                   </TouchableOpacity>
                 </View>
@@ -571,6 +597,9 @@ export function AdminCourseSyllabusModal({
                   />
                   <TouchableOpacity
                     style={styles.uploadBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Upload lesson PDF file"
+                    accessibilityState={{ disabled: uploadingPdf, busy: uploadingPdf }}
                     onPress={handleUploadLessonPdf}
                     disabled={uploadingPdf}
                   >
@@ -600,6 +629,9 @@ export function AdminCourseSyllabusModal({
                         <TouchableOpacity
                           key={s.id}
                           style={[styles.chip, active && styles.chipActive]}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`Assign lesson to subject ${s.name}`}
+                          accessibilityState={{ selected: active }}
                           onPress={() => setLessonSubjectId(active ? '' : s.id)}
                         >
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>{s.name}</Text>
@@ -613,10 +645,22 @@ export function AdminCourseSyllabusModal({
                   <Switch value={lessonPublished} onValueChange={setLessonPublished} />
                 </View>
                 <View style={styles.formActions}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setLessonFormOpen(false)}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel lesson changes"
+                    onPress={() => setLessonFormOpen(false)}
+                  >
                     <Text style={styles.cancelBtnText}>Cancel</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.saveBtn} onPress={handleSaveLesson} disabled={saving}>
+                  <TouchableOpacity
+                    style={styles.saveBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={editingLessonId ? 'Update lesson' : 'Save new lesson'}
+                    accessibilityState={{ disabled: saving, busy: saving }}
+                    onPress={handleSaveLesson}
+                    disabled={saving}
+                  >
                     {saving ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.saveBtnText}>Save Lesson</Text>}
                   </TouchableOpacity>
                 </View>
@@ -634,7 +678,7 @@ export function AdminCourseSyllabusModal({
                 <Ionicons name="book-outline" size={40} color={COLORS.textMuted} />
                 <Text style={styles.emptyTitle}>No Modules Yet</Text>
                 <Text style={styles.emptySub}>
-                  Tap "+ Add Module" above to create Chapter 1, then add your PDF/video lessons inside it.
+                  Tap &quot;+ Add Module&quot; above to create Chapter 1, then add your PDF/video lessons inside it.
                 </Text>
               </View>
             ) : (
@@ -651,14 +695,29 @@ export function AdminCourseSyllabusModal({
                           <Text style={styles.moduleMeta}>Subject: {mod.subject_name}</Text>
                         ) : null}
                       </View>
-                      <TouchableOpacity style={styles.miniBtn} onPress={() => openAddLesson(mod.id)}>
+                      <TouchableOpacity
+                        style={styles.miniBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Add lesson to ${mod.title}`}
+                        onPress={() => openAddLesson(mod.id)}
+                      >
                         <Ionicons name="add" size={14} color={COLORS.primary} />
                         <Text style={styles.miniBtnText}>Lesson</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={styles.iconBtn} onPress={() => openEditModule(mod)}>
+                      <TouchableOpacity
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit module ${mod.title}`}
+                        onPress={() => openEditModule(mod)}
+                      >
                         <Ionicons name="pencil" size={15} color={COLORS.primary} />
                       </TouchableOpacity>
-                      <TouchableOpacity style={styles.iconBtn} onPress={() => handleDeleteModule(mod)}>
+                      <TouchableOpacity
+                        style={styles.iconBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete module ${mod.title}`}
+                        onPress={() => handleDeleteModule(mod)}
+                      >
                         <Ionicons name="trash-outline" size={15} color={COLORS.error} />
                       </TouchableOpacity>
                     </View>
@@ -679,10 +738,20 @@ export function AdminCourseSyllabusModal({
                               {les.published === false ? ' • Hidden' : ''}
                             </Text>
                           </View>
-                          <TouchableOpacity style={styles.iconBtn} onPress={() => openEditLesson(les)}>
+                          <TouchableOpacity
+                            style={styles.iconBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Edit lesson ${les.title}`}
+                            onPress={() => openEditLesson(les)}
+                          >
                             <Ionicons name="pencil" size={14} color={COLORS.primary} />
                           </TouchableOpacity>
-                          <TouchableOpacity style={styles.iconBtn} onPress={() => handleDeleteLesson(les)}>
+                          <TouchableOpacity
+                            style={styles.iconBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete lesson ${les.title}`}
+                            onPress={() => handleDeleteLesson(les)}
+                          >
                             <Ionicons name="trash-outline" size={14} color={COLORS.error} />
                           </TouchableOpacity>
                         </View>

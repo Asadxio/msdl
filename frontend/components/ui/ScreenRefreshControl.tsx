@@ -2,7 +2,7 @@ import React from "react";
 import { RefreshControl, RefreshControlProps } from "react-native";
 import { COLORS } from "@/constants/theme";
 
-interface ScreenRefreshControlProps extends RefreshControlProps {}
+type ScreenRefreshControlProps = RefreshControlProps;
 
 export function ScreenRefreshControl(props: ScreenRefreshControlProps) {
   return (

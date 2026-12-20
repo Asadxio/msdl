@@ -11,7 +11,7 @@
  * Because recordings are strictly on-device, device loss, application data clearing,
  * or application uninstall will permanently remove local recordings.
  */
-import { Audio } from 'expo-av';
+import { Audio, type AudioRecording } from '@/lib/audioEngine';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteDoc, doc, getDoc } from 'firebase/firestore';
@@ -108,7 +108,7 @@ export async function requestMicPermission(): Promise<boolean> {
 
 // ─── Recording Start ──────────────────────────────────────────────────────────
 
-export async function startClassRecording(): Promise<Audio.Recording> {
+export async function startClassRecording(): Promise<AudioRecording> {
   if (LIVE_OPS.emergencyRecordingDisabled) {
     throw new Error('Recording service is temporarily disabled by administrator.');
   }
@@ -126,21 +126,21 @@ export async function startClassRecording(): Promise<Audio.Recording> {
 
   const { recording } = await Audio.Recording.createAsync({
     ...Audio.RecordingOptionsPresets.HIGH_QUALITY,
+    extension: '.m4a',
+    sampleRate: 44100,
+    numberOfChannels: 1,
+    bitRate: 128000,
     android: {
       extension: '.m4a',
       outputFormat: Audio.AndroidOutputFormat.MPEG_4,
       audioEncoder: Audio.AndroidAudioEncoder.AAC,
       sampleRate: 44100,
-      numberOfChannels: 1,
-      bitRate: 128000,
     },
     ios: {
       extension: '.m4a',
       outputFormat: Audio.IOSOutputFormat.MPEG4AAC,
-      audioQuality: Audio.IOSAudioQuality.HIGH,
+      audioQuality: Audio.AudioQuality.HIGH,
       sampleRate: 44100,
-      numberOfChannels: 1,
-      bitRate: 128000,
       linearPCMBitDepth: 16,
       linearPCMIsBigEndian: false,
       linearPCMIsFloat: false,
@@ -156,7 +156,7 @@ export async function startClassRecording(): Promise<Audio.Recording> {
 /**
  * Pauses an active class recording session.
  */
-export async function pauseClassRecording(recording: Audio.Recording): Promise<void> {
+export async function pauseClassRecording(recording: AudioRecording): Promise<void> {
   try {
     await recording.pauseAsync();
   } catch (err) {
@@ -168,7 +168,7 @@ export async function pauseClassRecording(recording: Audio.Recording): Promise<v
 /**
  * Resumes a paused class recording session.
  */
-export async function resumeClassRecording(recording: Audio.Recording): Promise<void> {
+export async function resumeClassRecording(recording: AudioRecording): Promise<void> {
   try {
     await recording.startAsync();
   } catch (err) {
@@ -184,7 +184,7 @@ export async function resumeClassRecording(recording: Audio.Recording): Promise<
  * Audio is NEVER uploaded to Firebase Storage or any remote service.
  */
 export async function stopAndSaveRecording(
-  recording: Audio.Recording,
+  recording: AudioRecording,
   meta: ClassRecordingMeta,
   onProgress?: (progress: number) => void,
 ): Promise<SavedRecording> {
@@ -464,7 +464,7 @@ export async function recoverLocalRecordingsFromDisk(
 
 // ─── Recording Cancel / Discard ───────────────────────────────────────────────
 
-export async function cancelClassRecording(recording: Audio.Recording): Promise<void> {
+export async function cancelClassRecording(recording: AudioRecording): Promise<void> {
   try {
     await recording.stopAndUnloadAsync();
     const uri = recording.getURI();

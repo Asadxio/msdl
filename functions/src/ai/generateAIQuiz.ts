@@ -16,12 +16,12 @@
  *   Response: { questions: GeneratedQuestion[] }
  */
 
-import { onCall, CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import { GEMINI_API_KEY } from '../config/secrets';
-import { requireAuthenticatedUser } from '../auth/verifyAuth';
-import { assertOrgOperational, assertTenantMember } from '../shared/tenantAuth';
-import { internalError, permissionDeniedError, invalidArgumentError } from '../shared/errors';
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import { GEMINI_API_KEY } from "../config/secrets";
+import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { assertOrgOperational, assertTenantMember } from "../shared/tenantAuth";
+import { internalError, permissionDeniedError, invalidArgumentError } from "../shared/errors";
 import {
   enforceRateLimit,
   enforceOrgAiDailyLimit,
@@ -30,7 +30,7 @@ import {
   validateLanguage,
   callGemini,
   logAiUsage,
-} from './aiGateway';
+} from "./aiGateway";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -57,22 +57,22 @@ interface GenerateQuizResponse {
   questions: GeneratedQuestion[];
 }
 
-const ALLOWED_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
-const ALLOWED_LANGUAGES     = ['english', 'urdu', 'both'] as const;
+const ALLOWED_DIFFICULTIES = ["easy", "medium", "hard"] as const;
+const ALLOWED_LANGUAGES     = ["english", "urdu", "both"] as const;
 
 /** Roles allowed to generate quizzes — students excluded */
-const QUIZ_GEN_ALLOWED_ROLES = ['admin', 'super_admin', 'moderator', 'teacher', 'assistant_teacher'];
+const QUIZ_GEN_ALLOWED_ROLES = ["admin", "super_admin", "moderator", "teacher", "assistant_teacher"];
 
 // ─── Callable ─────────────────────────────────────────────────────────────────
 
 export const generateAIQuiz = onCall(
   {
-    region:  'us-central1',
+    region:  "us-central1",
     secrets: [GEMINI_API_KEY],
   },
   async (request: CallableRequest<GenerateQuizRequest>): Promise<GenerateQuizResponse> => {
     const t0 = Date.now();
-    let uid = 'unknown';
+    let uid = "unknown";
 
     try {
       // 1. Auth check
@@ -82,37 +82,37 @@ export const generateAIQuiz = onCall(
 
       // 2. Role & tenant operational authorization
       if (!QUIZ_GEN_ALLOWED_ROLES.includes(user.role)) {
-        throw permissionDeniedError('Quiz generation requires teacher or admin role.');
+        throw permissionDeniedError("Quiz generation requires teacher or admin role.");
       }
-      const targetOrg = user.organization_id || 'mslb-main';
+      const targetOrg = user.organization_id || "mslb-main";
       await assertOrgOperational(targetOrg);
-      await assertTenantMember(uid, user.email, targetOrg, ['admin', 'super_admin', 'moderator', 'teacher', 'assistant_teacher']);
+      await assertTenantMember(uid, user.email, targetOrg, ["admin", "super_admin", "moderator", "teacher", "assistant_teacher"]);
 
       // 3. Rate limiting (per-UID + per-organization daily guard)
-      await enforceRateLimit(uid, 'quiz');
+      await enforceRateLimit(uid, "quiz");
       await enforceOrgAiDailyLimit(targetOrg);
 
       // 4. Input validation
       const raw = request.data ?? {};
       if (!raw.category) {
-        throw invalidArgumentError('category is required.');
+        throw invalidArgumentError("category is required.");
       }
       const category   = validateTopic(raw.category);
       const count      = validateCount(raw.count, 1, 20);
-      const difficulty = validateLanguage(raw.difficulty ?? 'easy', ALLOWED_DIFFICULTIES);
-      const language   = validateLanguage(raw.language ?? 'both', ALLOWED_LANGUAGES);
+      const difficulty = validateLanguage(raw.difficulty ?? "easy", ALLOWED_DIFFICULTIES);
+      const language   = validateLanguage(raw.language ?? "both", ALLOWED_LANGUAGES);
 
       // 5. Get API key
       const apiKey = GEMINI_API_KEY.value();
       if (!apiKey) {
-        throw internalError('AI service not configured. Contact admin.');
+        throw internalError("AI service not configured. Contact admin.");
       }
 
       // 6. Build prompt
       const langNote =
-        language === 'english' ? 'English only. No Urdu.' :
-        language === 'urdu'    ? 'Urdu only (اردو). No English.' :
-                                 'Bilingual — each question and option in English / اردو format.';
+        language === "english" ? "English only. No Urdu." :
+        language === "urdu"    ? "Urdu only (اردو). No English." :
+                                 "Bilingual — each question and option in English / اردو format.";
 
       const systemInstruction = `You are an expert Islamic studies teacher at Suffah Digital Madrasa, an online Islamic educational platform.
 Generate exactly ${count} multiple-choice quiz questions about the Islamic topic: "${category}".
@@ -137,21 +137,21 @@ Each item must follow this exact shape:
       // 7. Call Gemini
       const rawText = await callGemini(apiKey, {
         systemInstruction,
-        contents: [{ role: 'user', parts: [{ text: `Generate ${count} quiz questions about: ${category}` }] }],
+        contents: [{ role: "user", parts: [{ text: `Generate ${count} quiz questions about: ${category}` }] }],
         temperature:      0.85,
         maxOutputTokens:  3000,
-        responseMimeType: 'application/json',
+        responseMimeType: "application/json",
       });
 
       // 8. Parse response
       const jsonStr = rawText
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/i, '')
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
         .trim();
 
       const parsed = JSON.parse(jsonStr);
       if (!Array.isArray(parsed) || parsed.length === 0) {
-        throw new Error('Invalid quiz array from Gemini');
+        throw new Error("Invalid quiz array from Gemini");
       }
 
       // 9. Validate + normalize each question (never trust raw Gemini output shape)
@@ -159,39 +159,39 @@ Each item must follow this exact shape:
         const options = Array.isArray(q.options) ? q.options.map(String) : [];
         if (options.length !== 4) throw new Error(`Question ${idx + 1} does not have exactly 4 options`);
 
-        const correctAnswer = String(q.correct_answer ?? '');
+        const correctAnswer = String(q.correct_answer ?? "");
         if (!options.includes(correctAnswer)) {
           throw new Error(`Question ${idx + 1} correct_answer not in options array`);
         }
 
         return {
           id:             `ai_q_${Date.now()}_${idx + 1}`,
-          question:       String(q.question ?? ''),
+          question:       String(q.question ?? ""),
           options,
           correct_answer: correctAnswer,
           category,
-          explanation:    String(q.explanation ?? ''),
+          explanation:    String(q.explanation ?? ""),
           difficulty:     difficulty as string,
           language:       language as string,
         };
       });
 
       const latencyMs = Date.now() - t0;
-      await logAiUsage({ uid, feature: 'quiz', success: true, latencyMs });
+      await logAiUsage({ uid, feature: "quiz", success: true, latencyMs });
 
       return { questions };
 
     } catch (err: any) {
       const latencyMs = Date.now() - t0;
-      const safeMsg = typeof err?.message === 'string'
-        ? err.message.replace(/AIza[A-Za-z0-9_-]{35}/g, '[KEY_REDACTED]')
-        : 'Unknown error';
+      const safeMsg = typeof err?.message === "string"
+        ? err.message.replace(/AIza[A-Za-z0-9_-]{35}/g, "[KEY_REDACTED]")
+        : "Unknown error";
 
       logger.error(`[generateAIQuiz] uid=${uid} error=${safeMsg}`);
-      await logAiUsage({ uid, feature: 'quiz', success: false, latencyMs, errorCode: err?.code ?? 'unknown' });
+      await logAiUsage({ uid, feature: "quiz", success: false, latencyMs, errorCode: err?.code ?? "unknown" });
 
       if (err?.httpErrorCode || err?.code) throw err;
-      throw internalError('Quiz generation temporarily unavailable. Please try again.');
+      throw internalError("Quiz generation temporarily unavailable. Please try again.");
     }
   }
 );

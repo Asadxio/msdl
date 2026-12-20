@@ -15,9 +15,9 @@ import {
   useColorScheme,
   Alert,
   TextInput,
-  Image,
   Pressable,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -238,10 +238,11 @@ export default function LoginScreen() {
           <FadeInView style={styles.headerSection}>
             <View style={styles.emblemAura}>
               <View style={styles.logoContainer}>
-                <Image 
-                  source={require('../../assets/images/emblem_pure.png')} 
-                  style={styles.logoImage} 
-                  resizeMode="contain" 
+                <Image
+                  source={require('../../assets/images/emblem_pure.png')}
+                  style={styles.logoImage}
+                  contentFit="contain"
+                  accessibilityLabel="SUFFAH emblem"
                 />
               </View>
             </View>
@@ -367,6 +368,8 @@ export default function LoginScreen() {
               {/* Primary Action Button (Sign In) */}
               <TouchableOpacity 
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Sign in to account"
                 style={[
                   styles.primaryBtn, 
                   { 
@@ -499,6 +502,8 @@ export default function LoginScreen() {
                 },
               ]}
               onPress={() => router.push('/guest-tools' as any)}
+              accessibilityRole="button"
+              accessibilityLabel="Explore free Islamic tools without signing in"
             >
               <View style={styles.helpBtnInner}>
                 <Ionicons name="compass-outline" size={17} color="#B45309" style={{ marginRight: 8 }} />

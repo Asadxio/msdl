@@ -179,8 +179,7 @@ export default function PendingScreen() {
       return false;
     }
 
-    console.log('[EmailVerification] Current user uid', currentUser.uid);
-    console.log('[EmailVerification] Current email', currentUser.email);
+    logger.info('[EmailVerification] Checking verification status', { uid: currentUser.uid });
 
     verificationCheckInFlightRef.current = true;
     try {
@@ -293,8 +292,6 @@ export default function PendingScreen() {
     mountedRef.current = true;
     const currentUser = auth.currentUser;
     console.log('[EmailVerification] Screen mounted');
-    console.log('[EmailVerification] Current user uid', currentUser?.uid || null);
-    console.log('[EmailVerification] Current email', currentUser?.email || null);
     console.log('[EmailVerification] emailVerified value', Boolean(currentUser?.emailVerified));
     setFreshEmailVerified(Boolean(currentUser?.emailVerified));
     refreshVerificationStatus('mount');
@@ -527,6 +524,9 @@ export default function PendingScreen() {
           <Text style={styles.title}>{stateTitle}</Text>
           <Text style={styles.subtitle}>{stateSubtitle}</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            accessibilityState={{ disabled: busy, busy: signingOut }}
             style={[styles.logoutBtn, signingOut && styles.disabledBtn]}
             onPress={handlePendingSignOut}
             disabled={busy}
@@ -562,7 +562,15 @@ export default function PendingScreen() {
           </View>
           <Text style={styles.title}>{blockerTitle}</Text>
           <Text style={styles.subtitle}>{blockerMessage}</Text>
-          <TouchableOpacity style={styles.checkBtn} onPress={handleCheck} disabled={checking} testID="profile-blocker-check-btn">
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Check account status"
+            accessibilityState={{ disabled: checking, busy: checking }}
+            style={styles.checkBtn}
+            onPress={handleCheck}
+            disabled={checking}
+            testID="profile-blocker-check-btn"
+          >
             {checking ? <ActivityIndicator size="small" color={COLORS.primary} /> : (
               <>
                 <Ionicons name="refresh" size={18} color={COLORS.primary} />
@@ -570,7 +578,13 @@ export default function PendingScreen() {
               </>
             )}
           </TouchableOpacity>
-          <TouchableOpacity style={styles.logoutBtn} onPress={handlePendingSignOut} testID="profile-blocker-logout-btn">
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            style={styles.logoutBtn}
+            onPress={handlePendingSignOut}
+            testID="profile-blocker-logout-btn"
+          >
             <Ionicons name="log-out-outline" size={18} color={COLORS.error} />
             <Text style={styles.logoutBtnText}>Sign Out</Text>
           </TouchableOpacity>
@@ -611,6 +625,9 @@ export default function PendingScreen() {
               ) : null}
             </View>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Resend verification email"
+              accessibilityState={{ disabled: busy || cooldownRemainingSeconds > 0, busy: resending }}
               style={[styles.resendBtn, busy && styles.disabledBtn]}
               onPress={handleResendVerification}
               disabled={busy || cooldownRemainingSeconds > 0}
@@ -626,6 +643,8 @@ export default function PendingScreen() {
             <View style={styles.changeEmailSection}>
               <Text style={styles.changeEmailPrompt}>Wrong email address?</Text>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Change email address"
                 style={styles.changeEmailBtn}
                 onPress={() => router.push('/auth/change-email')}
                 testID="change-email-btn"
@@ -685,6 +704,8 @@ export default function PendingScreen() {
 
         {displayEmailVerified && (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Continue to madrasa home"
             style={styles.continueToAppBtn}
             onPress={() => router.replace('/')}
             activeOpacity={0.85}
@@ -695,6 +716,8 @@ export default function PendingScreen() {
         )}
 
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Explore free Quran, Qibla and prayer tools"
           style={[styles.resendBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
           onPress={() => router.push('/guest-tools' as any)}
           testID="pending-guest-tools-btn"
@@ -703,12 +726,28 @@ export default function PendingScreen() {
           <Text style={[styles.resendBtnText, { color: COLORS.primary }]}>Explore Free Quran, Qibla & Prayer Tools</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={[styles.checkBtn, busy && styles.disabledBtn]} onPress={handleCheck} disabled={busy} testID="check-status-btn">
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Check account status"
+          accessibilityState={{ disabled: busy, busy: checking }}
+          style={[styles.checkBtn, busy && styles.disabledBtn]}
+          onPress={handleCheck}
+          disabled={busy}
+          testID="check-status-btn"
+        >
           {checking ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}
           <Text style={styles.checkBtnText}>{checking ? 'Checking...' : 'Check Status'}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={[styles.logoutBtn, busy && styles.disabledBtn]} onPress={handlePendingSignOut} disabled={busy} testID="pending-logout-btn">
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          accessibilityState={{ disabled: busy, busy: signingOut }}
+          style={[styles.logoutBtn, busy && styles.disabledBtn]}
+          onPress={handlePendingSignOut}
+          disabled={busy}
+          testID="pending-logout-btn"
+        >
           {signingOut ? <ActivityIndicator size="small" color={COLORS.error} /> : <Ionicons name="log-out-outline" size={18} color={COLORS.error} />}
           <Text style={styles.logoutBtnText}>{signingOut ? 'Signing Out...' : 'Sign Out'}</Text>
         </TouchableOpacity>

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { Audio } from 'expo-av';
+import { Audio, type AudioSound } from '@/lib/audioEngine';
 import { Platform } from 'react-native';
 import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 
@@ -75,7 +75,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [isMiniPlayerVisible, setMiniPlayerVisible] = useState(false);
   const [isExpandedModalVisible, setExpandedModalVisible] = useState(false);
 
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<AudioSound | null>(null);
 
   useEffect(() => {
     // Configure system audio session for devotional playback

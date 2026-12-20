@@ -36,6 +36,10 @@ describe("Phase 63: Mute All & Kill Video for Privacy (Pardah Master Switch)", (
 
   describe("2. UI & Enforcement Layer in live-class/[id].tsx", () => {
     const screenSource = fs.readFileSync(path.join(__dirname, "../app/live-class/[id].tsx"), "utf8");
+    const toolbarSource = fs.readFileSync(
+      path.join(__dirname, "../components/classroom/TeacherPrivacyToolbar.tsx"),
+      "utf8"
+    );
 
     it("imports privacy master functions from liveClasses", () => {
       expect(screenSource).toContain("muteAllStudents");
@@ -45,10 +49,11 @@ describe("Phase 63: Mute All & Kill Video for Privacy (Pardah Master Switch)", (
     });
 
     it("renders Teacher Privacy Master Toolbar with Mute All and Kill Video actions", () => {
-      expect(screenSource).toContain("حجاب و صوتی کنٹرول • Privacy & Mic Master Switch");
-      expect(screenSource).toContain("Mute All (سب خاموش)");
-      expect(screenSource).toContain("Kill Video (پردہ)");
-      expect(screenSource).toContain("Emergency Privacy Shield (ہنگامی پردہ)");
+      expect(screenSource).toContain("<TeacherPrivacyToolbar");
+      expect(toolbarSource).toContain("حجاب و صوتی کنٹرول • Privacy & Mic Master Switch");
+      expect(toolbarSource).toContain("Mute All (سب خاموش)");
+      expect(toolbarSource).toContain("Kill Video (پردہ)");
+      expect(toolbarSource).toContain("Emergency Privacy Shield (ہنگامی پردہ)");
     });
 
     it("renders Emergency Privacy Shield banner with Islamic lockdown notice", () => {

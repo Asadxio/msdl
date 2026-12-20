@@ -9,10 +9,10 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
-  Image,
   Dimensions,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,12 +35,14 @@ import {
   updateFeatureRequestStatus,
   fetchFeatureRequestHistory,
 } from '@/lib/featureRequests';
+import { useToast } from '@/components/ui/ToastProvider';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function AdminFeatureRequestsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { user, profile } = useAuth();
   const { activeOrgId, activeOrg } = useActiveOrganization();
   const targetOrgId = activeOrgId || activeOrg?.id || DEFAULT_ORGANIZATION_ID;
@@ -156,7 +158,7 @@ export default function AdminFeatureRequestsScreen() {
               );
 
               setSelectedRequest(null);
-              Alert.alert('Updated', 'Feature request status updated and user notified.');
+              showToast({ type: 'success', message: 'Feature request status updated and user notified.' });
             } catch (err: any) {
               Alert.alert('Update Failed', err?.message || 'Could not update status.');
             } finally {
@@ -220,7 +222,12 @@ export default function AdminFeatureRequestsScreen() {
         <Text style={[styles.descriptionText, { textAlign: 'center', marginTop: 8 }]}>
           Only authorized madrasa administrators and teachers can review feature suggestions and change development statuses.
         </Text>
-        <TouchableOpacity style={[styles.filterChipActive, { marginTop: 20, paddingHorizontal: 20, paddingVertical: 10 }]} onPress={() => goBackOrReplace(router, '/settings' as any)}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Return to settings"
+          style={[styles.filterChipActive, { marginTop: 20, paddingHorizontal: 20, paddingVertical: 10 }]}
+          onPress={() => goBackOrReplace(router, '/settings' as any)}
+        >
           <Text style={styles.filterChipTextActive}>Return to Settings</Text>
         </TouchableOpacity>
       </View>
@@ -294,7 +301,12 @@ export default function AdminFeatureRequestsScreen() {
             clearButtonMode="while-editing"
           />
           {searchQuery.trim().length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              onPress={() => setSearchQuery('')}
+            >
               <Ionicons name="close-circle" size={18} color={COLORS.textTertiary} />
             </TouchableOpacity>
           )}
@@ -303,6 +315,9 @@ export default function AdminFeatureRequestsScreen() {
         {/* Status Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityLabel={`All statuses, ${requests.length} requests`}
+            accessibilityState={{ selected: statusFilter === 'all' }}
             style={[styles.filterChip, statusFilter === 'all' && styles.filterChipActive]}
             onPress={() => setStatusFilter('all')}
           >
@@ -317,6 +332,9 @@ export default function AdminFeatureRequestsScreen() {
             return (
               <TouchableOpacity
                 key={st}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter status ${meta.en}, ${count}`}
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.filterChip,
                   active && { backgroundColor: meta.bg, borderColor: meta.color },
@@ -335,6 +353,9 @@ export default function AdminFeatureRequestsScreen() {
         {/* Category Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityLabel="All categories"
+            accessibilityState={{ selected: categoryFilter === 'all' }}
             style={[styles.catChip, categoryFilter === 'all' && styles.catChipActive]}
             onPress={() => setCategoryFilter('all')}
           >
@@ -347,6 +368,9 @@ export default function AdminFeatureRequestsScreen() {
             return (
               <TouchableOpacity
                 key={cat}
+                accessibilityRole="tab"
+                accessibilityLabel={`Filter category ${cat}`}
+                accessibilityState={{ selected: active }}
                 style={[styles.catChip, active && styles.catChipActive]}
                 onPress={() => setCategoryFilter(active ? 'all' : cat)}
               >
@@ -380,6 +404,8 @@ export default function AdminFeatureRequestsScreen() {
               return (
                 <TouchableOpacity
                   key={req.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Review feature request: ${req.title}, status ${statusMeta.en}`}
                   style={styles.card}
                   onPress={() => handleOpenDetail(req)}
                   activeOpacity={0.75}
@@ -479,7 +505,13 @@ export default function AdminFeatureRequestsScreen() {
           <View style={[styles.modalContainer, { paddingTop: insets.top }]}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <TouchableOpacity onPress={() => setSelectedRequest(null)} style={styles.backBtn}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close feature request review"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => setSelectedRequest(null)}
+                style={styles.backBtn}
+              >
                 <Ionicons name="close" size={22} color={COLORS.textPrimary} />
               </TouchableOpacity>
               <View style={{ flex: 1 }}>
@@ -531,10 +563,12 @@ export default function AdminFeatureRequestsScreen() {
                       {selectedRequest.screenshots.map((url, i) => (
                         <TouchableOpacity
                           key={i}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Preview attached screenshot ${i + 1}`}
                           style={styles.screenshotItem}
                           onPress={() => setPreviewImage(url)}
                         >
-                          <Image source={{ uri: url }} style={styles.screenshotImg} resizeMode="cover" />
+                          <Image source={{ uri: url }} style={styles.screenshotImg} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel="Submitted screenshot" />
                         </TouchableOpacity>
                       ))}
                     </ScrollView>
@@ -557,6 +591,9 @@ export default function AdminFeatureRequestsScreen() {
                     return (
                       <TouchableOpacity
                         key={st}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Set status ${meta.en}`}
+                        accessibilityState={{ selected: active }}
                         style={[
                           styles.statusActionPill,
                           active && { backgroundColor: meta.bg, borderColor: meta.color, borderWidth: 2 },
@@ -580,6 +617,9 @@ export default function AdminFeatureRequestsScreen() {
                     return (
                       <TouchableOpacity
                         key={p}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`Set priority ${p}`}
+                        accessibilityState={{ selected: active }}
                         style={[
                           styles.priorityBtn,
                           active && { backgroundColor: '#005F46', borderColor: '#005F46' },
@@ -599,7 +639,7 @@ export default function AdminFeatureRequestsScreen() {
                   Official Response to Student (Visible to User):
                 </Text>
                 <Text style={styles.hintText}>
-                  This message will appear in the student's portal and trigger a push notification.
+                  This message will appear in the student&apos;s portal and trigger a push notification.
                 </Text>
                 <TextInput
                   style={[styles.input, styles.textArea, { minHeight: 80 }]}
@@ -630,6 +670,9 @@ export default function AdminFeatureRequestsScreen() {
 
                 {/* Save Changes Button */}
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Update status and notify submitter"
+                  accessibilityState={{ disabled: updating, busy: updating }}
                   style={[styles.submitButton, updating && styles.submitButtonDisabled]}
                   onPress={handleApplyUpdate}
                   disabled={updating}
@@ -681,11 +724,17 @@ export default function AdminFeatureRequestsScreen() {
       {/* Full-Screen Image Preview Modal */}
       <Modal visible={previewImage !== null} transparent onRequestClose={() => setPreviewImage(null)}>
         <View style={styles.imgModalBackdrop}>
-          <TouchableOpacity style={styles.imgCloseBtn} onPress={() => setPreviewImage(null)}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Close full-screen screenshot preview"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.imgCloseBtn}
+            onPress={() => setPreviewImage(null)}
+          >
             <Ionicons name="close" size={28} color="#FFFFFF" />
           </TouchableOpacity>
           {previewImage && (
-            <Image source={{ uri: previewImage }} style={styles.fullImgPreview} resizeMode="contain" />
+            <Image source={{ uri: previewImage }} style={styles.fullImgPreview} contentFit="contain" cachePolicy="memory-disk" accessibilityLabel="Screenshot preview" />
           )}
         </View>
       </Modal>

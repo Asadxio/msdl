@@ -28,10 +28,12 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
 import { goBackOrReplace } from '@/lib/navigation';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AdminTelemetryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { profile } = useAuth();
   const allowed = hasPermission(profile, 'admin.analytics.read') || profile?.role === 'super_admin' || profile?.role === 'admin';
 
@@ -118,7 +120,7 @@ export default function AdminTelemetryScreen() {
     setUpdating(true);
     try {
       await updateTelemetryErrorStatus(selectedError.id, status, adminNote);
-      Alert.alert('Success', 'Status updated to ' + status + '.');
+      showToast({ type: 'success', message: 'Status updated to ' + status + '.' });
       setSelectedError(null);
       setAdminNote('');
     } catch (err: any) {
@@ -150,6 +152,8 @@ export default function AdminTelemetryScreen() {
           You do not have permission to view real-time error telemetry.
         </Text>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
           style={{ marginTop: SPACING.lg, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: COLORS.primary, borderRadius: RADIUS.md }}
           onPress={() => goBackOrReplace(router, '/more')}
         >
@@ -208,7 +212,12 @@ export default function AdminTelemetryScreen() {
           clearButtonMode="while-editing"
         />
         {searchQuery ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={() => setSearchQuery('')}
+          >
             <Ionicons name="close-circle" size={18} color="#94A3B8" />
           </TouchableOpacity>
         ) : null}
@@ -224,6 +233,9 @@ export default function AdminTelemetryScreen() {
         ].map((t) => (
           <TouchableOpacity
             key={t.key}
+            accessibilityRole="tab"
+            accessibilityLabel={`Filter errors: ${t.label}`}
+            accessibilityState={{ selected: activeTab === t.key }}
             style={[styles.tabButton, activeTab === t.key && styles.tabButtonActive]}
             onPress={() => setActiveTab(t.key as any)}
           >
@@ -261,6 +273,8 @@ export default function AdminTelemetryScreen() {
             return (
               <TouchableOpacity
                 key={err.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Inspect ${sev.label} error on ${err.screen_route}: ${err.message}`}
                 style={[styles.errorCard, isResolved && styles.errorCardResolved]}
                 onPress={() => {
                   setSelectedError(err);
@@ -329,6 +343,9 @@ export default function AdminTelemetryScreen() {
                     <Text style={styles.modalSub}>{selectedError.id}</Text>
                   </View>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Close error diagnostics"
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.closeBtn}
                     onPress={() => setSelectedError(null)}
                   >
@@ -395,6 +412,9 @@ export default function AdminTelemetryScreen() {
                 {/* Action Buttons */}
                 <View style={styles.modalActionRow}>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark error as investigating"
+                    accessibilityState={{ disabled: updating }}
                     style={[styles.actionBtn, styles.investigateBtn]}
                     onPress={() => handleUpdateStatus('investigating')}
                     disabled={updating}
@@ -404,6 +424,9 @@ export default function AdminTelemetryScreen() {
                   </TouchableOpacity>
 
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark error as resolved"
+                    accessibilityState={{ disabled: updating }}
                     style={[styles.actionBtn, styles.resolveBtn]}
                     onPress={() => handleUpdateStatus('resolved')}
                     disabled={updating}

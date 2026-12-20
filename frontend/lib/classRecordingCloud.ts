@@ -23,7 +23,6 @@ import {
 import {
   ref as storageRef,
   uploadBytesResumable,
-  getDownloadURL,
   deleteObject,
 } from 'firebase/storage';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -230,14 +229,8 @@ export async function uploadClassRecordingToCloud(
   });
 
   const isPublished = Boolean(options?.publishImmediately);
-  let downloadUrl = '';
-  if (isPublished) {
-    try {
-      downloadUrl = await getDownloadURL(sRef);
-    } catch (urlErr: any) {
-      throw new Error(`Failed to obtain download URL for uploaded audio: ${urlErr.message}`);
-    }
-  }
+  // Security & Purdah: store storage_path only; never persist long-lived bearer getDownloadURL tokens in Firestore.
+  const downloadUrl = '';
 
   // 6. Check if THIS specific local take was already uploaded (allow multiple takes per classId without overwriting Part 1)
   const recordingsCol = collection(db, 'recordings');
@@ -354,36 +347,32 @@ async function markLocalRecordingSynced(
 /**
  * Resolves a short-lived authenticated playback URL from Cloud Functions so
  * revoked/unpublished recordings cannot be played with stale URLs.
+ * Fails closed for cloud recordings rather than bypassing access checks with stale URLs.
  */
 export async function resolveAuthenticatedRecordingPlaybackUrl(
   recordingId: string,
   fallbackUrl?: string
 ): Promise<string> {
+  if (fallbackUrl && fallbackUrl.startsWith('file://')) {
+    return fallbackUrl;
+  }
+
   const functionsInstance = (FirebaseConfig as any).functions;
   if (functionsInstance && recordingId && !recordingId.startsWith('rec_local_')) {
-    try {
-      const fn = httpsCallable(functionsInstance, 'getRecordingPlaybackUrl');
-      const res = await fn({ recordingId });
-      const url = (res?.data as any)?.url;
-      if (typeof url === 'string' && url.trim()) {
-        return url.trim();
-      }
-    } catch (err: any) {
-      if (err?.code === 'functions/permission-denied' || err?.code === 'functions/not-found') {
-        throw err;
-      }
-      console.warn('[classRecordingCloud] Signed playback URL lookup fell back:', err?.message);
+    const fn = httpsCallable(functionsInstance, 'getRecordingPlaybackUrl');
+    const res = await fn({ recordingId });
+    const url = (res?.data as any)?.url;
+    if (typeof url === 'string' && url.trim()) {
+      return url.trim();
     }
   }
-  if (fallbackUrl && fallbackUrl.trim()) {
-    return fallbackUrl.trim();
-  }
-  throw new Error('Playback URL is unavailable. Please ensure this recording is published.');
+
+  throw new Error('Authorized playback URL is unavailable. Please ensure you are signed in and enrolled.');
 }
 
 /**
  * Publishes or unpublishes a cloud recording for enrolled students.
- * Rotates/revokes Storage download tokens on unpublish via Cloud Function when available.
+ * Revokes Storage download tokens on unpublish via Cloud Function.
  */
 export async function publishCloudRecording(
   recordingId: string,
@@ -396,16 +385,9 @@ export async function publishCloudRecording(
 
   const functionsInstance = (FirebaseConfig as any).functions;
   if (functionsInstance) {
-    try {
-      const fn = httpsCallable(functionsInstance, 'setRecordingPublishState');
-      await fn({ recordingId, isPublished });
-      return;
-    } catch (fnErr: any) {
-      if (fnErr?.code === 'functions/permission-denied' || fnErr?.code === 'functions/not-found') {
-        throw fnErr;
-      }
-      console.warn('[classRecordingCloud] Cloud publish fallback:', fnErr?.message);
-    }
+    const fn = httpsCallable(functionsInstance, 'setRecordingPublishState');
+    await fn({ recordingId, isPublished });
+    return;
   }
 
   const recRef = doc(db, 'recordings', recordingId);
@@ -415,21 +397,13 @@ export async function publishCloudRecording(
   }
 
   const now = serverTimestamp();
-  const data = snap.data() as any;
-  let nextUrl = data?.file_url || '';
-  if (isPublished && !nextUrl && data?.storage_path) {
-    nextUrl = await getDownloadURL(storageRef(storage, data.storage_path)).catch(() => '');
-  } else if (!isPublished) {
-    nextUrl = '';
-  }
-
   await updateDoc(recRef, {
     is_published: isPublished,
     status: isPublished ? 'published' : 'uploaded',
     recording_status: isPublished ? 'published' : 'uploaded',
     visibility: isPublished ? 'enrolled_students' : 'private',
     published_at: isPublished ? now : null,
-    file_url: nextUrl,
+    file_url: '',
     updated_at: now,
   });
 }

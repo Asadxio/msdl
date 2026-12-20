@@ -186,7 +186,16 @@ async function setupFixtures(adminDb) {
     },
   });
 
-  await testEnv.clearFirestore();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await testEnv.clearFirestore();
+      break;
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      if (attempt === 2 || (!msg.includes('499') && !msg.includes('CANCELLED'))) throw err;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
   await testEnv.clearStorage();
 
   await testEnv.withSecurityRulesDisabled(async (ctx) => {

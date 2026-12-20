@@ -1,5 +1,5 @@
 import type { UserProfile } from '@/context/AuthContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { hasPermission, type Permission } from '@/lib/rbac';
 import { normalizeRole } from '@/lib/roles';
 
@@ -54,14 +54,19 @@ export function isPublicUtilityPath(pathname: string): boolean {
  */
 export function evaluateRouteAuthorization(
   pathname: string,
-  user: { uid: string; email?: string | null; emailVerified?: boolean } | null,
+  user: { uid: string; email?: string | null; emailVerified?: boolean; customClaims?: Record<string, unknown> } | null,
   profile: UserProfile | null,
   activeOrgStatus?: 'active' | 'trial' | 'suspended' | 'archived' | null
 ): RouteAuthorizationResult {
   const cleanPath = pathname.split('?')[0].replace(/\/+$/, '') || '/';
-  const isFounder = isFounderEmail(profile?.email || user?.email || '');
-  const userRole = normalizeRole(profile?.role);
-  const isApproved = profile?.status === 'approved' || isFounder;
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims: user?.customClaims ?? null,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
+  const userRole = isSuperAdmin ? 'super_admin' : normalizeRole(profile?.role);
+  const isApproved = profile?.status === 'approved' || isSuperAdmin;
 
   // 1. Guest Routes — Allowed for non-authenticated users
   const isUtilityRoute = isPublicUtilityPath(cleanPath);
@@ -104,7 +109,7 @@ export function evaluateRouteAuthorization(
     return { allowed: false, redirectTo: '/auth/pending?state=deactivated', reason: 'account-deactivated' };
   }
 
-  if (user.emailVerified === false && !isFounder) {
+  if (user.emailVerified === false && !isSuperAdmin) {
     if (
       cleanPath === '/auth/pending' ||
       cleanPath === '/auth/change-email' ||
@@ -123,7 +128,7 @@ export function evaluateRouteAuthorization(
     return { allowed: false, redirectTo: '/auth/pending?state=verify-email', reason: 'email-verification-required' };
   }
 
-  if (profile?.status === 'pending' && !isFounder) {
+  if (profile?.status === 'pending' && !isSuperAdmin) {
     if (cleanPath === '/auth/pending' || cleanPath === '/join' || cleanPath.startsWith('/join/') || isUtilityRoute) {
       return { allowed: true };
     }
@@ -137,7 +142,7 @@ export function evaluateRouteAuthorization(
 
   // 4. Platform Super Admin Route — /admin/organizations
   if (cleanPath === '/admin/organizations') {
-    if (userRole === 'super_admin' || isFounder) {
+    if (userRole === 'super_admin' || isSuperAdmin) {
       return { allowed: true };
     }
     return {
@@ -149,7 +154,7 @@ export function evaluateRouteAuthorization(
 
   // 5. Security & Audit Routes — /admin/security, /admin/telemetry, /admin/analytics
   if (cleanPath === '/admin/security' || cleanPath === '/admin/telemetry') {
-    if (isFounder || hasPermission(profile, 'admin.analytics.read') || userRole === 'super_admin' || userRole === 'admin') {
+    if (isSuperAdmin || hasPermission(profile, 'admin.analytics.read') || userRole === 'super_admin' || userRole === 'admin') {
       return { allowed: true };
     }
     return { allowed: false, redirectTo: '/unauthorized?required=admin', reason: 'analytics-read-required' };
@@ -157,7 +162,7 @@ export function evaluateRouteAuthorization(
 
   // 6. Moderation Route — /admin/moderation
   if (cleanPath === '/admin/moderation') {
-    if (isFounder || userRole === 'moderator' || userRole === 'admin' || userRole === 'super_admin') {
+    if (isSuperAdmin || userRole === 'moderator' || userRole === 'admin' || userRole === 'super_admin') {
       return { allowed: true };
     }
     return { allowed: false, redirectTo: '/unauthorized?required=moderator', reason: 'moderator-required' };
@@ -165,7 +170,7 @@ export function evaluateRouteAuthorization(
 
   // 7. General Admin Routes — /admin/*
   if (cleanPath.startsWith('/admin/')) {
-    if (isFounder || userRole === 'admin' || userRole === 'super_admin') {
+    if (isSuperAdmin || userRole === 'admin' || userRole === 'super_admin') {
       return { allowed: true };
     }
     return { allowed: false, redirectTo: '/unauthorized?required=admin', reason: 'admin-required' };
@@ -173,7 +178,7 @@ export function evaluateRouteAuthorization(
 
   // 8. Fatawa Management — /fatawa/manage
   if (cleanPath === '/fatawa/manage') {
-    if (isFounder || userRole === 'admin' || userRole === 'super_admin' || userRole === 'teacher') {
+    if (isSuperAdmin || userRole === 'admin' || userRole === 'super_admin' || userRole === 'teacher') {
       return { allowed: true };
     }
     return { allowed: false, redirectTo: '/unauthorized?required=teacher', reason: 'teacher-required' };
@@ -182,7 +187,7 @@ export function evaluateRouteAuthorization(
   // 9. Teacher Workspace Routes — /teacher, /teacher/*
   if (cleanPath === '/teacher' || cleanPath.startsWith('/teacher/')) {
     if (
-      isFounder ||
+      isSuperAdmin ||
       userRole === 'teacher' ||
       userRole === 'assistant_teacher' ||
       userRole === 'admin' ||

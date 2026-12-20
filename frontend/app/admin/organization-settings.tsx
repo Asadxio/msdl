@@ -25,10 +25,12 @@ import { isFounderEmail } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrganizationMetadata } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
 import { goBackOrReplace } from '@/lib/navigation';
+import { useToast } from '@/components/ui/ToastProvider';
 
 export default function OrganizationSettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { showToast } = useToast();
   const { profile, user } = useAuth();
   const isSuperAdmin = isFounderEmail(user?.email || profile?.email || '') || profile?.role === 'super_admin';
   const isAdmin = isSuperAdmin || profile?.role === 'admin';
@@ -253,7 +255,7 @@ export default function OrganizationSettingsScreen() {
         await setDoc(doc(db, 'organizations', targetOrgId), { ...orgData, updated_at: serverTimestamp() }, { merge: true });
       }
 
-      Alert.alert('Settings Saved', 'Your madrasa settings have been updated.');
+      showToast({ type: 'success', message: 'Madrasa settings saved.' });
     } catch (err: any) {
       console.error('[OrganizationSettings] Save failed:', err);
       Alert.alert('Save Failed', err?.message || 'Could not update settings. Please check your network.');
@@ -277,6 +279,8 @@ export default function OrganizationSettingsScreen() {
         <TouchableOpacity
           style={{ marginTop: SPACING.lg, paddingVertical: 10, paddingHorizontal: 20, backgroundColor: COLORS.primary, borderRadius: RADIUS.md }}
           onPress={() => router.replace('/(tabs)')}
+          accessibilityRole="button"
+          accessibilityLabel="Go to home screen"
         >
           <Text style={{ color: '#FFF', fontWeight: '600' }}>Go Home</Text>
         </TouchableOpacity>
@@ -291,11 +295,11 @@ export default function OrganizationSettingsScreen() {
     >
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Madrasa Profile & Settings</Text>
-        <TouchableOpacity style={styles.supportHeaderBtn} onPress={() => setSupportModalVisible(true)}>
+        <TouchableOpacity style={styles.supportHeaderBtn} onPress={() => setSupportModalVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Open onboarding support">
           <Ionicons name="headset-outline" size={20} color={COLORS.primary} />
         </TouchableOpacity>
       </View>
@@ -610,7 +614,7 @@ export default function OrganizationSettingsScreen() {
           {/* Official Social & Support Channels */}
           <Text style={styles.sectionTitle}>Official Social & Support Channels</Text>
           <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
-            Configure your madrasa's dedicated WhatsApp channel, direct support chat, YouTube, Instagram, and Telegram for your students and parents.
+            Configure your madrasa&apos;s dedicated WhatsApp channel, direct support chat, YouTube, Instagram, and Telegram for your students and parents.
           </Text>
 
           <Text style={styles.fieldLabel}>WhatsApp Channel Link</Text>
@@ -677,6 +681,9 @@ export default function OrganizationSettingsScreen() {
             style={styles.saveBtn}
             onPress={handleSaveSettings}
             disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel="Save madrasa profile settings"
+            accessibilityState={{ disabled: saving, busy: saving }}
           >
             {saving ? (
               <ActivityIndicator color="#FFFFFF" size="small" />
@@ -693,6 +700,8 @@ export default function OrganizationSettingsScreen() {
         <TouchableOpacity
           style={styles.supportBanner}
           onPress={() => setSupportModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Contact platform onboarding team on WhatsApp"
         >
           <Ionicons name="help-buoy-outline" size={24} color={COLORS.primary} style={{ marginRight: 12 }} />
           <View style={{ flex: 1 }}>

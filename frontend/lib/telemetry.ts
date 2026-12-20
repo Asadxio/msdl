@@ -17,6 +17,7 @@ import Constants from 'expo-constants';
 import { db } from '@/lib/firebase';
 import { withTimeout } from '@/lib/errors';
 import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { redactSensitiveText } from '@/lib/logSanitizer';
 
 export type TelemetrySeverity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -54,6 +55,33 @@ export interface TelemetryErrorDoc {
 // In-memory throttling cache: fingerprint -> last reported timestamp ms
 const recentErrorThrottle = new Map<string, number>();
 const THROTTLE_WINDOW_MS = 60000; // 60 seconds per unique fingerprint
+const MAX_THROTTLE_ENTRIES = 200;
+
+function recordThrottleEntry(fingerprint: string, nowMs: number): void {
+  if (recentErrorThrottle.has(fingerprint)) {
+    recentErrorThrottle.delete(fingerprint);
+  }
+  recentErrorThrottle.set(fingerprint, nowMs);
+  if (recentErrorThrottle.size <= MAX_THROTTLE_ENTRIES) return;
+  for (const [key, ts] of recentErrorThrottle.entries()) {
+    if (nowMs - ts >= THROTTLE_WINDOW_MS) {
+      recentErrorThrottle.delete(key);
+    }
+  }
+  while (recentErrorThrottle.size > MAX_THROTTLE_ENTRIES) {
+    const oldestKey = recentErrorThrottle.keys().next().value;
+    if (oldestKey === undefined) break;
+    recentErrorThrottle.delete(oldestKey);
+  }
+}
+
+export function clearTelemetryThrottle(): void {
+  recentErrorThrottle.clear();
+}
+
+export function getTelemetryThrottleSize(): number {
+  return recentErrorThrottle.size;
+}
 
 function createFingerprint(category: string, message: string, route: string): string {
   const cleanMsg = (message || '').slice(0, 100).replace(/\s+/g, '_');
@@ -98,7 +126,7 @@ export async function reportTelemetryError(params: {
   severityOverride?: TelemetrySeverity;
 }): Promise<string | null> {
   const route = params.screenRoute || 'app_root';
-  const rawMsg = params.message || 'Unknown runtime error';
+  const rawMsg = redactSensitiveText(params.message || 'Unknown runtime error');
   const fingerprint = createFingerprint(params.category, rawMsg, route);
 
   const now = Date.now();
@@ -107,7 +135,7 @@ export async function reportTelemetryError(params: {
     // Throttled to protect battery & network
     return null;
   }
-  recentErrorThrottle.set(fingerprint, now);
+  recordThrottleEntry(fingerprint, now);
 
   const severity = params.severityOverride || classifySeverity(params.category, rawMsg);
   const appVersion = String(
@@ -123,11 +151,10 @@ export async function reportTelemetryError(params: {
     severity,
     category: params.category,
     message: rawMsg.slice(0, 500),
-    ...(params.stack ? { stack_snippet: params.stack.slice(0, 400) } : {}),
+    ...(params.stack ? { stack_snippet: redactSensitiveText(params.stack, 400) } : {}),
     screen_route: route,
     organization_id: getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID,
     user_id: params.userId || 'anonymous',
-    ...(params.userEmail ? { user_email: params.userEmail } : {}),
     user_role: params.userRole || 'student',
     app_version: appVersion,
     device_os: Constants.platform?.ios ? 'ios' : 'android',
@@ -166,7 +193,15 @@ export function subscribeToTelemetryErrors(
     (snapshot) => {
       const list: TelemetryErrorDoc[] = [];
       snapshot.forEach((docSnap) => {
-        list.push(docSnap.data() as TelemetryErrorDoc);
+        const entry = docSnap.data() as TelemetryErrorDoc;
+        if (
+          options.severityFilter &&
+          options.severityFilter !== 'all' &&
+          entry?.severity !== options.severityFilter
+        ) {
+          return;
+        }
+        list.push(entry);
       });
       callback(list);
     },

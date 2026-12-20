@@ -361,7 +361,7 @@ class AgoraVoiceService {
     try {
       // Background Audio Configuration: ensure audio continues when app is minimized or navigating in-app
       try {
-        const { Audio } = require('expo-av');
+        const { Audio } = require('@/lib/audioEngine');
         if (Audio?.setAudioModeAsync) {
           await Audio.setAudioModeAsync({
             staysActiveInBackground: true,

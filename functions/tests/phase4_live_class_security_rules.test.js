@@ -248,6 +248,8 @@ async function setupFixtures(adminDb) {
   await adminDb.collection('live_classes').doc(CLASS_A_ID).collection('recordings').doc('rec_sub_01').set({
     title: 'Tajweed Session Recording',
     url: 'https://storage.googleapis.com/org_a/rec1.mp4',
+    is_published: true,
+    is_deleted: false,
   });
 }
 
@@ -358,9 +360,17 @@ async function setupFixtures(adminDb) {
 
   console.log('\n--- GROUP 3: STUDENT QUERY SCOPING ---');
 
-  await runTest('SEC-09: Student query scoped to enrolled course where("course_id", "in", [COURSE_A]) succeeds (ALLOW)', async () => {
-    const q = studentEnrolledDb.collection('live_classes').where('course_id', 'in', [COURSE_A]);
+  await runTest('SEC-09: Student query scoped to org + enrolled course succeeds (ALLOW)', async () => {
+    const q = studentEnrolledDb
+      .collection('live_classes')
+      .where('organization_id', '==', 'org_a')
+      .where('course_id', 'in', [COURSE_A]);
     await assertSucceeds(q.get());
+  });
+
+  await runTest('SEC-09b: Student query without organization_id fails (DENY)', async () => {
+    const q = studentEnrolledDb.collection('live_classes').where('course_id', 'in', [COURSE_A]);
+    await assertFails(q.get());
   });
 
   await runTest('SEC-10: Student open collection-wide query without course filter fails (DENY)', async () => {
@@ -378,9 +388,17 @@ async function setupFixtures(adminDb) {
     await assertSucceeds(teacherA1Db.collection('live_classes').doc(CLASS_A_ID).get());
   });
 
-  await runTest('SEC-13: Host teacher query scoped to where("teacher_id", "==", uid) succeeds (ALLOW)', async () => {
-    const q = teacherA1Db.collection('live_classes').where('teacher_id', '==', TEACHER_A1.uid);
+  await runTest('SEC-13: Host teacher query scoped to org + teacher_id succeeds (ALLOW)', async () => {
+    const q = teacherA1Db
+      .collection('live_classes')
+      .where('organization_id', '==', 'org_a')
+      .where('teacher_id', '==', TEACHER_A1.uid);
     await assertSucceeds(q.get());
+  });
+
+  await runTest('SEC-13b: Host teacher query without organization_id fails (DENY)', async () => {
+    const q = teacherA1Db.collection('live_classes').where('teacher_id', '==', TEACHER_A1.uid);
+    await assertFails(q.get());
   });
 
   await runTest('SEC-14: Teacher A2 assigned via course.assigned_teachers can read Course A class (ALLOW)', async () => {

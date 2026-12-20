@@ -4,11 +4,11 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
   StatusBar,
   ActivityIndicator,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import { Ionicons } from '@expo/vector-icons';
@@ -157,6 +157,8 @@ export default function TeacherDetailScreen() {
         <TouchableOpacity
           style={styles.errorBackBtn}
           onPress={() => goBackOrReplace(router, '/(tabs)/teachers')}
+          accessibilityRole="button"
+          accessibilityLabel="Return to faculty directory"
         >
           <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
           <Text style={styles.errorBackText}>Return to Faculty</Text>
@@ -170,8 +172,8 @@ export default function TeacherDetailScreen() {
     );
   }
 
-  const avatarUri = teacher.photo_url
-    ? normalizeGoogleDriveFileUrl(teacher.photo_url)
+  const avatarSource = teacher.photo_url
+    ? { uri: normalizeGoogleDriveFileUrl(teacher.photo_url) }
     : getTeacherAvatar(teacher.id);
   const initial = (teacher.name || 'U').charAt(0).toUpperCase();
 
@@ -224,7 +226,7 @@ export default function TeacherDetailScreen() {
         <View style={styles.heroSection}>
           <View style={styles.avatarWrapper}>
             {teacher.photo_url ? (
-              <Image source={{ uri: avatarUri }} style={styles.avatar} resizeMode="cover" />
+              <Image source={avatarSource} style={styles.avatar} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel="Teacher profile photo" />
             ) : (
               <View style={styles.avatarFallback}>
                 <Text style={styles.avatarInitialText}>{initial}</Text>
@@ -443,8 +445,10 @@ export default function TeacherDetailScreen() {
                     testID={`teacher-course-${course.id}`}
                     activeOpacity={0.85}
                     onPress={() => router.push(`/course/${course.id}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open course ${course.name}`}
                   >
-                    <Image source={{ uri: getCourseImage(courseIndex) }} style={styles.courseThumb} />
+                    <Image source={getCourseImage(courseIndex)} style={styles.courseThumb} contentFit="cover" cachePolicy="memory-disk" accessibilityLabel="Course cover image" />
                     <View style={styles.courseInfo}>
                       <Text style={styles.courseName} numberOfLines={1}>{course.name}</Text>
                       <Text style={styles.courseSchedule} numberOfLines={1}>

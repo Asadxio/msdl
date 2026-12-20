@@ -13,11 +13,11 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { ENV } from '@/config/environments';
+import { redactSensitiveText } from '@/lib/logSanitizer';
 
 // Optional safe native Crashlytics accessor (falls back gracefully in non-native environments)
 let nativeCrashlytics: any = null;
 try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const crashlyticsModule = require('@react-native-firebase/crashlytics');
   nativeCrashlytics = crashlyticsModule.default ? crashlyticsModule.default() : crashlyticsModule();
 } catch (err) {
@@ -32,11 +32,7 @@ try {
  */
 function sanitizeValue(val: unknown): string {
   if (val === null || val === undefined) return '';
-  const str = String(val);
-  if (/(password|secret|token|authorization|apikey|gemini|aiza|bearer)/i.test(str)) {
-    return '[REDACTED]';
-  }
-  return str.slice(0, 500); // Prevent unbounded buffer payload
+  return redactSensitiveText(val, 500);
 }
 
 /**

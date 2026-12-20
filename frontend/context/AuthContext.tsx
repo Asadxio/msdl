@@ -14,16 +14,18 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   reload,
+  multiFactor,
 } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
 import {
   collection, doc, getDoc, getDocs, increment, limit, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { auth, db, functions } from '@/lib/firebase';
 import { normalizeFirebaseError, withTimeout } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { startupLog } from '@/lib/startup';
 import { normalizeRole, type AppRole, type OnboardingRole } from '@/lib/roles';
-import { isOwnerEmail, isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { getActiveOrganizationIdSync, setActiveOrganizationId, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import {
   markSignupCompleted,
@@ -96,6 +98,10 @@ type AuthContextType = {
   resetPassword: (email: string) => Promise<string | null>;
   refreshUser: () => Promise<boolean>;
   profileOffline: boolean;
+  customClaims: Record<string, any> | null;
+  hasSuperAdminClaim: boolean;
+  hasMfaEnrolled: boolean;
+  refreshClaims: () => Promise<void>;
   showSignupVerificationPrompt: boolean;
   signupVerificationFlowActive: boolean;
   acknowledgeSignupVerificationPrompt: () => void;
@@ -118,6 +124,10 @@ const AuthContext = createContext<AuthContextType>({
   resetPassword: async () => null,
   refreshUser: async () => false,
   profileOffline: false,
+  customClaims: null,
+  hasSuperAdminClaim: false,
+  hasMfaEnrolled: false,
+  refreshClaims: async () => {},
   showSignupVerificationPrompt: false,
   signupVerificationFlowActive: false,
   acknowledgeSignupVerificationPrompt: () => {},
@@ -139,39 +149,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profileIssue, setProfileIssue] = useState<ProfileIssue>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [profileOffline, setProfileOffline] = useState(false);
+  const [customClaims, setCustomClaims] = useState<Record<string, any> | null>(null);
+  const [hasMfaEnrolled, setHasMfaEnrolled] = useState(false);
   const [showSignupVerificationPrompt, setShowSignupVerificationPrompt] = useState(false);
   const [signupVerificationFlowActive, setSignupVerificationFlowActive] = useState(false);
+  const claimsSyncAttemptedRef = useRef<string | null>(null);
 
   const emailVerified = user?.emailVerified ?? false;
+  const hasSuperAdminClaim = Boolean(
+    emailVerified &&
+      customClaims?.super_admin === true &&
+      customClaims?.role === 'super_admin'
+  );
   const getProfileCacheKey = (uid: string) => `profile_cache_${uid}`;
   const getVerificationResendKey = (uid: string) => `verification_resend_${uid}`;
 
 
-  const validateProfileData = (raw: any, uid: string, source: string): { profile: UserProfile; issue: ProfileIssue } => {
+  const validateProfileData = (
+    raw: any,
+    uid: string,
+    source: string,
+    tokenClaims?: Record<string, any> | null,
+    isEmailVerified?: boolean
+  ): { profile: UserProfile; issue: ProfileIssue } => {
     const rawRole = raw?.role;
     const rawStatus = String(raw?.status || '').trim().toLowerCase();
     const rawEmail = String(raw?.email || '').trim().toLowerCase();
-    const isOwner = isOwnerEmail(rawEmail);
 
-    const role = isOwner ? 'super_admin' : normalizeRole(rawRole, source);
-    const status = isOwner
-      ? 'approved'
-      : (['pending', 'approved', 'deactivated', 'rejected', 'suspended'].includes(rawStatus) ? rawStatus as UserProfile['status'] : 'pending');
+    const validStatuses: UserProfile['status'][] = ['pending', 'approved', 'deactivated', 'rejected', 'suspended'];
+    const status: UserProfile['status'] = validStatuses.includes(rawStatus as UserProfile['status'])
+      ? (rawStatus as UserProfile['status'])
+      : (rawStatus === 'active' ? 'approved' : 'pending');
+
+    const hasVerifiedSuperClaim = Boolean(
+      isEmailVerified &&
+        tokenClaims?.super_admin === true &&
+        tokenClaims?.role === 'super_admin' &&
+        (status === 'approved')
+    );
+
+    const role = hasVerifiedSuperClaim ? 'super_admin' : normalizeRole(rawRole, source);
 
     const profileData = {
       ...(raw as UserProfile),
       uid: raw?.uid || uid,
-      name: String(raw?.name || '').trim() || (isOwner ? 'Administrator' : ''),
+      name: String(raw?.name || '').trim() || (role === 'super_admin' ? 'Administrator' : ''),
       email: rawEmail,
       role,
       status,
-      ...(isOwner ? { founder: true } : {}),
     } as UserProfile;
 
     let issue: ProfileIssue = null;
-    if (!isOwner) {
+    if (!hasVerifiedSuperClaim) {
       if (!rawRole || role !== String(rawRole).trim().toLowerCase()) issue = 'role_missing';
-      if (!profileData.name || !profileData.email || !rawStatus || status !== rawStatus) issue = issue || 'profile_incomplete';
+      if (!profileData.name || !profileData.email || !rawStatus || (status !== rawStatus && rawStatus !== 'active')) {
+        issue = issue || 'profile_incomplete';
+      }
     }
     return { profile: profileData, issue };
   };
@@ -206,18 +239,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const loadTokenState = useCallback(async (firebaseUser: User | null, forceRefresh = false) => {
+    if (!firebaseUser) {
+      setCustomClaims(null);
+      setHasMfaEnrolled(false);
+      return null;
+    }
+    try {
+      const mfaFactors = typeof multiFactor === 'function' ? multiFactor(firebaseUser)?.enrolledFactors : undefined;
+      setHasMfaEnrolled(Array.isArray(mfaFactors) && mfaFactors.length > 0);
+    } catch {
+      setHasMfaEnrolled(false);
+    }
+    try {
+      const result = await firebaseUser.getIdTokenResult(forceRefresh);
+      const claims = (result?.claims || {}) as Record<string, any>;
+      setCustomClaims(claims);
+      return claims;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const refreshClaims = useCallback(async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.emailVerified) return;
+    try {
+      const fn = httpsCallable(functions, 'refreshMyPrivilegedClaims');
+      await fn({});
+      await loadTokenState(currentUser, true);
+    } catch {
+      // Non-fatal if offline or callable unavailable
+    }
+  }, [loadTokenState]);
+
   const fetchProfile = async (uid: string) => {
     try {
       const snap = await withTimeout(getDoc(doc(db, 'users', uid)), PROFILE_LOOKUP_TIMEOUT_MS);
       if (snap.exists()) {
-        const { profile: nextProfile, issue } = validateProfileData(snap.data(), uid, 'auth.fetchProfile');
+        const claims = await loadTokenState(auth.currentUser, false);
+        const { profile: nextProfile, issue } = validateProfileData(
+          snap.data(),
+          uid,
+          'auth.fetchProfile',
+          claims,
+          Boolean(auth.currentUser?.emailVerified)
+        );
         setProfile(nextProfile);
         setProfileIssue(issue);
         setProfileOffline(false);
-        const isPlatformSupervisor =
-          isOwnerEmail(nextProfile.email) ||
-          isFounderEmail(nextProfile.email) ||
-          nextProfile.role === 'super_admin';
+        const isPlatformSupervisor = hasSuperAdminAuthority({
+          emailVerified: auth.currentUser?.emailVerified,
+          customClaims: claims,
+          profileRole: nextProfile.role,
+          profileStatus: nextProfile.status,
+        });
         if (!isPlatformSupervisor) {
           const orgIdToSync = nextProfile?.organization_id || DEFAULT_ORGANIZATION_ID;
           void setActiveOrganizationId(orgIdToSync).catch(() => {});
@@ -429,6 +505,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(firebaseUser);
             setProfileOffline(false);
             if (firebaseUser) {
+              const tokenClaims = await loadTokenState(firebaseUser, false);
               const usedCachedProfile = await applyCachedProfile(firebaseUser.uid, 'auth.cachedRealtime');
               startupLog('Cached profile lookup complete', { usedCache: usedCachedProfile });
               profileUnsub = onSnapshot(doc(db, 'users', firebaseUser.uid), async (snap) => {
@@ -439,66 +516,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     startupLog('Profile document missing while signUp is in-flight; skipping auto-heal');
                     return;
                   }
-                  if (isOwnerEmail(firebaseUser.email)) {
-                    try {
-                      await setDoc(doc(db, 'users', firebaseUser.uid), {
-                        name: firebaseUser.displayName || 'Owner',
-                        email: (firebaseUser.email || '').trim().toLowerCase(),
-                        role: 'super_admin',
+                  try {
+                    const fallbackName = firebaseUser.displayName || (firebaseUser.email?.split('@')[0] || 'طالبہ');
+                    const safeEmail = (firebaseUser.email || '').trim().toLowerCase();
+                    const isVerified = Boolean(firebaseUser.emailVerified);
+                    const fallbackOrgId = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
+                    logger.info('[AuthContext] Auto-healing missing user profile in snapshot for:', firebaseUser.uid);
+                    await firebaseUser.getIdToken(true).catch(() => {});
+
+                    await setDoc(doc(db, 'users', firebaseUser.uid), {
+                      name: fallbackName,
+                      email: safeEmail,
+                      role: 'student',
+                      status: 'pending',
+                      organization_id: fallbackOrgId,
+                      referral_code: generateReferralCode(fallbackName),
+                      referred_by: null,
+                      referral_count: 0,
+                      last_login_at: serverTimestamp(),
+                      created_at: serverTimestamp(),
+                      is_minor: false,
+                      age_bracket: '18_plus',
+                    });
+                    if (isVerified) {
+                      await updateDoc(doc(db, 'users', firebaseUser.uid), {
                         status: 'approved',
-                        founder: true,
-                        created_at: serverTimestamp(),
                         updated_at: serverTimestamp(),
-                      });
-                      return;
-                    } catch (initErr) {
-                      logger.warn('[AuthContext] Failed to initialize owner user document:', initErr);
+                      }).catch(() => {});
                     }
-                  } else {
-                    try {
-                      const fallbackName = firebaseUser.displayName || (firebaseUser.email?.split('@')[0] || 'طالبہ');
-                      const safeEmail = (firebaseUser.email || '').trim().toLowerCase();
-                      const isVerified = Boolean(firebaseUser.emailVerified);
-                      const fallbackOrgId = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
-                      logger.info('[AuthContext] Auto-healing missing user profile in snapshot for:', firebaseUser.uid);
-                      await firebaseUser.getIdToken(true).catch(() => {});
-                      
-                      await setDoc(doc(db, 'users', firebaseUser.uid), {
-                        name: fallbackName,
-                        email: safeEmail,
-                        role: 'student',
-                        status: 'pending',
-                        organization_id: fallbackOrgId,
-                        referral_code: generateReferralCode(fallbackName),
-                        referred_by: null,
-                        referral_count: 0,
-                        last_login_at: serverTimestamp(),
-                        created_at: serverTimestamp(),
-                        is_minor: false,
-                        age_bracket: '18_plus',
-                      });
-                      if (isVerified) {
-                        await updateDoc(doc(db, 'users', firebaseUser.uid), {
-                          status: 'approved',
-                          updated_at: serverTimestamp(),
-                        }).catch(() => {});
-                      }
-                      await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
-                        uid: firebaseUser.uid,
-                        name: fallbackName,
-                        role: 'student',
-                        status: isVerified ? 'approved' : 'pending',
-                        organization_id: fallbackOrgId,
-                        searchable: isVerified,
-                        is_active: isVerified,
-                        photo_url: '',
-                        avatar: 'person',
-                        updated_at: serverTimestamp(),
-                      }, { merge: true }).catch(() => {});
-                      return;
-                    } catch (healErr) {
-                      logger.error('[AuthContext] Failed to auto-heal student profile:', healErr);
-                    }
+                    await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
+                      uid: firebaseUser.uid,
+                      name: fallbackName,
+                      role: 'student',
+                      status: isVerified ? 'approved' : 'pending',
+                      organization_id: fallbackOrgId,
+                      searchable: isVerified,
+                      is_active: isVerified,
+                      photo_url: '',
+                      avatar: 'person',
+                      updated_at: serverTimestamp(),
+                    }, { merge: true }).catch(() => {});
+                    return;
+                  } catch (healErr) {
+                    logger.error('[AuthContext] Failed to auto-heal student profile:', healErr);
                   }
                   setProfile(null);
                   setProfileIssue('missing_profile_document');
@@ -506,7 +566,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   await AsyncStorage.removeItem(getProfileCacheKey(firebaseUser.uid)).catch(() => {});
                   return;
                 }
-                const { profile: nextProfile, issue } = validateProfileData(snap.data(), firebaseUser.uid, 'auth.snapshotProfile');
+                const { profile: nextProfile, issue } = validateProfileData(
+                  snap.data(),
+                  firebaseUser.uid,
+                  'auth.snapshotProfile',
+                  tokenClaims,
+                  Boolean(firebaseUser.emailVerified)
+                );
                 startupLog('Profile loaded', { exists: true, status: nextProfile.status, role: nextProfile.role, issue, fromCache: snap.metadata.fromCache });
 
                 if (nextProfile.status === 'approved' && !firebaseUser.emailVerified) {
@@ -519,24 +585,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   }
                 }
 
-                // Self-healing for Owner: ensure Firestore doc has super_admin, approved, and founder: true
-                if (isOwnerEmail(firebaseUser.email)) {
-                  const snapData = snap.data() || {};
-                  if (snapData.role !== 'super_admin' || snapData.status !== 'approved' || !snapData.founder) {
-                    try {
-                      await setDoc(doc(db, 'users', firebaseUser.uid), {
-                        name: snapData.name || firebaseUser.displayName || 'Owner',
-                        email: (firebaseUser.email || '').trim().toLowerCase(),
-                        role: 'super_admin',
-                        status: 'approved',
-                        founder: true,
-                        updated_at: serverTimestamp(),
-                      }, { merge: true });
-
-                    } catch (healErr) {
-                      logger.warn('[AuthContext] Failed to self-heal owner user document:', healErr);
-                    }
-                  }
+                // Sync authoritative server Custom Claims once when privileged role does not match token claims
+                if (
+                  firebaseUser.emailVerified &&
+                  (nextProfile.role === 'super_admin' || nextProfile.role === 'admin') &&
+                  nextProfile.status === 'approved' &&
+                  claimsSyncAttemptedRef.current !== firebaseUser.uid &&
+                  (tokenClaims?.role !== nextProfile.role ||
+                    Boolean(tokenClaims?.super_admin) !== (nextProfile.role === 'super_admin'))
+                ) {
+                  claimsSyncAttemptedRef.current = firebaseUser.uid;
+                  void refreshClaims();
                 }
 
                 // After email verification detected
@@ -1118,7 +1177,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // 1. Clear state immediately so UI responds at once
     setUser(null);
     setProfile(null);
+    setCustomClaims(null);
+    setHasMfaEnrolled(false);
     setProfileOffline(false);
+    claimsSyncAttemptedRef.current = null;
     try {
       // 2. Clean up push tokens for current device BEFORE auth signOut (requires active auth token)
       if (uid && auth.currentUser) {
@@ -1156,10 +1218,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user, profile, profileIssue, authLoading, emailVerified,
     signIn, signUp, signOut: signOutUser, refreshProfile,
     resendVerification, changeEmailAddress, updateProfileName, resetPassword, refreshUser, profileOffline,
+    customClaims, hasSuperAdminClaim, hasMfaEnrolled, refreshClaims,
     showSignupVerificationPrompt, signupVerificationFlowActive, acknowledgeSignupVerificationPrompt,
     setExternalSignupInProgress,
   }), [
     user, profile, profileIssue, authLoading, emailVerified, profileOffline,
+    customClaims, hasSuperAdminClaim, hasMfaEnrolled, refreshClaims,
     showSignupVerificationPrompt, signupVerificationFlowActive, updateProfileName, setExternalSignupInProgress,
   ]);
 

@@ -13,15 +13,15 @@
  * - Idempotency: already succeeded payments return success immediately without re-enrolling.
  * - Atomic write: payment status update, course enrollment, subscription, and audit log.
  */
-import { onCall, CallableRequest } from 'firebase-functions/v2/https';
-import { logger } from 'firebase-functions/v2';
-import * as crypto from 'crypto';
-import { FieldValue } from 'firebase-admin/firestore';
-import { db } from '../config/admin';
-import { RAZORPAY_KEY_SECRET } from '../config/secrets';
-import { requireAuthenticatedUser } from '../auth/verifyAuth';
-import { invalidArgumentError, notFoundError, permissionDeniedError, internalError } from '../shared/errors';
-import { collections } from '../shared/firestore';
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions/v2";
+import * as crypto from "crypto";
+import { FieldValue } from "firebase-admin/firestore";
+import { db } from "../config/admin";
+import { RAZORPAY_KEY_SECRET } from "../config/secrets";
+import { requireAuthenticatedUser } from "../auth/verifyAuth";
+import { invalidArgumentError, notFoundError, permissionDeniedError, internalError } from "../shared/errors";
+import { collections } from "../shared/firestore";
 
 export interface VerifyRazorpayPaymentRequest {
   paymentDocId: string;
@@ -36,7 +36,7 @@ export interface VerifyRazorpayPaymentResponse {
   alreadyCompleted?: boolean;
   paymentDocId: string;
   enrollmentId?: string;
-  paymentDomain?: 'academic_fee' | 'donation';
+  paymentDomain?: "academic_fee" | "donation";
   paymentType?: string;
 }
 
@@ -48,13 +48,13 @@ export function verifySignature(orderId: string, paymentId: string, signature: s
     return false;
   }
   const expectedSignature = crypto
-    .createHmac('sha256', secret)
+    .createHmac("sha256", secret)
     .update(`${orderId}|${paymentId}`)
-    .digest('hex');
+    .digest("hex");
 
   try {
-    const expBuf = Buffer.from(expectedSignature, 'utf8');
-    const recBuf = Buffer.from(signature, 'utf8');
+    const expBuf = Buffer.from(expectedSignature, "utf8");
+    const recBuf = Buffer.from(signature, "utf8");
     if (expBuf.length !== recBuf.length) {
       return false;
     }
@@ -66,7 +66,7 @@ export function verifySignature(orderId: string, paymentId: string, signature: s
 
 export const verifyRazorpayPayment = onCall(
   {
-    region: 'us-central1',
+    region: "us-central1",
     secrets: [RAZORPAY_KEY_SECRET],
   },
   async (request: CallableRequest<VerifyRazorpayPaymentRequest>): Promise<VerifyRazorpayPaymentResponse> => {
@@ -77,24 +77,24 @@ export const verifyRazorpayPayment = onCall(
     const { paymentDocId, orderId, paymentId, signature } = request.data ?? {};
 
     // 2. Validate request parameters
-    if (!paymentDocId || typeof paymentDocId !== 'string' || !paymentDocId.trim()) {
-      throw invalidArgumentError('paymentDocId is required.');
+    if (!paymentDocId || typeof paymentDocId !== "string" || !paymentDocId.trim()) {
+      throw invalidArgumentError("paymentDocId is required.");
     }
-    if (!orderId || typeof orderId !== 'string' || !orderId.trim()) {
-      throw invalidArgumentError('orderId is required.');
+    if (!orderId || typeof orderId !== "string" || !orderId.trim()) {
+      throw invalidArgumentError("orderId is required.");
     }
-    if (!paymentId || typeof paymentId !== 'string' || !paymentId.trim()) {
-      throw invalidArgumentError('paymentId is required.');
+    if (!paymentId || typeof paymentId !== "string" || !paymentId.trim()) {
+      throw invalidArgumentError("paymentId is required.");
     }
-    if (!signature || typeof signature !== 'string' || !signature.trim()) {
-      throw invalidArgumentError('signature is required.');
+    if (!signature || typeof signature !== "string" || !signature.trim()) {
+      throw invalidArgumentError("signature is required.");
     }
 
     // 3. Obtain Razorpay Key Secret from Secret Manager
     const secret = RAZORPAY_KEY_SECRET.value();
     if (!secret) {
-      logger.error('[verifyRazorpayPayment] RAZORPAY_KEY_SECRET not configured');
-      throw internalError('Payment provider not configured.');
+      logger.error("[verifyRazorpayPayment] RAZORPAY_KEY_SECRET not configured");
+      throw internalError("Payment provider not configured.");
     }
 
     // 4. Verify HMAC-SHA256 signature in constant-time
@@ -102,8 +102,8 @@ export const verifyRazorpayPayment = onCall(
     if (!isValidSignature) {
       logger.warn(`[verifyRazorpayPayment] Signature verification failed for uid=${user.uid} orderId=${orderId} paymentId=${paymentId}`);
       // Audit log failed verification attempt
-      await db.collection('payment_processor_audit_logs').add({
-        event: 'signature_verification_failed',
+      await db.collection("payment_processor_audit_logs").add({
+        event: "signature_verification_failed",
         uid: user.uid,
         payment_doc_id: paymentDocId,
         order_id: orderId,
@@ -111,7 +111,7 @@ export const verifyRazorpayPayment = onCall(
         created_at_ms: Date.now(),
         created_at: FieldValue.serverTimestamp(),
       }).catch(() => {});
-      throw permissionDeniedError('Payment signature verification failed.');
+      throw permissionDeniedError("Payment signature verification failed.");
     }
 
     // 5. Fetch payment doc from Firestore
@@ -126,22 +126,22 @@ export const verifyRazorpayPayment = onCall(
     // 6. Security Check: Payment must belong to the calling user
     if (paymentData.user_id !== user.uid) {
       logger.error(`[verifyRazorpayPayment] User mismatch! caller=${user.uid}, paymentUser=${paymentData.user_id}`);
-      throw permissionDeniedError('You do not have permission to verify this payment.');
+      throw permissionDeniedError("You do not have permission to verify this payment.");
     }
 
     // 7. Consistency Check: orderId must match document's provider_order_id
     if (paymentData.provider_order_id && paymentData.provider_order_id !== orderId) {
       logger.error(`[verifyRazorpayPayment] Order ID mismatch! expected=${paymentData.provider_order_id}, got=${orderId}`);
-      throw invalidArgumentError('Order ID does not match the payment record.');
+      throw invalidArgumentError("Order ID does not match the payment record.");
     }
 
-    const paymentDomain: 'academic_fee' | 'donation' = paymentData.payment_domain || 
-      (['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'].includes(paymentData.payment_type || paymentData.type) ? 'donation' : 'academic_fee');
-    const isAcademic = paymentDomain === 'academic_fee';
+    const paymentDomain: "academic_fee" | "donation" = paymentData.payment_domain || 
+      (["sadqa", "sadqah", "zakat", "fitra", "fitrah", "langar", "donation_other"].includes(paymentData.payment_type || paymentData.type) ? "donation" : "academic_fee");
+    const isAcademic = paymentDomain === "academic_fee";
 
     // 8. Idempotency: If payment is already succeeded, return immediately
     const currentState = paymentData.state ?? paymentData.status;
-    if (currentState === 'succeeded') {
+    if (currentState === "succeeded") {
       logger.info(`[verifyRazorpayPayment] Payment already marked succeeded docId=${paymentDocId}`);
       const courseId = isAcademic ? paymentData.course_id : null;
       const enrollmentId = courseId ? `${user.uid}:${courseId}` : undefined;
@@ -161,14 +161,14 @@ export const verifyRazorpayPayment = onCall(
     const now = FieldValue.serverTimestamp();
     const nowMs = Date.now();
     const courseId: string | null = isAcademic ? (paymentData.course_id ?? null) : null;
-    const orgId: string = paymentData.organization_id || 'mslb-main';
+    const orgId: string = paymentData.organization_id || "mslb-main";
     const amount: number = paymentData.amount || 0;
-    const currency: string = paymentData.currency || 'INR';
+    const currency: string = paymentData.currency || "INR";
 
     // 9a. Update payment record
     batch.update(paymentDocRef, {
-      state: 'succeeded',
-      status: 'succeeded',
+      state: "succeeded",
+      status: "succeeded",
       provider_payment_id: paymentId,
       provider_signature: signature,
       paid_amount: amount,
@@ -177,7 +177,7 @@ export const verifyRazorpayPayment = onCall(
       organization_id: orgId,
       finalized_at: now,
       finalized_at_ms: nowMs,
-      finalized_by: 'verify_razorpay_callable_v1',
+      finalized_by: "verify_razorpay_callable_v1",
     });
 
     // 9b. Enroll user in course ONLY IF academic fee and courseId present
@@ -196,8 +196,8 @@ export const verifyRazorpayPayment = onCall(
         created_at: now,
         updated_at: now,
         enrolled_at_ms: nowMs,
-        status: 'active',
-        source: 'payment',
+        status: "active",
+        source: "payment",
       }, { merge: true });
 
       // 9c. Update subscription for academic student
@@ -205,20 +205,20 @@ export const verifyRazorpayPayment = onCall(
       batch.set(subscriptionRef, {
         user_id: user.uid,
         organization_id: orgId,
-        status: 'active',
+        status: "active",
         last_payment_id: paymentDocId,
         provider_order_id: orderId,
         provider_payment_id: paymentId,
         updated_at: now,
         activated_at_ms: nowMs,
-        source: 'verify_razorpay_callable_v1',
+        source: "verify_razorpay_callable_v1",
       }, { merge: true });
     }
 
     // 9d. Audit log
-    const auditRef = db.collection('payment_processor_audit_logs').doc();
+    const auditRef = db.collection("payment_processor_audit_logs").doc();
     batch.set(auditRef, {
-      event: isAcademic ? 'academic_payment_verified_callable' : 'donation_verified_callable',
+      event: isAcademic ? "academic_payment_verified_callable" : "donation_verified_callable",
       payment_domain: paymentDomain,
       payment_type: paymentData.payment_type || paymentData.type,
       payment_doc_id: paymentDocId,
@@ -230,7 +230,7 @@ export const verifyRazorpayPayment = onCall(
       currency,
       finalized_at: now,
       finalized_at_ms: nowMs,
-      source: 'verify_razorpay_callable_v1',
+      source: "verify_razorpay_callable_v1",
     });
 
     await batch.commit();

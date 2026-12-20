@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Audio } from 'expo-av';
+import { Audio, type AudioSound } from '@/lib/audioEngine';
 import { AZAAN_RECITATIONS, DEFAULT_AZAAN_PREFERENCE } from '@/constants/azaanData';
 import { AzaanPreference, AzaanRecitation } from '@/types/islamic';
 import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 
 const AZAAN_PREF_KEY = '@suffah_azaan_preferences_v1';
 
-let activeSound: Audio.Sound | null = null;
+let activeSound: AudioSound | null = null;
 let currentAzaanId: string | null = null;
 
 export type AudioPlaybackState = {

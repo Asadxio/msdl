@@ -1,5 +1,11 @@
 let mockStore: Record<string, string> = {};
 
+const mockClearProtectedMediaCache = jest.fn();
+
+jest.mock('@/lib/protectedMediaCache', () => ({
+  clearProtectedMediaCache: (...args: any[]) => mockClearProtectedMediaCache(...args),
+}));
+
 jest.mock('expo-file-system', () => ({
   Paths: { cache: 'file:///cache', document: 'file:///doc' },
   Directory: jest.fn(() => ({ exists: false, list: () => [] })),
@@ -99,5 +105,6 @@ describe('Safe AsyncStorage Logout Cleanup (Task 3)', () => {
     expect(await AsyncStorage.getItem('@msdl_qaza_namaz_record')).toBeNull();
     expect(await AsyncStorage.getItem('STORAGE_KEY_AI_CHAT')).toBeNull();
     expect(await AsyncStorage.getItem('assignment_draft_user123_a1')).toBeNull();
+    expect(mockClearProtectedMediaCache).toHaveBeenCalledTimes(1);
   });
 });

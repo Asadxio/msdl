@@ -336,7 +336,7 @@ export async function deliverPushNotificationInternal(
               }
               logger.info(`[deliverPush] Successfully cleaned up invalid token for uid=${badUid}`);
             } catch (cleanErr) {
-              logger.warn(`[deliverPush] Failed to clean up invalid token:`, cleanErr);
+              logger.warn("[deliverPush] Failed to clean up invalid token:", cleanErr);
             }
           }
         }
