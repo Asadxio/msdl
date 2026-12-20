@@ -94,5 +94,7 @@ jobs:
       - name: Install Firebase CLI
         run: npm install -g firebase-tools@15.28.2
       - name: Run all Firebase Emulator suites (28 suites)
+        env:
+          NODE_PATH: ${{ github.workspace }}/frontend/node_modules
         run: firebase emulators:exec --project madrasa-app-50d6c --only auth,firestore,database,storage "node functions/scripts/runTests.js --suite emulator"
 

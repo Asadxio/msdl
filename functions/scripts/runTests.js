@@ -110,7 +110,11 @@ function main() {
       }
     }
     console.log(`\n[runTests] Emulator summary: ${passed.length} passed, ${failed.length} failed (total ${emulator.length}).`);
-    if (failed.length > 0) process.exit(1);
+    if (failed.length > 0) {
+      console.error('Failed emulator suites:');
+      failed.forEach((f) => console.error(`  - ${f.file}: ${f.stderr.replace(/\n/g, ' | ')}`));
+      process.exit(1);
+    }
     return;
   }
 
