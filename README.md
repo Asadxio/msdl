@@ -3,7 +3,7 @@
 Official repository for **SUFFAH** (*Madrasa Tus Salikat Lil Banat*), an Islamic education and daily Deen platform built with Expo SDK 54, React Native 0.81.5, Expo Router, and Firebase.
 
 - **Android Package:** `com.madrasatussalikat.lilbanat`
-- **Current Verified Release:** `1.0.28` (`versionCode 68`)
+- **Current Release Candidate:** `1.0.29` (`versionCode 69`) — Production on Play Store currently `1.0.27` (`67`), Internal Testing `1.0.28` (`68`)
 - **Firebase Project:** `madrasa-app-50d6c`
 - **Website:** https://suffah.nooreharam.com
 

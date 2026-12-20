@@ -11,16 +11,17 @@ describe('Phase 2 Enterprise Security & Hardening Verification', () => {
   it('Section 7: removes unused react-native-maps and Google Maps API key', () => {
     const appJson = fs.readFileSync(path.join(frontendDir, 'app.json'), 'utf8');
     const pkgJson = fs.readFileSync(path.join(frontendDir, 'package.json'), 'utf8');
-    const manifest = fs.readFileSync(
-      path.join(frontendDir, 'android/app/src/main/AndroidManifest.xml'),
-      'utf8'
-    );
+    const manifestPath = path.join(frontendDir, 'android/app/src/main/AndroidManifest.xml');
 
     expect(pkgJson).not.toContain('"react-native-maps"');
     expect(appJson).not.toContain('"googleMaps"');
     expect(appJson).not.toContain('AIzaSyC4L8fnfXisqAzeEH0snYuxncP-gHMU6yA');
-    expect(manifest).not.toContain('com.google.android.geo.API_KEY');
-    expect(manifest).not.toContain('AIzaSyC4L8fnfXisqAzeEH0snYuxncP-gHMU6yA');
+    // frontend/android/ is gitignored on clean CI checkouts; assert manifest when present locally.
+    if (fs.existsSync(manifestPath)) {
+      const manifest = fs.readFileSync(manifestPath, 'utf8');
+      expect(manifest).not.toContain('com.google.android.geo.API_KEY');
+      expect(manifest).not.toContain('AIzaSyC4L8fnfXisqAzeEH0snYuxncP-gHMU6yA');
+    }
   });
 
   it('Section 1: rejects email-only / unverified / suspended RBAC escalation', () => {

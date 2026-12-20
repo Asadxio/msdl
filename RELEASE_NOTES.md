@@ -1,8 +1,8 @@
 # SUFFAH Release Notes
 
-## Pending Production Candidate (`com.madrasatussalikat.lilbanat`)
+## Release `1.0.29` (`versionCode 69`) — `com.madrasatussalikat.lilbanat`
 
-> **Note:** Google Play Store `versionCode` bump (e.g. `1.0.29` / `69`) is pending live Play Console track verification before uploading the production AAB. Do not assume availability without Play Console confirmation.
+> Confirmed via live Google Play Console inspection on 2026-12-20: highest uploaded `versionCode` across all tracks (`Production: 67 / 1.0.27`, `Internal testing: 68 / 1.0.28`, `Closed - Alpha: 56 / 1.0.16`) is **`68`**. Next valid `versionCode` is **`69`**.
 
 ### Play Store Release Notes (User-Facing)
 - Refined Home and Daily Deen Hub with clearer Next Prayer prominence, compact Daily Ayah with Copy & Share, and organized tool categories.
