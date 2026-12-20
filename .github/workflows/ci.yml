@@ -85,6 +85,9 @@ jobs:
       - name: Install functions deps
         working-directory: functions
         run: npm ci
+      - name: Install frontend deps (required by emulator suites importing frontend firebase SDK)
+        working-directory: frontend
+        run: npm ci
       - name: Build functions
         working-directory: functions
         run: npm run build
