@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -26,6 +27,7 @@ import {
   deleteDownloadedSurahAudio,
   type DownloadedSurahMeta,
 } from '@/lib/quranAudioDownloader';
+import { getWifiOnlyDownloads, setWifiOnlyDownloads } from '@/lib/downloadPreferences';
 import { purgeAllCachedRecordings } from '@/lib/offlineAudioCache';
 
 interface CachedRecordingsStats {
@@ -109,6 +111,11 @@ export default function OfflineDownloadsScreen() {
   const [pdfStats, setPdfStats] = useState<CachedPdfStats>({ count: 0, bytes: 0 });
   const [pendingAction, setPendingAction] = useState<null | 'all-quran' | 'recordings' | 'pdfs' | 'cache'>(null);
   const [working, setWorking] = useState(false);
+  const [wifiOnly, setWifiOnly] = useState(false);
+
+  useEffect(() => {
+    void getWifiOnlyDownloads().then(setWifiOnly);
+  }, []);
 
   const loadStats = useCallback(async () => {
     setLoading(true);
@@ -207,6 +214,30 @@ export default function OfflineDownloadsScreen() {
           <Text style={[typography.body, { color: '#D1FAE5', marginTop: 4 }]}>
             Manage downloaded Quran audio, Purdah-protected Dars recordings, and temporary caches. Bookmarks, progress, and notes are never deleted.
           </Text>
+        </AppCard>
+
+        <AppCard padding={16}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={[typography.h3, { color: colors.textMain }]}>Download on Wi-Fi Only</Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                Block new Quran audio downloads on mobile data
+              </Text>
+            </View>
+            <Switch
+              value={wifiOnly}
+              accessibilityLabel="Download on Wi-Fi only"
+              onValueChange={(v) => {
+                setWifiOnly(v);
+                void setWifiOnlyDownloads(v);
+                showToast({
+                  type: 'success',
+                  message: v ? 'Wi-Fi-only downloads enabled.' : 'Downloads allowed on mobile data and Wi-Fi.',
+                });
+              }}
+              trackColor={{ true: colors.primary }}
+            />
+          </View>
         </AppCard>
 
         {loading ? (

@@ -26,6 +26,7 @@ import { useActiveOrganization, getOrgDisplayBranding, resolveOrgHelpline } from
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, RADIUS, TYPOGRAPHY, getThemeColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { usePlatformConfig } from '@/lib/platformConfig';
 import type { OnboardingRole } from '@/lib/roles';
 import { FadeInView, ScalePressable } from '@/components/ui';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
@@ -199,6 +200,7 @@ export default function SignupScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams<{ orgId?: string; orgName?: string; mode?: string }>();
   const { activeOrg, activeOrgId, isDefaultOrg, switchOrganization } = useActiveOrganization();
+  const platformConfig = usePlatformConfig();
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === 'dark';
@@ -463,6 +465,10 @@ export default function SignupScreen() {
 
   const handleSignup = async () => {
     Keyboard.dismiss();
+    if (!platformConfig.signups_enabled) {
+      setError('New account registrations are temporarily paused. Please try again later.');
+      return;
+    }
     setSubmitted(true);
     if (!formIsValid) {
       const cleanedMobile = mobile.replace(/\s+/g, '');

@@ -228,6 +228,12 @@ export default function PaymentFlowScreen() {
       Alert.alert("Please Wait", "Loading your madrasa payment details...");
       return;
     }
+    if (activeOrg?.direct_upi_enabled === false) {
+      const msg = "Direct UPI / Bank transfer is currently disabled by your madrasa administrator.";
+      setError(msg);
+      Alert.alert("Payment Method", msg);
+      return;
+    }
     if (!hasManualPayMethod) {
       const msg = "Your madrasa has not added a UPI ID or Bank details yet";
       setError(msg);
@@ -275,6 +281,12 @@ export default function PaymentFlowScreen() {
   ) => {
     if (!isOrgLoaded) {
       Alert.alert("Please Wait", "Loading your madrasa payment details...");
+      return;
+    }
+    if (activeOrg?.direct_upi_enabled === false) {
+      const msg = "Direct UPI / Bank transfer is currently disabled by your madrasa administrator.";
+      setError(msg);
+      Alert.alert("Payment Method", msg);
       return;
     }
     if (!hasManualPayMethod) {
@@ -720,6 +732,12 @@ export default function PaymentFlowScreen() {
         setError("Loading your madrasa payment settings...");
         return;
       }
+      if (activeOrg?.direct_upi_enabled === false) {
+        const msg = "Direct UPI / Bank transfer is currently disabled by your madrasa administrator.";
+        setError(msg);
+        Alert.alert("Payment Method", msg);
+        return;
+      }
       if (!hasManualPayMethod) {
         setError("Your madrasa has not added a UPI ID or Bank details yet");
         return;
@@ -761,7 +779,7 @@ export default function PaymentFlowScreen() {
       setError("Please sign in to make a payment.");
       return;
     }
-    if (!isMslbOrg) {
+    if (!isMslbOrg || activeOrg?.razorpay_enabled === false) {
       const msg = "Razorpay Gateway is currently disabled for this organization. Please use 1-Tap Direct UPI Apps.";
       setError(msg);
       Alert.alert("Payment Method", msg);

@@ -8,6 +8,7 @@ import { NetworkStatusBanner } from '@/components/NetworkStatusBanner';
 import { ForceUpdateModal } from '@/components/ForceUpdateModal';
 import { AppLockModal } from '@/components/AppLockModal';
 import { LiveClassFloatingBanner } from '@/components/LiveClassFloatingBanner';
+import { MaintenanceBanner } from '@/components/MaintenanceBanner';
 import { fetchRemoteVersionConfig, evaluateVersionRequirements, type VersionStatus } from '@/lib/versionCheck';
 import {
   isAppLockEnabled,
@@ -702,6 +703,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     <OnboardingProvider value={{ markEntryCompleteInSession }}>
       <View style={{ flex: 1 }}>
         <NetworkStatusBanner />
+        <MaintenanceBanner />
         <ForceUpdateModal status={versionStatus} onRefresh={checkVersion} />
         <AppLockModal visible={isAppLocked} onUnlock={() => setIsAppLocked(false)} />
         <InAppTutorialOverlay />
@@ -803,6 +805,7 @@ export default function RootLayout() {
               <Stack.Screen name="payment-history" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="admin/organization-settings" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="admin/organizations" options={{ animation: 'slide_from_bottom' }} />
+              <Stack.Screen name="admin/platform-controls" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="admin/add-book" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="admin/users" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="admin/payments" options={{ animation: 'slide_from_bottom' }} />

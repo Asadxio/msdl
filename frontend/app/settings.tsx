@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  ActivityIndicator, View, Text, StyleSheet, StatusBar, TouchableOpacity, Switch, Alert, ScrollView, Linking, Platform, Modal, Share
+  ActivityIndicator, View, Text, TextInput, StyleSheet, StatusBar, TouchableOpacity, Switch, Alert, ScrollView, Linking, Platform, Modal, Share
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -82,7 +82,17 @@ import {
   savePrayerAlarmsConfig,
   scheduleOfflinePrayerAlarms,
 } from '@/lib/prayerAlarmService';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '@/lib/firebase';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { getWifiOnlyDownloads, setWifiOnlyDownloads } from '@/lib/downloadPreferences';
+import {
+  DEFAULT_TEACHER_AVAILABILITY,
+  formatDaysSummary,
+  getTeacherAvailability,
+  saveTeacherAvailability,
+  type TeacherAvailability,
+} from '@/lib/teacherAvailability';
 
 const NOTIFICATION_PREF_KEY = 'settings_notifications_enabled';
 const LARGE_TEXT_PREF_KEY = 'settings_large_text';
@@ -144,7 +154,7 @@ function SettingsSection({ title, icon, children, defaultOpen = true }: SectionP
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, profile, customClaims, signOut } = useAuth();
+  const { user, profile, customClaims, signOut, refreshProfile } = useAuth();
   const { activeOrg, activeOrgId } = useActiveOrganization();
   const isSuperAdmin = hasSuperAdminAuthority({
     emailVerified: user?.emailVerified,
@@ -188,6 +198,17 @@ export default function SettingsScreen() {
   const [customQuietStart, setCustomQuietStart] = useState(22 * 60);
   const [customQuietEnd, setCustomQuietEnd] = useState(6 * 60);
   const [licensesModalVisible, setLicensesModalVisible] = useState(false);
+  const [wifiOnlyDownloads, setWifiOnlyDownloadsState] = useState(false);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+  const [editProfileVisible, setEditProfileVisible] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
+  const [editWhatsappConsent, setEditWhatsappConsent] = useState(true);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [teacherHoursVisible, setTeacherHoursVisible] = useState(false);
+  const [teacherAvailability, setTeacherAvailability] = useState<TeacherAvailability>(DEFAULT_TEACHER_AVAILABILITY);
+  const [savingTeacherHours, setSavingTeacherHours] = useState(false);
   
   const { refetch, refetchLearning, refetchBooks } = useData();
   const [syncingData, setSyncingData] = useState(false);
@@ -499,6 +520,7 @@ export default function SettingsScreen() {
         setPrayerMadhab(prayerSettings.asrFactor === 1 ? 'shafi' : 'hanafi');
         setAzanSound(azaanPrefs.enabled !== false);
         setPrayerNotifications(prayerAlarmCfg.enabled !== false);
+        setWifiOnlyDownloadsState(await getWifiOnlyDownloads());
         setDailyHadithReminder(vals[10] !== 'false');
         setDailyTilawatReminder(vals[11] !== 'false');
         setBedtimeDuaReminder(vals[12] !== 'false');
@@ -1492,6 +1514,26 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
+          <View style={styles.row}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={[styles.rowLabel, { color: colors.text }]}>Download on Wi-Fi Only</Text>
+              <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Save mobile data on Quran &amp; Dars downloads</Text>
+            </View>
+            <Switch
+              value={wifiOnlyDownloads}
+              accessibilityLabel="Download on Wi-Fi only"
+              onValueChange={(v) => {
+                setWifiOnlyDownloadsState(v);
+                void setWifiOnlyDownloads(v);
+                showToast({
+                  type: 'success',
+                  message: v ? 'Wi-Fi-only downloads enabled.' : 'Downloads allowed on mobile data and Wi-Fi.',
+                });
+              }}
+              trackColor={{ true: COLORS.primary }}
+            />
+          </View>
+
           <TouchableOpacity
             style={styles.linkRow}
             accessibilityRole="button"
@@ -1589,6 +1631,31 @@ export default function SettingsScreen() {
         {/* Role Section: Teacher Tools */}
         {isTeacherRole && (
           <SettingsSection title="Teacher Tools / استاد ٹولز" icon="school-outline" defaultOpen={false}>
+            <TouchableOpacity
+              style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel="Configure teacher office hours and auto reply"
+              onPress={async () => {
+                if (user?.uid) {
+                  const loaded = await getTeacherAvailability(user.uid);
+                  setTeacherAvailability(loaded);
+                }
+                setTeacherHoursVisible(true);
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="time-outline" size={20} color={isDark ? '#34D399' : COLORS.primary} />
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={[styles.linkText, { color: colors.text }]}>Office Hours &amp; Auto-Reply</Text>
+                  <Text style={[styles.linkSubtext, { color: colors.textMuted }]} numberOfLines={1}>
+                    {teacherAvailability.enabled
+                      ? `${formatMinuteOfDay(teacherAvailability.start_minute)} – ${formatMinuteOfDay(teacherAvailability.end_minute)} • ${formatDaysSummary(teacherAvailability.days)}`
+                      : 'Always available (tap to schedule hours)'}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
             {[
               { label: 'Live Classes & Purdah Controls', sub: 'Audio-only shield, Mute All & participant moderation', icon: 'radio-outline' as const, route: '/live-class' },
               { label: 'My Lessons', sub: 'Manage syllabus & lecture materials', icon: 'book-outline' as const, route: '/teacher/lessons' },
@@ -1651,6 +1718,21 @@ export default function SettingsScreen() {
 
         {isSuperAdmin && (
           <SettingsSection title="Platform Controls (Super Admin)" icon="layers-outline" defaultOpen={false}>
+            <TouchableOpacity
+              style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel="Global maintenance mode and feature flags"
+              onPress={() => router.push('/admin/platform-controls' as any)}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="options-outline" size={20} color={isDark ? '#FCD34D' : '#B45309'} />
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={[styles.linkText, { color: colors.text }]}>Maintenance Mode &amp; Feature Flags</Text>
+                  <Text style={[styles.linkSubtext, { color: colors.textMuted }]} numberOfLines={1}>Pause signups, AI Tutor, or enable maintenance banner</Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.linkRow}
               accessibilityRole="button"
@@ -2272,6 +2354,26 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={styles.linkRow}
               accessibilityRole="button"
+              accessibilityLabel="Edit profile details"
+              onPress={() => {
+                setEditName(profile?.name || user?.displayName || '');
+                setEditPhone(profile?.phone || '');
+                setEditPhotoUrl(profile?.photo_url || '');
+                setEditWhatsappConsent(Boolean((profile as any)?.whatsapp_consent !== false));
+                setAccountModalVisible(false);
+                setEditProfileVisible(true);
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="create-outline" size={20} color={isDark ? '#34D399' : COLORS.primary} />
+                <Text style={[styles.linkText, { color: colors.text }]}>Edit Profile (Name, Phone, Photo)</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.linkRow}
+              accessibilityRole="button"
               accessibilityLabel="View payment history and receipts"
               onPress={() => {
                 setAccountModalVisible(false);
@@ -2340,6 +2442,48 @@ export default function SettingsScreen() {
                 <Text style={[styles.linkText, { color: colors.text }]}>Data &amp; Privacy Controls</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.linkRow}
+              disabled={revokingSessions}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out from all devices"
+              onPress={() => {
+                Alert.alert(
+                  'Sign Out From All Devices',
+                  'This revokes active login sessions on every phone and signs you out here. Continue?',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Log Out All',
+                      style: 'destructive',
+                      onPress: async () => {
+                        setRevokingSessions(true);
+                        try {
+                          const fn = httpsCallable(functions, 'revokeMySessions');
+                          await fn({});
+                          setAccountModalVisible(false);
+                          await signOut();
+                          router.replace('/auth/login');
+                        } catch (err: any) {
+                          Alert.alert('Error', err?.message || 'Could not revoke sessions. Please retry.');
+                        } finally {
+                          setRevokingSessions(false);
+                        }
+                      },
+                    },
+                  ]
+                );
+              }}
+            >
+              <View style={styles.linkRowLeft}>
+                <Ionicons name="phone-portrait-outline" size={20} color="#D97706" />
+                <Text style={[styles.linkText, { color: '#D97706' }]}>
+                  {revokingSessions ? 'Revoking sessions…' : 'Sign Out From All Devices'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#D97706" />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -2441,6 +2585,237 @@ export default function SettingsScreen() {
             >
               <Text style={[styles.actionButtonText, { color: '#FFFFFF' }]}>Save Quiet Window</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={editProfileVisible}
+        animationType={reduceMotion ? 'none' : 'fade'}
+        transparent
+        onRequestClose={() => setEditProfileVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.langModalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.langModalHeader}>
+              <Text style={[styles.langModalTitle, { color: colors.text }]}>Edit Profile</Text>
+              <TouchableOpacity
+                onPress={() => setEditProfileVisible(false)}
+                style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Close edit profile"
+              >
+                <Ionicons name="close" size={22} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={[styles.langModalSub, { color: colors.textMuted }]}>
+                Display name can be updated once every 30 days. Role and campus stay admin-managed.
+              </Text>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginBottom: 4 }}>Full Name</Text>
+              <TextInput
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Your full name"
+                placeholderTextColor={colors.textMuted}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
+              />
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginBottom: 4 }}>Mobile Number</Text>
+              <TextInput
+                value={editPhone}
+                onChangeText={setEditPhone}
+                placeholder="+91..."
+                keyboardType="phone-pad"
+                placeholderTextColor={colors.textMuted}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
+              />
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginBottom: 4 }}>Profile Photo URL (HTTPS, optional)</Text>
+              <TextInput
+                value={editPhotoUrl}
+                onChangeText={setEditPhotoUrl}
+                placeholder="https://..."
+                autoCapitalize="none"
+                placeholderTextColor={colors.textMuted}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
+              />
+              <View style={styles.row}>
+                <Text style={[styles.rowLabel, { color: colors.text, flex: 1 }]}>WhatsApp Madrasa Updates</Text>
+                <Switch
+                  value={editWhatsappConsent}
+                  onValueChange={setEditWhatsappConsent}
+                  trackColor={{ true: COLORS.primary }}
+                  accessibilityLabel="WhatsApp madrasa updates opt in"
+                />
+              </View>
+              <TouchableOpacity
+                disabled={savingProfile}
+                style={[styles.actionButton, { backgroundColor: COLORS.primary, marginTop: 14, opacity: savingProfile ? 0.65 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Save profile changes"
+                onPress={async () => {
+                  setSavingProfile(true);
+                  try {
+                    const fn = httpsCallable(functions, 'updateMyProfile');
+                    await fn({
+                      name: editName.trim(),
+                      phone: editPhone.trim(),
+                      photo_url: editPhotoUrl.trim(),
+                      whatsapp_consent: editWhatsappConsent,
+                    });
+                    if (user?.uid) {
+                      await refreshProfile();
+                    }
+                    setEditProfileVisible(false);
+                    showToast({ type: 'success', message: 'Profile updated successfully.' });
+                  } catch (err: any) {
+                    Alert.alert('Update Failed', err?.message || 'Could not update profile.');
+                  } finally {
+                    setSavingProfile(false);
+                  }
+                }}
+              >
+                {savingProfile ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={[styles.actionButtonText, { color: '#FFFFFF' }]}>Save Profile</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Teacher Office Hours Modal */}
+      <Modal
+        visible={teacherHoursVisible}
+        animationType={reduceMotion ? 'none' : 'fade'}
+        transparent
+        onRequestClose={() => setTeacherHoursVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.langModalContent, { backgroundColor: colors.surface, maxHeight: '82%' }]}>
+            <View style={styles.langModalHeader}>
+              <Text style={[styles.langModalTitle, { color: colors.text }]}>Office Hours &amp; Auto-Reply</Text>
+              <TouchableOpacity
+                onPress={() => setTeacherHoursVisible(false)}
+                style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Close teacher office hours"
+              >
+                <Ionicons name="close" size={22} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={styles.row}>
+                <Text style={[styles.rowLabel, { color: colors.text, flex: 1 }]}>Enable Office Hours</Text>
+                <Switch
+                  value={teacherAvailability.enabled}
+                  onValueChange={(v) => setTeacherAvailability((prev) => ({ ...prev, enabled: v }))}
+                  trackColor={{ true: COLORS.primary }}
+                  accessibilityLabel="Enable teacher office hours"
+                />
+              </View>
+              {[
+                { key: 'start_minute' as const, label: 'Start Time' },
+                { key: 'end_minute' as const, label: 'End Time' },
+              ].map((item) => (
+                <View key={item.key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{item.label}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Decrease ${item.label}`}
+                      onPress={() => setTeacherAvailability((prev) => ({ ...prev, [item.key]: (prev[item.key] - 30 + 1440) % 1440 }))}
+                      style={[styles.iconBtn, { width: 34, height: 34, backgroundColor: isDark ? '#132C23' : '#F1F5F9' }]}
+                    >
+                      <Ionicons name="remove" size={16} color={colors.text} />
+                    </TouchableOpacity>
+                    <Text style={{ minWidth: 74, textAlign: 'center', fontSize: 13.5, fontWeight: '700', color: isDark ? '#34D399' : COLORS.primary }}>
+                      {formatMinuteOfDay(teacherAvailability[item.key])}
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Increase ${item.label}`}
+                      onPress={() => setTeacherAvailability((prev) => ({ ...prev, [item.key]: (prev[item.key] + 30) % 1440 }))}
+                      style={[styles.iconBtn, { width: 34, height: 34, backgroundColor: isDark ? '#132C23' : '#F1F5F9' }]}
+                    >
+                      <Ionicons name="add" size={16} color={colors.text} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginTop: 8, marginBottom: 6 }}>Available Days</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayLabel, idx) => {
+                  const active = teacherAvailability.days.includes(idx);
+                  return (
+                    <TouchableOpacity
+                      key={dayLabel}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() =>
+                        setTeacherAvailability((prev) => {
+                          const nextDays = prev.days.includes(idx)
+                            ? prev.days.filter((d) => d !== idx)
+                            : [...prev.days, idx].sort();
+                          return { ...prev, days: nextDays.length ? nextDays : [idx] };
+                        })
+                      }
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: RADIUS.full,
+                        borderWidth: 1,
+                        borderColor: active ? (isDark ? '#34D399' : COLORS.primary) : colors.border,
+                        backgroundColor: active ? (isDark ? 'rgba(52,211,153,0.16)' : 'rgba(7,91,73,0.12)') : colors.surface,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: active ? (isDark ? '#34D399' : COLORS.primary) : colors.text }}>
+                        {dayLabel}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginBottom: 4 }}>Auto-Reply Message</Text>
+              <TextInput
+                value={teacherAvailability.auto_reply_message}
+                onChangeText={(txt) => setTeacherAvailability((prev) => ({ ...prev, auto_reply_message: txt }))}
+                multiline
+                maxLength={300}
+                placeholderTextColor={colors.textMuted}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, minHeight: 74, textAlignVertical: 'top' }}
+              />
+              <TouchableOpacity
+                disabled={savingTeacherHours}
+                style={[styles.actionButton, { backgroundColor: COLORS.primary, marginTop: 14, opacity: savingTeacherHours ? 0.65 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Save teacher office hours"
+                onPress={async () => {
+                  setSavingTeacherHours(true);
+                  try {
+                    const saved = await saveTeacherAvailability({
+                      ...teacherAvailability,
+                      timezone: teacherAvailability.timezone || resolveDeviceTimeZone(),
+                    });
+                    setTeacherAvailability(saved);
+                    setTeacherHoursVisible(false);
+                    showToast({ type: 'success', message: 'Office hours saved.' });
+                  } catch (err: any) {
+                    Alert.alert('Save Failed', err?.message || 'Could not save office hours.');
+                  } finally {
+                    setSavingTeacherHours(false);
+                  }
+                }}
+              >
+                {savingTeacherHours ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={[styles.actionButtonText, { color: '#FFFFFF' }]}>Save Office Hours</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>

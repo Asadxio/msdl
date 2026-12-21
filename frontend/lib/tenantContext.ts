@@ -135,6 +135,13 @@ export interface Organization {
   monthly_fee?: number;
   donation_content?: string;
   setup_checklist_dismissed?: boolean;
+  fee_configured?: boolean;
+  auto_approve_verified_students?: boolean;
+  razorpay_enabled?: boolean;
+  direct_upi_enabled?: boolean;
+  min_attendance_percent?: number;
+  passing_score_percent?: number;
+  fee_due_day?: number;
   is_demo?: boolean;
   created_at?: any;
   updated_at?: any;

@@ -1,9 +1,9 @@
 import { setGlobalOptions } from "firebase-functions/v2";
 
 /**
- * Configure global options for all Cloud Functions v2 (58 total exports).
+ * Configure global options for all Cloud Functions v2 (62 total exports).
  * cpu: 'gcf_gen1' (0.166 vCPU for 256MB) keeps single-instance steady usage
- * at ~9.63 vCPU across all 58 functions; deploy sequentially via
+ * at ~10.3 vCPU across all 62 functions; deploy sequentially via
  * `node scripts/deployBatches.js --apply` so revision overlap never exceeds
  * the GCP us-central1 regional vCPU quota.
  */
@@ -112,5 +112,11 @@ export {
   adminBulkUpdateUsersStatus,
   moderateUserAction,
 } from "./users/manageUserAdmin";
+
+// ─── v1.0.31 Settings Hardening: Sessions, Platform Config, Profile & Hours ──
+export { revokeMySessions } from "./auth/revokeMySessions";
+export { updatePlatformConfig } from "./platform/platformConfig";
+export { updateMyProfile } from "./users/updateMyProfile";
+export { updateTeacherAvailability } from "./teachers/updateTeacherAvailability";
 
 

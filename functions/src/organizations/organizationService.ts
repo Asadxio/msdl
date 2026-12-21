@@ -443,6 +443,12 @@ export interface UpdateOrgSettingsPayload {
   donation_content?: string;
   setup_checklist_dismissed?: boolean;
   fee_configured?: boolean;
+  auto_approve_verified_students?: boolean;
+  razorpay_enabled?: boolean;
+  direct_upi_enabled?: boolean;
+  min_attendance_percent?: number;
+  passing_score_percent?: number;
+  fee_due_day?: number;
 }
 
 /**
@@ -512,6 +518,39 @@ export const updateOrganizationSettings = onCall(
     }
     if (typeof settings.setup_checklist_dismissed === "boolean") allowedUpdates.setup_checklist_dismissed = settings.setup_checklist_dismissed;
     if (typeof settings.fee_configured === "boolean") allowedUpdates.fee_configured = settings.fee_configured;
+    if (typeof settings.auto_approve_verified_students === "boolean") {
+      allowedUpdates.auto_approve_verified_students = settings.auto_approve_verified_students;
+    }
+    if (typeof settings.razorpay_enabled === "boolean") {
+      allowedUpdates.razorpay_enabled = settings.razorpay_enabled;
+    }
+    if (typeof settings.direct_upi_enabled === "boolean") {
+      allowedUpdates.direct_upi_enabled = settings.direct_upi_enabled;
+    }
+    if (
+      typeof settings.min_attendance_percent === "number" &&
+      Number.isFinite(settings.min_attendance_percent) &&
+      settings.min_attendance_percent >= 0 &&
+      settings.min_attendance_percent <= 100
+    ) {
+      allowedUpdates.min_attendance_percent = Math.round(settings.min_attendance_percent);
+    }
+    if (
+      typeof settings.passing_score_percent === "number" &&
+      Number.isFinite(settings.passing_score_percent) &&
+      settings.passing_score_percent >= 0 &&
+      settings.passing_score_percent <= 100
+    ) {
+      allowedUpdates.passing_score_percent = Math.round(settings.passing_score_percent);
+    }
+    if (
+      typeof settings.fee_due_day === "number" &&
+      Number.isInteger(settings.fee_due_day) &&
+      settings.fee_due_day >= 1 &&
+      settings.fee_due_day <= 28
+    ) {
+      allowedUpdates.fee_due_day = settings.fee_due_day;
+    }
 
     await orgRef.update(allowedUpdates);
 

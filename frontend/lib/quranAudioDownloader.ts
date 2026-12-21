@@ -6,6 +6,7 @@
 import { Paths, File, Directory } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFullSurahUrduAudioUrl } from './quranApi';
+import { canDownloadOnCurrentNetwork } from './downloadPreferences';
 
 export const DOWNLOADED_SURAHS_INDEX_KEY = '@msdl_downloaded_surahs_index';
 
@@ -89,6 +90,10 @@ export async function downloadSurahAudio(
   surahName: string,
   onProgress?: (progressPercent: number) => void
 ): Promise<DownloadedSurahMeta> {
+  const netCheck = await canDownloadOnCurrentNetwork();
+  if (!netCheck.allowed) {
+    throw new Error(netCheck.reason || 'Downloads are restricted to Wi-Fi in Settings.');
+  }
   const file = getSurahAudioFile(surahNumber);
   const remoteUrl = getFullSurahUrduAudioUrl(surahNumber);
 

@@ -41,6 +41,7 @@ import {
 } from '@/lib/sabaqNotesStorage';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { usePlatformConfig } from '@/lib/platformConfig';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export default function AiAssistantScreen() {
@@ -51,6 +52,7 @@ export default function AiAssistantScreen() {
   const scrollViewRef = useRef<ScrollView>(null);
   const { getResumeLearning } = useData();
   const { activeOrg } = useActiveOrganization();
+  const platformConfig = usePlatformConfig();
   const activeOrgId = activeOrg?.id;
   const madrasaName = activeOrg?.name || 'Suffah Madrasa';
 
@@ -269,6 +271,13 @@ export default function AiAssistantScreen() {
   const handleSend = async (queryText?: string) => {
     const textToSend = (queryText || input).trim();
     if (!textToSend || loading) return;
+    if (!platformConfig.ai_enabled) {
+      Alert.alert(
+        'AI Tutor Paused',
+        'The AI Tutor is temporarily paused for maintenance. Please try again later or ask your Ustaadh/Ustaadha.'
+      );
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: 'user_' + Date.now(),

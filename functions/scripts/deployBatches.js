@@ -6,8 +6,8 @@
  * 2. Exact codebase targeting: uses `functions:mslb-functions:<exportName>` (verified against
  *    firebase-tools functionsDeployHelper for named codebase `mslb-functions` in firebase.json).
  * 3. 100% export coverage: validates compiled `lib/index.js` exports match the 6 disjoint
- *    batches (`58` exports total) with zero missing, duplicate, or unbatched functions.
- * 4. Quota safety: avoids deploying all 58 functions concurrently (~19.26+ vCPU overlap
+ *    batches (`62` exports total) with zero missing, duplicate, or unbatched functions.
+ * 4. Quota safety: avoids deploying all 62 functions concurrently (~19.26+ vCPU overlap
  *    against regional 20 vCPU quota) by enforcing sequential batches (max 15 functions/batch).
  *
  * Usage:
@@ -33,6 +33,8 @@ const DEPLOY_BATCHES = [
     functions: [
       'syncUserCustomClaims',
       'refreshMyPrivilegedClaims',
+      'revokeMySessions',
+      'updatePlatformConfig',
       'adminManageUser',
       'adminBulkUpdateUsersStatus',
       'moderateUserAction',
@@ -64,6 +66,7 @@ const DEPLOY_BATCHES = [
       'submitSignedInDeletionRequest',
       'initiatePublicDeletionVerification',
       'verifyPublicDeletionRequest',
+      'updateMyProfile',
     ],
   },
   {
@@ -103,6 +106,7 @@ const DEPLOY_BATCHES = [
       'deleteCourse',
       'claimTeacherAccessCode',
       'createOrganizationTeacher',
+      'updateTeacherAvailability',
       'createStatusCheck',
       'reactToStatus',
       'retryStudentWelcomeMessage',

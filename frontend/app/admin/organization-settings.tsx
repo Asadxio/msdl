@@ -10,6 +10,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,6 +76,12 @@ export default function OrganizationSettingsScreen() {
   const [instagram, setInstagram] = useState('');
   const [youtubeLink, setYoutubeLink] = useState('');
   const [telegramLink, setTelegramLink] = useState('');
+  const [autoApproveVerified, setAutoApproveVerified] = useState(true);
+  const [razorpayEnabled, setRazorpayEnabled] = useState(true);
+  const [directUpiEnabled, setDirectUpiEnabled] = useState(true);
+  const [minAttendancePercent, setMinAttendancePercent] = useState('75');
+  const [passingScorePercent, setPassingScorePercent] = useState('40');
+  const [feeDueDay, setFeeDueDay] = useState('5');
 
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -112,6 +119,12 @@ export default function OrganizationSettingsScreen() {
       setInstagram(activeOrg.instagram || '');
       setYoutubeLink(activeOrg.youtube_link || '');
       setTelegramLink(activeOrg.telegram_link || '');
+      setAutoApproveVerified(activeOrg.auto_approve_verified_students !== false);
+      setRazorpayEnabled(activeOrg.razorpay_enabled !== false);
+      setDirectUpiEnabled(activeOrg.direct_upi_enabled !== false);
+      setMinAttendancePercent(String(activeOrg.min_attendance_percent ?? 75));
+      setPassingScorePercent(String(activeOrg.passing_score_percent ?? 40));
+      setFeeDueDay(String(activeOrg.fee_due_day ?? 5));
     }
   }, [activeOrg]);
 
@@ -146,6 +159,12 @@ export default function OrganizationSettingsScreen() {
     setInstagram(org.instagram || '');
     setYoutubeLink(org.youtube_link || '');
     setTelegramLink(org.telegram_link || '');
+    setAutoApproveVerified(org.auto_approve_verified_students !== false);
+    setRazorpayEnabled(org.razorpay_enabled !== false);
+    setDirectUpiEnabled(org.direct_upi_enabled !== false);
+    setMinAttendancePercent(String(org.min_attendance_percent ?? 75));
+    setPassingScorePercent(String(org.passing_score_percent ?? 40));
+    setFeeDueDay(String(org.fee_due_day ?? 5));
   };
 
   const hasUnsavedChanges = Boolean(
@@ -183,7 +202,13 @@ export default function OrganizationSettingsScreen() {
       whatsappContact !== (activeOrg.whatsapp_contact || '') ||
       instagram !== (activeOrg.instagram || '') ||
       youtubeLink !== (activeOrg.youtube_link || '') ||
-      telegramLink !== (activeOrg.telegram_link || '')
+      telegramLink !== (activeOrg.telegram_link || '') ||
+      autoApproveVerified !== (activeOrg.auto_approve_verified_students !== false) ||
+      razorpayEnabled !== (activeOrg.razorpay_enabled !== false) ||
+      directUpiEnabled !== (activeOrg.direct_upi_enabled !== false) ||
+      minAttendancePercent !== String(activeOrg.min_attendance_percent ?? 75) ||
+      passingScorePercent !== String(activeOrg.passing_score_percent ?? 40) ||
+      feeDueDay !== String(activeOrg.fee_due_day ?? 5)
     )
   );
 
@@ -263,6 +288,7 @@ export default function OrganizationSettingsScreen() {
     primaryColor, secondaryColor, upiId, upiName, bankName, accountNumber, ifscCode, accountHolder,
     feeInstructions, standardFee, donationContent, website, whatsappChannel, whatsappContact,
     instagram, youtubeLink, telegramLink,
+    autoApproveVerified, razorpayEnabled, directUpiEnabled, minAttendancePercent, passingScorePercent, feeDueDay,
   ]);
 
   const { refreshing, onRefresh } = usePullToRefresh(handleRefreshSettings);
@@ -308,6 +334,12 @@ export default function OrganizationSettingsScreen() {
       instagram: instagram.trim(),
       youtube_link: youtubeLink.trim(),
       telegram_link: telegramLink.trim(),
+      auto_approve_verified_students: autoApproveVerified,
+      razorpay_enabled: razorpayEnabled,
+      direct_upi_enabled: directUpiEnabled,
+      min_attendance_percent: Math.min(100, Math.max(0, Math.round(Number(minAttendancePercent) || 0))),
+      passing_score_percent: Math.min(100, Math.max(0, Math.round(Number(passingScorePercent) || 0))),
+      fee_due_day: Math.min(28, Math.max(1, Math.round(Number(feeDueDay) || 5))),
       fee_configured: Boolean(
         upiId.trim() ||
         (standardFee.trim() !== '' && Number.isFinite(Number(standardFee.trim())) && Number(standardFee.trim()) >= 0)
@@ -840,6 +872,65 @@ export default function OrganizationSettingsScreen() {
             autoCapitalize="none"
             keyboardType="url"
           />
+
+          {/* Campus Policy Toggles */}
+          <Text style={themedSectionTitleStyle}>Admission, Payment &amp; Academic Policies</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={themedLabelStyle}>Auto-Approve Verified Students</Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted }}>Approve students automatically once email is verified</Text>
+            </View>
+            <Switch value={autoApproveVerified} onValueChange={setAutoApproveVerified} trackColor={{ true: COLORS.primary }} accessibilityLabel="Auto approve verified students" />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={themedLabelStyle}>Enable Razorpay Online Checkout</Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted }}>Allow card / netbanking / gateway payments</Text>
+            </View>
+            <Switch value={razorpayEnabled} onValueChange={setRazorpayEnabled} trackColor={{ true: COLORS.primary }} accessibilityLabel="Enable Razorpay checkout" />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={themedLabelStyle}>Enable Direct UPI &amp; Bank Transfer</Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted }}>Allow manual UPI / bank proof submissions</Text>
+            </View>
+            <Switch value={directUpiEnabled} onValueChange={setDirectUpiEnabled} trackColor={{ true: COLORS.primary }} accessibilityLabel="Enable direct UPI and bank transfer" />
+          </View>
+          <View style={styles.row}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={themedLabelStyle}>Min Attendance (%)</Text>
+              <TextInput
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
+                value={minAttendancePercent}
+                onChangeText={(txt) => setMinAttendancePercent(txt.replace(/[^0-9]/g, '').slice(0, 3))}
+                keyboardType="numeric"
+                placeholder="75"
+              />
+            </View>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={themedLabelStyle}>Passing Score (%)</Text>
+              <TextInput
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
+                value={passingScorePercent}
+                onChangeText={(txt) => setPassingScorePercent(txt.replace(/[^0-9]/g, '').slice(0, 3))}
+                keyboardType="numeric"
+                placeholder="40"
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={themedLabelStyle}>Fee Due Day (1-28)</Text>
+              <TextInput
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
+                value={feeDueDay}
+                onChangeText={(txt) => setFeeDueDay(txt.replace(/[^0-9]/g, '').slice(0, 2))}
+                keyboardType="numeric"
+                placeholder="5"
+              />
+            </View>
+          </View>
 
           {/* Submit */}
           <TouchableOpacity

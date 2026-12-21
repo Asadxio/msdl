@@ -42,6 +42,7 @@ import { ReportReasonModal } from '@/components/ReportReasonModal';
 import { submitUgcReport, type ReportReason } from '@/lib/ugcReports';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { canSendMessage, canDeleteMessageForEveryone, canDeleteMessageForEveryoneWithWindow, canAddReaction } from '@/lib/chatPermissions';
+import { getTeacherAvailability, isTeacherCurrentlyAvailable } from '@/lib/teacherAvailability';
 import { withTimeout } from '@/lib/errors';
 import { isFounderEmail } from '@/lib/founderPolicy';
 import {
@@ -586,6 +587,7 @@ export default function ChatDetailScreen() {
   }, [directTargetId, user?.uid]);
 
   const targetId = chat?.type === 'direct' ? chat?.participants.find((p) => p !== user?.uid) : directTargetId;
+  const [teacherAwayNotice, setTeacherAwayNotice] = useState<string | null>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<FlatList<MessageItem>>(null);
   const chatUnsubRef = useRef<(() => void) | null>(null);
@@ -643,6 +645,33 @@ export default function ChatDetailScreen() {
       active = false;
     };
   }, [directTargetId, targetId, profile?.organization_id, profile?.email, user?.email]);
+
+  useEffect(() => {
+    const otherId = targetId || directTargetId;
+    if (!otherId || (targetProfile?.role !== 'teacher' && targetProfile?.role !== 'assistant_teacher')) {
+      setTeacherAwayNotice(null);
+      return;
+    }
+    let active = true;
+    getTeacherAvailability(otherId)
+      .then((av) => {
+        if (!active) return;
+        if (av.enabled && !isTeacherCurrentlyAvailable(av)) {
+          setTeacherAwayNotice(
+            av.auto_reply_message ||
+              'This teacher is currently outside office hours and will respond when back online.'
+          );
+        } else {
+          setTeacherAwayNotice(null);
+        }
+      })
+      .catch(() => {
+        if (active) setTeacherAwayNotice(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [directTargetId, targetId, targetProfile?.role]);
 
   // Target Presence listener (Realtime Database WebSocket + Firestore fallback)
   useEffect(() => {
@@ -2243,6 +2272,13 @@ export default function ChatDetailScreen() {
       {feedback && (
         <View style={styles.feedbackWrap}>
           <FeedbackBanner type={feedback.type} message={feedback.text} />
+        </View>
+      )}
+
+      {teacherAwayNotice && (
+        <View style={[styles.feedbackWrap, { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }]}>
+          <Ionicons name="time-outline" size={16} color="#B45309" />
+          <Text style={{ flex: 1, fontSize: 12.5, color: '#92400E' }}>{teacherAwayNotice}</Text>
         </View>
       )}
 
