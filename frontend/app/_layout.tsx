@@ -79,7 +79,7 @@ function formatErrorMessage(error: unknown, fallback = 'An unexpected error occu
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { user, profile, profileIssue, authLoading, emailVerified, customClaims, profileOffline, signupVerificationFlowActive } = useAuth();
+  const { user, profile, profileIssue, authLoading, emailVerified, customClaims, profileOffline, signupVerificationFlowActive, needsGoogleProfileCompletion } = useAuth();
   usePresence();
   const profileStatus = profile?.status;
   const [needsLegalAcceptance, setNeedsLegalAcceptance] = useState(false);
@@ -333,6 +333,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inOnboardingEntry = segments[0] === 'onboarding-entry';
     const inRegisterMadrasa = segmentKey === 'register-madrasa' || segments[0] === 'register-madrasa';
     const inJoinRoute = String(segments[0] || '') === 'join';
+    const inCompleteProfile = segmentKey === 'auth/complete-profile';
+    const inSelectMadrasa = segments[0] === 'select-madrasa';
     const inPublicUtilityRoute = isPublicUtilityPath(pathname);
     const isSuperAdminAuth = hasSuperAdminAuthority({
       emailVerified,
@@ -376,6 +378,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
     } else if (holdingSignupVerificationPrompt || inRegisterMadrasa || inJoinRoute) {
       startupLog('Navigation complete', { route: segmentKey, reason: inRegisterMadrasa ? 'madrasa-registration-flow' : inJoinRoute ? 'campus-join-link' : 'signup-verification-prompt' });
+    } else if (user && needsGoogleProfileCompletion) {
+      if (!inCompleteProfile && !inSelectMadrasa && !inLegalConsentRoute && !inPublicUtilityRoute) {
+        startupLog('Navigation complete', { action: 'replace', route: '/auth/complete-profile', reason: 'google-profile-completion-required' });
+        performReplace('/auth/complete-profile');
+      } else {
+        startupLog('Navigation complete', { route: segmentKey || 'auth/complete-profile', reason: 'awaiting-google-profile-completion' });
+      }
     } else if (user && !emailVerified && !isSuperAdminAuth) {
       if (!inPendingAuthRoute && !inLegalConsentRoute && !inPublicUtilityRoute && segmentKey !== 'auth/verify-redirect') {
         startupLog('Navigation complete', { action: 'replace', route: '/auth/pending?state=verify-email', reason: 'email-verification-required' });
@@ -459,7 +468,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigationReady, user, profile, authLoading, emailVerified, segments, router, profileOffline, needsLegalAcceptance, onboardingStatus, signupVerificationFlowActive]);
+  }, [navigationReady, user, profile, authLoading, emailVerified, segments, router, profileOffline, needsLegalAcceptance, onboardingStatus, signupVerificationFlowActive, needsGoogleProfileCompletion]);
 
   // Trigger first-time interactive app tour safely only once user enters main approved app
   useEffect(() => {
@@ -812,7 +821,9 @@ export default function RootLayout() {
               <Stack.Screen name="register-madrasa" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="auth/login" options={{ animation: 'fade' }} />
               <Stack.Screen name="auth/signup" options={{ animation: 'fade' }} />
+              <Stack.Screen name="auth/complete-profile" options={{ animation: 'fade' }} />
               <Stack.Screen name="auth/pending" options={{ animation: 'fade' }} />
+              <Stack.Screen name="auth/verify-redirect" options={{ animation: 'fade' }} />
               <Stack.Screen name="auth/change-email" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="auth/forgot-password" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="+not-found" options={{ headerShown: false, animation: 'fade' }} />

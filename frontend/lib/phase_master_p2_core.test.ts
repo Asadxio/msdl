@@ -103,10 +103,21 @@ describe('Phase 2 Core Experience Verification (WS01, WS03, WS04, WS05)', () => 
   });
 
   describe('WS04 — Prayer Times Hero Redesign, Asr/Shafaq & Accurate Countdown', () => {
-    it('removes prayer_mosque_art.jpg from PrayerTimesHeroCard and supports all 4 customizable themes', () => {
+    it('removes prayer_mosque_art.jpg from PrayerTimesHeroCard and supports all 10 official themes', () => {
       const heroSrc = fs.readFileSync(path.resolve(__dirname, '../components/dashboard/PrayerTimesHeroCard.tsx'), 'utf8');
       expect(heroSrc).not.toContain('prayer_mosque_art');
-      expect(Object.keys(PRAYER_HERO_THEMES)).toEqual(['emerald', 'ivory', 'sapphire', 'olive']);
+      expect(Object.keys(PRAYER_HERO_THEMES)).toEqual([
+        'emerald',
+        'ivory',
+        'sapphire',
+        'olive',
+        'obsidian',
+        'teal',
+        'sand',
+        'burgundy',
+        'slate',
+        'pearl',
+      ]);
     });
 
     it('forwards asrFactor & shafaqType in both usePrayerSchedule and prayerAlarmService', () => {

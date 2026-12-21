@@ -104,6 +104,15 @@ jest.mock('expo-notifications', () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3, High: 4, Low: 2 },
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 19.2403, longitude: 73.1305, altitude: 0 },
+  })),
+  geocodeAsync: jest.fn(async () => []),
+  reverseGeocodeAsync: jest.fn(async () => []),
+}));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace }),
   useLocalSearchParams: () => ({}),

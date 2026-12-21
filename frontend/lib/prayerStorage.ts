@@ -1,76 +1,268 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type LocationMode = "auto" | "search" | "manual";
-export type PrayerHeroThemeId = "emerald" | "ivory" | "sapphire" | "olive";
+export type PrayerHeroThemeId =
+  | "emerald"
+  | "ivory"
+  | "sapphire"
+  | "olive"
+  | "obsidian"
+  | "teal"
+  | "sand"
+  | "burgundy"
+  | "slate"
+  | "pearl";
 
 export interface PrayerHeroThemeConfig {
   id: PrayerHeroThemeId;
   label: string;
+  shortLabel: string;
+  isLight: boolean;
+  pageBg: string;
   cardBg: string;
   surfaceBg: string;
   accent: string;
+  accentSoft: string;
   textPrimary: string;
   textMuted: string;
   borderColor: string;
   pillBg: string;
   activeBg: string;
   btnText: string;
+  scrimColor: string;
 }
 
 export const PRAYER_HERO_THEMES: Record<PrayerHeroThemeId, PrayerHeroThemeConfig> = {
   emerald: {
     id: "emerald",
     label: "Royal Emerald",
-    cardBg: "#043C32",
+    shortLabel: "Emerald",
+    isLight: false,
+    pageBg: "#041A15",
+    cardBg: "#053328",
     surfaceBg: "rgba(255,255,255,0.06)",
-    accent: "#C6A15B",
+    accent: "#C8A84E",
+    accentSoft: "#EAD48F",
     textPrimary: "#FFFFFF",
-    textMuted: "rgba(255,255,255,0.78)",
-    borderColor: "rgba(198, 161, 91, 0.35)",
-    pillBg: "rgba(198, 161, 91, 0.16)",
-    activeBg: "rgba(198, 161, 91, 0.25)",
-    btnText: "#043C32",
+    textMuted: "rgba(255,255,255,0.76)",
+    borderColor: "rgba(200, 168, 78, 0.28)",
+    pillBg: "rgba(200, 168, 78, 0.14)",
+    activeBg: "rgba(200, 168, 78, 0.22)",
+    btnText: "#052B22",
+    scrimColor: "rgba(4, 34, 27, 0.72)",
   },
   ivory: {
     id: "ivory",
     label: "Warm Ivory",
+    shortLabel: "Ivory",
+    isLight: true,
+    pageBg: "#F4EFE4",
     cardBg: "#FBF7EE",
-    surfaceBg: "#F3ECDC",
-    accent: "#0D5C46",
+    surfaceBg: "rgba(13, 92, 70, 0.04)",
+    accent: "#0B5D47",
+    accentSoft: "#8A631A",
     textPrimary: "#132A22",
-    textMuted: "#55685F",
-    borderColor: "rgba(180, 140, 62, 0.45)",
-    pillBg: "rgba(13, 92, 70, 0.08)",
-    activeBg: "rgba(13, 92, 70, 0.14)",
+    textMuted: "#51645B",
+    borderColor: "rgba(180, 140, 62, 0.34)",
+    pillBg: "rgba(11, 93, 71, 0.08)",
+    activeBg: "rgba(11, 93, 71, 0.14)",
     btnText: "#FFFFFF",
+    scrimColor: "rgba(251, 247, 238, 0.62)",
   },
   sapphire: {
     id: "sapphire",
     label: "Night Sapphire",
-    cardBg: "#0F1B33",
-    surfaceBg: "rgba(255,255,255,0.07)",
-    accent: "#E0B96B",
+    shortLabel: "Sapphire",
+    isLight: false,
+    pageBg: "#071020",
+    cardBg: "#0D1E3A",
+    surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#DFBA6E",
+    accentSoft: "#F1D9A2",
     textPrimary: "#F8FAFC",
-    textMuted: "rgba(226,232,240,0.78)",
-    borderColor: "rgba(224, 185, 107, 0.35)",
-    pillBg: "rgba(224, 185, 107, 0.16)",
-    activeBg: "rgba(224, 185, 107, 0.24)",
-    btnText: "#0F1B33",
+    textMuted: "rgba(226,232,240,0.76)",
+    borderColor: "rgba(223, 186, 110, 0.28)",
+    pillBg: "rgba(223, 186, 110, 0.14)",
+    activeBg: "rgba(223, 186, 110, 0.22)",
+    btnText: "#0C1A32",
+    scrimColor: "rgba(10, 22, 44, 0.78)",
   },
   olive: {
     id: "olive",
-    label: "Classic Olive",
-    cardBg: "#1F2E23",
+    label: "Madina Olive",
+    shortLabel: "Olive",
+    isLight: false,
+    pageBg: "#111A13",
+    cardBg: "#1D2C21",
     surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#D2AE5C",
+    accentSoft: "#E9D196",
+    textPrimary: "#F8FAF7",
+    textMuted: "rgba(235,240,232,0.76)",
+    borderColor: "rgba(210, 174, 92, 0.28)",
+    pillBg: "rgba(210, 174, 92, 0.14)",
+    activeBg: "rgba(210, 174, 92, 0.22)",
+    btnText: "#18261C",
+    scrimColor: "rgba(22, 34, 25, 0.78)",
+  },
+  obsidian: {
+    id: "obsidian",
+    label: "Kaaba Kiswah",
+    shortLabel: "Kiswah",
+    isLight: false,
+    pageBg: "#0A0A0B",
+    cardBg: "#161618",
+    surfaceBg: "rgba(255,255,255,0.05)",
     accent: "#D4AF37",
-    textPrimary: "#FFFFFF",
-    textMuted: "rgba(255,255,255,0.78)",
-    borderColor: "rgba(212, 175, 55, 0.35)",
-    pillBg: "rgba(212, 175, 55, 0.16)",
-    activeBg: "rgba(212, 175, 55, 0.24)",
-    btnText: "#1F2E23",
+    accentSoft: "#ECD37D",
+    textPrimary: "#F9FAFB",
+    textMuted: "rgba(229,231,235,0.72)",
+    borderColor: "rgba(212, 175, 55, 0.30)",
+    pillBg: "rgba(212, 175, 55, 0.14)",
+    activeBg: "rgba(212, 175, 55, 0.22)",
+    btnText: "#141414",
+    scrimColor: "rgba(12, 12, 14, 0.84)",
+  },
+  teal: {
+    id: "teal",
+    label: "Andalusian Teal",
+    shortLabel: "Teal",
+    isLight: false,
+    pageBg: "#051B1F",
+    cardBg: "#0A3138",
+    surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#D9B66D",
+    accentSoft: "#EED7A1",
+    textPrimary: "#F4FAFA",
+    textMuted: "rgba(220,238,240,0.76)",
+    borderColor: "rgba(217, 182, 109, 0.28)",
+    pillBg: "rgba(217, 182, 109, 0.14)",
+    activeBg: "rgba(217, 182, 109, 0.22)",
+    btnText: "#08292F",
+    scrimColor: "rgba(6, 36, 42, 0.78)",
+  },
+  sand: {
+    id: "sand",
+    label: "Makkah Sand",
+    shortLabel: "Sand",
+    isLight: true,
+    pageBg: "#EDE3D2",
+    cardBg: "#F7F0E3",
+    surfaceBg: "rgba(92, 65, 34, 0.05)",
+    accent: "#6B4A23",
+    accentSoft: "#1B4D3E",
+    textPrimary: "#261B10",
+    textMuted: "#615141",
+    borderColor: "rgba(139, 102, 54, 0.30)",
+    pillBg: "rgba(107, 74, 35, 0.09)",
+    activeBg: "rgba(107, 74, 35, 0.16)",
+    btnText: "#FFFFFF",
+    scrimColor: "rgba(247, 240, 227, 0.66)",
+  },
+  burgundy: {
+    id: "burgundy",
+    label: "Ottoman Royal",
+    shortLabel: "Royal",
+    isLight: false,
+    pageBg: "#1A0B10",
+    cardBg: "#2E141C",
+    surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#DFBA6E",
+    accentSoft: "#F2DAA4",
+    textPrimary: "#FCF8F6",
+    textMuted: "rgba(240,226,222,0.76)",
+    borderColor: "rgba(223, 186, 110, 0.28)",
+    pillBg: "rgba(223, 186, 110, 0.14)",
+    activeBg: "rgba(223, 186, 110, 0.22)",
+    btnText: "#2A1118",
+    scrimColor: "rgba(38, 16, 22, 0.82)",
+  },
+  slate: {
+    id: "slate",
+    label: "Fajr Mist",
+    shortLabel: "Fajr",
+    isLight: false,
+    pageBg: "#0D151E",
+    cardBg: "#172432",
+    surfaceBg: "rgba(255,255,255,0.06)",
+    accent: "#D5C18A",
+    accentSoft: "#EDE0BA",
+    textPrimary: "#F5F7FA",
+    textMuted: "rgba(218,226,236,0.76)",
+    borderColor: "rgba(213, 193, 138, 0.28)",
+    pillBg: "rgba(213, 193, 138, 0.14)",
+    activeBg: "rgba(213, 193, 138, 0.22)",
+    btnText: "#14202D",
+    scrimColor: "rgba(18, 29, 41, 0.80)",
+  },
+  pearl: {
+    id: "pearl",
+    label: "Pearl Sage",
+    shortLabel: "Sage",
+    isLight: true,
+    pageBg: "#E6EFEA",
+    cardBg: "#F3F8F5",
+    surfaceBg: "rgba(8, 77, 61, 0.05)",
+    accent: "#084D3D",
+    accentSoft: "#7A5919",
+    textPrimary: "#112922",
+    textMuted: "#4A625A",
+    borderColor: "rgba(8, 77, 61, 0.22)",
+    pillBg: "rgba(8, 77, 61, 0.08)",
+    activeBg: "rgba(8, 77, 61, 0.14)",
+    btnText: "#FFFFFF",
+    scrimColor: "rgba(243, 248, 245, 0.68)",
   },
 };
+
+export interface PresetPrayerCity {
+  id: string;
+  city: string;
+  state: string;
+  country: string;
+  region: "india" | "global";
+  latitude: number;
+  longitude: number;
+  altitude?: number;
+}
+
+/**
+ * Curated offline-ready cities for instant 1-tap selection (zero GPS/network wait).
+ */
+export const POPULAR_PRAYER_CITIES: readonly PresetPrayerCity[] = [
+  { id: "kalyan", city: "Kalyan", state: "Maharashtra", country: "India", region: "india", latitude: 19.2403, longitude: 73.1305 },
+  { id: "mumbai", city: "Mumbai", state: "Maharashtra", country: "India", region: "india", latitude: 19.076, longitude: 72.8777 },
+  { id: "thane", city: "Thane", state: "Maharashtra", country: "India", region: "india", latitude: 19.2183, longitude: 72.9781 },
+  { id: "navi-mumbai", city: "Navi Mumbai", state: "Maharashtra", country: "India", region: "india", latitude: 19.033, longitude: 73.0297 },
+  { id: "bhiwandi", city: "Bhiwandi", state: "Maharashtra", country: "India", region: "india", latitude: 19.2967, longitude: 73.0631 },
+  { id: "pune", city: "Pune", state: "Maharashtra", country: "India", region: "india", latitude: 18.5204, longitude: 73.8567 },
+  { id: "aurangabad", city: "Chhatrapati Sambhajinagar", state: "Maharashtra", country: "India", region: "india", latitude: 19.8762, longitude: 75.3433 },
+  { id: "delhi", city: "New Delhi", state: "Delhi", country: "India", region: "india", latitude: 28.6139, longitude: 77.209 },
+  { id: "hyderabad", city: "Hyderabad", state: "Telangana", country: "India", region: "india", latitude: 17.385, longitude: 78.4867 },
+  { id: "bengaluru", city: "Bengaluru", state: "Karnataka", country: "India", region: "india", latitude: 12.9716, longitude: 77.5946 },
+  { id: "lucknow", city: "Lucknow", state: "Uttar Pradesh", country: "India", region: "india", latitude: 26.8467, longitude: 80.9462 },
+  { id: "deoband", city: "Deoband", state: "Uttar Pradesh", country: "India", region: "india", latitude: 29.6946, longitude: 77.678 },
+  { id: "kolkata", city: "Kolkata", state: "West Bengal", country: "India", region: "india", latitude: 22.5726, longitude: 88.3639 },
+  { id: "chennai", city: "Chennai", state: "Tamil Nadu", country: "India", region: "india", latitude: 13.0827, longitude: 80.2707 },
+  { id: "ahmedabad", city: "Ahmedabad", state: "Gujarat", country: "India", region: "india", latitude: 23.0225, longitude: 72.5714 },
+  { id: "surat", city: "Surat", state: "Gujarat", country: "India", region: "india", latitude: 21.1702, longitude: 72.8311 },
+  { id: "jaipur", city: "Jaipur", state: "Rajasthan", country: "India", region: "india", latitude: 26.9124, longitude: 75.7873 },
+  { id: "bhopal", city: "Bhopal", state: "Madhya Pradesh", country: "India", region: "india", latitude: 23.2599, longitude: 77.4126 },
+  { id: "patna", city: "Patna", state: "Bihar", country: "India", region: "india", latitude: 25.5941, longitude: 85.1376 },
+  { id: "srinagar", city: "Srinagar", state: "Jammu & Kashmir", country: "India", region: "india", latitude: 34.0837, longitude: 74.7973 },
+  { id: "kozhikode", city: "Kozhikode", state: "Kerala", country: "India", region: "india", latitude: 11.2588, longitude: 75.7804 },
+  { id: "makkah", city: "Makkah", state: "Makkah Region", country: "Saudi Arabia", region: "global", latitude: 21.4225, longitude: 39.8262 },
+  { id: "madinah", city: "Madinah", state: "Madinah Region", country: "Saudi Arabia", region: "global", latitude: 24.4672, longitude: 39.6111 },
+  { id: "dubai", city: "Dubai", state: "Dubai", country: "UAE", region: "global", latitude: 25.2048, longitude: 55.2708 },
+  { id: "riyadh", city: "Riyadh", state: "Riyadh", country: "Saudi Arabia", region: "global", latitude: 24.7136, longitude: 46.6753 },
+  { id: "karachi", city: "Karachi", state: "Sindh", country: "Pakistan", region: "global", latitude: 24.8607, longitude: 67.0011 },
+  { id: "dhaka", city: "Dhaka", state: "Dhaka", country: "Bangladesh", region: "global", latitude: 23.8103, longitude: 90.4125 },
+  { id: "kuala-lumpur", city: "Kuala Lumpur", state: "Federal Territory", country: "Malaysia", region: "global", latitude: 3.139, longitude: 101.6869 },
+  { id: "istanbul", city: "Istanbul", state: "Istanbul", country: "Turkey", region: "global", latitude: 41.0082, longitude: 28.9784 },
+  { id: "cairo", city: "Cairo", state: "Cairo", country: "Egypt", region: "global", latitude: 30.0444, longitude: 31.2357 },
+  { id: "london", city: "London", state: "England", country: "United Kingdom", region: "global", latitude: 51.5072, longitude: -0.1276 },
+  { id: "toronto", city: "Toronto", state: "Ontario", country: "Canada", region: "global", latitude: 43.6532, longitude: -79.3832 },
+];
 
 export interface PrayerSettings {
   locationMode: LocationMode;
@@ -84,6 +276,45 @@ export interface PrayerSettings {
   shafaqType?: "ahmar" | "abyad";
   asrFactor?: 1 | 2;
   heroTheme?: PrayerHeroThemeId;
+}
+
+/**
+ * Filters offline preset cities by search text and optional region tab.
+ */
+export function filterPresetPrayerCities(
+  query: string,
+  region: "all" | "india" | "global" = "all",
+): PresetPrayerCity[] {
+  const q = query.trim().toLowerCase();
+  return POPULAR_PRAYER_CITIES.filter((c) => {
+    if (region !== "all" && c.region !== region) return false;
+    if (!q) return true;
+    return (
+      c.city.toLowerCase().includes(q) ||
+      c.state.toLowerCase().includes(q) ||
+      c.country.toLowerCase().includes(q)
+    );
+  });
+}
+
+/**
+ * Builds updated PrayerSettings for an offline preset city selection,
+ * preserving user calculation preferences and theme.
+ */
+export function buildPresetCitySettings(
+  current: PrayerSettings,
+  preset: PresetPrayerCity,
+): PrayerSettings {
+  return {
+    ...current,
+    locationMode: "search",
+    latitude: preset.latitude,
+    longitude: preset.longitude,
+    altitude: preset.altitude ?? 0,
+    city: preset.city,
+    state: preset.state,
+    country: preset.country,
+  };
 }
 
 export interface QazaRecord {
@@ -201,23 +432,21 @@ export async function loadQazaLogs(): Promise<QazaLogEntry[]> {
 }
 
 export async function addQazaLog(prayer: keyof QazaRecord, change: number): Promise<QazaLogEntry[]> {
+  const logs = await loadQazaLogs();
+  const now = new Date();
+  const dateStr = now.toISOString().split("T")[0];
+  const entry: QazaLogEntry = {
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    prayer,
+    change,
+    dateStr,
+    timestamp: now.getTime(),
+  };
+  const next = [entry, ...logs].slice(0, 60);
   try {
-    const existing = await loadQazaLogs();
-    const now = new Date();
-    const dateStr = now.toISOString().split("T")[0];
-    const newEntry: QazaLogEntry = {
-      id: `qaza_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      prayer,
-      change,
-      dateStr,
-      timestamp: Date.now(),
-    };
-    // Keep last 100 entries
-    const updated = [newEntry, ...existing].slice(0, 100);
-    await AsyncStorage.setItem(QAZA_LOGS_STORAGE_KEY, JSON.stringify(updated));
-    return updated;
+    await AsyncStorage.setItem(QAZA_LOGS_STORAGE_KEY, JSON.stringify(next));
   } catch (e) {
-    console.warn("Failed to save Qaza log entry:", e);
-    return [];
+    console.warn("Failed to save Qaza log:", e);
   }
+  return next;
 }

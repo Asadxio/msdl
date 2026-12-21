@@ -28,7 +28,7 @@ import {
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useData, Book } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { collection, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -191,9 +191,17 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { books, booksLoading, deleteBook, refetchBooks, error } = useData();
-  const { profile } = useAuth();
+  const { user, profile, customClaims } = useAuth();
   const { activeOrgId, activeOrg, isDefaultOrg } = useActiveOrganization();
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || isFounderEmail(profile?.email);
+  const isAdmin =
+    profile?.role === 'admin' ||
+    profile?.role === 'super_admin' ||
+    hasSuperAdminAuthority({
+      emailVerified: user?.emailVerified,
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    });
 
   useEffect(() => {
     if (refetchBooks && activeOrgId) {

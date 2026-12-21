@@ -18,7 +18,7 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { UserProfile, useAuth } from '@/context/AuthContext';
 import { createAdminLog } from '@/lib/adminLogs';
 import { hasPermission } from '@/lib/rbac';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { bulkUpdateUserStatus, updateUserRoleSecure } from '@/lib/adminOps';
 import { APP_ROLES, canAssignRole, normalizeRole, type AppRole } from '@/lib/roles';
 import { ADMIN_DEFAULT_PAGE_SIZE, fetchCursorPage } from '@/lib/adminPagination';
@@ -43,8 +43,13 @@ export default function AdminUsersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { showToast } = useToast();
-  const { user, profile } = useAuth();
-  const isFounder = isFounderEmail(profile?.email || user?.email);
+  const { user, profile, customClaims } = useAuth();
+  const isFounder = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isFounder || hasPermission(profile, 'admin.users.manage') || profile?.role === 'super_admin' || profile?.role === 'admin';
   const canBulk = isFounder || hasPermission(profile, 'admin.users.bulk') || profile?.role === 'super_admin' || profile?.role === 'admin';
   const { activeOrgId, isDefaultOrg } = useActiveOrganization();
@@ -86,7 +91,7 @@ export default function AdminUsersScreen() {
         const constraints: any[] = [];
         if (!isDefaultOrg && targetOrg) {
           constraints.push(where('organization_id', '==', targetOrg));
-        } else if (isDefaultOrg && profile?.role !== 'super_admin' && !isFounderEmail(profile?.email)) {
+        } else if (isDefaultOrg && !isFounder) {
           constraints.push(where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
         }
         if (roleFilter !== 'all') constraints.push(where('role', '==', roleFilter));
@@ -122,7 +127,7 @@ export default function AdminUsersScreen() {
       const extra: any[] = [];
       if (!isDefaultOrg && targetOrg) {
         extra.push(where('organization_id', '==', targetOrg));
-      } else if (isDefaultOrg && profile?.role !== 'super_admin' && !isFounderEmail(profile?.email)) {
+      } else if (isDefaultOrg && !isFounder) {
         extra.push(where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
       }
       if (roleFilter !== 'all') extra.push(where('role', '==', roleFilter));
@@ -183,7 +188,7 @@ export default function AdminUsersScreen() {
           const coursesRef = collection(db, 'courses');
           const snap = !isDefaultOrg
             ? await getDocs(query(coursesRef, where('organization_id', '==', targetOrg), limit(300)))
-            : (profile?.role === 'super_admin' || isFounderEmail(profile?.email))
+            : isFounder
               ? await getDocs(query(coursesRef, limit(300)))
               : await getDocs(query(coursesRef, where('organization_id', '==', DEFAULT_ORGANIZATION_ID), limit(300)));
           const cList: Array<{ id: string; name: string }> = [];

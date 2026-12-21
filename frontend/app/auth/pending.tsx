@@ -13,7 +13,8 @@ import { auth, db } from '@/lib/firebase';
 import { normalizeFirebaseError, withTimeout } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { VERIFICATION_ACTION_CODE_SETTINGS, sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
+import { dispatchWelcomeNotification } from '@/lib/notifications';
 import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import {
   getVerificationFunnelRecord,
@@ -34,7 +35,7 @@ export default function PendingScreen() {
   const params = useLocalSearchParams<{ state?: string }>();
   const explicitState = params?.state;
   const colorScheme = useColorScheme();
-  const { user, signOut, refreshProfile, refreshUser, profile, profileIssue } = useAuth();
+  const { user, signOut, refreshProfile, refreshUser, profile, profileIssue, customClaims } = useAuth();
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -77,12 +78,17 @@ export default function PendingScreen() {
   }, [user?.uid]);
 
   const isDarkMode = colorScheme === 'dark';
-  const isFounder = isFounderEmail(profile?.email || user?.email || '');
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: Boolean(auth.currentUser?.emailVerified),
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isDeactivated = profile?.status === 'deactivated' || profile?.status === 'suspended';
   const isRejected = profile?.status === 'rejected';
   const hasProfileBlocker = Boolean(profileIssue);
   const displayEmailVerified = freshEmailVerified;
-  const needsVerification = !displayEmailVerified && !isFounder;
+  const needsVerification = !displayEmailVerified && !isSuperAdmin;
   const displayStatus = displayEmailVerified ? 'active' : profile?.status;
   const busy = checking || resending || signingOut;
   const cooldownRemainingSeconds = lastEmailSentAt
@@ -98,8 +104,13 @@ export default function PendingScreen() {
   }, []);
 
   const navigateAfterVerified = useCallback(async () => {
-    const founderExempt = isFounderEmail(auth.currentUser?.email || profile?.email || '');
-    if (!auth.currentUser?.emailVerified && !founderExempt) {
+    const superAdminExempt = hasSuperAdminAuthority({
+      emailVerified: Boolean(auth.currentUser?.emailVerified),
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    });
+    if (!auth.currentUser?.emailVerified && !superAdminExempt) {
       return;
     }
     if (navigationTriggeredRef.current) return;
@@ -161,7 +172,7 @@ export default function PendingScreen() {
     // Use safeReplace for atomic startup navigation while maintaining router.replace('/') compatibility
     safeReplace(router, '/');
     // router.replace('/');
-  }, [router, stopPolling, profile]);
+  }, [router, stopPolling, profile, customClaims]);
 
   const refreshVerificationStatus = useCallback(async (source: 'mount' | 'manual' | 'poll' | 'foreground' | 'deep_link', showUnverifiedMessage = false) => {
     if (verificationCheckInFlightRef.current) {
@@ -220,6 +231,7 @@ export default function PendingScreen() {
                 is_active: true,
                 updated_at: serverTimestamp(),
               }, { merge: true }).catch(() => {});
+              void dispatchWelcomeNotification(currentUser.uid, data.name || currentUser.displayName || undefined, undefined, orgId).catch(() => {});
               logger.info('[EmailVerification] Student auto-approved in Firestore upon verification', { uid: currentUser.uid });
             }
           } else {
@@ -306,7 +318,12 @@ export default function PendingScreen() {
         if (!mountedRef.current) return;
         if (snap.exists()) {
           const data = snap.data();
-          if (data?.status === 'approved' && (Boolean(auth.currentUser?.emailVerified) || isFounderEmail(auth.currentUser?.email))) {
+          if (data?.status === 'approved' && (Boolean(auth.currentUser?.emailVerified) || hasSuperAdminAuthority({
+            emailVerified: Boolean(auth.currentUser?.emailVerified),
+            customClaims,
+            profileRole: data?.role,
+            profileStatus: data?.status,
+          }))) {
             logger.info('User status updated to approved in Firestore, triggering immediate navigation');
             setMessage({ type: 'success', text: 'Account approved! Redirecting...' });
             await navigateAfterVerified();
@@ -340,6 +357,7 @@ export default function PendingScreen() {
       appStateSub.remove();
       linkingSub.remove();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshVerificationStatus, stopPolling, navigateAfterVerified]);
 
   const handleCheck = async () => {
@@ -511,7 +529,7 @@ export default function PendingScreen() {
         : `Your account has been deactivated.\nPlease reach out to administrative support to reactivate your access.`;
 
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, isDarkMode && styles.containerDark, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
         <View style={styles.content}>
           <View style={[styles.iconCircle, { backgroundColor: isStateSuspended ? '#FEF3C7' : '#FEF2F2' }]}>
@@ -554,14 +572,14 @@ export default function PendingScreen() {
         ? `Your account role is missing or invalid.${'\n'}Please contact support so we can fix your access.`
         : `Your account profile is missing required details.${'\n'}Tap Check Status, or contact support if this continues.`;
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <StatusBar barStyle="dark-content" />
+      <View style={[styles.container, isDarkMode && styles.containerDark, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
         <View style={styles.content}>
           <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
             <Ionicons name="alert-circle-outline" size={48} color="#92400E" />
           </View>
-          <Text style={styles.title}>{blockerTitle}</Text>
-          <Text style={styles.subtitle}>{blockerMessage}</Text>
+          <Text style={[styles.title, isDarkMode && styles.titleDark]}>{blockerTitle}</Text>
+          <Text style={[styles.subtitle, isDarkMode && styles.subtitleDark]}>{blockerMessage}</Text>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Check account status"
@@ -594,7 +612,7 @@ export default function PendingScreen() {
   }
 
   return (
-    <View style={[styles.container, isDarkMode && styles.containerDark, { paddingTop: insets.top }]}>
+    <View style={[styles.container, isDarkMode && styles.containerDark, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <View style={styles.content}>
         {/* Email Verification Section */}

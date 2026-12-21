@@ -52,7 +52,7 @@ export const createOrganizationTeacher = onCall(
     const orgId = String(data.organization_id || "").trim();
     const name = String(data.name || "").trim();
     const email = String(data.email || "").trim().toLowerCase();
-    const rawPassword = typeof data.password === "string" ? data.password.trim() : "";
+    const rawPassword = typeof data.password === "string" ? data.password : "";
     const title = String(data.title || "").trim() || "Teacher";
     const phone = String(data.phone || "").trim();
     const photoUrl = String(data.photo_url || "").trim();

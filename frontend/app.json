@@ -2,7 +2,7 @@
   "expo": {
     "name": "Suffah: Digital Madrasa - صُفَّة",
     "slug": "frontend",
-    "version": "1.0.29",
+    "version": "1.0.30",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "madars-tus-salikat-lilbanat",
@@ -54,7 +54,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.madrasatussalikat.lilbanat",
-      "versionCode": 69,
+      "versionCode": 70,
       "allowBackup": false,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
@@ -113,6 +113,7 @@
       "@react-native-firebase/app",
       "@react-native-firebase/crashlytics",
       "@react-native-firebase/app-check",
+      "@react-native-google-signin/google-signin",
       "expo-secure-store",
       [
         "expo-audio",

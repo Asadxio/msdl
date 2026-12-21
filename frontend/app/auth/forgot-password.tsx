@@ -12,10 +12,11 @@ import { goBackOrReplace } from '@/lib/navigation';
 import { COLORS, SPACING, RADIUS, TYPOGRAPHY, getThemeColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { FadeInView, ScalePressable } from '@/components/ui';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { resetPassword } = useAuth();
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === 'dark';
@@ -59,7 +60,7 @@ export default function ForgotPasswordScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" removeClippedSubviews={false} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 24) + 36 }]} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" removeClippedSubviews={false} showsVerticalScrollIndicator={false}>
           
           <TouchableOpacity 
             style={styles.backRow} 
@@ -87,7 +88,7 @@ export default function ForgotPasswordScreen() {
                 />
               </View>
             </View>
-            <Text style={styles.bismillahHeader}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
+            <Text style={[styles.bismillahHeader, { color: isDarkMode ? '#34D399' : '#005F46' }]}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
             <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
             <Text style={[styles.institutionArabic, { color: isDarkMode ? '#34D399' : '#005F46' }]}>صُـفَّـة • بوابة المدارس الإسلامية</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
@@ -157,7 +158,7 @@ export default function ForgotPasswordScreen() {
                     importantForAutofill="yes"
                     returnKeyType="done"
                     blurOnSubmit={true}
-                    onSubmitEditing={() => {}}
+                    onSubmitEditing={handleReset}
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
                     editable={!loading}

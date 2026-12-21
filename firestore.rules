@@ -383,7 +383,7 @@ service cloud.firestore {
         && hasOnlyAllowedKeys(d, [
           'name', 'email', 'role', 'status', 'created_at', 'referral_code', 'referred_by',
           'referral_count', 'last_login_at', 'is_minor', 'age_bracket', 'guardian_name',
-          'guardian_phone', 'phone', 'whatsapp_consent', 'whatsapp_consent_at', 'organization_id'
+          'guardian_phone', 'phone', 'gender', 'whatsapp_consent', 'whatsapp_consent_at', 'organization_id'
         ])
         && reqStr(d, 'name', 1, 120)
         && reqStr(d, 'email', 3, 160)
@@ -400,6 +400,7 @@ service cloud.firestore {
         && optStr(d, 'guardian_name', 120)
         && optStr(d, 'guardian_phone', 30)
         && optStr(d, 'phone', 30)
+        && (!('gender' in d) || d.gender in ['male', 'female', 'unspecified'])
         && optBool(d, 'whatsapp_consent')
         && optTs(d, 'whatsapp_consent_at')
         && (!('organization_id' in d) || d.organization_id == null || (d.organization_id is string && d.organization_id.size() > 0 && d.organization_id.size() <= 64));
@@ -425,7 +426,7 @@ service cloud.firestore {
           'name', 'email', 'role', 'status', 'created_at', 'updated_at',
           'fcm_tokens', 'expo_push_tokens', 'fcm_token_updated_at',
           'photo_url', 'avatar', 'referral_code', 'referred_by', 'referral_count',
-          'last_login_at', 'is_minor', 'age_bracket', 'guardian_name', 'guardian_phone', 'phone',
+          'last_login_at', 'is_minor', 'age_bracket', 'guardian_name', 'guardian_phone', 'phone', 'gender',
           'whatsapp_consent', 'whatsapp_consent_at', 'name_updated_at',
           'imported_by', 'imported_at',
           'moderation_state', 'moderation_reason', 'suspension_until', 'moderated_at',
@@ -449,6 +450,7 @@ service cloud.firestore {
         && optNullStr(d, 'guardian_name', 120)
         && optNullStr(d, 'guardian_phone', 30)
         && optNullStr(d, 'phone', 30)
+        && (!('gender' in d) || d.gender in ['male', 'female', 'unspecified'])
         && optBool(d, 'whatsapp_consent')
         && optTs(d, 'whatsapp_consent_at')
         && optTs(d, 'name_updated_at')
@@ -1500,7 +1502,8 @@ service cloud.firestore {
 
     function isValidPublicProfileCommon(uid) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['uid', 'name', 'role', 'status', 'searchable', 'is_active', 'photo_url', 'avatar', 'organization_id', 'updated_at'])
+      return d.keys().hasOnly(['uid', 'name', 'role', 'status', 'searchable', 'is_active', 'photo_url', 'avatar', 'gender', 'organization_id', 'updated_at'])
+        && (!('gender' in d) || d.gender in ['male', 'female', 'unspecified'])
         && (!('photo_url' in d) || isBlankOrHttpsUrl(d.photo_url))
         && optStr(d, 'avatar', 500)
         && optOrgStr(d)
@@ -1554,11 +1557,12 @@ service cloud.firestore {
             || (r.status == 'pending'
               && d.role == 'student' && d.status == 'pending'
               && d.email == r.email && d.created_at is timestamp
-              && hasOnlyAllowedKeys(d, ['name', 'email', 'role', 'status', 'created_at', 'referral_code', 'referred_by', 'referral_count', 'last_login_at', 'is_minor', 'age_bracket', 'guardian_name', 'guardian_phone', 'phone', 'whatsapp_consent', 'whatsapp_consent_at', 'updated_at', 'organization_id'])
+              && hasOnlyAllowedKeys(d, ['name', 'email', 'role', 'status', 'created_at', 'referral_code', 'referred_by', 'referral_count', 'last_login_at', 'is_minor', 'age_bracket', 'guardian_name', 'guardian_phone', 'phone', 'gender', 'whatsapp_consent', 'whatsapp_consent_at', 'updated_at', 'organization_id'])
               && reqStr(d, 'name', 1, 120) && optNullStr(d, 'referral_code', 40) && optNullStr(d, 'referred_by', 64)
               && (!('referral_count' in d) || d.referral_count == r.get('referral_count', 0))
               && optTs(d, 'last_login_at') && optBool(d, 'is_minor') && optNullStr(d, 'age_bracket', 40)
               && optNullStr(d, 'guardian_name', 120) && optNullStr(d, 'guardian_phone', 30) && optNullStr(d, 'phone', 30)
+              && (!('gender' in d) || d.gender in ['male', 'female', 'unspecified'])
               && optBool(d, 'whatsapp_consent') && optTs(d, 'whatsapp_consent_at')
               && optNullStr(d, 'organization_id', 64) && optTs(d, 'updated_at'))
           ))

@@ -28,6 +28,7 @@ import { COLORS, SPACING, RADIUS, TYPOGRAPHY, getThemeColors } from '@/constants
 import { useAuth } from '@/context/AuthContext';
 import type { OnboardingRole } from '@/lib/roles';
 import { FadeInView, ScalePressable } from '@/components/ui';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { WHATSAPP_HELP_URL } from '@/lib/links';
 import { safeReplace } from '@/lib/navigation';
 import {
@@ -203,7 +204,7 @@ export default function SignupScreen() {
   const isDarkMode = colorScheme === 'dark';
   const colors = getThemeColors(isDarkMode);
   
-  const { user, signUp, showSignupVerificationPrompt, acknowledgeSignupVerificationPrompt } = useAuth();
+  const { user, signUp, signInWithGoogle, showSignupVerificationPrompt, acknowledgeSignupVerificationPrompt } = useAuth();
   const modalShownTrackedRef = useRef(false);
 
   // Field refs for focus chain (prevents autofill jump)
@@ -239,6 +240,7 @@ export default function SignupScreen() {
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -433,6 +435,12 @@ export default function SignupScreen() {
   ]);
 
   useEffect(() => {
+    if (searchParams.orgId) {
+      void switchOrganization(searchParams.orgId);
+    }
+  }, [searchParams.orgId, switchOrganization]);
+
+  useEffect(() => {
     if (!showSignupVerificationPrompt || modalShownTrackedRef.current) return;
     modalShownTrackedRef.current = true;
     void markVerificationModalShown(user?.uid || '');
@@ -504,17 +512,8 @@ export default function SignupScreen() {
     const cleanedGuardianPhone = guardianPhone.replace(/\s+/g, '');
     const fullPhone = cleanedMobile ? `${selectedCountry.code}${cleanedMobile}` : '';
     const fullGuardianPhone = cleanedGuardianPhone ? `${selectedCountry.code}${cleanedGuardianPhone}` : '';
-    if (FUTURE_CHANNELS_CONFIG.persistence.phonePersistenceEnabled) {
-      console.log('[FUTURE_ARCHITECTURE] Phone capability trigger placeholder. Value:', fullPhone);
-    }
-
     try {
       const cleanPendingCode = joiningAsTeacher ? teacherCode.trim() : '';
-      if (cleanPendingCode) {
-        await AsyncStorage.setItem(PENDING_TEACHER_CODE_KEY, cleanPendingCode).catch(() => {});
-      } else {
-        await AsyncStorage.removeItem(PENDING_TEACHER_CODE_KEY).catch(() => {});
-      }
 
       const complianceData = {
         is_minor: ageCategory === 'minor',
@@ -540,13 +539,22 @@ export default function SignupScreen() {
         complianceData
       );
       if (err) {
+        await AsyncStorage.removeItem(PENDING_TEACHER_CODE_KEY).catch(() => {});
         setError(err);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       } else {
+        if (cleanPendingCode) {
+          await AsyncStorage.setItem(PENDING_TEACHER_CODE_KEY, cleanPendingCode).catch(() => {});
+        } else {
+          await AsyncStorage.removeItem(PENDING_TEACHER_CODE_KEY).catch(() => {});
+        }
         // Account created successfully. The AuthContext showSignupVerificationPrompt modal
         // will be shown. The modal button and timeout will transition the user cleanly to /auth/pending.
       }
     } catch (e: any) {
+      await AsyncStorage.removeItem(PENDING_TEACHER_CODE_KEY).catch(() => {});
       setError(e?.message || 'Signup failed. Please try again.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
       setLoading(false);
     }
@@ -568,6 +576,30 @@ export default function SignupScreen() {
     </TouchableOpacity>
   ), [colors, selectedCountry, loading]);
 
+  const handleGoogleSignup = async () => {
+    if (loading || googleLoading) return;
+    Keyboard.dismiss();
+    setGoogleLoading(true);
+    setError('');
+    try {
+      const res = await signInWithGoogle();
+      if (res.cancelled) return;
+      if (res.error) {
+        setError(res.error);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        return;
+      }
+      if (res.needsProfileCompletion) {
+        safeReplace(router, '/auth/complete-profile' as any);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Google Sign-In failed. Please try again.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'right', 'bottom', 'left']}>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
@@ -579,7 +611,7 @@ export default function SignupScreen() {
       >
         <ScrollView
           ref={scrollViewRef}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 32 }]}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews={false}
@@ -597,7 +629,7 @@ export default function SignupScreen() {
               </View>
             </View>
             
-            <Text style={styles.bismillahHeader}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
+            <Text style={[styles.bismillahHeader, { color: isDarkMode ? '#34D399' : '#005F46' }]}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Create Account</Text>
             <Text style={[styles.institutionArabic, { color: isDarkMode ? '#34D399' : '#005F46' }]}>صُـفَّـة • بوابة المدارس الإسلامية</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
@@ -670,6 +702,15 @@ export default function SignupScreen() {
 
               {step === 1 ? (
                 <>
+                  <GoogleSignInButton
+                    label="Continue with Google"
+                    dividerLabel="or create account with email"
+                    loading={googleLoading}
+                    disabled={loading}
+                    onPress={handleGoogleSignup}
+                    testID="signup-google-btn"
+                  />
+
                   {/* 1. Full Name */}
                   <PremiumInput
                     label="Full Name"
@@ -1231,7 +1272,7 @@ export default function SignupScreen() {
                       try { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
                       handleSignup();
                     }} 
-                    disabled={loading || !formIsValid} 
+                    disabled={loading} 
                     testID="signup-submit-btn"
                     accessibilityLabel="Create Account button"
                   >

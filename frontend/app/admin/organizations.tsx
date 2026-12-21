@@ -21,7 +21,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { Organization, setActiveOrganizationId, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { useToast } from '@/components/ui/ToastProvider';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -47,9 +47,14 @@ export default function SuperAdminOrganizationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { showToast } = useToast();
-  const { user, profile } = useAuth();
+  const { user, profile, customClaims } = useAuth();
 
-  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(user?.email || '');
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
 
   const [activeTab, setActiveTab] = useState<'organizations' | 'leads'>('organizations');
   const [organizations, setOrganizations] = useState<Organization[]>([]);

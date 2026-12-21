@@ -111,7 +111,7 @@ export default function ChangeEmailScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
         style={styles.flex}
       >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 16 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <TouchableOpacity style={styles.backRow} onPress={() => goBackOrReplace(router, '/auth/pending')} testID="change-email-back-btn" accessibilityRole="button" accessibilityLabel="Back to email verification">
             <Ionicons name="arrow-back" size={20} color={COLORS.text} />
             <Text style={styles.backText}>Back to Verification</Text>

@@ -20,7 +20,7 @@ import { db, functions } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { LIGHT_SEMANTIC_COLORS, useDesignTokens } from '@/theme/designSystem';
 import { useData } from '@/context/DataContext';
-import type { UserProfile } from '@/context/AuthContext';
+import { useAuth, type UserProfile } from '@/context/AuthContext';
 import { cacheGet, cacheSet } from '@/lib/cacheManager';
 import { QuickAdminActions } from '@/components/admin/QuickAdminActions';
 import { AdminPendingTasks, type PendingTasksCounts } from '@/components/admin/AdminPendingTasks';
@@ -28,7 +28,7 @@ import { AdminActivityCenter } from '@/components/admin/AdminActivityCenter';
 import { MadrasaFeeReminderModal, isOrgFeePending } from '@/components/admin/MadrasaFeeReminderModal';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { ROUTES } from '@/lib/routes';
 import { buildScopedAttendanceConstraints } from '@/lib/attendanceQueries';
 import { AccessibleBarChart, AdminMetricsSkeleton } from '@/components/ui';
@@ -118,7 +118,13 @@ export const AdminDashboard = React.memo(function AdminDashboard({
   });
   const [loadingKpi, setLoadingKpi] = useState<boolean>(true);
 
-  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email);
+  const { user: authUser, customClaims } = useAuth();
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: authUser?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const orgFeePending = useMemo(
     () => !isSuperAdmin && profile?.role === 'admin' && isOrgFeePending(activeOrg, activeOrgId),
     [isSuperAdmin, profile?.role, activeOrg, activeOrgId]

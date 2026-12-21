@@ -15,7 +15,7 @@ import { db } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { exportAdminCsvAndShare, ExportType } from '@/lib/adminExportService';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -83,9 +83,14 @@ function SectionHeader({ title, icon }: { title: string; icon: keyof typeof Ioni
 export default function AdminAnalyticsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user, profile, customClaims } = useAuth();
   const { activeOrgId, isDefaultOrg } = useActiveOrganization();
-  const isFounder = isFounderEmail(profile?.email || user?.email);
+  const isFounder = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isFounder || hasPermission(profile, 'admin.analytics.read') || profile?.role === 'super_admin' || profile?.role === 'admin';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

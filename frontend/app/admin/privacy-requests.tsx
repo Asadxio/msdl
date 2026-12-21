@@ -31,7 +31,7 @@ import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { goBackOrReplace } from '@/lib/navigation';
 import { hasPermission } from '@/lib/rbac';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
 
 function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Promise<T> {
@@ -98,10 +98,15 @@ function formatDate(value?: { toDate?: () => Date }) {
 export default function AdminPrivacyRequestsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
+  const { user, profile, customClaims } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
-  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email);
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isSuperAdmin || hasPermission(profile, 'admin.users.manage');
   const [requests, setRequests] = useState<PrivacyRequest[]>([]);
   const [loading, setLoading] = useState(true);

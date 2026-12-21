@@ -50,7 +50,7 @@ import { AboutTestimonialsList } from '@/components/profile/AboutTestimonialsLis
 import { useDesignTokens } from '@/theme/designSystem';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/context/AuthContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { getRenameProfileTitle } from '@/lib/studentLabels';
 // Canonical fallback: Madrasatu-s-Salikat Lil Banat
@@ -167,7 +167,7 @@ export default function AboutScreen() {
   const availableContentWidth = Math.max(0, windowWidth - 32);
   const gridCardWidth = Math.floor((availableContentWidth - ((gridColumns - 1) * GRID_GAP)) / gridColumns);
 
-  const { user, profile, signOut, updateProfileName } = useAuth();
+  const { user, profile, customClaims, signOut, updateProfileName } = useAuth();
   const { colors, isDark } = useDesignTokens();
   const { showToast } = useToast();
   const [accountView, setAccountView] = useState<'all' | 'account' | 'campus'>('all');
@@ -176,7 +176,12 @@ export default function AboutScreen() {
   const { activeOrg, activeOrgId, loading: orgLoading } = useActiveOrganization();
   const effectiveOrgId = activeOrg?.id || activeOrgId || DEFAULT_ORGANIZATION_ID;
   const isDefaultOrg = !orgLoading && Boolean(activeOrg?.id) && effectiveOrgId === DEFAULT_ORGANIZATION_ID;
-  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email || user?.email);
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || isSuperAdmin;
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
 

@@ -26,6 +26,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { COLORS, SPACING, RADIUS, TYPOGRAPHY, getThemeColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { FadeInView, ScalePressable } from '@/components/ui';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import { safeReplace } from '@/lib/navigation';
 import { WHATSAPP_HELP_URL } from '@/lib/links';
 
 type PremiumInputProps = {
@@ -160,7 +162,7 @@ export default function LoginScreen() {
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === 'dark';
   const colors = getThemeColors(isDarkMode);
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
 
   useEffect(() => {
     if (searchParams.orgId) {
@@ -170,6 +172,7 @@ export default function LoginScreen() {
 
   // Field refs for focus chain (prevents autofill jump)
   const passwordRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
 
   // Form State
   const [email, setEmail] = useState('');
@@ -179,6 +182,7 @@ export default function LoginScreen() {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   // Email & Password Validation derived cleanly without cascading useEffect renders
@@ -210,11 +214,39 @@ export default function LoginScreen() {
     setError('');
     try {
       const err = await signIn(email.trim(), password);
-      if (err) setError(err);
+      if (err) {
+        setError(err);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }
     } catch (e: any) {
       setError(e?.message || 'Login failed. Please try again.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (loading || googleLoading) return;
+    Keyboard.dismiss();
+    setGoogleLoading(true);
+    setError('');
+    try {
+      const res = await signInWithGoogle();
+      if (res.cancelled) return;
+      if (res.error) {
+        setError(res.error);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        return;
+      }
+      if (res.needsProfileCompletion) {
+        safeReplace(router, '/auth/complete-profile' as any);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Google Sign-In failed. Please try again.');
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -228,7 +260,8 @@ export default function LoginScreen() {
         style={styles.flex}
       >
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 }]}
+          ref={scrollViewRef}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 24) + 32 }]}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews={false}
@@ -246,7 +279,7 @@ export default function LoginScreen() {
                 />
               </View>
             </View>
-            <Text style={styles.bismillahHeader}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
+            <Text style={[styles.bismillahHeader, { color: isDarkMode ? '#34D399' : '#005F46' }]}>بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم</Text>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Welcome Back</Text>
             <Text style={[styles.institutionArabic, { color: isDarkMode ? '#34D399' : '#005F46' }]}>صُـفَّـة • بوابة المدارس الإسلامية</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
@@ -296,6 +329,15 @@ export default function LoginScreen() {
                   <Text style={[styles.errorText, { color: COLORS.error }]}>{error}</Text>
                 </View>
               ) : null}
+
+              <GoogleSignInButton
+                label="Continue with Google"
+                dividerLabel="or sign in with email"
+                loading={googleLoading}
+                disabled={loading}
+                onPress={handleGoogleLogin}
+                testID="login-google-btn"
+              />
 
               {/* 1. Email Address Input */}
               <PremiumInput

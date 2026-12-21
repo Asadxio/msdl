@@ -1,14 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
-import { ScreenRefreshControl } from "@/components/ui";
+import { ScreenRefreshControl } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
-import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
+import { CityPickerModal } from '@/components/prayer/CityPickerModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ScrollView, StyleSheet, Text, TouchableOpacity, View,
-  Modal, TextInput, Alert, ActivityIndicator,
-  Dimensions, Animated,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  Modal,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -63,98 +72,78 @@ import {
 } from '@/lib/prayerAlarmService';
 import { withTimeout } from '@/lib/errors';
 
-// ─── Design Tokens ────────────────────────────────────────────────────────────
-const BG       = '#01150E';
-const SURFACE  = '#0B2318';
-const SURFACE2 = '#112C1E';
-const GOLD     = '#C8A84E';
-const GOLD_LT  = '#E8C96A';
-const GOLD_BG  = 'rgba(200,168,78,0.12)';
-const GOLD_BDR = 'rgba(200,168,78,0.22)';
-const EMRD     = '#00A86B';
-const EMRD_DIM = '#005F46';
-const W        = '#FFFFFF';
-const W80      = 'rgba(255,255,255,0.80)';
-const W50      = 'rgba(255,255,255,0.50)';
-const W20      = 'rgba(255,255,255,0.12)';
-const RED      = '#DC2626';
-const RED_BG   = 'rgba(220,38,38,0.10)';
-
-const KIND: Record<string, { bar: string; badge: string; badgeTxt: string; label: string }> = {
-  fard:   { bar: GOLD,      badge: GOLD_BG,                 badgeTxt: GOLD,      label: 'Fard'   },
-  sun:    { bar: '#F97316', badge: 'rgba(249,115,22,0.12)', badgeTxt: '#F97316', label: 'Sunrise'  },
-  nafl:   { bar: '#818CF8', badge: 'rgba(129,140,248,0.12)',badgeTxt: '#818CF8', label: 'Nafl'   },
-  marker: { bar: W50,       badge: W20,                     badgeTxt: W50,       label: 'Marker' },
-  makruh: { bar: RED,       badge: RED_BG,                  badgeTxt: RED,       label: 'Makruh' },
-};
+const DARK_OFFICIAL_BG = require('@/assets/images/islamic_header_bg.jpg');
+const LIGHT_OFFICIAL_BG = require('@/assets/images/official_ivory_arabesque_bg.jpg');
 
 function fmt(d: Date) {
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 function fmtCd(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`;
-  return `${m}m ${String(sec).padStart(2,'0')}s`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s`;
+  return `${m}m ${String(sec).padStart(2, '0')}s`;
 }
 function compassLabel(deg: number) {
-  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8];
+  return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
 }
 
 type ActiveTab = 'today' | 'monthly' | 'moon' | 'qaza';
 
-// ─── StatChip subcomponent ────────────────────────────────────────────────────
-function StatChip({ label, value, icon }: { label: string; value: string; icon: string }) {
-  return (
-    <View style={sc.chip}>
-      <Ionicons name={icon as any} size={13} color={GOLD} />
-      <View>
-        <Text style={sc.lbl}>{label}</Text>
-        <Text style={sc.val}>{value}</Text>
-      </View>
-    </View>
-  );
-}
-const sc = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: W20, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: GOLD_BDR },
-  lbl:  { color: W50, fontSize: 9, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  val:  { color: W, fontSize: 12, fontWeight: '800' },
-});
-
-// ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function PrayerTimesScreen() {
   const router = useRouter();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
 
-  const [settings, setSettings]           = useState<PrayerSettings>(DEFAULT_PRAYER_SETTINGS);
-  const [prayerTimes, setPrayerTimes]     = useState<LibPrayerTime[] | null>(null);
-  const [countdown, setCountdown]         = useState('');
-  const [status, setStatus]               = useState<'loading' | 'ready' | 'error'>('loading');
-  const [activeTab, setActiveTab]         = useState<ActiveTab>('today');
+  const [settings, setSettings] = useState<PrayerSettings>(DEFAULT_PRAYER_SETTINGS);
+  const [prayerTimes, setPrayerTimes] = useState<LibPrayerTime[] | null>(null);
+  const [countdown, setCountdown] = useState('');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('today');
+  const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [settingsModal, setSettingsModal] = useState(false);
-  const [locationTab, setLocationTab]     = useState<LocationMode>('auto');
+  const [astroExpanded, setAstroExpanded] = useState(false);
+  const [themeDrawerOpen, setThemeDrawerOpen] = useState(false);
+  const [locationTab, setLocationTab] = useState<LocationMode>('auto');
   const [methodOverride, setMethodOverride] = useState('auto');
-  const [shafaqType, setShafaqType]       = useState<'ahmar' | 'abyad'>('abyad');
-  const [asrFactor, setAsrFactor]         = useState<1 | 2>(2);
-  const [searchQuery, setSearchQuery]     = useState('');
-  const [searching, setSearching]         = useState(false);
-  const [manualLat, setManualLat]         = useState('');
-  const [manualLng, setManualLng]         = useState('');
-  const [manualAlt, setManualAlt]         = useState('');
-  const [monthlyRows, setMonthlyRows]     = useState<DailyPrayerRow[]>([]);
-  const [moonInfo, setMoonInfo]           = useState<MoonPhaseInfo | null>(null);
-  const [qaza, setQaza]                   = useState<QazaRecord>(DEFAULT_QAZA_RECORD);
-  const [qazaLogs, setQazaLogs]           = useState<QazaLogEntry[]>([]);
-  const [now, setNow]                     = useState(new Date());
-  const [solarAlt, setSolarAlt]           = useState(0);
-  const [sunAz, setSunAz]                 = useState(0);
-  const [qazaTarget, setQazaTarget]       = useState(2);
-  const [alarmConfig, setAlarmConfig]   = useState<PrayerAlarmsConfig>(DEFAULT_PRAYER_ALARMS_CONFIG);
-  const pulseAnim                         = useRef(new Animated.Value(1)).current;
-  const cdRef                             = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [shafaqType, setShafaqType] = useState<'ahmar' | 'abyad'>('abyad');
+  const [asrFactor, setAsrFactor] = useState<1 | 2>(2);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLng, setManualLng] = useState('');
+  const [manualAlt, setManualAlt] = useState('');
+  const [monthlyRows, setMonthlyRows] = useState<DailyPrayerRow[]>([]);
+  const [moonInfo, setMoonInfo] = useState<MoonPhaseInfo | null>(null);
+  const [qaza, setQaza] = useState<QazaRecord>(DEFAULT_QAZA_RECORD);
+  const [qazaLogs, setQazaLogs] = useState<QazaLogEntry[]>([]);
+  const [now, setNow] = useState(new Date());
+  const [solarAlt, setSolarAlt] = useState(0);
+  const [sunAz, setSunAz] = useState(0);
+  const [qazaTarget, setQazaTarget] = useState(2);
+  const [alarmConfig, setAlarmConfig] = useState<PrayerAlarmsConfig>(DEFAULT_PRAYER_ALARMS_CONFIG);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const cdRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [aladhanVerify, setAladhanVerify] = useState<AlAdhanVerificationResult | null>(null);
   const [verifyingAladhan, setVerifyingAladhan] = useState(false);
+
+  const themeId: PrayerHeroThemeId = settings.heroTheme || 'emerald';
+  const theme = PRAYER_HERO_THEMES[themeId] || PRAYER_HERO_THEMES.emerald;
+  const isLight = Boolean(theme.isLight);
+  const accentText = isLight ? theme.accent : theme.accentSoft;
+  const mutedWarnBg = isLight ? 'rgba(180, 83, 9, 0.08)' : 'rgba(217, 119, 6, 0.12)';
+  const mutedWarnBorder = isLight ? 'rgba(180, 83, 9, 0.25)' : 'rgba(245, 158, 11, 0.26)';
+  const mutedWarnText = isLight ? '#92400E' : '#FCD34D';
+  const okColor = isLight ? '#047857' : '#34D399';
+  const isDefaultFallback =
+    settings.city === 'Location unavailable' || settings.state === 'Permission needed';
+
+  const handleSelectTheme = useCallback((tid: PrayerHeroThemeId) => {
+    setSettings((prev) => ({ ...prev, heroTheme: tid }));
+    void savePrayerHeroTheme(tid);
+  }, []);
 
   const handleVerifyAlAdhan = useCallback(async () => {
     if (verifyingAladhan) return;
@@ -168,20 +157,25 @@ export default function PrayerTimesScreen() {
       });
       setAladhanVerify(res);
     } catch {
-      Alert.alert('AlAdhan Sync', 'Unable to reach AlAdhan API right now. Offline astronomical times remain active.');
+      Alert.alert(
+        'AlAdhan Sync',
+        'Unable to reach AlAdhan API right now. Offline astronomical times remain active.',
+      );
     } finally {
       setVerifyingAladhan(false);
     }
   }, [verifyingAladhan, settings.latitude, settings.longitude, settings.method, settings.asrFactor, asrFactor]);
 
   useEffect(() => {
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulseAnim, { toValue: 0.2, duration: 800, useNativeDriver: true }),
-      Animated.timing(pulseAnim, { toValue: 1,   duration: 800, useNativeDriver: true }),
-    ]));
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.3, duration: 800, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+      ]),
+    );
     loop.start();
     return () => loop.stop();
-  }, []);
+  }, [pulseAnim]);
 
   useEffect(() => {
     let alive = true;
@@ -191,16 +185,31 @@ export default function PrayerTimesScreen() {
       const logs = await loadQazaLogs();
       const ac = await loadPrayerAlarmsConfig();
       if (!alive) return;
-      setSettings(st); setLocationTab(st.locationMode); setMethodOverride(st.method);
-      setShafaqType(st.shafaqType || 'abyad'); setAsrFactor(st.asrFactor || 2);
-      setManualLat(st.latitude.toString()); setManualLng(st.longitude.toString());
-      setManualAlt((st.altitude || 0).toString()); setQaza(qz); setQazaLogs(logs); setAlarmConfig(ac);
+      setSettings(st);
+      setLocationTab(st.locationMode);
+      setMethodOverride(st.method);
+      setShafaqType(st.shafaqType || 'abyad');
+      setAsrFactor(st.asrFactor || 2);
+      setManualLat(st.latitude.toString());
+      setManualLng(st.longitude.toString());
+      setManualAlt((st.altitude || 0).toString());
+      setQaza(qz);
+      setQazaLogs(logs);
+      setAlarmConfig(ac);
     })();
-    const unsub = subscribeToPrayerSettings(s => { if (alive) setSettings(s); });
-    return () => { alive = false; unsub(); };
+    const unsub = subscribeToPrayerSettings((sNext) => {
+      if (alive) setSettings(sNext);
+    });
+    return () => {
+      alive = false;
+      unsub();
+    };
   }, []);
 
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     const upd = () => {
@@ -217,61 +226,141 @@ export default function PrayerTimesScreen() {
     setStatus('loading');
     try {
       const { status: gs } = await Location.requestForegroundPermissionsAsync();
-      if (gs !== 'granted') { Alert.alert('GPS Denied', 'Permission required.'); setStatus('ready'); return; }
+      if (gs !== 'granted') {
+        Alert.alert(
+          'Location Permission Needed',
+          'Tap Select City at the top to choose your city instantly without GPS.',
+        );
+        setStatus('ready');
+        return;
+      }
       const pos = await withTimeout(
         Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
         12000,
-        'GPS signal timed out. Using default location.'
+        'GPS signal timed out.',
       );
       const { latitude, longitude, altitude } = pos.coords;
-      let city = 'Unknown', state = '', country = '';
+      let city = 'Current Location';
+      let state = '';
+      let country = '';
       try {
         const r = await withTimeout(
           Location.reverseGeocodeAsync({ latitude, longitude }),
           8000,
-          'Reverse geocoding timed out'
+          'Reverse geocoding timed out',
         );
         if (r?.length) {
-          city = r[0].city || r[0].district || 'Unknown';
+          city = r[0].city || r[0].district || 'Current Location';
           state = r[0].region || '';
           country = r[0].country || '';
         }
-      } catch { /**/ }
-      await savePrayerSettings({ ...settings, locationMode: 'auto', latitude, longitude, altitude: altitude || 0, city, state, country, method: methodOverride as any, shafaqType, asrFactor });
-      showToast({ type: 'success', message: `Location updated: ${city}, ${country}` });
-    } catch { Alert.alert('Error', 'Unable to detect location.'); }
-    finally { setStatus('ready'); }
-  }, [settings, methodOverride, shafaqType, asrFactor]);
+      } catch {
+        // Coordinates remain valid offline
+      }
+      await savePrayerSettings({
+        ...settings,
+        locationMode: 'auto',
+        latitude,
+        longitude,
+        altitude: altitude || 0,
+        city,
+        state,
+        country,
+        method: methodOverride as any,
+        shafaqType,
+        asrFactor,
+      });
+      showToast({ type: 'success', message: `Location updated: ${city}${country ? `, ${country}` : ''}` });
+    } catch {
+      Alert.alert('GPS Unavailable', 'Tap Select City above to choose your city manually.');
+    } finally {
+      setStatus('ready');
+    }
+  }, [settings, methodOverride, shafaqType, asrFactor, showToast]);
 
   const handleSearch = async () => {
-    if (!searchQuery.trim()) { Alert.alert('Required', 'Enter a city name.'); return; }
+    if (!searchQuery.trim()) {
+      Alert.alert('Required', 'Enter a city name.');
+      return;
+    }
     setSearching(true);
     try {
       const res = await Location.geocodeAsync(searchQuery);
       if (res?.length) {
         const { latitude, longitude, altitude } = res[0];
-        let city = searchQuery, state = '', country = '';
-        try { const r = await Location.reverseGeocodeAsync({ latitude, longitude }); if (r?.length) { city = r[0].city || r[0].district || searchQuery; state = r[0].region || ''; country = r[0].country || ''; } } catch { /**/ }
-        await savePrayerSettings({ ...settings, locationMode: 'search', latitude, longitude, altitude: altitude || 0, city, state, country, method: methodOverride as any, shafaqType, asrFactor });
-        showToast({ type: 'success', message: `Location found: ${city}, ${country}` });
+        let city = searchQuery;
+        let state = '';
+        let country = '';
+        try {
+          const r = await Location.reverseGeocodeAsync({ latitude, longitude });
+          if (r?.length) {
+            city = r[0].city || r[0].district || searchQuery;
+            state = r[0].region || '';
+            country = r[0].country || '';
+          }
+        } catch {
+          // Keep entered name
+        }
+        await savePrayerSettings({
+          ...settings,
+          locationMode: 'search',
+          latitude,
+          longitude,
+          altitude: altitude || 0,
+          city,
+          state,
+          country,
+          method: methodOverride as any,
+          shafaqType,
+          asrFactor,
+        });
+        showToast({ type: 'success', message: `Location updated: ${city}, ${country}` });
         setSettingsModal(false);
-      } else { Alert.alert('Not Found', 'Try a different city name.'); }
-    } catch { Alert.alert('Search Failed', 'An error occurred.'); }
-    finally { setSearching(false); }
+      } else {
+        Alert.alert('Not Found', 'Try a different city name.');
+      }
+    } catch {
+      Alert.alert('Search Failed', 'An error occurred.');
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleManualSave = async () => {
-    const lat = parseFloat(manualLat), lng = parseFloat(manualLng), alt = parseFloat(manualAlt) || 0;
-    if (isNaN(lat) || lat < -90 || lat > 90) { Alert.alert('Invalid Latitude', 'Must be -90 to 90.'); return; }
-    if (isNaN(lng) || lng < -180 || lng > 180) { Alert.alert('Invalid Longitude', 'Must be -180 to 180.'); return; }
-    await savePrayerSettings({ ...settings, locationMode: 'manual', latitude: lat, longitude: lng, altitude: alt, city: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, state: alt > 0 ? `Alt: ${alt}m` : 'Manual', country: 'Override', method: methodOverride as any, shafaqType, asrFactor });
-    showToast({ type: 'success', message: 'Manual coordinates applied.' }); setSettingsModal(false);
+    const lat = parseFloat(manualLat);
+    const lng = parseFloat(manualLng);
+    const alt = parseFloat(manualAlt) || 0;
+    if (isNaN(lat) || lat < -90 || lat > 90) {
+      Alert.alert('Invalid Latitude', 'Must be -90 to 90.');
+      return;
+    }
+    if (isNaN(lng) || lng < -180 || lng > 180) {
+      Alert.alert('Invalid Longitude', 'Must be -180 to 180.');
+      return;
+    }
+    await savePrayerSettings({
+      ...settings,
+      locationMode: 'manual',
+      latitude: lat,
+      longitude: lng,
+      altitude: alt,
+      city: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+      state: alt > 0 ? `Alt: ${alt}m` : 'Manual',
+      country: 'Override',
+      method: methodOverride as any,
+      shafaqType,
+      asrFactor,
+    });
+    showToast({ type: 'success', message: 'Manual coordinates applied.' });
+    setSettingsModal(false);
   };
 
   const handleApplyCalc = async (m?: string, sh?: 'ahmar' | 'abyad', asr?: 1 | 2) => {
-    const nm = m ?? methodOverride, ns = sh ?? shafaqType, na = asr ?? asrFactor;
-    if (m)   setMethodOverride(nm);
-    if (sh)  setShafaqType(ns);
+    const nm = m ?? methodOverride;
+    const ns = sh ?? shafaqType;
+    const na = asr ?? asrFactor;
+    if (m) setMethodOverride(nm);
+    if (sh) setShafaqType(ns);
     if (asr) setAsrFactor(na);
     const updated = { ...settings, method: nm as any, shafaqType: ns, asrFactor: na };
     await savePrayerSettings(updated);
@@ -287,7 +376,7 @@ export default function PrayerTimesScreen() {
       showToast({
         type: nextConfig.enabled ? 'success' : 'info',
         message: nextConfig.enabled
-          ? `Scheduled ${count} offline prayer alerts on your device.`
+          ? `Scheduled ${count} offline prayer alerts.`
           : 'Offline prayer notifications turned off.',
       });
     }
@@ -304,33 +393,57 @@ export default function PrayerTimesScreen() {
     let base = PRAYER_METHODS.muslimWorldLeague;
     if (settings.method === 'auto') base = getPrayerCalculationSettings(settings.country);
     else if (PRAYER_METHODS[settings.method]) base = PRAYER_METHODS[settings.method];
-    return { ...base, asrFactor: settings.asrFactor || asrFactor, shafaqType: settings.shafaqType || shafaqType };
+    return {
+      ...base,
+      asrFactor: settings.asrFactor || asrFactor,
+      shafaqType: settings.shafaqType || shafaqType,
+    };
   }, [settings, asrFactor, shafaqType]);
 
   useEffect(() => {
     try {
-      const t = calculatePrayerTimes(new Date(), settings.latitude, settings.longitude, calcSettings, settings.altitude);
-      setPrayerTimes(t); setMoonInfo(calculateMoonPhase(new Date())); setStatus('ready');
-    } catch (e) { console.error(e); setStatus('error'); }
+      const t = calculatePrayerTimes(
+        new Date(),
+        settings.latitude,
+        settings.longitude,
+        calcSettings,
+        settings.altitude,
+      );
+      setPrayerTimes(t);
+      setMoonInfo(calculateMoonPhase(new Date()));
+      setStatus('ready');
+    } catch (e) {
+      console.error(e);
+      setStatus('error');
+    }
   }, [settings, calcSettings]);
 
   useEffect(() => {
     if (activeTab === 'monthly') {
       const d = new Date();
-      setMonthlyRows(getMonthlyPrayerTimes(d.getFullYear(), d.getMonth(), settings.latitude, settings.longitude, calcSettings, settings.altitude));
+      setMonthlyRows(
+        getMonthlyPrayerTimes(
+          d.getFullYear(),
+          d.getMonth(),
+          settings.latitude,
+          settings.longitude,
+          calcSettings,
+          settings.altitude,
+        ),
+      );
     }
   }, [activeTab, settings, calcSettings]);
 
   const nextPrayer = useMemo(() => {
     if (!prayerTimes) return null;
-    const f = prayerTimes.filter(p => p.kind === 'fard');
-    return f.find(p => p.time.getTime() > now.getTime()) || f[0] || null;
+    const f = prayerTimes.filter((p) => p.kind === 'fard');
+    return f.find((p) => p.time.getTime() > now.getTime()) || f[0] || null;
   }, [prayerTimes, now]);
 
   const prevPrayer = useMemo(() => {
     if (!prayerTimes) return null;
-    const f = prayerTimes.filter(p => p.kind === 'fard');
-    return [...f].reverse().find(p => p.time.getTime() <= now.getTime()) || null;
+    const f = prayerTimes.filter((p) => p.kind === 'fard');
+    return [...f].reverse().find((p) => p.time.getTime() <= now.getTime()) || null;
   }, [prayerTimes, now]);
 
   useEffect(() => {
@@ -339,44 +452,79 @@ export default function PrayerTimesScreen() {
     tick();
     if (cdRef.current) clearInterval(cdRef.current);
     cdRef.current = setInterval(tick, 1000);
-    return () => { if (cdRef.current) clearInterval(cdRef.current); };
+    return () => {
+      if (cdRef.current) clearInterval(cdRef.current);
+    };
   }, [nextPrayer]);
 
   const sunPercent = useMemo(() => {
     if (!prayerTimes) return 0;
-    const fj = prayerTimes.find(p => p.name === 'Fajr')?.time;
-    const is = prayerTimes.find(p => p.name === 'Isha')?.time;
-    return (fj && is) ? getSunProgressPercent(now, fj, is) : 0;
+    const fj = prayerTimes.find((p) => p.name === 'Fajr')?.time;
+    const is = prayerTimes.find((p) => p.name === 'Isha')?.time;
+    return fj && is ? getSunProgressPercent(now, fj, is) : 0;
   }, [prayerTimes, now]);
 
   const makruhWindows = useMemo(() => {
     if (!prayerTimes) return [];
-    const sr = prayerTimes.find(p => p.name === 'Sunrise')?.time;
-    const ss = prayerTimes.find(p => p.name === 'Maghrib')?.time;
-    const zw = prayerTimes.find(p => p.name === 'Zawal')?.time;
-    return (sr && ss && zw) ? getMakruhWindows(sr, ss, zw) : [];
+    const sr = prayerTimes.find((p) => p.name === 'Sunrise')?.time;
+    const ss = prayerTimes.find((p) => p.name === 'Maghrib')?.time;
+    const zw = prayerTimes.find((p) => p.name === 'Zawal')?.time;
+    return sr && ss && zw ? getMakruhWindows(sr, ss, zw) : [];
   }, [prayerTimes]);
 
-  const isCurrentlyMakruh = useMemo(() => makruhWindows.some(w => now >= w.start && now <= w.end), [makruhWindows, now]);
+  const isCurrentlyMakruh = useMemo(
+    () => makruhWindows.some((w) => now >= w.start && now <= w.end),
+    [makruhWindows, now],
+  );
 
-  const hijriDate    = useMemo(() => getHijriDate(now, prayerTimes?.find(p => p.name === 'Maghrib')?.time), [prayerTimes, now]);
-  const gregorianDate = useMemo(() => now.toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }), [now]);
+  const hijriDate = useMemo(
+    () => getHijriDate(now, prayerTimes?.find((p) => p.name === 'Maghrib')?.time),
+    [prayerTimes, now],
+  );
+  const gregorianDate = useMemo(
+    () =>
+      now.toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }),
+    [now],
+  );
   const currentMethodName = useMemo(() => {
     if (settings.method === 'auto') return getPrayerCalculationSettings(settings.country).method;
     return PRAYER_METHODS[settings.method]?.method || 'Custom';
   }, [settings]);
 
-  const sunriseTime = prayerTimes?.find(p => p.name === 'Sunrise')?.time;
-  const sunsetTime  = prayerTimes?.find(p => p.name === 'Maghrib')?.time;
-  const dayLenMin   = sunriseTime && sunsetTime ? getDayLengthMinutes(sunriseTime, sunsetTime) : 0;
+  const sunriseTime = prayerTimes?.find((p) => p.name === 'Sunrise')?.time;
+  const sunsetTime = prayerTimes?.find((p) => p.name === 'Maghrib')?.time;
+  const dayLenMin = sunriseTime && sunsetTime ? getDayLengthMinutes(sunriseTime, sunsetTime) : 0;
   const nightLenMin = 1440 - dayLenMin;
 
-  const civilTwilight = useMemo(() => { try { return getCivilTwilightTimes(now, settings.latitude, settings.longitude); } catch { return null; } }, [settings.latitude, settings.longitude]);
-  const goldenHour    = useMemo(() => { try { return getGoldenHourTimes(now, settings.latitude, settings.longitude); } catch { return null; } }, [settings.latitude, settings.longitude]);
-  const qiblaDir      = useMemo(() => getQiblaDirection(settings.latitude, settings.longitude), [settings.latitude, settings.longitude]);
-  const qazaTotal     = Object.values(qaza).reduce((a, b) => a + b, 0);
+  const civilTwilight = useMemo(() => {
+    try {
+      return getCivilTwilightTimes(now, settings.latitude, settings.longitude);
+    } catch {
+      return null;
+    }
+  }, [now, settings.latitude, settings.longitude]);
+  const goldenHour = useMemo(() => {
+    try {
+      return getGoldenHourTimes(now, settings.latitude, settings.longitude);
+    } catch {
+      return null;
+    }
+  }, [now, settings.latitude, settings.longitude]);
+  const qiblaDir = useMemo(
+    () => getQiblaDirection(settings.latitude, settings.longitude),
+    [settings.latitude, settings.longitude],
+  );
+  const qazaTotal = Object.values(qaza).reduce((a, b) => a + b, 0);
 
-  const { refreshing, onRefresh } = usePullToRefresh(async () => { await handleAutoDetect(); });
+  const { refreshing, onRefresh } = usePullToRefresh(async () => {
+    await handleAutoDetect();
+  });
+
   const handleQazaChange = async (key: keyof QazaRecord, delta: number) => {
     const u = { ...qaza, [key]: Math.max(0, (qaza[key] || 0) + delta) };
     setQaza(u);
@@ -385,73 +533,260 @@ export default function PrayerTimesScreen() {
     setQazaLogs(updatedLogs);
   };
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], [now]);
-  const todayQazaCompleted = useMemo(() => {
-    return qazaLogs
-      .filter(l => l.dateStr === todayStr && l.change < 0)
-      .reduce((sum, l) => sum + Math.abs(l.change), 0);
-  }, [qazaLogs, todayStr]);
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayQazaCompleted = useMemo(
+    () =>
+      qazaLogs
+        .filter((l) => l.dateStr === todayStr && l.change < 0)
+        .reduce((sum, l) => sum + Math.abs(l.change), 0),
+    [qazaLogs, todayStr],
+  );
 
-  const ARC_MARKERS = useMemo(() => {
+  const solarMarkers = useMemo(() => {
     if (!prayerTimes) return [];
-    return ['Fajr','Ishraq','Zawal','Asr','Isha'].map(name => {
-      const labels: Record<string, string> = { Fajr: 'Fajr', Ishraq: 'Ishraq', Zawal: 'Zawal', Asr: 'Asr', Isha: 'Isha' };
-      return { name, label: labels[name], time: prayerTimes.find(p => p.name === name)?.time };
-    }).filter(m => !!m.time);
+    return ['Fajr', 'Sunrise', 'Zuhr', 'Maghrib', 'Isha']
+      .map((name) => ({
+        name,
+        label: name === 'Zuhr' ? 'Dhuhr' : name,
+        time: prayerTimes.find((p) => p.name === name)?.time,
+      }))
+      .filter((m) => Boolean(m.time));
   }, [prayerTimes]);
 
-  // ─── Render ──────────────────────────────────────────────────────────────────
+  const kindLabel = (kind: string): string => {
+    if (kind === 'fard') return 'Fard';
+    if (kind === 'sun') return 'Sunrise';
+    if (kind === 'nafl') return 'Nafl';
+    if (kind === 'makruh') return 'Makruh';
+    return 'Solar';
+  };
+
   return (
-    <View style={[s.screen, { paddingTop: insets.top }]}>
+    <View style={[s.screen, { backgroundColor: theme.pageBg }]}>
+      {/* Subtle Official Top Backdrop */}
+      <View style={[s.topBackdrop, { height: insets.top + 150 }]} pointerEvents="none">
+        <Image
+          source={isLight ? LIGHT_OFFICIAL_BG : DARK_OFFICIAL_BG}
+          style={[StyleSheet.absoluteFillObject, { opacity: isLight ? 0.85 : 0.45 }]}
+          contentFit="cover"
+        />
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { backgroundColor: theme.scrimColor, opacity: isLight ? 0.55 : 0.72 },
+          ]}
+        />
+      </View>
+
       {/* Header */}
-      <View style={s.header}>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
-          style={s.hBtn}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={[s.hBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           onPress={() => goBackOrReplace(router, '/more')}
         >
-          <Ionicons name="arrow-back" size={20} color={W} />
+          <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
         </TouchableOpacity>
+
         <View style={s.hCenter}>
-          <Text style={s.hArabic}>PRAYER SCHEDULE</Text>
-          <Text style={s.hSub}>Prayer Times · Tauqeet-Level</Text>
+          <Text style={[s.hTitle, { color: theme.textPrimary }]}>Prayer Schedule</Text>
+          <Text style={[s.hSub, { color: accentText }]}>Official Timings &amp; Qibla</Text>
         </View>
+
         <TouchableOpacity
-          style={[s.hBtn, isCurrentlyMakruh && s.hBtnRed]}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={[
+            s.hBtn,
+            {
+              backgroundColor: themeDrawerOpen ? theme.activeBg : theme.surfaceBg,
+              borderColor: themeDrawerOpen ? theme.accent : theme.borderColor,
+            },
+          ]}
           accessibilityRole="button"
-          accessibilityLabel={isCurrentlyMakruh ? 'Makruh time warning. Open prayer settings' : 'Open prayer settings'}
+          accessibilityLabel="Change prayer theme"
+          accessibilityState={{ expanded: themeDrawerOpen }}
+          onPress={() => setThemeDrawerOpen((prev) => !prev)}
+        >
+          <Ionicons name="color-palette-outline" size={18} color={accentText} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            s.hBtn,
+            {
+              backgroundColor: isCurrentlyMakruh ? mutedWarnBg : theme.surfaceBg,
+              borderColor: isCurrentlyMakruh ? mutedWarnBorder : theme.borderColor,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open prayer calculation and alarm settings"
           onPress={() => setSettingsModal(true)}
         >
-          {isCurrentlyMakruh
-            ? <Animated.View style={{ opacity: pulseAnim }}><Ionicons name="warning" size={18} color={RED} /></Animated.View>
-            : <Ionicons name="settings-outline" size={18} color={W} />}
+          {isCurrentlyMakruh ? (
+            <Animated.View style={{ opacity: pulseAnim }}>
+              <Ionicons name="alert-circle" size={19} color={mutedWarnText} />
+            </Animated.View>
+          ) : (
+            <Ionicons name="settings-outline" size={18} color={theme.textPrimary} />
+          )}
         </TouchableOpacity>
       </View>
 
-      {/* Tab Bar */}
-      <View style={s.tabBar}>
+      {/* Instant Top City Selector Bar (Zero Confusion!) */}
+      <View style={s.cityBarRow}>
+        <TouchableOpacity
+          testID="prayer-top-city-btn"
+          onPress={() => setCityPickerOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isDefaultFallback
+              ? 'Select your city for accurate prayer timings'
+              : `Change city. Current city ${settings.city}`
+          }
+          style={[
+            s.citySelectorPill,
+            {
+              backgroundColor: isDefaultFallback ? theme.accent : theme.cardBg,
+              borderColor: isDefaultFallback ? theme.accent : theme.borderColor,
+            },
+          ]}
+          activeOpacity={0.85}
+        >
+          <Ionicons
+            name="location"
+            size={15}
+            color={isDefaultFallback ? theme.btnText : accentText}
+          />
+          <Text
+            style={[
+              s.citySelectorText,
+              { color: isDefaultFallback ? theme.btnText : theme.textPrimary },
+            ]}
+            numberOfLines={1}
+          >
+            {isDefaultFallback
+              ? 'Select City (Tap Here)'
+              : `${settings.city}${settings.state ? `, ${settings.state}` : ''}`}
+          </Text>
+          <Ionicons
+            name="chevron-down"
+            size={15}
+            color={isDefaultFallback ? theme.btnText : accentText}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          testID="prayer-top-gps-btn"
+          onPress={() => {
+            void handleAutoDetect();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Detect location with GPS"
+          style={[
+            s.gpsMiniBtn,
+            { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+          ]}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="navigate-outline" size={16} color={accentText} />
+          <Text style={[s.gpsMiniText, { color: theme.textPrimary }]}>GPS</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Quick 10-Theme Official Gallery Drawer */}
+      {themeDrawerOpen && (
+        <View
+          style={[
+            s.themeBar,
+            { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+          ]}
+        >
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.themeScroll}
+          >
+            {(Object.keys(PRAYER_HERO_THEMES) as PrayerHeroThemeId[]).map((tid) => {
+              const cfg = PRAYER_HERO_THEMES[tid];
+              const selected = theme.id === tid;
+              return (
+                <TouchableOpacity
+                  key={tid}
+                  onPress={() => handleSelectTheme(tid)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Select ${cfg.label} theme`}
+                  accessibilityState={{ selected }}
+                  style={[
+                    s.themeChip,
+                    {
+                      backgroundColor: selected ? theme.activeBg : theme.surfaceBg,
+                      borderColor: selected ? theme.accent : theme.borderColor,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      s.themeSwatch,
+                      { backgroundColor: cfg.cardBg, borderColor: cfg.accent },
+                    ]}
+                  >
+                    {selected ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={11}
+                        color={cfg.isLight ? cfg.accent : cfg.accentSoft}
+                      />
+                    ) : null}
+                  </View>
+                  <Text style={[s.themeChipTxt, { color: theme.textPrimary }]}>
+                    {cfg.shortLabel}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Calm Segmented Tab Bar */}
+      <View
+        style={[
+          s.tabBar,
+          { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+        ]}
+        accessibilityRole="tablist"
+      >
         {([
-          { id: 'today',   label: 'Today',   icon: 'sunny-outline'    },
+          { id: 'today', label: 'Today', icon: 'sunny-outline' },
           { id: 'monthly', label: 'Monthly', icon: 'calendar-outline' },
-          { id: 'moon',    label: 'Moon',    icon: 'moon-outline'     },
-          { id: 'qaza',    label: 'Qaza',    icon: 'time-outline'     },
-        ] as const).map(tab => {
+          { id: 'moon', label: 'Moon', icon: 'moon-outline' },
+          { id: 'qaza', label: 'Qaza', icon: 'time-outline' },
+        ] as const).map((tab) => {
           const sel = activeTab === tab.id;
           return (
             <TouchableOpacity
               key={tab.id}
-              style={[s.tab, sel && s.tabSel]}
+              style={[s.tab, sel && { backgroundColor: theme.accent }]}
               onPress={() => setActiveTab(tab.id)}
               activeOpacity={0.8}
               accessibilityRole="tab"
               accessibilityState={{ selected: sel }}
               accessibilityLabel={`${tab.label} tab`}
             >
-              <Ionicons name={tab.icon} size={13} color={sel ? BG : W50} />
-              <Text style={[s.tabTxt, sel && s.tabTxtSel]}>{tab.label}</Text>
+              <Ionicons
+                name={tab.icon}
+                size={14}
+                color={sel ? theme.btnText : theme.textMuted}
+              />
+              <Text
+                style={[
+                  s.tabTxt,
+                  { color: sel ? theme.btnText : theme.textMuted },
+                  sel && { fontWeight: '800' },
+                ]}
+              >
+                {tab.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -459,182 +794,340 @@ export default function PrayerTimesScreen() {
 
       <ScrollView
         refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 28 }]}
+        contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
         {status === 'loading' ? (
-          <View style={s.loadBox}><ActivityIndicator size="large" color={GOLD} /><Text style={s.loadTxt}>Calculating prayer times...</Text></View>
+          <View style={s.loadBox}>
+            <ActivityIndicator size="large" color={theme.accent} />
+            <Text style={[s.loadTxt, { color: theme.textMuted }]}>
+              Calculating prayer times...
+            </Text>
+          </View>
         ) : status === 'error' ? (
           <View style={s.loadBox}>
-            <Ionicons name="alert-circle-outline" size={48} color={RED} />
-            <Text style={s.loadTxt}>Error calculating prayer times.</Text>
-            <TouchableOpacity style={s.retryBtn} onPress={() => setSettings(DEFAULT_PRAYER_SETTINGS)} accessibilityRole="button" accessibilityLabel="Retry loading prayer times"><Text style={s.retryTxt}>Try Again</Text></TouchableOpacity>
+            <Ionicons name="alert-circle-outline" size={44} color={mutedWarnText} />
+            <Text style={[s.loadTxt, { color: theme.textMuted }]}>
+              Error calculating prayer times.
+            </Text>
+            <TouchableOpacity
+              style={[s.retryBtn, { backgroundColor: theme.accent }]}
+              onPress={() => setSettings(DEFAULT_PRAYER_SETTINGS)}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading prayer times"
+            >
+              <Text style={[s.retryTxt, { color: theme.btnText }]}>Try Again</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <>
-            {/* ══ TODAY TAB ══════════════════════════════════════════════════ */}
+            {/* ══ TODAY TAB — CALM OFFICIAL LAYOUT ════════════════════════ */}
             {activeTab === 'today' && (
               <>
-                {/* Date Card */}
-                <View style={s.dateCard}>
-                  <View style={s.dateLocRow}>
-                    <Ionicons name="location" size={13} color={GOLD} />
-                    <Text style={s.dateLoc} numberOfLines={1}>{settings.city}{settings.state ? `, ${settings.state}` : ''}</Text>
-                    <Text style={s.dateCoords}>{settings.latitude.toFixed(2)}°, {settings.longitude.toFixed(2)}°</Text>
-                  </View>
-                  <Text style={s.hijri}>{hijriDate}</Text>
-                  <Text style={s.gregorian}>{gregorianDate}</Text>
-                  <View style={s.pillRow}>
-                    <View style={s.pill}><Text style={s.pillTxt}>{(settings.asrFactor || 2) === 2 ? 'Hanafi Asr' : 'Shafi Asr'}</Text></View>
-                    <View style={s.pill}><Text style={s.pillTxt}>{(settings.shafaqType || 'abyad') === 'abyad' ? 'Shafaq Abyad 18°' : 'Shafaq Ahmar 12°'}</Text></View>
-                    <View style={s.pill}><Text style={s.pillTxt} numberOfLines={1}>{currentMethodName}</Text></View>
-                  </View>
-                  <View style={s.dayNightRow}>
-                    <View style={s.dayNightItem}>
-                      <Ionicons name="sunny" size={14} color={GOLD} />
-                      <Text style={s.dayNightLbl}>Day</Text>
-                      <Text style={s.dayNightVal}>{formatDuration(dayLenMin)}</Text>
-                    </View>
-                    <View style={s.dayNightDiv} />
-                    <View style={s.dayNightItem}>
-                      <Ionicons name="moon" size={14} color="#818CF8" />
-                      <Text style={s.dayNightLbl}>Night</Text>
-                      <Text style={s.dayNightVal}>{formatDuration(nightLenMin)}</Text>
-                    </View>
-                    <View style={s.dayNightDiv} />
-                    <View style={s.dayNightItem}>
-                      <Ionicons name="compass" size={14} color={EMRD} />
-                      <Text style={s.dayNightLbl}>Qibla</Text>
-                      <Text style={s.dayNightVal}>{qiblaDir.toFixed(1)}° {compassLabel(qiblaDir)}</Text>
-                    </View>
-                  </View>
+                {isDefaultFallback ? (
+                  <TouchableOpacity
+                    onPress={() => setCityPickerOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tap to select your city for local prayer times"
+                    style={[
+                      s.noticeBanner,
+                      { backgroundColor: mutedWarnBg, borderColor: mutedWarnBorder },
+                    ]}
+                  >
+                    <Ionicons name="information-circle-outline" size={16} color={mutedWarnText} />
+                    <Text style={[s.noticeBannerText, { color: mutedWarnText }]}>
+                      Default times shown for Makkah. Tap Select City above for your local times.
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
 
-                  <View style={[s.pillRow, { marginTop: 6, justifyContent: 'space-between', alignItems: 'center' }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[s.dayNightLbl, { textTransform: 'none', fontSize: 10.5 }]} numberOfLines={2}>
-                        {aladhanVerify
-                          ? `AlAdhan (${aladhanVerify.methodName}): Fajr ${aladhanVerify.fajr} · Asr ${aladhanVerify.asr} · Maghrib ${aladhanVerify.maghrib}`
-                          : 'Offline Jean Meeus Astronomical Engine Active'}
+                {/* Unified Official Hero Card */}
+                <View
+                  style={[
+                    s.heroCard,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <Image
+                    source={isLight ? LIGHT_OFFICIAL_BG : DARK_OFFICIAL_BG}
+                    style={[
+                      StyleSheet.absoluteFillObject,
+                      { opacity: isLight ? 0.65 : 0.24 },
+                    ]}
+                    contentFit="cover"
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={[StyleSheet.absoluteFillObject, { backgroundColor: theme.scrimColor, opacity: isLight ? 0.35 : 0.72 }]}
+                  />
+
+                  <View style={s.heroInner}>
+                    {/* Date Row */}
+                    <View style={s.heroDateBlock}>
+                      <Text style={[s.hijri, { color: accentText }]}>{hijriDate}</Text>
+                      <Text style={[s.gregorian, { color: theme.textMuted }]}>
+                        {gregorianDate} · {currentMethodName}
                       </Text>
                     </View>
-                    <TouchableOpacity
-                      style={[s.pill, { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: GOLD_BG }]}
-                      onPress={() => void handleVerifyAlAdhan()}
-                      disabled={verifyingAladhan}
-                      accessibilityRole="button"
-                      accessibilityLabel="Verify prayer timings via AlAdhan API"
-                    >
-                      {verifyingAladhan ? (
-                        <ActivityIndicator size="small" color={GOLD} />
-                      ) : (
-                        <Ionicons name="checkmark-done-outline" size={12} color={GOLD} />
-                      )}
-                      <Text style={s.pillTxt}>{verifyingAladhan ? 'Checking' : 'Verify AlAdhan'}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
 
-                {/* Sun Arc */}
-                <View style={s.arcCard}>
-                  <Text style={s.arcTitle}>Solar Track & Sun Position</Text>
-                  <View style={s.arcTrack}>
-                    <View style={[s.arcFill, { width: (Math.min(100, sunPercent) + '%') as any }]} />
-                    <View style={[s.sunDot, { left: (Math.min(93, sunPercent) + '%') as any }]}>
-                      <Text style={{ fontSize: 22 }}>☀️</Text>
+                    {/* Divider */}
+                    <View style={[s.hairline, { backgroundColor: theme.borderColor }]} />
+
+                    {/* Next Prayer Centerpiece */}
+                    {nextPrayer ? (
+                      isCurrentlyMakruh ? (
+                        <View
+                          style={[
+                            s.makruhInlineAlert,
+                            { backgroundColor: mutedWarnBg, borderColor: mutedWarnBorder },
+                          ]}
+                        >
+                          <Animated.View
+                            style={[s.makruhDot, { opacity: pulseAnim, backgroundColor: mutedWarnText }]}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[s.makruhAlertTitle, { color: mutedWarnText }]}>
+                              Prohibited Time Active
+                            </Text>
+                            <Text style={[s.makruhAlertSub, { color: theme.textMuted }]}>
+                              Avoid offering Salah during this brief solar window.
+                            </Text>
+                          </View>
+                        </View>
+                      ) : (
+                        <View style={s.nextRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[s.nextEyebrow, { color: accentText }]}>
+                              NEXT PRAYER
+                            </Text>
+                            <View style={s.nextTitleLine}>
+                              <Text style={[s.nextName, { color: theme.textPrimary }]}>
+                                {nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name}
+                              </Text>
+                              <Text style={[s.nextTime, { color: accentText }]}>
+                                {fmt(nextPrayer.time)}
+                              </Text>
+                            </View>
+                            {prevPrayer ? (
+                              <Text style={[s.prevLabel, { color: theme.textMuted }]}>
+                                Current: {prevPrayer.name === 'Zuhr' ? 'Dhuhr' : prevPrayer.name} ·{' '}
+                                {Math.max(0, Math.floor((now.getTime() - prevPrayer.time.getTime()) / 60000))}m ago
+                              </Text>
+                            ) : null}
+                          </View>
+
+                          <View style={s.nextRightCol}>
+                            <View
+                              style={[
+                                s.cdPill,
+                                { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                              ]}
+                            >
+                              <Ionicons name="hourglass-outline" size={14} color={accentText} />
+                              <Text style={[s.cdTxt, { color: accentText }]}>{countdown}</Text>
+                            </View>
+
+                            <TouchableOpacity
+                              style={[
+                                s.alarmPill,
+                                {
+                                  backgroundColor: alarmConfig.enabled
+                                    ? theme.accent
+                                    : theme.surfaceBg,
+                                  borderColor: alarmConfig.enabled
+                                    ? theme.accent
+                                    : theme.borderColor,
+                                },
+                              ]}
+                              onPress={() => setSettingsModal(true)}
+                              activeOpacity={0.8}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                alarmConfig.enabled
+                                  ? 'Prayer alerts enabled, tap to configure'
+                                  : 'Prayer alerts disabled, tap to configure'
+                              }
+                            >
+                              <Ionicons
+                                name={alarmConfig.enabled ? 'notifications' : 'notifications-off-outline'}
+                                size={13}
+                                color={alarmConfig.enabled ? theme.btnText : theme.textMuted}
+                              />
+                              <Text
+                                style={[
+                                  s.alarmPillTxt,
+                                  { color: alarmConfig.enabled ? theme.btnText : theme.textMuted },
+                                ]}
+                              >
+                                {alarmConfig.enabled ? 'Alerts On' : 'Alerts Off'}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      )
+                    ) : null}
+
+                    {/* Refined Minimal Solar Progress Line (No Giant Emoji Sun) */}
+                    <View style={s.solarWrap}>
+                      <View style={[s.solarTrack, { backgroundColor: theme.borderColor }]}>
+                        <View
+                          style={[
+                            s.solarFill,
+                            {
+                              width: `${Math.min(100, Math.max(0, sunPercent))}%`,
+                              backgroundColor: theme.accent,
+                            },
+                          ]}
+                        />
+                        <View
+                          style={[
+                            s.solarDot,
+                            {
+                              left: `${Math.min(96, Math.max(4, sunPercent))}%`,
+                              backgroundColor: theme.cardBg,
+                              borderColor: theme.accent,
+                            },
+                          ]}
+                        >
+                          <Ionicons name="sunny-outline" size={11} color={accentText} />
+                        </View>
+                      </View>
+                      <View style={s.solarLabels}>
+                        {solarMarkers.map((m) => (
+                          <View key={m.name} style={s.solarMarker}>
+                            <Text style={[s.solarMrkLbl, { color: theme.textMuted }]}>
+                              {m.label}
+                            </Text>
+                            <Text style={[s.solarMrkTime, { color: theme.textPrimary }]}>
+                              {m.time ? fmt(m.time) : '--'}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Compact Summary Strip */}
+                    <View style={[s.summaryStrip, { borderTopColor: theme.borderColor }]}>
+                      <View style={s.summaryItem}>
+                        <Text style={[s.summaryLbl, { color: theme.textMuted }]}>DAY</Text>
+                        <Text style={[s.summaryVal, { color: theme.textPrimary }]}>
+                          {formatDuration(dayLenMin)}
+                        </Text>
+                      </View>
+                      <View style={[s.summaryDiv, { backgroundColor: theme.borderColor }]} />
+                      <View style={s.summaryItem}>
+                        <Text style={[s.summaryLbl, { color: theme.textMuted }]}>NIGHT</Text>
+                        <Text style={[s.summaryVal, { color: theme.textPrimary }]}>
+                          {formatDuration(nightLenMin)}
+                        </Text>
+                      </View>
+                      <View style={[s.summaryDiv, { backgroundColor: theme.borderColor }]} />
+                      <View style={s.summaryItem}>
+                        <Text style={[s.summaryLbl, { color: theme.textMuted }]}>QIBLA</Text>
+                        <Text style={[s.summaryVal, { color: theme.textPrimary }]}>
+                          {isDefaultFallback
+                            ? '—'
+                            : `${qiblaDir.toFixed(0)}° ${compassLabel(qiblaDir)}`}
+                        </Text>
+                      </View>
                     </View>
                   </View>
-                  <View style={s.arcMarkersRow}>
-                    {ARC_MARKERS.map((m, i) => (
-                      <View key={i} style={s.arcMarker}>
-                        <Text style={s.arcMrkLabel}>{m.label}</Text>
-                        <Text style={s.arcMrkTime}>{m.time ? fmt(m.time) : '--'}</Text>
-                      </View>
-                    ))}
-                  </View>
-                  <View style={s.arcChipRow}>
-                    {sunriseTime && <View style={s.arcChip}><Ionicons name="sunny-outline" size={11} color={GOLD} /><Text style={s.arcChipTxt}>Sunrise {fmt(sunriseTime)}</Text></View>}
-                    {sunsetTime  && <View style={s.arcChip}><Ionicons name="moon-outline"  size={11} color={GOLD} /><Text style={s.arcChipTxt}>Sunset {fmt(sunsetTime)}</Text></View>}
-                    <View style={s.arcChip}><Ionicons name="time-outline" size={11} color={GOLD} /><Text style={s.arcChipTxt}>Day {formatDuration(dayLenMin)}</Text></View>
-                  </View>
                 </View>
 
-                {/* Next Prayer */}
-                {nextPrayer && (
-                  <View style={[s.nextCard, isCurrentlyMakruh && s.nextCardMakruh]}>
-                    {isCurrentlyMakruh ? (
-                      <View style={s.makruhAlert}>
-                        <Animated.View style={[s.makruhDot, { opacity: pulseAnim }]} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={s.makruhAlertTitle}>Makruh Window Active</Text>
-                          <Text style={s.makruhAlertSub}>Prohibited prayer time — Do not perform Salah now</Text>
-                        </View>
-                      </View>
-                    ) : (
-                      <View style={s.nextContent}>
-                        <View>
-                          <Text style={s.nextLabel}>Next Prayer</Text>
-                          <Text style={s.nextName}>{nextPrayer.name}</Text>
-                          <Text style={s.nextTime}>{fmt(nextPrayer.time)}</Text>
-                          {prevPrayer && (
-                            <Text style={s.prevLabel}>
-                              {prevPrayer.name} · {Math.floor((now.getTime() - prevPrayer.time.getTime()) / 60000)}m ago
-                            </Text>
-                          )}
-                        </View>
-                        <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                          <View style={s.cdPill}>
-                            <Ionicons name="timer-outline" size={14} color={GOLD} />
-                            <Text style={s.cdTxt}>{countdown}</Text>
-                          </View>
-                          <TouchableOpacity
-                            style={[s.alarmStatusPill, alarmConfig.enabled && s.alarmStatusPillActive]}
-                            onPress={() => setSettingsModal(true)}
-                            activeOpacity={0.8}
-                            accessibilityRole="button"
-                            accessibilityLabel={alarmConfig.enabled ? 'Prayer alarm enabled, tap to configure' : 'Prayer alarm disabled, tap to configure'}
-                          >
-                            <Ionicons
-                              name={alarmConfig.enabled ? 'notifications' : 'notifications-off-outline'}
-                              size={12}
-                              color={alarmConfig.enabled ? '#003D2B' : W50}
-                            />
-                            <Text style={[s.alarmStatusPillTxt, alarmConfig.enabled && s.alarmStatusPillTxtActive]}>
-                              {alarmConfig.enabled ? 'الارم چالو' : 'الارم بند'}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    )}
+                {/* Clean Unified Prayer Schedule Card (No Rainbow Neon Stripes) */}
+                <View
+                  style={[
+                    s.scheduleCard,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <View style={[s.scheduleHeader, { borderBottomColor: theme.borderColor }]}>
+                    <Text style={[s.sectionHeading, { color: theme.textPrimary }]}>
+                      Daily Schedule
+                    </Text>
+                    <Text style={[s.sectionMeta, { color: theme.textMuted }]}>
+                      {(settings.asrFactor || 2) === 2 ? 'Hanafi' : "Shafi'i"} ·{' '}
+                      {(settings.shafaqType || 'abyad') === 'abyad' ? '18°' : '15°'}
+                    </Text>
                   </View>
-                )}
 
-                {/* Prayer List */}
-                <View style={s.prayerCard}>
                   {(prayerTimes || []).map((prayer, idx) => {
-                    const isNext  = nextPrayer?.name === prayer.name;
-                    const isPrev  = prevPrayer?.name === prayer.name;
-                    const kd      = KIND[prayer.kind] || KIND.marker;
-                    const winProg = prayerTimes ? getPrayerWindowProgress(prayer, prayerTimes, now) : 0;
-                    const showBar = prayer.kind === 'fard' && winProg > 0 && winProg < 1;
+                    const isFard = prayer.kind === 'fard';
+                    const isNext = nextPrayer?.name === prayer.name;
+                    const isPrev = prevPrayer?.name === prayer.name;
+                    const winProg = prayerTimes
+                      ? getPrayerWindowProgress(prayer, prayerTimes, now)
+                      : 0;
+                    const showBar = isFard && winProg > 0 && winProg < 1;
+                    const dotColor = isNext
+                      ? theme.accent
+                      : prayer.isMakruh
+                        ? mutedWarnText
+                        : isFard
+                          ? accentText
+                          : theme.textMuted;
+
                     return (
-                      <View key={prayer.name} style={[s.pRow, idx === 0 && { borderTopWidth: 0 }, isNext && s.pRowNext, prayer.isMakruh && s.pRowMakruh]}>
-                        <View style={[s.pBar, { backgroundColor: kd.bar }]} />
+                      <View
+                        key={prayer.name}
+                        style={[
+                          s.pRow,
+                          idx > 0 && { borderTopWidth: 1, borderTopColor: theme.borderColor },
+                          isNext && { backgroundColor: theme.activeBg },
+                          !isFard && !isNext && { opacity: 0.86 },
+                        ]}
+                      >
+                        <View style={[s.pDot, { backgroundColor: dotColor }]} />
                         <View style={s.pCenter}>
                           <View style={s.pNameRow}>
-                            <Text style={[s.pUrdu, isNext && { color: GOLD_LT }]}>{prayer.name}</Text>
-                            <View style={[s.pBadge, { backgroundColor: kd.badge }]}>
-                              <Text style={[s.pBadgeTxt, { color: kd.badgeTxt }]}>{kd.label}</Text>
-                            </View>
-                            {isNext && <View style={s.nextBadge}><Text style={s.nextBadgeTxt}>NEXT</Text></View>}
+                            <Text
+                              style={[
+                                s.pName,
+                                {
+                                  color: isNext ? accentText : theme.textPrimary,
+                                  fontWeight: isFard || isNext ? '800' : '600',
+                                },
+                              ]}
+                            >
+                              {prayer.name === 'Zuhr' ? 'Dhuhr' : prayer.name}
+                            </Text>
+                            <Text style={[s.pKindText, { color: theme.textMuted }]}>
+                              {kindLabel(prayer.kind)}
+                            </Text>
+                            {isNext ? (
+                              <View style={[s.nextBadge, { backgroundColor: theme.accent }]}>
+                                <Text style={[s.nextBadgeTxt, { color: theme.btnText }]}>NEXT</Text>
+                              </View>
+                            ) : null}
                           </View>
-                          {prayer.makruhNote && <Text style={s.pMakruhNote}>{prayer.makruhNote}</Text>}
-                          {showBar && (
-                            <View style={s.winBarTrack}>
-                              <View style={[s.winBarFill, { width: (winProg * 100 + '%') as any, backgroundColor: kd.bar }]} />
+                          {prayer.makruhNote ? (
+                            <Text style={[s.pMakruhNote, { color: mutedWarnText }]}>
+                              {prayer.makruhNote}
+                            </Text>
+                          ) : null}
+                          {showBar ? (
+                            <View style={[s.winBarTrack, { backgroundColor: theme.borderColor }]}>
+                              <View
+                                style={[
+                                  s.winBarFill,
+                                  {
+                                    width: `${Math.round(winProg * 100)}%`,
+                                    backgroundColor: theme.accent,
+                                  },
+                                ]}
+                              />
                             </View>
-                          )}
+                          ) : null}
                         </View>
-                        <Text style={[s.pTime, (isNext || isPrev) && { color: GOLD_LT, fontWeight: '900', fontSize: 16 }]}>
+                        <Text
+                          style={[
+                            s.pTime,
+                            {
+                              color: isNext || isPrev ? accentText : theme.textPrimary,
+                              fontWeight: isFard || isNext ? '800' : '600',
+                            },
+                          ]}
+                        >
                           {prayer.label}
                         </Text>
                       </View>
@@ -642,78 +1135,229 @@ export default function PrayerTimesScreen() {
                   })}
                 </View>
 
-                {/* Makruh Windows */}
-                <View style={s.makruhCard}>
+                {/* Restrained Prohibited (Makruh) Windows Card */}
+                <View
+                  style={[
+                    s.makruhCard,
+                    { backgroundColor: mutedWarnBg, borderColor: mutedWarnBorder },
+                  ]}
+                >
                   <View style={s.makruhCardHdr}>
-                    <Ionicons name="warning-outline" size={15} color={RED} />
-                    <Text style={s.makruhCardTitle}>Makruh Windows (Prohibited Times)</Text>
-                    {isCurrentlyMakruh && <View style={s.activeBadge}><Text style={s.activeBadgeTxt}>● ACTIVE</Text></View>}
+                    <Ionicons name="time-outline" size={16} color={mutedWarnText} />
+                    <Text style={[s.makruhCardTitle, { color: mutedWarnText }]}>
+                      Prohibited (Makruh) Windows
+                    </Text>
                   </View>
                   {makruhWindows.map((w, i) => {
                     const dur = Math.round((w.end.getTime() - w.start.getTime()) / 60000);
-                    const active = now >= w.start && now <= w.end;
                     return (
-                      <View key={i} style={[s.makruhRow, active && s.makruhRowActive]}>
+                      <View
+                        key={i}
+                        style={[
+                          s.makruhRow,
+                          i > 0 && { borderTopWidth: 1, borderTopColor: mutedWarnBorder },
+                        ]}
+                      >
                         <View style={{ flex: 1 }}>
-                          <Text style={s.makruhRowLabel}>{w.label}</Text>
-                          <Text style={s.makruhRowTime}>{fmt(w.start)} — {fmt(w.end)}</Text>
+                          <Text style={[s.makruhRowLabel, { color: theme.textPrimary }]}>
+                            {w.label}
+                          </Text>
+                          <Text style={[s.makruhRowTime, { color: theme.textMuted }]}>
+                            {fmt(w.start)} – {fmt(w.end)}
+                          </Text>
                         </View>
-                        <View style={s.durChip}><Text style={s.durChipTxt}>{dur} min</Text></View>
+                        <Text style={[s.durText, { color: mutedWarnText }]}>{dur} min</Text>
                       </View>
                     );
                   })}
                 </View>
 
-                {/* Advanced Astronomy Card */}
-                <View style={s.astroCard}>
-                  <View style={s.astroHdr}>
-                    <Ionicons name="telescope-outline" size={16} color={GOLD} />
-                    <Text style={s.astroTitle}>Astronomy & Solar Data</Text>
-                  </View>
-                  <View style={s.astroGrid}>
-                    <StatChip icon="sunny-outline"       label="Solar Altitude"  value={`${solarAlt > 0 ? '+' : ''}${solarAlt}°`} />
-                    <StatChip icon="compass-outline"     label="Sun Azimuth"     value={`${sunAz}° ${compassLabel(sunAz)}`} />
-                    <StatChip icon="navigate-outline"    label="Qibla Bearing"   value={`${qiblaDir.toFixed(1)}° ${compassLabel(qiblaDir)}`} />
-                    {civilTwilight && <StatChip icon="partly-sunny-outline" label="Civil Twilight" value={`${fmt(civilTwilight.start)} – ${fmt(civilTwilight.end)}`} />}
-                    {goldenHour    && <StatChip icon="color-filter-outline"  label="Golden Hour"   value={`${fmt(goldenHour.morningEnd)} / ${fmt(goldenHour.eveningStart)}`} />}
-                    <StatChip icon="resize-outline"      label="Day / Night"     value={`${formatDuration(dayLenMin)} / ${formatDuration(nightLenMin)}`} />
-                  </View>
-                  <Text style={s.astroFooter}>
-                    Updated every 60s · Jean Meeus Astronomical Algorithms · Alt: {(settings.altitude || 0).toFixed(0)}m
-                  </Text>
+                {/* Collapsible Astronomy & Solar Details (Clean by Default!) */}
+                <View
+                  style={[
+                    s.astroCard,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <TouchableOpacity
+                    style={s.astroToggleRow}
+                    onPress={() => setAstroExpanded((prev) => !prev)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Toggle astronomy and solar verification details"
+                    accessibilityState={{ expanded: astroExpanded }}
+                  >
+                    <View style={s.astroHdrLeft}>
+                      <Ionicons name="telescope-outline" size={16} color={accentText} />
+                      <Text style={[s.astroTitle, { color: theme.textPrimary }]}>
+                        Astronomy &amp; Verification
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name={astroExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={theme.textMuted}
+                    />
+                  </TouchableOpacity>
+
+                  {astroExpanded ? (
+                    <View style={[s.astroBody, { borderTopColor: theme.borderColor }]}>
+                      <View style={s.astroGrid}>
+                        {[
+                          { lbl: 'Solar Altitude', val: `${solarAlt > 0 ? '+' : ''}${solarAlt}°` },
+                          { lbl: 'Sun Azimuth', val: `${sunAz}° ${compassLabel(sunAz)}` },
+                          {
+                            lbl: 'Qibla Bearing',
+                            val: isDefaultFallback
+                              ? 'Select city'
+                              : `${qiblaDir.toFixed(1)}° ${compassLabel(qiblaDir)}`,
+                          },
+                          {
+                            lbl: 'Coordinates',
+                            val: `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`,
+                          },
+                          ...(civilTwilight
+                            ? [
+                                {
+                                  lbl: 'Civil Twilight',
+                                  val: `${fmt(civilTwilight.start)} – ${fmt(civilTwilight.end)}`,
+                                },
+                              ]
+                            : []),
+                          ...(goldenHour
+                            ? [
+                                {
+                                  lbl: 'Golden Hour',
+                                  val: `${fmt(goldenHour.morningEnd)} / ${fmt(goldenHour.eveningStart)}`,
+                                },
+                              ]
+                            : []),
+                        ].map((chip) => (
+                          <View
+                            key={chip.lbl}
+                            style={[
+                              s.astroTile,
+                              { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+                            ]}
+                          >
+                            <Text style={[s.astroTileLbl, { color: theme.textMuted }]}>
+                              {chip.lbl}
+                            </Text>
+                            <Text style={[s.astroTileVal, { color: theme.textPrimary }]}>
+                              {chip.val}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+
+                      <View style={s.verifyRow}>
+                        <Text style={[s.astroFooter, { color: theme.textMuted }]}>
+                          {aladhanVerify
+                            ? `AlAdhan (${aladhanVerify.methodName}): Fajr ${aladhanVerify.fajr} · Asr ${aladhanVerify.asr} · Maghrib ${aladhanVerify.maghrib}`
+                            : 'Offline Jean Meeus Astronomical Engine Active'}
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            s.verifyBtn,
+                            { backgroundColor: theme.pillBg, borderColor: theme.borderColor },
+                          ]}
+                          onPress={() => void handleVerifyAlAdhan()}
+                          disabled={verifyingAladhan}
+                          accessibilityRole="button"
+                          accessibilityLabel="Verify prayer timings via AlAdhan API"
+                        >
+                          {verifyingAladhan ? (
+                            <ActivityIndicator size="small" color={accentText} />
+                          ) : (
+                            <Ionicons name="checkmark-done-outline" size={14} color={accentText} />
+                          )}
+                          <Text style={[s.verifyBtnTxt, { color: accentText }]}>
+                            {verifyingAladhan ? 'Checking' : 'Verify AlAdhan'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : null}
                 </View>
               </>
             )}
 
-            {/* ══ MONTHLY TAB ════════════════════════════════════════════════ */}
+            {/* ══ MONTHLY TAB ════════════════════════════════════════════ */}
             {activeTab === 'monthly' && (
-              <View style={s.monthlySection}>
-                <Text style={s.sectionTitle}>{new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} — Monthly Prayer Timetable</Text>
+              <View
+                style={[
+                  s.scheduleCard,
+                  {
+                    backgroundColor: theme.cardBg,
+                    borderColor: theme.borderColor,
+                    padding: 12,
+                  },
+                ]}
+              >
+                <Text style={[s.sectionHeading, { color: accentText, marginBottom: 10 }]}>
+                  {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} — Monthly Timetable
+                </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View>
-                    <View style={[s.mRow, s.mHdrRow]}>
-                      {['Date','Fajr','Sunrise','Zuhr','Asr','Maghrib','Isha'].map((h, i) => (
-                        <Text key={i} style={[s.mCell, s.mHdr, i === 0 && { width: 72 }]}>{h}</Text>
+                    <View style={[s.mRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
+                      {['Date', 'Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((h, i) => (
+                        <Text
+                          key={i}
+                          style={[
+                            s.mCell,
+                            s.mHdr,
+                            { color: accentText },
+                            i === 0 && { width: 76, textAlign: 'left' },
+                          ]}
+                        >
+                          {h}
+                        </Text>
                       ))}
                     </View>
                     {monthlyRows.map((row, idx) => {
                       const isToday = row.date.toDateString() === new Date().toDateString();
                       return (
-                        <View key={idx} style={[s.mRow, isToday && s.mRowToday]}>
-                          <View style={{ width: 72 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                              <Text style={[s.mDateTxt, isToday && { color: GOLD_LT, fontWeight: '900' }]}>{row.dateStr}</Text>
-                              {isToday && (
-                                <View style={s.mTodayBadge}>
-                                  <Text style={s.mTodayBadgeTxt}>آج</Text>
-                                </View>
-                              )}
-                            </View>
-                            {row.hijriDay > 0 && <Text style={[s.mHijriTxt, isToday && { color: GOLD, fontWeight: '700' }]}>{row.hijriDay} AH</Text>}
+                        <View
+                          key={idx}
+                          style={[
+                            s.mRow,
+                            { borderBottomColor: theme.borderColor },
+                            isToday && {
+                              backgroundColor: theme.activeBg,
+                              borderColor: theme.accent,
+                              borderWidth: 1,
+                              borderRadius: 10,
+                            },
+                          ]}
+                        >
+                          <View style={{ width: 76 }}>
+                            <Text
+                              style={[
+                                s.mDateTxt,
+                                { color: isToday ? accentText : theme.textPrimary },
+                              ]}
+                            >
+                              {row.dateStr}
+                            </Text>
+                            {row.hijriDay > 0 ? (
+                              <Text style={[s.mHijriTxt, { color: theme.textMuted }]}>
+                                {row.hijriDay} AH
+                              </Text>
+                            ) : null}
                           </View>
-                          {[row.fajr, row.sunrise, row.zuhr, row.asr, row.maghrib, row.isha].map((t, i) => (
-                            <Text key={i} style={[s.mCell, s.mTimeTxt, isToday && { color: W, fontWeight: '800' }]}>{t}</Text>
-                          ))}
+                          {[row.fajr, row.sunrise, row.zuhr, row.asr, row.maghrib, row.isha].map(
+                            (tVal, i) => (
+                              <Text
+                                key={i}
+                                style={[
+                                  s.mCell,
+                                  s.mTimeTxt,
+                                  { color: isToday ? theme.textPrimary : theme.textMuted },
+                                ]}
+                              >
+                                {tVal}
+                              </Text>
+                            ),
+                          )}
                         </View>
                       );
                     })}
@@ -722,248 +1366,325 @@ export default function PrayerTimesScreen() {
               </View>
             )}
 
-            {/* ══ MOON TAB ═══════════════════════════════════════════════════ */}
+            {/* ══ MOON TAB ═══════════════════════════════════════════════ */}
             {activeTab === 'moon' && moonInfo && (
-              <View style={s.moonSection}>
-                <View style={s.moonHero}>
-                  <Text style={s.moonEmoji}>{moonInfo.emoji}</Text>
-                  <Text style={s.moonPhaseUrdu}>{moonInfo.phaseName}</Text>
-                  <Text style={s.moonPhaseEn}>Lunar Phase</Text>
-                  <View style={s.moonCycleBar}>
-                    <View style={[s.moonCycleFill, { width: ((moonInfo.phase / 29.5) * 100 + '%') as any }]} />
-                    <View style={[s.moonCycleDot, { left: (Math.min(94, (moonInfo.phase / 29.5) * 100) + '%') as any }]} />
-                  </View>
-                  <Text style={s.moonCycleLbl}>Lunar Cycle: Day {moonInfo.phase} of 29</Text>
-                  <View style={s.moonIllumRow}>
-                    <View style={s.moonIllumBar}>
-                      <View style={[s.moonIllumFill, { width: (Math.round(moonInfo.illumination * 100) + '%') as any }]} />
-                    </View>
-                    <Text style={s.moonIllumTxt}>Illumination {Math.round(moonInfo.illumination * 100)}%</Text>
+              <View style={s.stackGap}>
+                <View
+                  style={[
+                    s.moonHero,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <Ionicons name="moon-outline" size={44} color={accentText} />
+                  <Text style={[s.moonPhaseTitle, { color: theme.textPrimary }]}>
+                    {moonInfo.phaseName}
+                  </Text>
+                  <Text style={[s.moonPhaseSub, { color: accentText }]}>
+                    Lunar Day {moonInfo.phase} of 29 · {Math.round(moonInfo.illumination * 100)}% Illuminated
+                  </Text>
+                  <View style={[s.moonBarTrack, { backgroundColor: theme.borderColor }]}>
+                    <View
+                      style={[
+                        s.moonBarFill,
+                        {
+                          width: `${Math.min(100, (moonInfo.phase / 29.5) * 100)}%`,
+                          backgroundColor: theme.accent,
+                        },
+                      ]}
+                    />
                   </View>
                 </View>
 
-                <View style={s.moonStats}>
+                <View style={s.moonStatsGrid}>
                   {[
-                    { num: moonInfo.phase,                              label: 'Lunar Day',   icon: 'calendar-outline' },
-                    { num: moonInfo.daysToFullMoon,                     label: 'Days to Full Moon',       icon: 'moon'             },
-                    { num: moonInfo.daysToNewMoon,                      label: 'Days to New Moon',     icon: 'moon-outline'     },
-                    { num: Math.round(moonInfo.illumination * 100),     label: 'Illumination %',       icon: 'star-outline'     },
-                  ].map((item, i) => (
-                    <View key={i} style={s.moonStatCard}>
-                      <Ionicons name={item.icon as any} size={18} color={GOLD} />
-                      <Text style={s.moonStatNum}>{item.num}</Text>
-                      <Text style={s.moonStatLabel}>{item.label}</Text>
+                    { num: moonInfo.phase, label: 'Lunar Day' },
+                    { num: moonInfo.daysToFullMoon, label: 'Days to Full Moon' },
+                    { num: moonInfo.daysToNewMoon, label: 'Days to New Moon' },
+                    { num: `${Math.round(moonInfo.illumination * 100)}%`, label: 'Illumination' },
+                  ].map((item) => (
+                    <View
+                      key={item.label}
+                      style={[
+                        s.moonStatTile,
+                        { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                      ]}
+                    >
+                      <Text style={[s.moonStatNum, { color: accentText }]}>{item.num}</Text>
+                      <Text style={[s.moonStatLbl, { color: theme.textMuted }]}>{item.label}</Text>
                     </View>
                   ))}
                 </View>
 
-                <View style={s.ayyamCard}>
-                  <View style={s.ayyamHdr}>
-                    <Ionicons name="star" size={15} color={GOLD} />
-                    <Text style={s.ayyamTitle}>Ayyam al-Bid (White Days Fasting)</Text>
-                  </View>
-                  <Text style={s.ayyamDesc}>Fasting on the 13th, 14th, and 15th of every lunar month is a Sunnah. Current lunar day: {moonInfo.phase}</Text>
-                  {[13, 14, 15].map(d => (
-                    <View key={d} style={[s.ayyamDay, moonInfo.phase === d && s.ayyamDayActive]}>
-                      <Text style={[s.ayyamDayNum, moonInfo.phase === d && { color: BG }]}>{d}</Text>
-                      <Text style={[s.ayyamDayLbl, moonInfo.phase === d && { color: BG }]}>
-                        {d}th Lunar Day{moonInfo.phase === d ? ' ← Today!' : ''}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                <View style={s.hijriCard}>
-                  <Ionicons name="information-circle-outline" size={16} color={GOLD} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.hijriCardLbl}>Current Islamic Date (New day starts at Maghrib)</Text>
-                    <Text style={s.hijriCardVal}>{hijriDate}</Text>
-                  </View>
-                </View>
-
-                <View style={s.lunarMonthCard}>
-                  <Text style={s.lunarTitle}>Islamic Hijri Months</Text>
-                  {['Muharram','Safar','Rabi al-Awwal','Rabi al-Thani','Jumada al-Awwal','Jumada al-Thani','Rajab','Sha\'ban','Ramadan','Shawwal','Dhu al-Qi\'dah','Dhu al-Hijjah'].map((m, i) => (
-                    <View key={i} style={s.lunarMonthRow}>
-                      <View style={s.lunarNum}><Text style={s.lunarNumTxt}>{i + 1}</Text></View>
-                      <Text style={s.lunarName}>{m}</Text>
-                    </View>
-                  ))}
+                <View
+                  style={[
+                    s.scheduleCard,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor, padding: 14, gap: 8 },
+                  ]}
+                >
+                  <Text style={[s.sectionHeading, { color: theme.textPrimary }]}>
+                    Ayyam al-Bid (White Days)
+                  </Text>
+                  <Text style={[s.bodyMuted, { color: theme.textMuted }]}>
+                    Fasting on the 13th, 14th, and 15th of each lunar month is Sunnah.
+                  </Text>
+                  {[13, 14, 15].map((d) => {
+                    const isToday = moonInfo.phase === d;
+                    return (
+                      <View
+                        key={d}
+                        style={[
+                          s.ayyamRow,
+                          {
+                            backgroundColor: isToday ? theme.accent : theme.surfaceBg,
+                            borderColor: theme.borderColor,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            s.ayyamNum,
+                            { color: isToday ? theme.btnText : accentText },
+                          ]}
+                        >
+                          {d}
+                        </Text>
+                        <Text
+                          style={[
+                            s.ayyamLbl,
+                            { color: isToday ? theme.btnText : theme.textPrimary },
+                          ]}
+                        >
+                          {d}th Lunar Day{isToday ? ' (Today)' : ''}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </View>
               </View>
             )}
 
-            {/* ══ QAZA TAB ═══════════════════════════════════════════════════ */}
+            {/* ══ QAZA TAB ═══════════════════════════════════════════════ */}
             {activeTab === 'qaza' && (
-              <View style={s.qazaSection}>
-                <View style={[s.qazaTotalCard, { borderColor: qazaTotal === 0 ? EMRD : qazaTotal < 10 ? GOLD : RED }]}>
-                  <View style={s.qazaCircle}>
-                    <Text style={[s.qazaCircleNum, { color: qazaTotal === 0 ? EMRD : qazaTotal < 10 ? GOLD : RED }]}>{qazaTotal}</Text>
+              <View style={s.stackGap}>
+                <View
+                  style={[
+                    s.qazaTotalCard,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <View
+                    style={[
+                      s.qazaCircle,
+                      {
+                        backgroundColor: theme.pillBg,
+                        borderColor: qazaTotal === 0 ? okColor : theme.accent,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        s.qazaCircleNum,
+                        { color: qazaTotal === 0 ? okColor : accentText },
+                      ]}
+                    >
+                      {qazaTotal}
+                    </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.qazaTotalLbl}>Total Missed Prayers (Qaza)</Text>
-                    {qazaTotal > 0 && qazaTarget > 0 && <Text style={s.qazaEst}>At {qazaTarget}/day: ~{Math.ceil(qazaTotal / qazaTarget)} days remaining</Text>}
-                    {qazaTotal === 0 && <Text style={s.qazaClear}>Alhamdulillah! All completed ✓</Text>}
+                    <Text style={[s.qazaTotalLbl, { color: theme.textPrimary }]}>
+                      Total Pending Qaza
+                    </Text>
+                    <Text style={[s.qazaEst, { color: theme.textMuted }]}>
+                      {qazaTotal > 0 && qazaTarget > 0
+                        ? `At ${qazaTarget}/day: ~${Math.ceil(qazaTotal / qazaTarget)} days remaining`
+                        : 'All recorded Qaza prayers completed.'}
+                    </Text>
+                    <Text style={[s.qazaTodayMeta, { color: okColor }]}>
+                      Completed today: {todayQazaCompleted}
+                    </Text>
                   </View>
                 </View>
 
-                <View style={s.targetRow}>
-                  <Text style={s.targetLbl}>Daily Target:</Text>
-                  {[1,2,3,5].map(t => (
-                    <TouchableOpacity key={t} style={[s.targetBtn, qazaTarget === t && s.targetBtnSel]} onPress={() => setQazaTarget(t)} accessibilityRole="button" accessibilityLabel={`Set daily Qaza target to ${t}`} accessibilityState={{ selected: qazaTarget === t }}>
-                      <Text style={[s.targetBtnTxt, qazaTarget === t && { color: BG }]}>{t}</Text>
+                <View
+                  style={[
+                    s.targetRow,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <Text style={[s.targetLbl, { color: theme.textMuted }]}>Daily Target</Text>
+                  {[1, 2, 3, 5].map((tg) => (
+                    <TouchableOpacity
+                      key={tg}
+                      style={[
+                        s.targetBtn,
+                        {
+                          backgroundColor: qazaTarget === tg ? theme.accent : theme.surfaceBg,
+                          borderColor: theme.borderColor,
+                        },
+                      ]}
+                      onPress={() => setQazaTarget(tg)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Set daily Qaza target to ${tg}`}
+                      accessibilityState={{ selected: qazaTarget === tg }}
+                    >
+                      <Text
+                        style={[
+                          s.targetBtnTxt,
+                          { color: qazaTarget === tg ? theme.btnText : theme.textPrimary },
+                        ]}
+                      >
+                        {tg}
+                      </Text>
                     </TouchableOpacity>
                   ))}
                 </View>
 
-                {/* Today's Completed Qaza (آج ادا کردہ قضاء) */}
-                <View style={s.qazaTodayCard}>
-                  <View style={s.qazaTodayHdr}>
-                    <Ionicons name="checkmark-circle" size={20} color={EMRD} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.qazaTodayTitle}>آج ادا کردہ قضاء (Today&apos;s Qaza Completed)</Text>
-                      <Text style={s.qazaTodaySub}>روزانہ قضاء ادا کر کے اپنے ذمہ سے فرض سبکدوش کریں</Text>
-                    </View>
-                    <View style={s.qazaTodayBadge}>
-                      <Text style={s.qazaTodayBadgeCount}>{todayQazaCompleted}</Text>
-                      <Text style={s.qazaTodayBadgeLbl}>ادا کیں</Text>
-                    </View>
-                  </View>
-                </View>
-
                 {([
-                  { key: 'fajr' as const,    label: 'Fajr (فجر)',   icon: 'moon-outline'         },
-                  { key: 'zuhr' as const,    label: 'Zuhr (ظہر)',   icon: 'sunny'                },
-                  { key: 'asr' as const,     label: 'Asr (عصر)',   icon: 'partly-sunny-outline' },
-                  { key: 'maghrib' as const, label: 'Maghrib (مغرب)',  icon: 'cloudy-night-outline' },
-                  { key: 'isha' as const,    label: 'Isha (عشاء)',  icon: 'moon'                 },
-                ]).map(item => {
+                  { key: 'fajr' as const, label: 'Fajr' },
+                  { key: 'zuhr' as const, label: 'Dhuhr' },
+                  { key: 'asr' as const, label: 'Asr' },
+                  { key: 'maghrib' as const, label: 'Maghrib' },
+                  { key: 'isha' as const, label: 'Isha' },
+                ]).map((item) => {
                   const count = qaza[item.key];
-                  const color = count === 0 ? EMRD : count < 10 ? GOLD : RED;
                   return (
-                    <View key={item.key} style={s.qazaRow}>
-                      <Ionicons name={item.icon as any} size={20} color={color} />
-                      <Text style={[s.qazaRowLbl, { color }]}>{item.label}</Text>
+                    <View
+                      key={item.key}
+                      style={[
+                        s.qazaRow,
+                        { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                      ]}
+                    >
+                      <Text style={[s.qazaRowLbl, { color: theme.textPrimary }]}>{item.label}</Text>
                       <View style={s.qazaCounter}>
-                        <TouchableOpacity 
-                          style={[s.qazaBtn, s.qazaBtnMinus]} 
-                          onPress={() => handleQazaChange(item.key, -1)}
-                          accessible={true}
+                        <TouchableOpacity
+                          style={[
+                            s.qazaBtn,
+                            { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+                          ]}
+                          onPress={() => void handleQazaChange(item.key, -1)}
+                          accessibilityRole="button"
                           accessibilityLabel={`Decrement ${item.label} Qaza`}
                         >
-                          <Ionicons name="remove" size={18} color="#FF6B6B" />
+                          <Ionicons name="remove" size={18} color={theme.textPrimary} />
                         </TouchableOpacity>
-                        <Text style={[s.qazaCount, { color }]}>{count}</Text>
-                        <TouchableOpacity 
-                          style={s.qazaBtn} 
-                          onPress={() => handleQazaChange(item.key, 1)}
-                          accessible={true}
+                        <Text style={[s.qazaCount, { color: accentText }]}>{count}</Text>
+                        <TouchableOpacity
+                          style={[
+                            s.qazaBtn,
+                            { backgroundColor: theme.accent, borderColor: theme.accent },
+                          ]}
+                          onPress={() => void handleQazaChange(item.key, 1)}
+                          accessibilityRole="button"
                           accessibilityLabel={`Increment ${item.label} Qaza`}
                         >
-                          <Ionicons name="add" size={18} color={EMRD_DIM} />
+                          <Ionicons name="add" size={18} color={theme.btnText} />
                         </TouchableOpacity>
                       </View>
                     </View>
                   );
                 })}
-
-                {/* Qaza History Log (حالیہ ریکارڈ) */}
-                <View style={s.qazaLogCard}>
-                  <View style={s.qazaLogHdr}>
-                    <Ionicons name="time-outline" size={16} color={GOLD} />
-                    <Text style={s.qazaLogTitle}>حالیہ قضاء ہسٹری لاگ (Recent Activity)</Text>
-                  </View>
-                  {qazaLogs.length === 0 ? (
-                    <Text style={s.qazaLogEmpty}>ابھی تک کوئی لاگ ریکارڈ نہیں ہوا۔ جیسے ہی آپ قضاء ادا کریں گے، یہاں تاریخ اور وقت درج ہو جائے گا۔</Text>
-                  ) : (
-                    <View style={s.qazaLogList}>
-                      {qazaLogs.slice(0, 7).map((log) => {
-                        const isCompleted = log.change < 0;
-                        const prayerLabels: Record<string, string> = {
-                          fajr: 'فجر',
-                          zuhr: 'ظہر',
-                          asr: 'عصر',
-                          maghrib: 'مغرب',
-                          isha: 'عشاء',
-                        };
-                        const timeStr = new Date(log.timestamp).toLocaleTimeString([], {
-                          hour: 'numeric',
-                          minute: '2-digit',
-                          hour12: true,
-                        });
-                        return (
-                          <View key={log.id} style={s.qazaLogItem}>
-                            <View style={[s.qazaLogDot, { backgroundColor: isCompleted ? EMRD : RED }]} />
-                            <View style={{ flex: 1 }}>
-                              <Text style={s.qazaLogAction}>
-                                {isCompleted ? 'قضاء ادا کی ✓' : 'قضاء شامل کی'} — {prayerLabels[log.prayer] || log.prayer}
-                              </Text>
-                              <Text style={s.qazaLogDate}>{log.dateStr} · {timeStr}</Text>
-                            </View>
-                            <Text style={[s.qazaLogDelta, { color: isCompleted ? EMRD : RED }]}>
-                              {isCompleted ? '-1' : '+1'}
-                            </Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  )}
-                </View>
-
-                <View style={s.qazaInfo}>
-                  <Ionicons name="information-circle-outline" size={15} color={EMRD_DIM} />
-                  <Text style={s.qazaInfoTxt}>Fulfilling missed obligatory prayers is mandatory. Offer one Qaza prayer after each daily prayer and tap (-) to decrement. All data is saved privately on your device.</Text>
-                </View>
               </View>
             )}
           </>
         )}
       </ScrollView>
 
-      {/* Settings Modal */}
-      <Modal visible={settingsModal} animationType="slide" transparent onRequestClose={() => setSettingsModal(false)}>
+      {/* Instant Shared City Picker Modal */}
+      <CityPickerModal
+        visible={cityPickerOpen}
+        onClose={() => setCityPickerOpen(false)}
+        activeCity={isDefaultFallback ? undefined : settings.city}
+        themeId={theme.id}
+        onCitySaved={(c, st) => {
+          showToast({ type: 'success', message: `Prayer times updated for ${c}${st ? `, ${st}` : ''}` });
+        }}
+      />
+
+      {/* Settings Modal (Alarms, Themes, Calculation Methods, Manual Coordinates) */}
+      <Modal
+        visible={settingsModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSettingsModal(false)}
+      >
         <View style={s.modalOverlay}>
-          <View style={s.modalBox}>
-            <View style={s.modalHdr}>
-              <Text style={s.modalTitle}>Prayer Times Settings</Text>
+          <View
+            style={[
+              s.modalBox,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderColor,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <View style={[s.modalHdr, { borderBottomColor: theme.borderColor }]}>
+              <Text style={[s.modalTitle, { color: theme.textPrimary }]}>
+                Prayer Settings &amp; Alerts
+              </Text>
               <TouchableOpacity
                 onPress={() => setSettingsModal(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Close prayer times settings"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={{ padding: 4 }}
-              ><Ionicons name="close" size={22} color={W} /></TouchableOpacity>
+                style={[s.hBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
+              >
+                <Ionicons name="close" size={20} color={theme.textPrimary} />
+              </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ gap: 12, padding: SPACING.lg }} showsVerticalScrollIndicator={false}>
-              {/* ─── Offline Prayer Alarms (نماز الارم) ─── */}
-              <View style={s.alarmSectionCard}>
+
+            <ScrollView
+              contentContainerStyle={{ gap: 14, padding: SPACING.lg }}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Offline Prayer Alarms */}
+              <View
+                style={[
+                  s.alarmCard,
+                  { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
+                ]}
+              >
                 <View style={s.alarmHdrRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.alarmSectionTitle}>🔔 Offline Prayer Alarms (نماز الارم)</Text>
-                    <Text style={s.alarmSectionSub}>Internet band hone par bhi device level par notification baje</Text>
+                    <Text style={[s.alarmTitle, { color: theme.textPrimary }]}>
+                      Offline Prayer Alerts
+                    </Text>
+                    <Text style={[s.alarmSub, { color: theme.textMuted }]}>
+                      Works without internet on your device
+                    </Text>
                   </View>
                   <TouchableOpacity
-                    style={[s.alarmMasterToggle, alarmConfig.enabled && s.alarmMasterToggleActive]}
+                    style={[
+                      s.alarmMasterBtn,
+                      {
+                        backgroundColor: alarmConfig.enabled ? theme.accent : theme.cardBg,
+                        borderColor: alarmConfig.enabled ? theme.accent : theme.borderColor,
+                      },
+                    ]}
                     accessibilityRole="switch"
                     accessibilityLabel="Offline prayer alarms"
                     accessibilityState={{ checked: alarmConfig.enabled }}
-                    onPress={() => handleToggleAlarm('enabled')}
-                    activeOpacity={0.8}
+                    onPress={() => void handleToggleAlarm('enabled')}
                   >
-                    <Text style={[s.alarmMasterToggleText, alarmConfig.enabled && s.alarmMasterToggleTextActive]}>
+                    <Text
+                      style={[
+                        s.alarmMasterTxt,
+                        { color: alarmConfig.enabled ? theme.btnText : theme.textMuted },
+                      ]}
+                    >
                       {alarmConfig.enabled ? 'ON' : 'OFF'}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
-                {alarmConfig.enabled && (
-                  <View style={{ marginTop: 10, gap: 8 }}>
-                    <Text style={s.settLabel}>Reminder Timing (الارم کا وقت)</Text>
-                    <View style={s.reminderPillsRow}>
+                {alarmConfig.enabled ? (
+                  <View style={{ marginTop: 12, gap: 8 }}>
+                    <Text style={[s.settLabel, { color: accentText }]}>Reminder Timing</Text>
+                    <View style={s.reminderRow}>
                       {[
-                        { mins: 0, label: 'At Exact Time (عین وقت)' },
-                        { mins: 10, label: '10 min before' },
-                        { mins: 15, label: '15 min before' },
+                        { mins: 0, label: 'At Time' },
+                        { mins: 10, label: '10m Before' },
+                        { mins: 15, label: '15m Before' },
                       ].map((item) => {
                         const sel = (alarmConfig.reminderMinutesBefore || 0) === item.mins;
                         return (
@@ -972,10 +1693,21 @@ export default function PrayerTimesScreen() {
                             accessibilityRole="radio"
                             accessibilityLabel={`Alarm timing: ${item.label}`}
                             accessibilityState={{ selected: sel }}
-                            style={[s.reminderPill, sel && s.reminderPillActive]}
-                            onPress={() => handleSetReminderMinutes(item.mins)}
+                            style={[
+                              s.reminderPill,
+                              {
+                                backgroundColor: sel ? theme.activeBg : theme.cardBg,
+                                borderColor: sel ? theme.accent : theme.borderColor,
+                              },
+                            ]}
+                            onPress={() => void handleSetReminderMinutes(item.mins)}
                           >
-                            <Text style={[s.reminderPillTxt, sel && s.reminderPillTxtActive]}>
+                            <Text
+                              style={[
+                                s.reminderTxt,
+                                { color: sel ? accentText : theme.textMuted },
+                              ]}
+                            >
                               {item.label}
                             </Text>
                           </TouchableOpacity>
@@ -983,15 +1715,14 @@ export default function PrayerTimesScreen() {
                       })}
                     </View>
 
-                    <Text style={s.settLabel}>Individual Prayer Alerts (مخصوص نمازیں)</Text>
                     <View style={s.prayerTogglesGrid}>
                       {[
-                        { key: 'fajr' as const, name: 'فجر (Fajr)' },
-                        { key: 'zuhr' as const, name: 'ظہر (Zuhr)' },
-                        { key: 'asr' as const, name: 'عصر (Asr)' },
-                        { key: 'maghrib' as const, name: 'مغرب (Maghrib)' },
-                        { key: 'isha' as const, name: 'عشاء (Isha)' },
-                        { key: 'tahajjud' as const, name: 'تہجد (Tahajjud)' },
+                        { key: 'fajr' as const, name: 'Fajr' },
+                        { key: 'zuhr' as const, name: 'Dhuhr' },
+                        { key: 'asr' as const, name: 'Asr' },
+                        { key: 'maghrib' as const, name: 'Maghrib' },
+                        { key: 'isha' as const, name: 'Isha' },
+                        { key: 'tahajjud' as const, name: 'Tahajjud' },
                       ].map((p) => {
                         const active = alarmConfig[p.key] !== false;
                         return (
@@ -1000,15 +1731,26 @@ export default function PrayerTimesScreen() {
                             accessibilityRole="checkbox"
                             accessibilityLabel={`${p.name} alert`}
                             accessibilityState={{ checked: active }}
-                            style={[s.prayerToggleChip, active && s.prayerToggleChipActive]}
-                            onPress={() => handleToggleAlarm(p.key)}
+                            style={[
+                              s.prayerToggleChip,
+                              {
+                                backgroundColor: active ? theme.activeBg : theme.cardBg,
+                                borderColor: active ? theme.accent : theme.borderColor,
+                              },
+                            ]}
+                            onPress={() => void handleToggleAlarm(p.key)}
                           >
                             <Ionicons
                               name={active ? 'notifications' : 'notifications-off-outline'}
-                              size={14}
-                              color={active ? GOLD : W50}
+                              size={13}
+                              color={active ? accentText : theme.textMuted}
                             />
-                            <Text style={[s.prayerToggleChipTxt, active && s.prayerToggleChipTxtActive]}>
+                            <Text
+                              style={[
+                                s.prayerToggleTxt,
+                                { color: active ? theme.textPrimary : theme.textMuted },
+                              ]}
+                            >
                               {p.name}
                             </Text>
                           </TouchableOpacity>
@@ -1016,39 +1758,72 @@ export default function PrayerTimesScreen() {
                       })}
                     </View>
                   </View>
-                )}
+                ) : null}
               </View>
 
-              <Text style={s.settLabel}>Card Surface Theme</Text>
-              <View style={s.locTabRow}>
+              {/* 10 Official Themes Gallery */}
+              <Text style={[s.settLabel, { color: accentText }]}>Official Theme Gallery (10)</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.themeScroll}
+              >
                 {(Object.keys(PRAYER_HERO_THEMES) as PrayerHeroThemeId[]).map((tid) => {
-                  const tcfg = PRAYER_HERO_THEMES[tid];
-                  const active = (settings.heroTheme || 'emerald') === tid;
+                  const cfg = PRAYER_HERO_THEMES[tid];
+                  const active = theme.id === tid;
                   return (
                     <TouchableOpacity
                       key={tid}
                       accessibilityRole="radio"
-                      accessibilityLabel={`Card theme ${tcfg.label}`}
+                      accessibilityLabel={`Select ${cfg.label} theme`}
                       accessibilityState={{ selected: active }}
+                      onPress={() => handleSelectTheme(tid)}
                       style={[
-                        s.locTab,
-                        active && s.locTabSel,
-                        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+                        s.themeChip,
+                        {
+                          backgroundColor: active ? theme.activeBg : theme.surfaceBg,
+                          borderColor: active ? theme.accent : theme.borderColor,
+                        },
                       ]}
-                      onPress={() => {
-                        setSettings((prev) => ({ ...prev, heroTheme: tid }));
-                        void savePrayerHeroTheme(tid);
-                      }}
                     >
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tcfg.cardBg, borderWidth: 1, borderColor: tcfg.accent }} />
-                      <Text style={[s.locTabTxt, active && s.locTabTxtSel]}>{tcfg.label.split(' ')[1] || tcfg.label}</Text>
+                      <View
+                        style={[
+                          s.themeSwatch,
+                          { backgroundColor: cfg.cardBg, borderColor: cfg.accent },
+                        ]}
+                      >
+                        {active ? (
+                          <Ionicons
+                            name="checkmark"
+                            size={11}
+                            color={cfg.isLight ? cfg.accent : cfg.accentSoft}
+                          />
+                        ) : null}
+                      </View>
+                      <Text style={[s.themeChipTxt, { color: theme.textPrimary }]}>
+                        {cfg.shortLabel}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
-              </View>
-              <Text style={s.settLabel}>Calculation Method</Text>
-              {(['auto','muslimWorldLeague','egyptian','karachi','ummAlQura','northAmerica'] as const).map(key => {
-                const label = key === 'auto' ? 'Auto (Location Based)' : (PRAYER_METHODS[key]?.method || key);
+              </ScrollView>
+
+              {/* Calculation Method */}
+              <Text style={[s.settLabel, { color: accentText }]}>Calculation Method</Text>
+              {(
+                [
+                  'auto',
+                  'muslimWorldLeague',
+                  'egyptian',
+                  'karachi',
+                  'ummAlQura',
+                  'northAmerica',
+                ] as const
+              ).map((key) => {
+                const label =
+                  key === 'auto'
+                    ? 'Auto (Location Based)'
+                    : PRAYER_METHODS[key]?.method || key;
                 const sel = methodOverride === key;
                 return (
                   <TouchableOpacity
@@ -1056,102 +1831,235 @@ export default function PrayerTimesScreen() {
                     accessibilityRole="radio"
                     accessibilityLabel={`Calculation method ${label}`}
                     accessibilityState={{ selected: sel }}
-                    style={[s.settItem, sel && s.settItemSel]}
-                    onPress={() => handleApplyCalc(key)}
+                    style={[
+                      s.settItem,
+                      {
+                        backgroundColor: sel ? theme.activeBg : theme.surfaceBg,
+                        borderColor: sel ? theme.accent : theme.borderColor,
+                      },
+                    ]}
+                    onPress={() => void handleApplyCalc(key)}
                   >
-                    <Text style={[s.settItemTxt, sel && { color: GOLD, fontWeight: '800' }]}>{label}</Text>
-                    {sel && <Ionicons name="checkmark-circle" size={18} color={GOLD} />}
+                    <Text
+                      style={[
+                        s.settItemTxt,
+                        { color: sel ? accentText : theme.textPrimary },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                    {sel ? <Ionicons name="checkmark-circle" size={18} color={accentText} /> : null}
                   </TouchableOpacity>
                 );
               })}
-              <Text style={s.settLabel}>Asr Juristic Method</Text>
-              {[{ val: 2 as const, label: 'Hanafi (Double Shadow)' }, { val: 1 as const, label: 'Shafi\'i / Majority (Single Shadow)' }].map(opt => (
-                <TouchableOpacity
-                  key={opt.val}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Asr method ${opt.label}`}
-                  accessibilityState={{ selected: asrFactor === opt.val }}
-                  style={[s.settItem, asrFactor === opt.val && s.settItemSel]}
-                  onPress={() => handleApplyCalc(undefined, undefined, opt.val)}
-                >
-                  <Text style={[s.settItemTxt, asrFactor === opt.val && { color: GOLD, fontWeight: '800' }]}>{opt.label}</Text>
-                  {asrFactor === opt.val && <Ionicons name="checkmark-circle" size={18} color={GOLD} />}
-                </TouchableOpacity>
-              ))}
-              <Text style={s.settLabel}>Isha Twilight Angle</Text>
-              {[{ val: 'abyad' as const, label: 'Shafaq Abyad (18°) — Hanafi' }, { val: 'ahmar' as const, label: 'Shafaq Ahmar (15°) — Majority' }].map(opt => (
-                <TouchableOpacity
-                  key={opt.val}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Isha twilight angle ${opt.label}`}
-                  accessibilityState={{ selected: shafaqType === opt.val }}
-                  style={[s.settItem, shafaqType === opt.val && s.settItemSel]}
-                  onPress={() => handleApplyCalc(undefined, opt.val)}
-                >
-                  <Text style={[s.settItemTxt, shafaqType === opt.val && { color: GOLD, fontWeight: '800' }]}>{opt.label}</Text>
-                  {shafaqType === opt.val && <Ionicons name="checkmark-circle" size={18} color={GOLD} />}
-                </TouchableOpacity>
-              ))}
-              <Text style={s.settLabel}>Location Settings</Text>
-              <View style={s.locTabRow}>
-                {(['auto','search','manual'] as const).map(mode => (
+
+              {/* Asr Method */}
+              <Text style={[s.settLabel, { color: accentText }]}>Asr Juristic Method</Text>
+              {[
+                { val: 2 as const, label: 'Hanafi (Double Shadow)' },
+                { val: 1 as const, label: "Shafi'i / Majority (Single Shadow)" },
+              ].map((opt) => {
+                const sel = asrFactor === opt.val;
+                return (
+                  <TouchableOpacity
+                    key={opt.val}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Asr method ${opt.label}`}
+                    accessibilityState={{ selected: sel }}
+                    style={[
+                      s.settItem,
+                      {
+                        backgroundColor: sel ? theme.activeBg : theme.surfaceBg,
+                        borderColor: sel ? theme.accent : theme.borderColor,
+                      },
+                    ]}
+                    onPress={() => void handleApplyCalc(undefined, undefined, opt.val)}
+                  >
+                    <Text
+                      style={[
+                        s.settItemTxt,
+                        { color: sel ? accentText : theme.textPrimary },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {sel ? <Ionicons name="checkmark-circle" size={18} color={accentText} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+
+              {/* Isha Twilight Angle */}
+              <Text style={[s.settLabel, { color: accentText }]}>Isha Twilight Angle</Text>
+              {[
+                { val: 'abyad' as const, label: 'Shafaq Abyad (18°) — Hanafi' },
+                { val: 'ahmar' as const, label: 'Shafaq Ahmar (15°) — Majority' },
+              ].map((opt) => {
+                const sel = shafaqType === opt.val;
+                return (
+                  <TouchableOpacity
+                    key={opt.val}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Isha twilight angle ${opt.label}`}
+                    accessibilityState={{ selected: sel }}
+                    style={[
+                      s.settItem,
+                      {
+                        backgroundColor: sel ? theme.activeBg : theme.surfaceBg,
+                        borderColor: sel ? theme.accent : theme.borderColor,
+                      },
+                    ]}
+                    onPress={() => void handleApplyCalc(undefined, opt.val)}
+                  >
+                    <Text
+                      style={[
+                        s.settItemTxt,
+                        { color: sel ? accentText : theme.textPrimary },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {sel ? <Ionicons name="checkmark-circle" size={18} color={accentText} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+
+              {/* Manual / Advanced Location Override */}
+              <Text style={[s.settLabel, { color: accentText }]}>Advanced Location</Text>
+              <View style={[s.locTabRow, { backgroundColor: theme.surfaceBg }]}>
+                {(['auto', 'search', 'manual'] as const).map((mode) => (
                   <TouchableOpacity
                     key={mode}
                     accessibilityRole="tab"
-                    accessibilityLabel={`Location mode: ${mode === 'auto' ? 'GPS' : mode === 'search' ? 'Search' : 'Manual'}`}
                     accessibilityState={{ selected: locationTab === mode }}
-                    style={[s.locTab, locationTab === mode && s.locTabSel]}
+                    style={[s.locTab, locationTab === mode && { backgroundColor: theme.accent }]}
                     onPress={() => setLocationTab(mode)}
                   >
-                    <Text style={[s.locTabTxt, locationTab === mode && s.locTabTxtSel]}>{mode === 'auto' ? 'GPS' : mode === 'search' ? 'Search' : 'Manual'}</Text>
+                    <Text
+                      style={[
+                        s.locTabTxt,
+                        { color: locationTab === mode ? theme.btnText : theme.textMuted },
+                      ]}
+                    >
+                      {mode === 'auto' ? 'GPS' : mode === 'search' ? 'Search' : 'Manual'}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>
-              {locationTab === 'auto' && (
+              {locationTab === 'auto' ? (
                 <TouchableOpacity
-                  style={s.settBtn}
+                  style={[s.settBtn, { backgroundColor: theme.accent }]}
                   accessibilityRole="button"
                   accessibilityLabel="Detect location via GPS"
-                  onPress={() => { handleAutoDetect(); setSettingsModal(false); }}
+                  onPress={() => {
+                    void handleAutoDetect();
+                    setSettingsModal(false);
+                  }}
                 >
-                  <Ionicons name="location-outline" size={18} color={BG} />
-                  <Text style={s.settBtnTxt}>Locate via GPS</Text>
+                  <Ionicons name="location-outline" size={18} color={theme.btnText} />
+                  <Text style={[s.settBtnTxt, { color: theme.btnText }]}>Locate via GPS</Text>
                 </TouchableOpacity>
-              )}
-              {locationTab === 'search' && (
+              ) : null}
+              {locationTab === 'search' ? (
                 <>
-                  <TextInput style={s.textInput} placeholder="City Name (e.g. Karachi, London)" placeholderTextColor={W50} value={searchQuery} onChangeText={setSearchQuery} />
+                  <TextInput
+                    style={[
+                      s.textInput,
+                      {
+                        color: theme.textPrimary,
+                        borderColor: theme.borderColor,
+                        backgroundColor: theme.surfaceBg,
+                      },
+                    ]}
+                    placeholder="City Name (e.g. Kalyan, Mumbai, London)"
+                    placeholderTextColor={theme.textMuted}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
                   <TouchableOpacity
-                    style={s.settBtn}
+                    style={[s.settBtn, { backgroundColor: theme.accent }]}
                     accessibilityRole="button"
                     accessibilityLabel="Search city"
-                    accessibilityState={{ disabled: searching, busy: searching }}
-                    onPress={handleSearch}
+                    onPress={() => void handleSearch()}
                     disabled={searching}
                   >
-                    {searching ? <ActivityIndicator size="small" color={BG} /> : <><Ionicons name="search" size={18} color={BG} /><Text style={s.settBtnTxt}>Search City</Text></>}
+                    {searching ? (
+                      <ActivityIndicator size="small" color={theme.btnText} />
+                    ) : (
+                      <>
+                        <Ionicons name="search" size={18} color={theme.btnText} />
+                        <Text style={[s.settBtnTxt, { color: theme.btnText }]}>Search City</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
                 </>
-              )}
-              {locationTab === 'manual' && (
+              ) : null}
+              {locationTab === 'manual' ? (
                 <>
                   <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <View style={{ flex: 1 }}><Text style={s.fieldLbl}>Latitude</Text><TextInput style={s.textInput} keyboardType="numeric" placeholder="21.42" placeholderTextColor={W50} value={manualLat} onChangeText={setManualLat} /></View>
-                    <View style={{ flex: 1 }}><Text style={s.fieldLbl}>Longitude</Text><TextInput style={s.textInput} keyboardType="numeric" placeholder="39.82" placeholderTextColor={W50} value={manualLng} onChangeText={setManualLng} /></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.fieldLbl, { color: theme.textMuted }]}>Latitude</Text>
+                      <TextInput
+                        style={[
+                          s.textInput,
+                          {
+                            color: theme.textPrimary,
+                            borderColor: theme.borderColor,
+                            backgroundColor: theme.surfaceBg,
+                          },
+                        ]}
+                        keyboardType="numeric"
+                        placeholder="19.24"
+                        placeholderTextColor={theme.textMuted}
+                        value={manualLat}
+                        onChangeText={setManualLat}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.fieldLbl, { color: theme.textMuted }]}>Longitude</Text>
+                      <TextInput
+                        style={[
+                          s.textInput,
+                          {
+                            color: theme.textPrimary,
+                            borderColor: theme.borderColor,
+                            backgroundColor: theme.surfaceBg,
+                          },
+                        ]}
+                        keyboardType="numeric"
+                        placeholder="73.13"
+                        placeholderTextColor={theme.textMuted}
+                        value={manualLng}
+                        onChangeText={setManualLng}
+                      />
+                    </View>
                   </View>
-                  <Text style={s.fieldLbl}>Altitude (meters)</Text>
-                  <TextInput style={s.textInput} keyboardType="numeric" placeholder="0" placeholderTextColor={W50} value={manualAlt} onChangeText={setManualAlt} />
+                  <Text style={[s.fieldLbl, { color: theme.textMuted }]}>Altitude (meters)</Text>
+                  <TextInput
+                    style={[
+                      s.textInput,
+                      {
+                        color: theme.textPrimary,
+                        borderColor: theme.borderColor,
+                        backgroundColor: theme.surfaceBg,
+                      },
+                    ]}
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={theme.textMuted}
+                    value={manualAlt}
+                    onChangeText={setManualAlt}
+                  />
                   <TouchableOpacity
-                    style={s.settBtn}
+                    style={[s.settBtn, { backgroundColor: theme.accent }]}
                     accessibilityRole="button"
                     accessibilityLabel="Save manual location coordinates"
-                    onPress={handleManualSave}
+                    onPress={() => void handleManualSave()}
                   >
-                    <Ionicons name="checkmark" size={18} color={BG} />
-                    <Text style={s.settBtnTxt}>Save Settings</Text>
+                    <Ionicons name="checkmark" size={18} color={theme.btnText} />
+                    <Text style={[s.settBtnTxt, { color: theme.btnText }]}>Save Coordinates</Text>
                   </TouchableOpacity>
                 </>
-              )}
+              ) : null}
             </ScrollView>
           </View>
         </View>
@@ -1160,415 +2068,345 @@ export default function PrayerTimesScreen() {
   );
 }
 
-// ─── StyleSheet ───────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: BG },
-
-  header:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10, gap: 12 },
-  hBtn:     { width: 38, height: 38, borderRadius: 19, backgroundColor: W20, alignItems: 'center', justifyContent: 'center' },
-  hBtnRed:  { backgroundColor: RED_BG, borderWidth: 1, borderColor: RED },
-  hCenter:  { flex: 1, alignItems: 'center' },
-  hArabic:  { fontSize: 14, fontWeight: '900', color: GOLD },
-  hSub:     { fontSize: 10, color: W50, fontWeight: '600' },
-
-  tabBar:    { flexDirection: 'row', backgroundColor: W20, marginHorizontal: 16, borderRadius: RADIUS.lg, padding: 4, gap: 3 },
-  tab:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: RADIUS.md, gap: 4 },
-  tabSel:    { backgroundColor: GOLD },
-  tabTxt:    { fontSize: 11, fontWeight: '700', color: W50 },
-  tabTxtSel: { color: BG, fontWeight: '900' },
-
-  scroll:   { paddingHorizontal: 16, paddingTop: 14, gap: 14 },
-  loadBox:  { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 14 },
-  loadTxt:  { color: W50, fontSize: 14, fontWeight: '600' },
-  retryBtn: { backgroundColor: EMRD_DIM, paddingHorizontal: 20, paddingVertical: 10, borderRadius: RADIUS.lg },
-  retryTxt: { color: W, fontWeight: '800' },
-
-  dateCard:     { backgroundColor: SURFACE, borderRadius: 22, padding: 18, gap: 8, borderWidth: 1, borderColor: GOLD_BDR },
-  dateLocRow:   { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dateLoc:      { fontSize: 13, fontWeight: '800', color: W, flex: 1 },
-  dateCoords:   { fontSize: 10, color: GOLD, fontWeight: '600' },
-  hijri:        { fontSize: 22, fontWeight: '900', color: GOLD_LT, textAlign: 'center', letterSpacing: 0.3 },
-  gregorian:    { fontSize: 12, color: W50, fontWeight: '600', textAlign: 'center' },
-  pillRow:      { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill:         { backgroundColor: W20, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: GOLD_BDR },
-  pillTxt:      { color: GOLD, fontSize: 10, fontWeight: '800' },
-  dayNightRow:  { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: W20, paddingTop: 10, marginTop: 2 },
-  dayNightItem: { flex: 1, alignItems: 'center', gap: 3 },
-  dayNightLbl:  { color: W50, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' },
-  dayNightVal:  { color: W, fontSize: 12, fontWeight: '800' },
-  dayNightDiv:  { width: 1, height: 28, backgroundColor: W20 },
-
-  arcCard:      { backgroundColor: SURFACE, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: GOLD_BDR },
-  arcTitle:     { color: GOLD, fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 },
-  arcTrack:     { height: 8, backgroundColor: W20, borderRadius: 4, position: 'relative', overflow: 'visible', marginVertical: 14 },
-  arcFill:      { height: '100%', backgroundColor: GOLD, borderRadius: 4, opacity: 0.7 },
-  sunDot:       { position: 'absolute', top: -16, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginLeft: -16 },
-  arcMarkersRow:{ flexDirection: 'row', justifyContent: 'space-between' },
-  arcMarker:    { alignItems: 'center', gap: 2 },
-  arcMrkLabel:  { color: GOLD, fontSize: 10, fontWeight: '800' },
-  arcMrkTime:   { color: W50, fontSize: 9, fontWeight: '600' },
-  arcChipRow:   { flexDirection: 'row', gap: 8, flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: W20, paddingTop: 10 },
-  arcChip:      { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: W20, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  arcChipTxt:   { color: W50, fontSize: 10, fontWeight: '700' },
-
-  nextCard:         { backgroundColor: SURFACE2, borderRadius: 22, padding: 18, borderWidth: 1.5, borderColor: GOLD_BDR },
-  nextCardMakruh:   { borderColor: RED, backgroundColor: RED_BG },
-  nextContent:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  nextLabel:        { fontSize: 10, fontWeight: '900', color: GOLD, textTransform: 'uppercase', letterSpacing: 1.5 },
-  nextName:         { fontSize: 26, fontWeight: '900', color: W, marginTop: 2 },
-  nextTime:         { fontSize: 15, color: GOLD, fontWeight: '700' },
-  prevLabel:        { fontSize: 10, color: W50, fontWeight: '600', marginTop: 4 },
-  cdPill:           { flexDirection: 'row', alignItems: 'center', backgroundColor: GOLD_BG, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, gap: 6, borderWidth: 1, borderColor: GOLD_BDR },
-  cdTxt:            { fontSize: 15, fontWeight: '900', color: GOLD },
-  alarmStatusPill: {
+  screen: { flex: 1 },
+  topBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
+  },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: W20,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  alarmStatusPillActive: {
-    backgroundColor: GOLD,
-    borderColor: GOLD_LT,
-  },
-  alarmStatusPillTxt: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: W50,
-  },
-  alarmStatusPillTxtActive: {
-    color: '#003D2B',
-    fontWeight: '900',
-  },
-  makruhAlert:      { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  makruhDot:        { width: 10, height: 10, borderRadius: 5, backgroundColor: RED },
-  makruhAlertTitle: { fontSize: 15, fontWeight: '900', color: RED },
-  makruhAlertSub:   { fontSize: 12, color: RED, fontWeight: '600', marginTop: 2, opacity: 0.7 },
-
-  prayerCard:   { backgroundColor: SURFACE, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: W20 },
-  pRow:         { flexDirection: 'row', alignItems: 'center', paddingRight: 16, paddingVertical: 13, borderTopWidth: 1, borderTopColor: W20, gap: 10 },
-  pRowNext:     { backgroundColor: GOLD_BG },
-  pRowMakruh:   { backgroundColor: RED_BG },
-  pBar:         { width: 4, alignSelf: 'stretch', minHeight: 44, borderRadius: 2 },
-  pCenter:      { flex: 1, gap: 4 },
-  pNameRow:     { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  pUrdu:        { fontSize: 15, fontWeight: '800', color: W },
-  pBadge:       { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
-  pBadgeTxt:    { fontSize: 9, fontWeight: '900' },
-  nextBadge:    { backgroundColor: GOLD, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
-  nextBadgeTxt: { fontSize: 8, fontWeight: '900', color: BG, letterSpacing: 0.5 },
-  pMakruhNote:  { fontSize: 9, color: RED, fontWeight: '600', opacity: 0.8 },
-  winBarTrack:  { height: 3, backgroundColor: W20, borderRadius: 2, overflow: 'hidden' },
-  winBarFill:   { height: '100%', borderRadius: 2, opacity: 0.6 },
-  pTime:        { fontSize: 14, fontWeight: '800', color: W50 },
-
-  makruhCard:      { backgroundColor: RED_BG, borderRadius: 20, padding: 16, gap: 8, borderWidth: 1, borderColor: 'rgba(220,38,38,0.3)' },
-  makruhCardHdr:   { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  makruhCardTitle: { fontSize: 13, fontWeight: '900', color: RED, flex: 1 },
-  activeBadge:     { backgroundColor: RED, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  activeBadgeTxt:  { color: W, fontSize: 9, fontWeight: '900' },
-  makruhRow:       { flexDirection: 'row', alignItems: 'center', paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(220,38,38,0.2)', gap: 8 },
-  makruhRowActive: { backgroundColor: 'rgba(220,38,38,0.12)', borderRadius: 10, padding: 8, marginHorizontal: -4 },
-  makruhRowLabel:  { fontSize: 12, fontWeight: '700', color: RED, opacity: 0.9 },
-  makruhRowTime:   { fontSize: 11, fontWeight: '600', color: RED, opacity: 0.7 },
-  durChip:         { backgroundColor: RED, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4 },
-  durChipTxt:      { color: W, fontSize: 10, fontWeight: '900' },
-
-  astroCard:   { backgroundColor: SURFACE, borderRadius: 22, padding: 16, gap: 12, borderWidth: 1, borderColor: GOLD_BDR },
-  astroHdr:    { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  astroTitle:  { color: GOLD, fontSize: 12, fontWeight: '900', flex: 1 },
-  astroGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  astroFooter: { color: W50, fontSize: 9, fontWeight: '600', fontStyle: 'italic', borderTopWidth: 1, borderTopColor: W20, paddingTop: 10 },
-
-  monthlySection: { gap: 8 },
-  sectionTitle:   { fontSize: 13, fontWeight: '800', color: GOLD, marginBottom: 4 },
-  mHdrRow:        { backgroundColor: SURFACE2 },
-  mRow:           { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: W20, borderRadius: 8 },
-  mRowToday:      { backgroundColor: 'rgba(200, 168, 78, 0.18)', borderWidth: 1.5, borderColor: GOLD, borderLeftWidth: 4, borderLeftColor: GOLD_LT },
-  mTodayBadge:    { backgroundColor: GOLD, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 1 },
-  mTodayBadgeTxt: { color: BG, fontSize: 8, fontWeight: '900' },
-  mCell:          { width: 54, textAlign: 'center' },
-  mHdr:           { color: GOLD, fontSize: 10, fontWeight: '900', textAlign: 'center' },
-  mDateTxt:       { fontSize: 11, fontWeight: '700', color: W },
-  mHijriTxt:      { fontSize: 9, color: W50 },
-  mTimeTxt:       { fontSize: 10, fontWeight: '700', color: W80, textAlign: 'center' },
-
-  moonSection:    { gap: 14 },
-  moonHero:       { backgroundColor: SURFACE, borderRadius: 24, padding: 24, alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: GOLD_BDR },
-  moonEmoji:      { fontSize: 64, textShadowColor: GOLD, textShadowRadius: 20, textShadowOffset: { width: 0, height: 0 } },
-  moonPhaseUrdu:  { fontSize: 20, fontWeight: '900', color: W },
-  moonPhaseEn:    { fontSize: 13, color: GOLD, fontWeight: '700' },
-  moonCycleBar:   { width: '85%', height: 8, backgroundColor: W20, borderRadius: 4, overflow: 'visible', position: 'relative', marginTop: 4 },
-  moonCycleFill:  { height: '100%', backgroundColor: GOLD, borderRadius: 4, opacity: 0.6 },
-  moonCycleDot:   { position: 'absolute', top: -4, width: 16, height: 16, borderRadius: 8, backgroundColor: GOLD_LT, marginLeft: -8 },
-  moonCycleLbl:   { color: W50, fontSize: 10, fontWeight: '600' },
-  moonIllumRow:   { flexDirection: 'row', alignItems: 'center', gap: 10, width: '85%' },
-  moonIllumBar:   { flex: 1, height: 6, backgroundColor: W20, borderRadius: 3, overflow: 'hidden' },
-  moonIllumFill:  { height: '100%', backgroundColor: GOLD_LT, borderRadius: 3 },
-  moonIllumTxt:   { color: W50, fontSize: 11, fontWeight: '700' },
-  moonStats:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  moonStatCard:   { flex: 1, minWidth: '45%', backgroundColor: SURFACE, borderRadius: 18, padding: 14, alignItems: 'center', gap: 4, borderWidth: 1, borderColor: GOLD_BDR },
-  moonStatNum:    { fontSize: 30, fontWeight: '900', color: GOLD_LT },
-  moonStatLabel:  { fontSize: 10, color: W50, fontWeight: '700', textAlign: 'center' },
-  ayyamCard:      { backgroundColor: GOLD_BG, borderRadius: 20, padding: 16, gap: 10, borderWidth: 1, borderColor: GOLD_BDR },
-  ayyamHdr:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ayyamTitle:     { color: GOLD_LT, fontSize: 12, fontWeight: '900', flex: 1 },
-  ayyamDesc:      { color: W50, fontSize: 11, fontWeight: '600', lineHeight: 17 },
-  ayyamDay:       { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: W20, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  ayyamDayActive: { backgroundColor: GOLD },
-  ayyamDayNum:    { fontSize: 18, fontWeight: '900', color: GOLD, minWidth: 24 },
-  ayyamDayLbl:    { fontSize: 12, fontWeight: '700', color: W },
-  hijriCard:      { flexDirection: 'row', backgroundColor: SURFACE, borderRadius: 18, padding: 14, gap: 10, alignItems: 'flex-start', borderWidth: 1, borderColor: GOLD_BDR },
-  hijriCardLbl:   { fontSize: 10, color: W50, fontWeight: '700' },
-  hijriCardVal:   { fontSize: 15, fontWeight: '900', color: W, marginTop: 3 },
-  lunarMonthCard: { backgroundColor: SURFACE, borderRadius: 20, padding: 16, gap: 6, borderWidth: 1, borderColor: W20 },
-  lunarTitle:     { fontSize: 13, fontWeight: '800', color: GOLD, marginBottom: 4 },
-  lunarMonthRow:  { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  lunarNum:       { width: 24, height: 24, borderRadius: 12, backgroundColor: GOLD_BG, alignItems: 'center', justifyContent: 'center' },
-  lunarNumTxt:    { fontSize: 10, fontWeight: '900', color: GOLD },
-  lunarName:      { fontSize: 12, color: W80, fontWeight: '600' },
-
-  qazaSection:   { gap: 12 },
-  qazaTotalCard: { backgroundColor: SURFACE, borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 16, borderWidth: 2 },
-  qazaCircle:    { width: 64, height: 64, borderRadius: 32, backgroundColor: W20, alignItems: 'center', justifyContent: 'center' },
-  qazaCircleNum: { fontSize: 26, fontWeight: '900' },
-  qazaTotalLbl:  { fontSize: 14, color: W, fontWeight: '700' },
-  qazaEst:       { fontSize: 11, color: W50, fontWeight: '600', marginTop: 4 },
-  qazaClear:     { fontSize: 12, color: EMRD, fontWeight: '800', marginTop: 4 },
-  targetRow:     { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: SURFACE, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: W20 },
-  targetLbl:     { color: W50, fontSize: 12, fontWeight: '700', flex: 1 },
-  targetBtn:     { width: 36, height: 36, borderRadius: 18, backgroundColor: W20, alignItems: 'center', justifyContent: 'center' },
-  targetBtnSel:  { backgroundColor: GOLD },
-  targetBtnTxt:  { color: W, fontSize: 14, fontWeight: '900' },
-  qazaTodayCard: {
-    backgroundColor: 'rgba(0, 168, 107, 0.12)',
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: 'rgba(0, 168, 107, 0.35)',
-  },
-  qazaTodayHdr: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  qazaTodayTitle: {
-    color: '#34D399',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  qazaTodaySub: {
-    color: W50,
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  qazaTodayBadge: {
-    backgroundColor: EMRD,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    alignItems: 'center',
-  },
-  qazaTodayBadgeCount: {
-    color: W,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  qazaTodayBadgeLbl: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 8,
-    fontWeight: '700',
-  },
-  qazaRow:       { flexDirection: 'row', alignItems: 'center', backgroundColor: SURFACE, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: W20, gap: 10 },
-  qazaRowLbl:    { flex: 1, fontSize: 15, fontWeight: '800' },
-  qazaCounter:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  qazaBtn:       { width: 36, height: 36, borderRadius: 18, backgroundColor: W20, alignItems: 'center', justifyContent: 'center' },
-  qazaBtnMinus:  { backgroundColor: 'rgba(220, 38, 38, 0.15)', borderWidth: 1, borderColor: 'rgba(220, 38, 38, 0.3)' },
-  qazaCount:     { fontSize: 22, fontWeight: '900', minWidth: 36, textAlign: 'center' },
-  qazaLogCard: {
-    backgroundColor: SURFACE,
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: W20,
-    gap: 10,
-  },
-  qazaLogHdr: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
     gap: 8,
   },
-  qazaLogTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: GOLD,
+  hBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hCenter: { flex: 1, minWidth: 0 },
+  hTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  hSub: { fontSize: 11.5, fontWeight: '600', marginTop: 1 },
+
+  cityBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  citySelectorPill: {
     flex: 1,
-  },
-  qazaLogEmpty: {
-    fontSize: 11,
-    color: W50,
-    fontStyle: 'italic',
-    lineHeight: 16,
-    paddingVertical: 6,
-  },
-  qazaLogList: {
-    gap: 8,
-  },
-  qazaLogItem: {
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: W20,
-    borderRadius: 10,
+    gap: 8,
+  },
+  citySelectorText: { flex: 1, fontSize: 13.5, fontWeight: '700' },
+  gpsMiniBtn: {
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: 1,
     paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  gpsMiniText: { fontSize: 12.5, fontWeight: '700' },
+
+  themeBar: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    borderRadius: 14,
+    borderWidth: 1,
     paddingVertical: 8,
   },
-  qazaLogDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  themeScroll: { paddingHorizontal: 10, gap: 8, alignItems: 'center' },
+  themeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    minHeight: 40,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  qazaLogAction: {
-    color: W,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  qazaLogDate: {
-    color: W50,
-    fontSize: 9,
-    marginTop: 1,
-  },
-  qazaLogDelta: {
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  qazaInfo:      { flexDirection: 'row', backgroundColor: 'rgba(0,168,107,0.10)', borderRadius: 16, padding: 14, gap: 8, alignItems: 'flex-start', borderWidth: 1, borderColor: 'rgba(0,168,107,0.2)' },
-  qazaInfoTxt:   { flex: 1, fontSize: 11, color: EMRD, lineHeight: 17, fontWeight: '600' },
-
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
-  modalBox:     { backgroundColor: SURFACE, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 16, maxHeight: '88%' },
-  modalHdr:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, borderBottomWidth: 1, borderBottomColor: W20 },
-  modalTitle:   { fontSize: 15, fontWeight: '900', color: GOLD },
-  settLabel:    { fontSize: 11, fontWeight: '900', color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8 },
-  settItem:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: W20, borderRadius: RADIUS.md, borderWidth: 1, borderColor: W20 },
-  settItemSel:  { backgroundColor: GOLD_BG, borderColor: GOLD },
-  settItemTxt:  { fontSize: 13, color: W80, flex: 1 },
-  locTabRow:    { flexDirection: 'row', backgroundColor: W20, borderRadius: RADIUS.md, padding: 3, gap: 3 },
-  locTab:       { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: RADIUS.sm },
-  locTabSel:    { backgroundColor: GOLD },
-  locTabTxt:    { fontSize: 12, fontWeight: '700', color: W50 },
-  locTabTxtSel: { color: BG, fontWeight: '900' },
-  textInput:    { height: 48, borderRadius: RADIUS.md, borderWidth: 1, borderColor: W20, paddingHorizontal: SPACING.md, color: W, backgroundColor: W20, fontSize: 14 },
-  fieldLbl:     { fontSize: 11, fontWeight: '700', color: W50, marginBottom: 4 },
-  settBtn:      { height: 48, backgroundColor: GOLD, borderRadius: RADIUS.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  settBtnTxt:   { color: BG, fontSize: 14, fontWeight: '900' },
-
-  // Alarm section styles
-  alarmSectionCard: {
-    backgroundColor: 'rgba(0, 46, 35, 0.7)',
-    borderRadius: RADIUS.lg,
-    padding: 14,
+  themeSwatch: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: GOLD,
-    marginBottom: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  alarmHdrRow: {
+  themeChipTxt: { fontSize: 11.5, fontWeight: '700' },
+
+  tabBar: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    gap: 4,
+  },
+  tabTxt: { fontSize: 12, fontWeight: '600' },
+
+  scroll: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
+  stackGap: { gap: 12 },
+  loadBox: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 12 },
+  loadTxt: { fontSize: 14, fontWeight: '600' },
+  retryBtn: { minHeight: 44, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center' },
+  retryTxt: { fontWeight: '800', fontSize: 14 },
+
+  noticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  noticeBannerText: { flex: 1, fontSize: 12, fontWeight: '600', lineHeight: 17 },
+
+  heroCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  heroInner: { padding: 16, gap: 12 },
+  heroDateBlock: { alignItems: 'center', gap: 2 },
+  hijri: { fontSize: 20, fontWeight: '900', letterSpacing: 0.2 },
+  gregorian: { fontSize: 12, fontWeight: '500', textAlign: 'center' },
+  hairline: { height: 1, width: '100%' },
+
+  nextRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
-  alarmSectionTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: GOLD_LT,
-  },
-  alarmSectionSub: {
-    fontSize: 10,
-    color: W80,
-    marginTop: 2,
-    lineHeight: 14,
-  },
-  alarmMasterToggle: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-    backgroundColor: W20,
-    borderWidth: 1,
-    borderColor: W50,
-  },
-  alarmMasterToggleActive: {
-    backgroundColor: GOLD,
-    borderColor: GOLD,
-  },
-  alarmMasterToggleText: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: W50,
-  },
-  alarmMasterToggleTextActive: {
-    color: BG,
-  },
-  reminderPillsRow: {
+  nextEyebrow: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1 },
+  nextTitleLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 2, flexWrap: 'wrap' },
+  nextName: { fontSize: 26, fontWeight: '900', letterSpacing: -0.4 },
+  nextTime: { fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  prevLabel: { fontSize: 11.5, marginTop: 3 },
+  nextRightCol: { alignItems: 'flex-end', gap: 6 },
+  cdPill: {
     flexDirection: 'row',
-    gap: 6,
-  },
-  reminderPill: {
-    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
     paddingVertical: 7,
-    paddingHorizontal: 6,
-    borderRadius: RADIUS.sm,
-    backgroundColor: W20,
-    alignItems: 'center',
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'transparent',
   },
-  reminderPillActive: {
-    backgroundColor: GOLD_BG,
-    borderColor: GOLD,
-  },
-  reminderPillTxt: {
-    fontSize: 10,
-    color: W50,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  reminderPillTxtActive: {
-    color: GOLD_LT,
-    fontWeight: '900',
-  },
-  prayerTogglesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  prayerToggleChip: {
+  cdTxt: { fontSize: 13.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  alarmPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.full,
-    backgroundColor: W20,
+    minHeight: 32,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'transparent',
   },
-  prayerToggleChipActive: {
-    backgroundColor: GOLD_BG,
-    borderColor: GOLD_BDR,
+  alarmPillTxt: { fontSize: 11.5, fontWeight: '700' },
+
+  makruhInlineAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
   },
-  prayerToggleChipTxt: {
-    fontSize: 11,
-    color: W50,
-    fontWeight: '700',
+  makruhDot: { width: 10, height: 10, borderRadius: 5 },
+  makruhAlertTitle: { fontSize: 14, fontWeight: '800' },
+  makruhAlertSub: { fontSize: 12, marginTop: 2 },
+
+  solarWrap: { gap: 10, marginTop: 2 },
+  solarTrack: { height: 4, borderRadius: 2, position: 'relative', justifyContent: 'center' },
+  solarFill: { height: 4, borderRadius: 2 },
+  solarDot: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    marginLeft: -11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  prayerToggleChipTxtActive: {
-    color: GOLD_LT,
-    fontWeight: '800',
+  solarLabels: { flexDirection: 'row', justifyContent: 'space-between' },
+  solarMarker: { alignItems: 'center', gap: 2 },
+  solarMrkLbl: { fontSize: 10.5, fontWeight: '600' },
+  solarMrkTime: { fontSize: 10.5, fontWeight: '700', fontVariant: ['tabular-nums'] },
+
+  summaryStrip: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, paddingTop: 10 },
+  summaryItem: { flex: 1, alignItems: 'center', gap: 2 },
+  summaryLbl: { fontSize: 10, fontWeight: '700', letterSpacing: 0.7 },
+  summaryVal: { fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  summaryDiv: { width: 1, height: 24 },
+
+  scheduleCard: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
+  scheduleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
+  sectionHeading: { fontSize: 14, fontWeight: '800' },
+  sectionMeta: { fontSize: 12, fontWeight: '600' },
+
+  pRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 12,
+  },
+  pDot: { width: 7, height: 7, borderRadius: 3.5 },
+  pCenter: { flex: 1, gap: 4 },
+  pNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  pName: { fontSize: 15 },
+  pKindText: { fontSize: 11, fontWeight: '600' },
+  nextBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  nextBadgeTxt: { fontSize: 9.5, fontWeight: '900', letterSpacing: 0.4 },
+  pMakruhNote: { fontSize: 11, fontWeight: '500' },
+  winBarTrack: { height: 3, borderRadius: 1.5, overflow: 'hidden' },
+  winBarFill: { height: '100%', borderRadius: 1.5 },
+  pTime: { fontSize: 14.5, fontVariant: ['tabular-nums'] },
+
+  makruhCard: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 6 },
+  makruhCardHdr: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },
+  makruhCardTitle: { fontSize: 13, fontWeight: '800' },
+  makruhRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 8, gap: 8 },
+  makruhRowLabel: { fontSize: 12.5, fontWeight: '700' },
+  makruhRowTime: { fontSize: 11.5, fontVariant: ['tabular-nums'], marginTop: 1 },
+  durText: { fontSize: 11.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+
+  astroCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  astroToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 48,
+  },
+  astroHdrLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  astroTitle: { fontSize: 13.5, fontWeight: '700' },
+  astroBody: { borderTopWidth: 1, padding: 14, gap: 12 },
+  astroGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  astroTile: { width: '48%', borderRadius: 12, borderWidth: 1, padding: 10, gap: 2 },
+  astroTileLbl: { fontSize: 10.5, fontWeight: '600' },
+  astroTileVal: { fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  verifyRow: { gap: 8 },
+  astroFooter: { fontSize: 11, lineHeight: 16 },
+  verifyBtn: {
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  verifyBtnTxt: { fontSize: 12, fontWeight: '700' },
+
+  mRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+  },
+  mCell: { width: 56, textAlign: 'center' },
+  mHdr: { fontSize: 11, fontWeight: '800' },
+  mDateTxt: { fontSize: 11.5, fontWeight: '700' },
+  mHijriTxt: { fontSize: 10 },
+  mTimeTxt: { fontSize: 10.5, fontVariant: ['tabular-nums'] },
+
+  moonHero: { borderRadius: 20, borderWidth: 1, padding: 22, alignItems: 'center', gap: 8 },
+  moonPhaseTitle: { fontSize: 20, fontWeight: '900' },
+  moonPhaseSub: { fontSize: 12.5, fontWeight: '600' },
+  moonBarTrack: { width: '88%', height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
+  moonBarFill: { height: '100%', borderRadius: 3 },
+  moonStatsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  moonStatTile: { flex: 1, minWidth: '45%', borderRadius: 16, borderWidth: 1, padding: 14, alignItems: 'center', gap: 4 },
+  moonStatNum: { fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  moonStatLbl: { fontSize: 11.5, fontWeight: '600' },
+  bodyMuted: { fontSize: 12.5, lineHeight: 18 },
+  ayyamRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  ayyamNum: { fontSize: 16, fontWeight: '900', minWidth: 26 },
+  ayyamLbl: { fontSize: 13, fontWeight: '700' },
+
+  qazaTotalCard: { borderRadius: 18, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  qazaCircle: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  qazaCircleNum: { fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  qazaTotalLbl: { fontSize: 15, fontWeight: '800' },
+  qazaEst: { fontSize: 12, marginTop: 3 },
+  qazaTodayMeta: { fontSize: 12, fontWeight: '700', marginTop: 4 },
+  targetRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, borderWidth: 1, padding: 12 },
+  targetLbl: { flex: 1, fontSize: 13, fontWeight: '700' },
+  targetBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  targetBtnTxt: { fontSize: 14, fontWeight: '800' },
+  qazaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
+  qazaRowLbl: { fontSize: 15, fontWeight: '700' },
+  qazaCounter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  qazaBtn: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  qazaCount: { fontSize: 20, fontWeight: '900', minWidth: 32, textAlign: 'center', fontVariant: ['tabular-nums'] },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(2,12,9,0.65)', justifyContent: 'flex-end' },
+  modalBox: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingTop: 14, maxHeight: '88%' },
+  modalHdr: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.lg, paddingBottom: 12, borderBottomWidth: 1 },
+  modalTitle: { fontSize: 16.5, fontWeight: '800' },
+  alarmCard: { borderRadius: 16, borderWidth: 1, padding: 14 },
+  alarmHdrRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  alarmTitle: { fontSize: 14.5, fontWeight: '800' },
+  alarmSub: { fontSize: 12, marginTop: 2 },
+  alarmMasterBtn: { minHeight: 36, minWidth: 56, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  alarmMasterTxt: { fontSize: 12, fontWeight: '800' },
+  reminderRow: { flexDirection: 'row', gap: 8 },
+  reminderPill: { flex: 1, minHeight: 38, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  reminderTxt: { fontSize: 12, fontWeight: '700' },
+  prayerTogglesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  prayerToggleChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1 },
+  prayerToggleTxt: { fontSize: 12, fontWeight: '700' },
+  settLabel: { fontSize: 11.5, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' },
+  settItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 13, borderRadius: 12, borderWidth: 1 },
+  settItemTxt: { fontSize: 13.5, fontWeight: '600', flex: 1 },
+  locTabRow: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
+  locTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  locTabTxt: { fontSize: 12.5, fontWeight: '700' },
+  textInput: { height: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: SPACING.md, fontSize: 14 },
+  fieldLbl: { fontSize: 11.5, fontWeight: '600', marginBottom: 4 },
+  settBtn: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  settBtnTxt: { fontSize: 14, fontWeight: '800' },
 });

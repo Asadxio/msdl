@@ -44,8 +44,11 @@ interface ClaimTeacherResponse {
 export const claimTeacherAccessCode = onCall(
   { region: "us-central1" },
   async (request: CallableRequest<ClaimTeacherRequest>): Promise<ClaimTeacherResponse> => {
-    // 1. Authenticate user
+    // 1. Authenticate user and require verified email before elevating role
     const user = await requireAuthenticatedUser(request);
+    if (!user.emailVerified) {
+      throw permissionDeniedError("Please verify your email address before claiming a Teacher Access Code.");
+    }
     logger.info(`[claimTeacherAccessCode] Invoked by uid=${user.uid} email=${user.email}`);
 
     const rawCode = (request.data?.code || "").trim();
@@ -207,16 +210,45 @@ export const claimTeacherAccessCode = onCall(
       batch.delete(targetDoc.ref);
     }
 
-    // 5b. Update the user's document
+    // 5b. Update the user's document (preserve org fallback safely)
+    const resolvedOrgId = String(teacherData.organization_id || callerOrg || "mslb-main").trim() || "mslb-main";
     const userRef = collections.users().doc(user.uid);
     batch.update(userRef, {
       role: "teacher",
       status: "approved",
       teacher_id: teacherId,
-      organization_id: teacherData.organization_id || "mslb-main",
+      organization_id: resolvedOrgId,
       name: teacherName,
       updated_at: now,
     });
+
+    // 5b-2. Keep public directory profile and org membership in sync for teacher queries & rules
+    batch.set(
+      db.collection("public_profiles").doc(user.uid),
+      {
+        uid: user.uid,
+        name: teacherName,
+        role: "teacher",
+        status: "approved",
+        organization_id: resolvedOrgId,
+        searchable: true,
+        is_active: true,
+        updated_at: now,
+      },
+      { merge: true }
+    );
+    batch.set(
+      db.collection("organization_memberships").doc(`${resolvedOrgId}_${user.uid}`),
+      {
+        organization_id: resolvedOrgId,
+        user_id: user.uid,
+        role: "teacher",
+        status: "active",
+        updated_at: now,
+        joined_at: now,
+      },
+      { merge: true }
+    );
 
     // 5c. Update all matched courses to point to canonical user.uid
     matchedCourses.forEach((c) => {

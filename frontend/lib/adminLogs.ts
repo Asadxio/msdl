@@ -1,6 +1,5 @@
 import type { UserProfile } from '@/context/AuthContext';
 import { normalizeRole } from '@/lib/roles';
-import { isFounderEmail } from '@/lib/founderPolicy';
 
 type AdminLogInput = {
   action: string;
@@ -17,8 +16,8 @@ type AdminLogInput = {
  * actor eligibility without triggering client `permission-denied` noise.
  */
 export async function createAdminLog(profile: UserProfile | null, input: AdminLogInput): Promise<void> {
-  const isFounder = isFounderEmail(profile?.email);
   const actorRole = normalizeRole(profile?.role, 'adminLogs.actor');
-  if (!isFounder && !['admin', 'super_admin'].includes(actorRole)) return;
+  const actorStatus = String(profile?.status || '').trim().toLowerCase();
+  if (!['admin', 'super_admin'].includes(actorRole) || !['approved', 'active'].includes(actorStatus)) return;
   if (!input.action || !input.performed_by) return;
 }

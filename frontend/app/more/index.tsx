@@ -10,7 +10,7 @@ import Constants from 'expo-constants';
 import { COLORS, SHADOWS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants/theme';
 import { androidStatusBarBg } from '@/lib/statusBar';
 import { useAuth } from '@/context/AuthContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useHiddenOwnerTrigger } from '@/lib/ownerGate';
 import { useActiveOrganization } from '@/lib/tenantContext';
 import { useData } from '@/context/DataContext';
@@ -188,7 +188,7 @@ export default function MoreLandingScreen() {
 
   const { activeOrg } = useActiveOrganization();
   const insets = useSafeAreaInsets();
-  const { profile, user } = useAuth();
+  const { profile, user, customClaims } = useAuth();
   const { lessonProgress, courses, books } = useData();
 
   const quizzesCompleted = useMemo(() => {
@@ -197,11 +197,16 @@ export default function MoreLandingScreen() {
   }, [lessonProgress]);
   const totalCourses = useMemo(() => Array.isArray(courses) ? courses.length : 0, [courses]);
   const totalBooks = useMemo(() => Array.isArray(books) ? books.length : 0, [books]);
-  const isSuperAdmin = profile?.role === 'super_admin' || isFounderEmail(profile?.email || user?.email);
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isSuperAdmin || profile?.role === 'admin';
   const [teacherCodeModalVisible, setTeacherCodeModalVisible] = useState(false);
   const handleHiddenOwnerTap = useHiddenOwnerTrigger({
-    allowed: isFounderEmail(user?.email || profile?.email) || profile?.role === 'super_admin',
+    allowed: isSuperAdmin,
     onUnlock: () => router.push('/admin/organizations'),
   });
 

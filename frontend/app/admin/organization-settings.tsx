@@ -21,7 +21,7 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrganizationMetadata } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -31,8 +31,13 @@ export default function OrganizationSettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { showToast } = useToast();
-  const { profile, user } = useAuth();
-  const isSuperAdmin = isFounderEmail(user?.email || profile?.email || '') || profile?.role === 'super_admin';
+  const { profile, user, customClaims } = useAuth();
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isSuperAdmin || profile?.role === 'admin';
   const { activeOrgId, activeOrg, loading: orgLoading } = useActiveOrganization();
 

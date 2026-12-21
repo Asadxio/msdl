@@ -14,7 +14,7 @@ import { auth, db } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { createAdminLog } from '@/lib/adminLogs';
 import { ADMIN_DEFAULT_PAGE_SIZE, fetchCursorPage } from '@/lib/adminPagination';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
@@ -80,8 +80,13 @@ export default function AdminPaymentsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { showToast } = useToast();
-  const { user, profile } = useAuth();
-  const isFounder = isFounderEmail(profile?.email || user?.email);
+  const { user, profile, customClaims } = useAuth();
+  const isFounder = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isFounder || hasPermission(profile, 'admin.payments.review') || profile?.role === 'super_admin' || profile?.role === 'admin';
   const { activeOrgId, isDefaultOrg, activeOrg } = useActiveOrganization();
 

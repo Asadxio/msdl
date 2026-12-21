@@ -20,7 +20,7 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { getHadithBooks } from '@/lib/hadithService';
 import { getDuaCategories } from '@/lib/duasService';
 import { getAllNames } from '@/lib/asmaUlHusnaService';
@@ -32,10 +32,14 @@ export default function AdminIslamicContentScreen() {
   const router = useRouter();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
+  const { user, profile, customClaims } = useAuth();
   const isAdmin =
-    isFounderEmail(profile?.email) ||
-    profile?.founder === true ||
+    hasSuperAdminAuthority({
+      emailVerified: user?.emailVerified,
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    }) ||
     hasPermission(profile, 'admin.academics.manage') ||
     profile?.role === 'super_admin' ||
     profile?.role === 'admin';

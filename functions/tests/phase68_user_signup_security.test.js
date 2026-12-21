@@ -49,6 +49,7 @@ async function run() {
     is_minor: false,
     age_bracket: '18_plus',
     phone: '+919739304964',
+    gender: 'female',
     whatsapp_consent: true,
     whatsapp_consent_at: new Date(),
   };
@@ -156,6 +157,7 @@ async function run() {
     is_minor: false,
     age_bracket: '18_plus',
     phone: '+919739304964',
+    gender: 'female',
     whatsapp_consent: true,
     whatsapp_consent_at: new Date(),
   };
@@ -217,6 +219,17 @@ async function run() {
     console.log('  [PASS] TEST 9: Pending student injecting unauthorized key -> DENY');
   } catch (err) {
     console.error('  [FAIL] TEST 9: Unauthorized key should have been DENIED:', err.message);
+  }
+
+  // TEST 9b: Invalid gender enum value -> DENY
+  try {
+    await assertFails(dbRace.collection('users').doc(UID_RACE).set({
+      ...fullSignupPayload,
+      gender: 'invalid_value',
+    }));
+    console.log('  [PASS] TEST 9b: Invalid gender value -> DENY');
+  } catch (err) {
+    console.error('  [FAIL] TEST 9b: Invalid gender value should have been DENIED:', err.message);
   }
 
   await testEnv.cleanup();

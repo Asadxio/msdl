@@ -28,7 +28,7 @@ import { useAuth } from '@/context/AuthContext';
 import { hasPermission } from '@/lib/rbac';
 import { isValidHttpsUrl, normalizeGoogleDriveFileUrl } from '@/lib/links';
 import { withTimeout } from '@/lib/errors';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { useToast } from '@/components/ui/ToastProvider';
 
@@ -60,9 +60,15 @@ export default function AddBookScreen() {
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { books, addBook, refetchBooks } = useData();
-  const { profile } = useAuth();
+  const { profile, user, customClaims } = useAuth();
   const { activeOrgId, activeOrg } = useActiveOrganization();
-  const isAdmin = isFounderEmail(profile?.email) || profile?.founder === true || hasPermission(profile, 'admin.academics.manage');
+  const isAdmin =
+    hasSuperAdminAuthority({
+      emailVerified: user?.emailVerified,
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    }) || hasPermission(profile, 'admin.academics.manage');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');

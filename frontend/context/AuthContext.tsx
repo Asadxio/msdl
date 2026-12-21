@@ -4,10 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithCredential,
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
   sendEmailVerification,
-  sendPasswordResetEmail,
   User,
   updateEmail,
   updateProfile,
@@ -21,7 +22,7 @@ import {
   collection, doc, getDoc, getDocs, increment, limit, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { auth, db, functions } from '@/lib/firebase';
-import { normalizeFirebaseError, withTimeout } from '@/lib/errors';
+import { isLikelyOffline, normalizeFirebaseError, withTimeout } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { startupLog } from '@/lib/startup';
 import { normalizeRole, type AppRole, type OnboardingRole } from '@/lib/roles';
@@ -33,7 +34,8 @@ import {
   trackEmailVerificationError,
 } from '@/lib/emailVerificationAnalytics';
 import { trackEvent } from '@/lib/analytics';
-import { PASSWORD_RESET_ACTION_CODE_SETTINGS, sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
+import { sendPasswordResetEmailWithFallback, sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
+import { signInWithGoogleNative, signOutGoogleNative } from '@/lib/googleAuth';
 import { dispatchWelcomeNotification } from '@/lib/notifications';
 import { LEGAL_DOCS } from '@/lib/legal';
 
@@ -66,13 +68,36 @@ export type ChangeEmailResult = {
   email?: string;
 };
 
+export type GoogleSignInResult = {
+  error: string | null;
+  cancelled?: boolean;
+  needsProfileCompletion?: boolean;
+  code?: string;
+};
+
+export type CompleteGoogleProfileInput = {
+  name: string;
+  gender: 'male' | 'female';
+  phone: string;
+  is_minor: boolean;
+  age_bracket: string;
+  guardian_name?: string;
+  guardian_phone?: string;
+  whatsapp_consent: boolean;
+  organization_id?: string;
+  teacher_code?: string;
+};
+
 type AuthContextType = {
   user: User | null;
   profile: UserProfile | null;
   profileIssue: ProfileIssue;
   authLoading: boolean;
   emailVerified: boolean;
+  needsGoogleProfileCompletion: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
+  signInWithGoogle: () => Promise<GoogleSignInResult>;
+  completeGoogleProfile: (input: CompleteGoogleProfileInput) => Promise<{ error: string | null; teacherWarning?: string }>;
   signUp: (
     name: string,
     email: string,
@@ -114,7 +139,10 @@ const AuthContext = createContext<AuthContextType>({
   profileIssue: null,
   authLoading: true,
   emailVerified: false,
+  needsGoogleProfileCompletion: false,
   signIn: async () => null,
+  signInWithGoogle: async () => ({ error: null }),
+  completeGoogleProfile: async () => ({ error: null }),
   signUp: async () => null,
   signOut: async () => {},
   refreshProfile: async () => {},
@@ -153,7 +181,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [hasMfaEnrolled, setHasMfaEnrolled] = useState(false);
   const [showSignupVerificationPrompt, setShowSignupVerificationPrompt] = useState(false);
   const [signupVerificationFlowActive, setSignupVerificationFlowActive] = useState(false);
+  const [needsGoogleProfileCompletion, setNeedsGoogleProfileCompletion] = useState(false);
+  const needsGoogleProfileCompletionRef = useRef(false);
   const claimsSyncAttemptedRef = useRef<string | null>(null);
+
+  const updateNeedsGoogleProfileCompletion = useCallback((value: boolean) => {
+    needsGoogleProfileCompletionRef.current = value;
+    setNeedsGoogleProfileCompletion(value);
+  }, []);
 
   const emailVerified = user?.emailVerified ?? false;
   const hasSuperAdminClaim = Boolean(
@@ -300,12 +335,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         await AsyncStorage.setItem(getProfileCacheKey(uid), JSON.stringify(nextProfile)).catch(() => {});
       } else {
-        if (isSigningUpRef.current) {
-          logger.info('[AuthContext] fetchProfile skipped auto-heal because signUp is in-flight for uid:', uid);
+        if (isSigningUpRef.current || needsGoogleProfileCompletionRef.current) {
+          logger.info('[AuthContext] fetchProfile skipped auto-heal because signup/profile completion is in-flight for uid:', uid);
           return;
         }
         const currentUser = auth.currentUser;
         if (currentUser && currentUser.uid === uid) {
+          const isGoogleAccount = Array.isArray(currentUser.providerData)
+            && currentUser.providerData.some((p) => p?.providerId === 'google.com');
+          if (isGoogleAccount) {
+            const claims = await loadTokenState(currentUser, false);
+            const hasSuperClaim = Boolean(
+              currentUser.emailVerified && claims?.super_admin === true && claims?.role === 'super_admin'
+            );
+            if (!hasSuperClaim) {
+              updateNeedsGoogleProfileCompletion(true);
+              setProfile(null);
+              setProfileIssue(null);
+              setProfileOffline(false);
+              return;
+            }
+          }
           try {
             const fallbackName = currentUser.displayName || (currentUser.email?.split('@')[0] || 'طالبہ');
             const safeEmail = (currentUser.email || '').trim().toLowerCase();
@@ -374,7 +424,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const usedCache = await applyCachedProfile(uid, 'auth.cachedProfile');
       if (!usedCache) {
         setProfile(null);
-        setProfileIssue('missing_profile_document');
+        // Do not falsely report missing_profile_document on transient network/permission errors.
+        setProfileOffline(isLikelyOffline(err));
       }
     }
   };
@@ -512,9 +563,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setProfileOffline(Boolean(snap.metadata.fromCache && !snap.metadata.hasPendingWrites));
                 if (!snap.exists()) {
                   startupLog('Profile loaded', { exists: false, fromCache: snap.metadata.fromCache });
-                  if (isSigningUpRef.current) {
-                    startupLog('Profile document missing while signUp is in-flight; skipping auto-heal');
+                  if (isSigningUpRef.current || needsGoogleProfileCompletionRef.current) {
+                    startupLog('Profile document missing while signUp/Google onboarding is in-flight; skipping auto-heal');
                     return;
+                  }
+                  const isGoogleAccount = Array.isArray(firebaseUser.providerData)
+                    && firebaseUser.providerData.some((p) => p?.providerId === 'google.com');
+                  if (isGoogleAccount) {
+                    const hasSuperClaim = Boolean(
+                      firebaseUser.emailVerified && tokenClaims?.super_admin === true && tokenClaims?.role === 'super_admin'
+                    );
+                    if (!hasSuperClaim) {
+                      updateNeedsGoogleProfileCompletion(true);
+                      setProfile(null);
+                      setProfileIssue(null);
+                      return;
+                    }
                   }
                   try {
                     const fallbackName = firebaseUser.displayName || (firebaseUser.email?.split('@')[0] || 'طالبہ');
@@ -619,6 +683,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       updated_at: serverTimestamp(),
                     }, { merge: true }).catch(() => {});
                     nextProfile.status = 'approved';
+                    void dispatchWelcomeNotification(firebaseUser.uid, nextProfile.name, undefined, resolvedOrgId).catch(() => {});
                   } catch (e) {
                     // Non-fatal; user can re-login to retry
                   }
@@ -630,9 +695,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   }
                   return nextProfile;
                 });
+                updateNeedsGoogleProfileCompletion(false);
                 setProfileIssue(issue);
                 await AsyncStorage.setItem(getProfileCacheKey(firebaseUser.uid), JSON.stringify(nextProfile)).catch(() => {});
-                await syncPublicProfile(firebaseUser.uid, nextProfile);
+                if (firebaseUser.emailVerified && nextProfile.status === 'approved') {
+                  await syncPublicProfile(firebaseUser.uid, nextProfile);
+                }
               }, async (err) => {
                 logger.warn('Profile realtime listener failed:', err);
                 startupLog('Profile listener failed', { message: String((err as any)?.message || err) });
@@ -641,6 +709,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               });
             } else {
               startupLog('Profile loaded', { skipped: 'no-user' });
+              updateNeedsGoogleProfileCompletion(false);
               setProfile(null);
               setProfileIssue(null);
             }
@@ -677,23 +746,276 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const safeEmail = email.trim().toLowerCase();
     if (!safeEmail || !password) return 'Please enter email and password';
     try {
-      const cred = await withTimeout(signInWithEmailAndPassword(auth, safeEmail, password));
+      const cred = await withTimeout(
+        signInWithEmailAndPassword(auth, safeEmail, password),
+        25000,
+        'Sign-in timed out. Please check your connection and try again.'
+      );
       try {
-        await cred.user.reload();
-        await cred.user.getIdToken(true);
+        await withTimeout(cred.user.reload(), 10000);
+        await withTimeout(cred.user.getIdToken(true), 10000);
       } catch {}
-      await updateDoc(doc(db, 'users', cred.user.uid), { last_login_at: serverTimestamp() }).catch(() => {});
+      await withTimeout(
+        updateDoc(doc(db, 'users', cred.user.uid), { last_login_at: serverTimestamp() }),
+        5000
+      ).catch(() => {});
       await fetchProfile(cred.user.uid);
       return null;
     } catch (err: any) {
-      const code = err?.code || '';
-      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') return 'Invalid email or password';
-      if (code === 'auth/wrong-password') return 'Invalid email or password';
+      const code = String(err?.code || '');
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+        return 'Invalid email or password';
+      }
       if (code === 'auth/invalid-email') return 'Invalid email format';
       if (code === 'auth/too-many-requests') return 'Too many attempts. Please try again later';
-      if (code === 'auth/network-request-failed') return 'Network error. Check your internet connection';
+      if (code === 'auth/network-request-failed') return 'Connection is slow or unavailable. Please check your internet and try again.';
       if (code === 'auth/user-disabled') return 'This account has been disabled';
+      if (code === 'auth/operation-not-allowed') return 'Email/password sign-in is currently unavailable. Please contact Madrasa support.';
+      if (code === 'auth/internal-error') return 'Authentication service encountered an error. Please try again.';
       return normalizeFirebaseError(err, 'Login failed. Please try again');
+    }
+  };
+
+  const signInWithGoogle = async (): Promise<GoogleSignInResult> => {
+    const nativeResult = await signInWithGoogleNative();
+    if (nativeResult.cancelled) {
+      return { error: null, cancelled: true };
+    }
+    if (nativeResult.error || !nativeResult.idToken) {
+      return {
+        error: nativeResult.error || 'Google Sign-In failed.',
+        code: 'code' in nativeResult ? nativeResult.code : undefined,
+      };
+    }
+
+    isSigningUpRef.current = true;
+    try {
+      const credential = GoogleAuthProvider.credential(nativeResult.idToken);
+      const cred = await withTimeout(
+        signInWithCredential(auth, credential),
+        25000,
+        'Google sign-in timed out. Please check your connection and try again.'
+      );
+
+      try {
+        await withTimeout(cred.user.reload(), 10000);
+      } catch {}
+      const claims = await loadTokenState(cred.user, true);
+
+      const userSnap = await withTimeout(
+        getDoc(doc(db, 'users', cred.user.uid)),
+        15000,
+        'Profile lookup timed out. Please try again.'
+      );
+
+      if (userSnap.exists()) {
+        // Existing Student / Teacher / Admin / Super Admin — preserve all server-assigned fields.
+        updateNeedsGoogleProfileCompletion(false);
+        await withTimeout(
+          updateDoc(doc(db, 'users', cred.user.uid), { last_login_at: serverTimestamp() }),
+          5000
+        ).catch(() => {});
+        await fetchProfile(cred.user.uid);
+        return { error: null, needsProfileCompletion: false };
+      }
+
+      // Verified Custom-Claim-only Super Admin (no Firestore doc required)
+      const isClaimSuperAdmin = Boolean(
+        cred.user.emailVerified && claims?.super_admin === true && claims?.role === 'super_admin'
+      );
+      if (isClaimSuperAdmin) {
+        updateNeedsGoogleProfileCompletion(false);
+        return { error: null, needsProfileCompletion: false };
+      }
+
+      // New Google user — hold on /auth/complete-profile until mandatory SUFFAH & Child Safety details are saved.
+      updateNeedsGoogleProfileCompletion(true);
+      setProfile(null);
+      setProfileIssue(null);
+      setProfileOffline(false);
+      return { error: null, needsProfileCompletion: true };
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      if (code === 'auth/account-exists-with-different-credential') {
+        return {
+          error: 'An account already exists with this email using Email & Password. Please sign in with your password instead.',
+          code,
+        };
+      }
+      if (code === 'auth/user-disabled') {
+        return { error: 'This account has been disabled. Please contact Madrasa support.', code };
+      }
+      if (code === 'auth/too-many-requests') {
+        return { error: 'Too many attempts. Please wait a minute and try again.', code };
+      }
+      if (code === 'auth/operation-not-allowed') {
+        return { error: 'Google Sign-In is currently unavailable. Please use Email & Password.', code };
+      }
+      if (code === 'auth/network-request-failed') {
+        return { error: 'Connection is slow or unavailable. Please check your internet and try again.', code };
+      }
+      return { error: normalizeFirebaseError(err, 'Google Sign-In failed. Please try again.'), code };
+    } finally {
+      isSigningUpRef.current = false;
+    }
+  };
+
+  const completeGoogleProfile = async (
+    input: CompleteGoogleProfileInput
+  ): Promise<{ error: string | null; teacherWarning?: string }> => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      return { error: 'Your Google session expired. Please sign in again.' };
+    }
+
+    const safeName = input.name.trim();
+    const safeEmail = (currentUser.email || '').trim().toLowerCase();
+    const targetOrgId = (
+      input.organization_id ||
+      getActiveOrganizationIdSync() ||
+      DEFAULT_ORGANIZATION_ID
+    ).trim().slice(0, 64) || DEFAULT_ORGANIZATION_ID;
+
+    if (safeName.length < 3) {
+      return { error: 'Please enter a valid full name (at least 3 characters).' };
+    }
+    if (!safeEmail) {
+      return { error: 'No verified email found on your Google account. Please use Email & Password signup.' };
+    }
+
+    const isPermissionDeniedError = (err: unknown): boolean => {
+      const code = String((err as any)?.code || '').toLowerCase();
+      const message = String((err as any)?.message || '').toLowerCase();
+      return code.includes('permission-denied') || message.includes('insufficient permissions');
+    };
+
+    isSigningUpRef.current = true;
+    try {
+      const userRef = doc(db, 'users', currentUser.uid);
+      const existingSnap = await withTimeout(getDoc(userRef), 10000).catch(() => null);
+      if (existingSnap?.exists()) {
+        // Never overwrite an existing profile (preserves Teacher/Admin/Super Admin roles).
+        updateNeedsGoogleProfileCompletion(false);
+        await fetchProfile(currentUser.uid);
+        return { error: null };
+      }
+
+      const createPayload: Record<string, any> = {
+        name: safeName,
+        email: safeEmail,
+        role: 'student',
+        status: 'pending',
+        organization_id: targetOrgId,
+        referral_code: generateReferralCode(safeName),
+        referred_by: null,
+        referral_count: 0,
+        last_login_at: serverTimestamp(),
+        created_at: serverTimestamp(),
+        is_minor: Boolean(input.is_minor),
+        age_bracket: input.age_bracket || (input.is_minor ? 'under_18' : '18_plus'),
+        ...(input.guardian_name ? { guardian_name: input.guardian_name.trim() } : {}),
+        ...(input.guardian_phone ? { guardian_phone: input.guardian_phone.trim() } : {}),
+        ...(input.phone ? { phone: input.phone.trim() } : {}),
+        gender: input.gender,
+        whatsapp_consent: Boolean(input.whatsapp_consent),
+        whatsapp_consent_at: serverTimestamp(),
+      };
+
+      try {
+        await withTimeout(setDoc(userRef, createPayload), 20000, 'Profile initialization timed out');
+      } catch (err) {
+        if (isPermissionDeniedError(err) && 'gender' in createPayload) {
+          const { gender: _omitGender, ...legacyPayload } = createPayload;
+          await withTimeout(setDoc(userRef, legacyPayload), 20000, 'Profile initialization timed out');
+        } else {
+          throw err;
+        }
+      }
+
+      const isVerified = Boolean(currentUser.emailVerified);
+      let finalStatus: UserProfile['status'] = 'pending';
+      if (isVerified) {
+        await withTimeout(currentUser.getIdToken(true), 10000).catch(() => {});
+        await withTimeout(
+          updateDoc(userRef, {
+            status: 'approved',
+            updated_at: serverTimestamp(),
+          }),
+          15000
+        ).catch(() => {});
+        finalStatus = 'approved';
+      }
+
+      await withTimeout(
+        setDoc(doc(db, 'users', currentUser.uid, 'compliance', 'legal_acceptance'), {
+          accepted: {
+            terms: { version: LEGAL_DOCS.terms.version, acceptedAt: serverTimestamp() },
+            privacy: { version: LEGAL_DOCS.privacy.version, acceptedAt: serverTimestamp() },
+            community: { version: LEGAL_DOCS.community.version, acceptedAt: serverTimestamp() },
+            ...(input.is_minor ? {
+              minor_guardian_consent: { version: LEGAL_DOCS.terms.version, acceptedAt: serverTimestamp() },
+            } : {}),
+          },
+          acceptance_updated_at: serverTimestamp(),
+          policy_bundle_version: `${LEGAL_DOCS.terms.version}|${LEGAL_DOCS.privacy.version}|${LEGAL_DOCS.community.version}`,
+          is_minor: Boolean(input.is_minor),
+          age_bracket: input.age_bracket || (input.is_minor ? 'under_18' : '18_plus'),
+          ...(input.guardian_name ? { guardian_name: input.guardian_name.trim() } : {}),
+          ...(input.guardian_phone ? { guardian_phone: input.guardian_phone.trim() } : {}),
+        }),
+        10000
+      ).catch(() => {});
+
+      const publicPayload: Record<string, any> = {
+        uid: currentUser.uid,
+        name: safeName,
+        role: 'student',
+        status: finalStatus,
+        organization_id: targetOrgId,
+        gender: input.gender,
+        searchable: finalStatus === 'approved',
+        is_active: finalStatus === 'approved',
+        photo_url: currentUser.photoURL || '',
+        avatar: 'person',
+        updated_at: serverTimestamp(),
+      };
+      try {
+        await withTimeout(setDoc(doc(db, 'public_profiles', currentUser.uid), publicPayload, { merge: true }), 10000);
+      } catch (pubErr) {
+        if (isPermissionDeniedError(pubErr)) {
+          const { gender: _omitGender, ...legacyPublic } = publicPayload;
+          await withTimeout(setDoc(doc(db, 'public_profiles', currentUser.uid), legacyPublic, { merge: true }), 10000).catch(() => {});
+        }
+      }
+
+      void setActiveOrganizationId(targetOrgId).catch(() => {});
+
+      let teacherWarning: string | undefined;
+      const cleanTeacherCode = (input.teacher_code || '').trim();
+      if (cleanTeacherCode && isVerified) {
+        try {
+          const claimCall = httpsCallable(functions, 'claimTeacherAccessCode');
+          await withTimeout(claimCall({ code: cleanTeacherCode }), 15000);
+          await refreshClaims();
+        } catch (claimErr: any) {
+          teacherWarning = normalizeFirebaseError(
+            claimErr,
+            'Your account is ready, but the Teacher Access Code could not be applied. You can enter it later from Account settings.'
+          );
+        }
+      }
+
+      await fetchProfile(currentUser.uid);
+      if (finalStatus === 'approved') {
+        void dispatchWelcomeNotification(currentUser.uid, safeName, undefined, targetOrgId).catch(() => {});
+      }
+      updateNeedsGoogleProfileCompletion(false);
+      void markSignupCompleted(currentUser.uid);
+      return { error: null, teacherWarning };
+    } catch (err: any) {
+      return { error: normalizeFirebaseError(err, 'Could not finish setting up your account. Please try again.') };
+    } finally {
+      isSigningUpRef.current = false;
     }
   };
 
@@ -718,10 +1040,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const safeRole = role === 'teacher' ? 'teacher' : 'student';
     const safeName = name.trim();
     const safeEmail = email.trim().toLowerCase();
-    const normalizedPassword = password.trim();
+    // Preserve exact password without trimming so signUp and signIn always match
     if (!safeName || !safeEmail || !password) return 'Please fill in all required fields';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeEmail)) return 'Invalid email format';
-    if (normalizedPassword.length < 6) return 'Password must be at least 6 characters';
+    if (password.length < 6) return 'Password must be at least 6 characters';
 
     const debugLog = (...args: any[]) => {
       if (__DEV__) {
@@ -734,52 +1056,128 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    setSignupVerificationFlowActive(true);
-    isSigningUpRef.current = true;
-    try {
-      let referrerId: string | null = null;
+    const isPermissionDeniedError = (err: unknown): boolean => {
+      const code = String((err as any)?.code || '').toLowerCase();
+      const message = String((err as any)?.message || '').toLowerCase();
+      return code.includes('permission-denied') || message.includes('insufficient permissions');
+    };
 
-      debugLog('[SIGNUP_DEBUG] Attempting createUserWithEmailAndPassword for:', safeEmail);
-      const cred = await withTimeout(createUserWithEmailAndPassword(auth, safeEmail, normalizedPassword));
-      debugLog('[SIGNUP_DEBUG] createUserWithEmailAndPassword SUCCESS, uid:', cred.user.uid);
-
-      const targetOrgId = (
-        complianceData?.organization_id ||
-        getActiveOrganizationIdSync() ||
-        DEFAULT_ORGANIZATION_ID
-      ).trim();
-
-      // Write users/{uid} document immediately to establish authoritative profile before any background listeners
-      debugLog('[SIGNUP_DEBUG] Attempting immediate write to users/', cred.user.uid);
+    const writeUserDocWithLegacyGenderFallback = async (
+      ref: ReturnType<typeof doc>,
+      payload: Record<string, any>,
+      options?: { merge?: boolean },
+    ) => {
       try {
         await withTimeout(
-          setDoc(doc(db, 'users', cred.user.uid), {
-            name: safeName,
-            email: (cred.user.email || safeEmail).trim().toLowerCase(),
-            role: safeRole,
-            status: 'pending',
-            organization_id: targetOrgId,
-            referral_code: generateReferralCode(name),
-            referred_by: referrerId,
-            referral_count: 0,
-            last_login_at: serverTimestamp(),
-            created_at: serverTimestamp(),
+          options?.merge ? setDoc(ref, payload, { merge: true }) : setDoc(ref, payload),
+          20000,
+          'Profile initialization timed out'
+        );
+      } catch (err) {
+        if (isPermissionDeniedError(err) && 'gender' in payload) {
+          debugLog('[SIGNUP_DEBUG] Retrying users doc write without gender field for compatibility with deployed Firestore rules');
+          const { gender: _omitGender, ...legacyCompatiblePayload } = payload;
+          await withTimeout(
+            options?.merge
+              ? setDoc(ref, legacyCompatiblePayload, { merge: true })
+              : setDoc(ref, legacyCompatiblePayload),
+            20000,
+            'Profile initialization timed out'
+          );
+          return;
+        }
+        throw err;
+      }
+    };
+
+    const writePublicProfileNonFatal = async (
+      uid: string,
+      payload: Record<string, any>,
+    ) => {
+      try {
+        await withTimeout(setDoc(doc(db, 'public_profiles', uid), payload, { merge: true }), 10000);
+        debugLog('[SIGNUP_DEBUG] Successfully wrote public_profiles/', uid);
+      } catch (pubErr: any) {
+        if (isPermissionDeniedError(pubErr) && 'gender' in payload) {
+          const { gender: _omitGender, ...legacyPublicPayload } = payload;
+          await withTimeout(setDoc(doc(db, 'public_profiles', uid), legacyPublicPayload, { merge: true }), 10000).catch((retryErr) => {
+            debugError('[SIGNUP_DEBUG] Non-fatal public_profiles retry warning:', retryErr);
+          });
+          return;
+        }
+        debugError('[SIGNUP_DEBUG] Non-fatal public_profiles write warning:', pubErr);
+      }
+    };
+
+    const writeLegalAcceptanceNonFatal = async (uid: string) => {
+      try {
+        await withTimeout(
+          setDoc(doc(db, 'users', uid, 'compliance', 'legal_acceptance'), {
+            accepted: {
+              terms: { version: LEGAL_DOCS.terms.version, acceptedAt: serverTimestamp() },
+              privacy: { version: LEGAL_DOCS.privacy.version, acceptedAt: serverTimestamp() },
+              community: { version: LEGAL_DOCS.community.version, acceptedAt: serverTimestamp() },
+              ...(complianceData?.is_minor ? {
+                minor_guardian_consent: { version: LEGAL_DOCS.terms.version, acceptedAt: serverTimestamp() },
+              } : {}),
+            },
+            acceptance_updated_at: serverTimestamp(),
+            policy_bundle_version: `${LEGAL_DOCS.terms.version}|${LEGAL_DOCS.privacy.version}|${LEGAL_DOCS.community.version}`,
             is_minor: Boolean(complianceData?.is_minor),
             age_bracket: complianceData?.age_bracket || (complianceData?.is_minor ? 'under_18' : '18_plus'),
             ...(complianceData?.guardian_name ? { guardian_name: complianceData.guardian_name } : {}),
             ...(complianceData?.guardian_phone ? { guardian_phone: complianceData.guardian_phone } : {}),
-            ...(complianceData?.phone ? { phone: complianceData.phone } : {}),
-            ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
-            whatsapp_consent: Boolean(complianceData?.whatsapp_consent ?? true),
-            whatsapp_consent_at: serverTimestamp(),
           }),
-          10000,
-          'Profile initialization timed out'
+          10000
         );
+      } catch (legalErr: any) {
+        debugError('[SIGNUP_DEBUG] Non-fatal legal_acceptance write warning:', legalErr);
+      }
+    };
+
+    setSignupVerificationFlowActive(true);
+    isSigningUpRef.current = true;
+    try {
+      const referrerId: string | null = null;
+      const targetOrgId = (
+        complianceData?.organization_id ||
+        getActiveOrganizationIdSync() ||
+        DEFAULT_ORGANIZATION_ID
+      ).trim().slice(0, 64) || DEFAULT_ORGANIZATION_ID;
+
+      debugLog('[SIGNUP_DEBUG] Attempting createUserWithEmailAndPassword for:', safeEmail);
+      const cred = await withTimeout(
+        createUserWithEmailAndPassword(auth, safeEmail, password),
+        25000,
+        'Account creation timed out. Please check your connection and try again.'
+      );
+      debugLog('[SIGNUP_DEBUG] createUserWithEmailAndPassword SUCCESS, uid:', cred.user.uid);
+
+      // Write users/{uid} document immediately to establish authoritative profile before any background listeners
+      debugLog('[SIGNUP_DEBUG] Attempting immediate write to users/', cred.user.uid);
+      try {
+        await writeUserDocWithLegacyGenderFallback(doc(db, 'users', cred.user.uid), {
+          name: safeName,
+          email: (cred.user.email || safeEmail).trim().toLowerCase(),
+          role: safeRole,
+          status: 'pending',
+          organization_id: targetOrgId,
+          referral_code: generateReferralCode(safeName),
+          referred_by: referrerId,
+          referral_count: 0,
+          last_login_at: serverTimestamp(),
+          created_at: serverTimestamp(),
+          is_minor: Boolean(complianceData?.is_minor),
+          age_bracket: complianceData?.age_bracket || (complianceData?.is_minor ? 'under_18' : '18_plus'),
+          ...(complianceData?.guardian_name ? { guardian_name: complianceData.guardian_name } : {}),
+          ...(complianceData?.guardian_phone ? { guardian_phone: complianceData.guardian_phone } : {}),
+          ...(complianceData?.phone ? { phone: complianceData.phone } : {}),
+          ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
+          whatsapp_consent: Boolean(complianceData?.whatsapp_consent ?? true),
+          whatsapp_consent_at: serverTimestamp(),
+        });
         debugLog('[SIGNUP_DEBUG] Successfully wrote users/', cred.user.uid);
 
-        // Establish synchronous authoritative profile state immediately so navigation guards
-        // have full access without an unnecessary network round-trip.
         void setActiveOrganizationId(targetOrgId).catch(() => {});
 
         const initialProfile: UserProfile = {
@@ -795,16 +1193,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfileOffline(false);
         void AsyncStorage.setItem(getProfileCacheKey(cred.user.uid), JSON.stringify(initialProfile)).catch(() => {});
       } catch (userErr: any) {
-        debugError('[SIGNUP_DEBUG] FAILED write to users/. Rolling back auth user. Code:', userErr?.code, 'Message:', userErr?.message);
-        // Rollback orphaned Firebase Auth account so subsequent attempt does not throw 'email-already-in-use'
-        await cred.user.delete().catch((delErr) => {
-          debugError('[SIGNUP_DEBUG] Auth user rollback deletion warning:', delErr);
-        });
+        const offlineOrTimeout = isLikelyOffline(userErr);
+        debugError('[SIGNUP_DEBUG] FAILED write to users/. Code:', userErr?.code, 'Message:', userErr?.message, 'offlineOrTimeout:', offlineOrTimeout);
+        if (offlineOrTimeout) {
+          // Do NOT delete the Auth user on timeout: the Firestore write may have already landed server-side.
+          // Sign out before releasing signupVerificationFlowActive so AuthGate does not bounce to /auth/pending.
+          await firebaseSignOut(auth).catch(() => {});
+        } else {
+          // Roll back orphaned Firebase Auth account on definitive rejection (e.g. permission-denied)
+          // so subsequent retries do not hit 'email-already-in-use'.
+          await cred.user.delete().catch(async (delErr) => {
+            debugError('[SIGNUP_DEBUG] Auth user rollback deletion warning:', delErr);
+            await firebaseSignOut(auth).catch(() => {});
+          });
+        }
+        setProfile(null);
         throw userErr;
       }
 
       try {
-        await cred.user.getIdToken(true);
+        await withTimeout(cred.user.getIdToken(true), 10000);
       } catch (tokenRefreshErr) {
         debugLog('[SIGNUP_DEBUG] Initial token refresh note:', tokenRefreshErr);
       }
@@ -818,7 +1226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           uid: cred.user.uid,
           emailDomain: safeEmail.split('@')[1] || 'unknown',
         }, `verification-email-signup-requested-${cred.user.uid}`);
-        await sendVerificationEmailWithFallback(cred.user, 8000);
+        await sendVerificationEmailWithFallback(cred.user, 10000);
         debugLog('[SIGNUP_DEBUG] sendEmailVerification SUCCESS for uid:', cred.user.uid);
         void markVerificationEmailSent(cred.user.uid);
       } catch (error: any) {
@@ -827,114 +1235,114 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Record auditable legal acceptance & parental consent document (NON-FATAL)
-      try {
-        await setDoc(doc(db, 'users', cred.user.uid, 'compliance', 'legal_acceptance'), {
-          accepted: {
-            terms: { version: LEGAL_DOCS.terms.version, acceptedAt: serverTimestamp() },
-            privacy: { version: LEGAL_DOCS.privacy.version, acceptedAt: serverTimestamp() },
-            community: { version: LEGAL_DOCS.community.version, acceptedAt: serverTimestamp() },
-            ...(complianceData?.is_minor ? {
-              minor_guardian_consent: { version: LEGAL_DOCS.terms.version, acceptedAt: serverTimestamp() },
-            } : {}),
-          },
-          acceptance_updated_at: serverTimestamp(),
-          policy_bundle_version: `${LEGAL_DOCS.terms.version}|${LEGAL_DOCS.privacy.version}|${LEGAL_DOCS.community.version}`,
-          is_minor: Boolean(complianceData?.is_minor),
-          age_bracket: complianceData?.age_bracket || (complianceData?.is_minor ? 'under_18' : '18_plus'),
-          ...(complianceData?.guardian_name ? { guardian_name: complianceData.guardian_name } : {}),
-          ...(complianceData?.guardian_phone ? { guardian_phone: complianceData.guardian_phone } : {}),
-        });
-      } catch (legalErr: any) {
-        debugError('[SIGNUP_DEBUG] Non-fatal legal_acceptance write warning:', legalErr);
-      }
+      await writeLegalAcceptanceNonFatal(cred.user.uid);
 
-      // Record initial public profile (NON-FATAL)
+      // Record initial public profile (NON-FATAL; omits gender on retry if live rules reject it)
       debugLog('[SIGNUP_DEBUG] Attempting write to public_profiles/', cred.user.uid);
-      try {
-        await setDoc(doc(db, 'public_profiles', cred.user.uid), {
-          uid: cred.user.uid,
-          name: safeName,
-          role: safeRole,
-          status: 'pending',
-          organization_id: targetOrgId,
-          ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
-          searchable: false,
-          is_active: false,
-          photo_url: '',
-          avatar: 'person',
-          updated_at: serverTimestamp(),
-        }, { merge: true });
-        debugLog('[SIGNUP_DEBUG] Successfully wrote public_profiles/', cred.user.uid);
-      } catch (pubErr: any) {
-        debugError('[SIGNUP_DEBUG] Non-fatal public_profiles write warning:', pubErr);
-      }
-
-
-      void markSignupCompleted(cred.user.uid);
-      void dispatchWelcomeNotification(cred.user.uid, safeName).catch((err) => {
-        debugError('[SIGNUP_DEBUG] Welcome notification dispatch failed:', err);
+      await writePublicProfileNonFatal(cred.user.uid, {
+        uid: cred.user.uid,
+        name: safeName,
+        role: safeRole,
+        status: 'pending',
+        organization_id: targetOrgId,
+        ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
+        searchable: false,
+        is_active: false,
+        photo_url: '',
+        avatar: 'person',
+        updated_at: serverTimestamp(),
       });
+
+      // Welcome notification is dispatched once email verification promotes the student to 'approved'
+      // (Firestore rules require verified active org membership to write notifications).
+      void markSignupCompleted(cred.user.uid);
       setShowSignupVerificationPrompt(true);
       return null;
     } catch (err: any) {
-      setSignupVerificationFlowActive(false);
-      setShowSignupVerificationPrompt(false);
-      const code = err?.code || '';
+      const code = String(err?.code || '');
       if (code === 'auth/email-already-in-use') {
-        // Auto-heal recovery: If this user was previously created in Auth during an interrupted signup,
-        // recover by signing them in and completing their profile transparently!
+        // Auto-heal recovery: if this user was previously created in Auth during an interrupted signup,
+        // recover by signing them in and completing their pending profile transparently.
         try {
           debugLog('[SIGNUP_DEBUG] Email already registered; attempting recovery sign-in for:', safeEmail);
-          const recoveryCred = await signInWithEmailAndPassword(auth, safeEmail, normalizedPassword);
+          const recoveryCred = await withTimeout(
+            signInWithEmailAndPassword(auth, safeEmail, password),
+            20000,
+            'Recovery sign-in timed out'
+          );
           if (recoveryCred.user) {
             const userDocRef = doc(db, 'users', recoveryCred.user.uid);
-            const userSnap = await getDoc(userDocRef);
-            if (!userSnap.exists() || userSnap.data()?.status === 'pending') {
+            const userSnap = await withTimeout(getDoc(userDocRef), 12000);
+            const existingData = userSnap.exists() ? userSnap.data() : null;
+            const canRecoverPendingStudent =
+              !userSnap.exists() ||
+              (existingData?.status === 'pending' && (existingData?.role || 'student') === 'student');
+
+            if (canRecoverPendingStudent) {
               debugLog('[SIGNUP_DEBUG] Found pending/incomplete profile during signup retry; completing profile write');
               const recoveryOrgId = (
                 complianceData?.organization_id ||
+                existingData?.organization_id ||
                 getActiveOrganizationIdSync() ||
                 DEFAULT_ORGANIZATION_ID
-              ).trim();
-              await setDoc(userDocRef, {
-                name: safeName,
-                email: (recoveryCred.user.email || safeEmail).trim().toLowerCase(),
-                role: safeRole,
-                status: 'pending',
-                organization_id: recoveryOrgId,
-                referral_code: generateReferralCode(name),
-                referral_count: userSnap.exists() ? (userSnap.data()?.referral_count ?? 0) : 0,
-                last_login_at: serverTimestamp(),
-                created_at: userSnap.exists() ? (userSnap.data()?.created_at ?? serverTimestamp()) : serverTimestamp(),
-                is_minor: Boolean(complianceData?.is_minor),
-                age_bracket: complianceData?.age_bracket || (complianceData?.is_minor ? 'under_18' : '18_plus'),
-                ...(complianceData?.guardian_name ? { guardian_name: complianceData.guardian_name } : {}),
-                ...(complianceData?.guardian_phone ? { guardian_phone: complianceData.guardian_phone } : {}),
-                ...(complianceData?.phone ? { phone: complianceData.phone } : {}),
-                whatsapp_consent: Boolean(complianceData?.whatsapp_consent ?? true),
-                whatsapp_consent_at: serverTimestamp(),
-              }, { merge: true });
+              ).trim().slice(0, 64) || DEFAULT_ORGANIZATION_ID;
+              await writeUserDocWithLegacyGenderFallback(
+                userDocRef,
+                {
+                  name: safeName,
+                  email: (recoveryCred.user.email || safeEmail).trim().toLowerCase(),
+                  role: userSnap.exists() ? 'student' : safeRole,
+                  status: 'pending',
+                  organization_id: recoveryOrgId,
+                  referral_code: existingData?.referral_code || generateReferralCode(safeName),
+                  referred_by: existingData?.referred_by ?? null,
+                  referral_count: existingData?.referral_count ?? 0,
+                  last_login_at: serverTimestamp(),
+                  created_at: existingData?.created_at ?? serverTimestamp(),
+                  ...(userSnap.exists() ? { updated_at: serverTimestamp() } : {}),
+                  is_minor: Boolean(complianceData?.is_minor),
+                  age_bracket: complianceData?.age_bracket || (complianceData?.is_minor ? 'under_18' : '18_plus'),
+                  ...(complianceData?.guardian_name ? { guardian_name: complianceData.guardian_name } : {}),
+                  ...(complianceData?.guardian_phone ? { guardian_phone: complianceData.guardian_phone } : {}),
+                  ...(complianceData?.phone ? { phone: complianceData.phone } : {}),
+                  ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
+                  whatsapp_consent: Boolean(complianceData?.whatsapp_consent ?? true),
+                  whatsapp_consent_at: serverTimestamp(),
+                },
+                { merge: true }
+              );
 
-              await setDoc(doc(db, 'public_profiles', recoveryCred.user.uid), {
+              await writeLegalAcceptanceNonFatal(recoveryCred.user.uid);
+              await writePublicProfileNonFatal(recoveryCred.user.uid, {
                 uid: recoveryCred.user.uid,
                 name: safeName,
-                role: safeRole,
+                role: userSnap.exists() ? 'student' : safeRole,
                 status: 'pending',
                 organization_id: recoveryOrgId,
+                ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
                 searchable: false,
                 is_active: false,
                 photo_url: '',
                 avatar: 'person',
                 updated_at: serverTimestamp(),
-              }, { merge: true }).catch(() => {});
+              });
 
+              try {
+                await sendVerificationEmailWithFallback(recoveryCred.user, 10000);
+                void markVerificationEmailSent(recoveryCred.user.uid);
+              } catch (verErr: any) {
+                trackEmailVerificationError('verification_email_send_failed', verErr, { uid: recoveryCred.user.uid });
+              }
+
+              void setActiveOrganizationId(recoveryOrgId).catch(() => {});
               const recoveryProfile: UserProfile = {
                 uid: recoveryCred.user.uid,
                 name: safeName,
                 email: safeEmail,
-                role: safeRole,
+                role: userSnap.exists() ? 'student' : safeRole,
                 status: 'pending',
                 organization_id: recoveryOrgId,
+                ...(complianceData?.gender ? { gender: complianceData.gender } : {}),
               };
               setProfile(recoveryProfile);
               setProfileOffline(false);
@@ -943,17 +1351,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               void markSignupCompleted(recoveryCred.user.uid);
               setSignupVerificationFlowActive(true);
               setShowSignupVerificationPrompt(true);
-              return null; // Seamless recovery success!
+              return null;
             }
+
+            // Account already exists and is active/approved/etc. — sign back out so AuthGate does not
+            // silently log the user in while displaying an "already registered" error.
+            await firebaseSignOut(auth).catch(() => {});
+            setProfile(null);
+            setSignupVerificationFlowActive(false);
+            setShowSignupVerificationPrompt(false);
+            return 'This email is already registered. Please sign in instead.';
           }
         } catch (recoveryErr: any) {
           debugLog('[SIGNUP_DEBUG] Orphaned account recovery skipped/failed:', recoveryErr?.message);
+          if (auth.currentUser) {
+            await firebaseSignOut(auth).catch(() => {});
+          }
         }
-        return 'Email already registered';
+        setSignupVerificationFlowActive(false);
+        setShowSignupVerificationPrompt(false);
+        return 'This email is already registered. Please sign in or reset your password.';
       }
+      setSignupVerificationFlowActive(false);
+      setShowSignupVerificationPrompt(false);
       if (code === 'auth/weak-password') return 'Password must be at least 6 characters';
       if (code === 'auth/invalid-email') return 'Invalid email format';
-      if (code === 'auth/network-request-failed') return 'Network error. Check your internet connection';
+      if (code === 'auth/too-many-requests') return 'Too many signup attempts. Please wait a minute and try again.';
+      if (code === 'auth/user-disabled') return 'This account has been disabled. Please contact Madrasa support.';
+      if (code === 'auth/operation-not-allowed') return 'Account registration is currently unavailable. Please contact Madrasa support.';
+      if (code === 'auth/internal-error') return 'Registration service encountered an error. Please try again.';
+      if (code === 'auth/network-request-failed') return 'Connection is slow or unavailable. Please check your internet and try again.';
+      if (isPermissionDeniedError(err)) {
+        return 'Unable to save your account profile due to a server permission error. Please try again or contact Madrasa support.';
+      }
       return normalizeFirebaseError(err, 'Signup failed. Please try again');
     } finally {
       isSigningUpRef.current = false;
@@ -1160,14 +1590,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const safeEmail = email.trim().toLowerCase();
     if (!safeEmail) return 'Please enter your email';
     try {
-      await withTimeout(sendPasswordResetEmail(auth, safeEmail, PASSWORD_RESET_ACTION_CODE_SETTINGS));
+      await sendPasswordResetEmailWithFallback(auth, safeEmail, 20000);
       return null;
     } catch (err: any) {
-      const code = err?.code || '';
+      const code = String(err?.code || '');
       if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') return 'No account found with this email';
       if (code === 'auth/invalid-email') return 'Invalid email format';
       if (code === 'auth/too-many-requests') return 'Please wait before requesting another email';
-      if (code === 'auth/network-request-failed') return 'Network error. Check your internet connection';
+      if (code === 'auth/user-disabled') return 'This account has been disabled. Please contact Madrasa support.';
+      if (code === 'auth/operation-not-allowed') return 'Password reset is currently unavailable. Please contact Madrasa support.';
+      if (code === 'auth/network-request-failed') return 'Connection is slow or unavailable. Please check your internet and try again.';
       return normalizeFirebaseError(err, 'Failed to send reset email');
     }
   };
@@ -1180,6 +1612,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCustomClaims(null);
     setHasMfaEnrolled(false);
     setProfileOffline(false);
+    updateNeedsGoogleProfileCompletion(false);
     claimsSyncAttemptedRef.current = null;
     try {
       // 2. Clean up push tokens for current device BEFORE auth signOut (requires active auth token)
@@ -1196,7 +1629,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { resetActiveOrganization } = await import('@/lib/tenantContext');
       await resetActiveOrganization().catch(() => {});
 
-      // 4. Sign out from Firebase Auth (clears Google Play Services credential too)
+      // 4. Sign out from native Google chooser + Firebase Auth (shared phones can switch accounts cleanly)
+      await signOutGoogleNative();
       await firebaseSignOut(auth);
 
       // 5. Selective AsyncStorage cleanup: purge all session/account data while preserving device utility preferences
@@ -1215,14 +1649,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const contextValue = useMemo(() => ({
-    user, profile, profileIssue, authLoading, emailVerified,
-    signIn, signUp, signOut: signOutUser, refreshProfile,
+    user, profile, profileIssue, authLoading, emailVerified, needsGoogleProfileCompletion,
+    signIn, signInWithGoogle, completeGoogleProfile, signUp, signOut: signOutUser, refreshProfile,
     resendVerification, changeEmailAddress, updateProfileName, resetPassword, refreshUser, profileOffline,
     customClaims, hasSuperAdminClaim, hasMfaEnrolled, refreshClaims,
     showSignupVerificationPrompt, signupVerificationFlowActive, acknowledgeSignupVerificationPrompt,
     setExternalSignupInProgress,
   }), [
-    user, profile, profileIssue, authLoading, emailVerified, profileOffline,
+    user, profile, profileIssue, authLoading, emailVerified, needsGoogleProfileCompletion, profileOffline,
     customClaims, hasSuperAdminClaim, hasMfaEnrolled, refreshClaims,
     showSignupVerificationPrompt, signupVerificationFlowActive, updateProfileName, setExternalSignupInProgress,
   ]);

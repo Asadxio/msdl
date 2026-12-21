@@ -25,6 +25,7 @@
     "@react-native-firebase/app": "^26.4.0",
     "@react-native-firebase/app-check": "26.4.0",
     "@react-native-firebase/crashlytics": "^26.4.0",
+    "@react-native-google-signin/google-signin": "^16.2.0",
     "crypto-js": "^4.2.0",
     "expo": "~54.0.35",
     "expo-audio": "~1.1.1",

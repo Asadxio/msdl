@@ -125,15 +125,17 @@ export function DailyWisdomCard({
         },
       ]}
     >
-      {/* Subtle Lantern Graphic Accent */}
-      <View style={[styles.artworkContainer, compact && styles.artworkContainerCompact]}>
-        <Image
-          source={require('@/assets/images/islamic_lantern_art.jpg')}
-          style={styles.lanternImage}
-          contentFit="cover"
-        />
-        <View style={[styles.artworkOverlay, { backgroundColor: cardBg }]} />
-      </View>
+      {/* Subtle Seamless Official Arabesque Texture (Zero Embedded Text / Zero Box Edges) */}
+      <Image
+        source={require('@/assets/images/official_ivory_arabesque_bg.jpg')}
+        style={[
+          StyleSheet.absoluteFillObject,
+          { opacity: isDark ? 0.05 : 0.72 },
+        ]}
+        contentFit="cover"
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
 
       {/* Content Layer */}
       <View style={[styles.contentWrap, compact && styles.contentWrapCompact]}>
@@ -289,27 +291,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     ...SHADOWS.premiumCard,
-  },
-  artworkContainer: {
-    position: 'absolute',
-    top: 0,
-    end: 0,
-    width: 112,
-    height: 112,
-    opacity: 0.14,
-  },
-  artworkContainerCompact: {
-    width: 88,
-    height: 88,
-    opacity: 0.11,
-  },
-  lanternImage: {
-    width: '100%',
-    height: '100%',
-  },
-  artworkOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.12,
   },
   contentWrap: {
     padding: SPACING.lg,

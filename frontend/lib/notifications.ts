@@ -2,7 +2,6 @@ import { getDocs, query, where, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/context/AuthContext';
 import { dispatchNotification } from '@/lib/dispatchNotification';
-import { isFounderEmail } from '@/lib/founderPolicy';
 import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export type NotificationPayload = {
@@ -17,8 +16,8 @@ export async function createNotificationAsAdmin(
   profile: UserProfile | null,
   payload: NotificationPayload
 ): Promise<boolean> {
-  const isFounder = isFounderEmail(profile?.email);
-  if (!isFounder && profile?.role !== 'admin' && profile?.role !== 'super_admin') return false;
+  const actorStatus = String(profile?.status || '').trim().toLowerCase();
+  if (!['approved', 'active'].includes(actorStatus) || (profile?.role !== 'admin' && profile?.role !== 'super_admin')) return false;
   const title = payload.title.trim();
   const message = payload.message.trim();
   const userId = (payload.user_id || 'all').trim() || 'all';
@@ -50,8 +49,8 @@ export async function createRoleNotificationAsAdmin(
   profile: UserProfile | null,
   payload: NotificationPayload & { roles: ('student' | 'teacher')[]; category?: string }
 ): Promise<boolean> {
-  const isFounder = isFounderEmail(profile?.email);
-  if (!isFounder && profile?.role !== 'admin' && profile?.role !== 'super_admin') return false;
+  const actorStatus = String(profile?.status || '').trim().toLowerCase();
+  if (!['approved', 'active'].includes(actorStatus) || (profile?.role !== 'admin' && profile?.role !== 'super_admin')) return false;
   const title = payload.title.trim();
   const message = payload.message.trim();
   const safeRoles = Array.isArray(payload.roles) ? payload.roles : [];

@@ -22,7 +22,7 @@ import { createNotificationAsAdmin, createRoleNotificationAsAdmin } from '@/lib/
 import { isValidHttpsUrl, normalizeMeetUrl } from '@/lib/links';
 import { createAdminLog } from '@/lib/adminLogs';
 import { hasPermission } from '@/lib/rbac';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { getEnrollmentDocId } from '@/lib/enrollments';
 import { withTimeout } from '@/lib/errors';
 import { logFirestoreFailure } from '@/lib/firestoreDebug';
@@ -140,8 +140,13 @@ export default function ManageAcademicsScreen() {
   const router = useRouter();
   const { showToast } = useToast();
   const { colors, isDark } = useDesignTokens();
-  const { profile, user } = useAuth();
-  const isFounder = isFounderEmail(profile?.email);
+  const { profile, user, customClaims } = useAuth();
+  const isFounder = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = isFounder || hasPermission(profile, 'admin.academics.manage');
   const { activeOrgId, activeOrg, isDefaultOrg } = useActiveOrganization();
 
