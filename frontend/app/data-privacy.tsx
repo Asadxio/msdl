@@ -18,6 +18,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getApp } from 'firebase/app';
 import { UIButton, InlineError } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { createPrivacyRequest } from '@/lib/legal';
 import { auth } from '@/lib/firebase';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
@@ -29,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function DataPrivacyScreen() {
   const { user, signOut } = useAuth();
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState<'deletion' | 'export' | 'direct_delete' | null>(null);
@@ -124,27 +126,27 @@ export default function DataPrivacyScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + SPACING.md }]}>
-      <StatusBar barStyle="dark-content" />
+    <View style={[styles.container, { paddingTop: insets.top + SPACING.md, backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
             <TouchableOpacity style={styles.backButton} onPress={() => goBackOrReplace(router, '/settings')} accessibilityRole="button" accessibilityLabel="Go back">
-              <Ionicons name="chevron-back" size={18} color={COLORS.primary} />
-              <Text style={styles.backText}>Back</Text>
+              <Ionicons name="chevron-back" size={18} color={isDark ? '#34D399' : COLORS.primary} />
+              <Text style={[styles.backText, isDark && { color: '#34D399' }]}>Back</Text>
             </TouchableOpacity>
-            <Text allowFontScaling accessibilityRole="header" style={styles.title}>Data & Privacy Controls</Text>
-            <Text allowFontScaling style={styles.body}>
+            <Text allowFontScaling accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Data & Privacy Controls</Text>
+            <Text allowFontScaling style={[styles.body, { color: colors.textMuted }]}>
               Manage your personal data in compliance with Google Play Data Safety and Madrasa Institutional Privacy Policy.
             </Text>
             <InlineError message={error} />
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: isDark ? '#132C23' : COLORS.surface, borderColor: colors.border, color: colors.text }]}
               multiline
               value={reason}
               onChangeText={setReason}
               placeholder="Reason or legal request details (for data export or admin review)"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={colors.textMuted}
               accessibilityLabel="Privacy request reason"
               maxLength={600}
             />
@@ -152,12 +154,12 @@ export default function DataPrivacyScreen() {
             <UIButton label="Request Account Deletion" onPress={() => submit('deletion')} loading={loading === 'deletion'} variant="secondary" />
 
             {/* In-App Permanent Deletion (Google Play Store Required) */}
-            <View style={styles.dangerBox}>
+            <View style={[styles.dangerBox, isDark && { backgroundColor: '#2B1418', borderColor: '#7F1D1D' }]}>
               <View style={styles.dangerHeader}>
-                <Ionicons name="warning" size={18} color="#DC2626" />
-                <Text style={styles.dangerTitle}>Permanent Account Deletion</Text>
+                <Ionicons name="warning" size={18} color={isDark ? '#F87171' : '#DC2626'} />
+                <Text style={[styles.dangerTitle, isDark && { color: '#FCA5A5' }]}>Permanent Account Deletion</Text>
               </View>
-              <Text style={styles.dangerText}>
+              <Text style={[styles.dangerText, isDark && { color: '#FECACA' }]}>
                 Permanently deletes your login account, personal profile, and authentication records. Academic records are preserved for institutional certification audit.
               </Text>
               <TouchableOpacity
@@ -177,25 +179,25 @@ export default function DataPrivacyScreen() {
       {/* Confirmation Modal */}
       <Modal visible={deleteModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalIconCircle}>
-              <Ionicons name="trash" size={28} color="#DC2626" />
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
+            <View style={[styles.modalIconCircle, isDark && { backgroundColor: '#3B151A' }]}>
+              <Ionicons name="trash" size={28} color={isDark ? '#F87171' : '#DC2626'} />
             </View>
-            <Text style={styles.modalTitle}>Delete Account?</Text>
-            <Text style={styles.modalBody}>
-              This action is permanent and cannot be undone. To confirm, type <Text style={{ fontWeight: '800', color: '#DC2626' }}>DELETE</Text> below:
+            <Text style={[styles.modalTitle, { color: colors.text }]}>Delete Account?</Text>
+            <Text style={[styles.modalBody, { color: colors.textMuted }]}>
+              This action is permanent and cannot be undone. To confirm, type <Text style={{ fontWeight: '800', color: isDark ? '#F87171' : '#DC2626' }}>DELETE</Text> below:
             </Text>
             <TextInput
-              style={styles.confirmInput}
+              style={[styles.confirmInput, { backgroundColor: isDark ? '#132C23' : COLORS.surface, borderColor: colors.border, color: colors.text }]}
               value={deleteConfirmationInput}
               onChangeText={setDeleteConfirmationInput}
               placeholder="Type DELETE"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="characters"
             />
             <View style={styles.modalActions}>
               <TouchableOpacity
-                style={styles.cancelBtn}
+                style={[styles.cancelBtn, isDark && { backgroundColor: '#1E293B', borderColor: '#334155' }]}
                 onPress={() => {
                   setDeleteModalVisible(false);
                   setDeleteConfirmationInput('');
@@ -205,7 +207,7 @@ export default function DataPrivacyScreen() {
                 accessibilityLabel="Cancel account deletion"
                 accessibilityState={{ disabled: loading === 'direct_delete' }}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={[styles.cancelBtnText, isDark && { color: '#E2E8F0' }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[

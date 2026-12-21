@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '@/constants/theme';
+import { useTheme } from '@/context/ThemeContext';
 import { type Language } from '@/context/LanguageContext';
 import { WHATSAPP_HELP_URL, normalizeWhatsAppUrl } from '@/lib/links';
 import { DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -99,6 +100,20 @@ function getSupportCopy(language: Language, activeOrg: SupportOrgInfo | null | u
       faq: 'अक्सर पूछे जाने वाले सवाल (FAQ)',
       faqSub: 'सामान्य सवालों के आसान जवाब',
     },
+    kn: {
+      sectionTitle: 'ಬೆಂಬಲ ಮತ್ತು ಸಹಾಯ ಕೇಂದ್ರ',
+      headerSub: 'ಮದ್ರಸಾ ಸಹಾಯ ಕೇಂದ್ರ ಮತ್ತು ಆಡಳಿತ ಬೆಂಬಲ',
+      whatsapp: 'ವಾಟ್ಸಾಪ್ ಬೆಂಬಲ',
+      whatsappSub: activeOrg?.whatsapp_contact ? activeOrg.whatsapp_contact : (activeOrg?.phone ? activeOrg.phone : 'ನಿಮ್ಮ ಮದ್ರಸಾ ಆಡಳಿತದೊಂದಿಗೆ ಸಂಪರ್ಕಿಸಿ'),
+      email: 'ಇಮೇಲ್ ಬೆಂಬಲ',
+      emailSub: activeOrg?.email || 'support@suffahportal.com',
+      bug: 'ತಾಂತ್ರಿಕ ಸಮಸ್ಯೆಯನ್ನು ವರದಿ ಮಾಡಿ',
+      bugSub: 'ದೋಷ ಅಥವಾ ಬಗ್ ಕಂಡುಬಂದಲ್ಲಿ ತಿಳಿಸಿ',
+      feature: 'ಹೊಸ ವೈಶಿಷ್ಟ್ಯವನ್ನು ಸೂಚಿಸಿ',
+      featureSub: 'ಕಲಿಕಾ ವೇದಿಕೆಯನ್ನು ಉತ್ತಮಗೊಳಿಸಲು ಸಲಹೆ ನೀಡಿ',
+      faq: 'ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು (FAQ)',
+      faqSub: 'ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು ಮತ್ತು ಸೆಟಪ್ ಸಹಾಯ',
+    },
     en: {
       sectionTitle: 'Support & Help Desk',
       headerSub: 'Official Help Desk & Admin Support',
@@ -132,16 +147,27 @@ export function SettingsSupportSection({
   sharedStyles,
 }: SettingsSupportSectionProps) {
   const curSupport = getSupportCopy(language, activeOrg);
+  const { colors, isDark } = useTheme();
 
   return (
     <>
-      <View style={styles.madrasaSupportCard}>
-        <View style={styles.madrasaSupportIconCircle}>
-          <Ionicons name="school" size={20} color={COLORS.primary} />
+      <View
+        style={[
+          styles.madrasaSupportCard,
+          isDark && { backgroundColor: '#0E241C', borderColor: '#1E4D3A' },
+        ]}
+      >
+        <View
+          style={[
+            styles.madrasaSupportIconCircle,
+            isDark && { backgroundColor: '#133829' },
+          ]}
+        >
+          <Ionicons name="school" size={20} color={isDark ? '#34D399' : COLORS.primary} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.madrasaSupportTitle}>{activeOrg?.name || 'Suffah Digital Madrasa'}</Text>
-          <Text style={styles.madrasaSupportSub}>{curSupport.headerSub}</Text>
+          <Text style={[styles.madrasaSupportTitle, isDark && { color: '#D1FAE5' }]}>{activeOrg?.name || 'Suffah Digital Madrasa'}</Text>
+          <Text style={[styles.madrasaSupportSub, isDark && { color: '#6EE7B7' }]}>{curSupport.headerSub}</Text>
         </View>
       </View>
 
@@ -234,10 +260,10 @@ export function SettingsSupportSection({
         onPress={onOpenFeatureRequests}
       >
         <View style={sharedStyles.linkRowLeft}>
-          <Ionicons name="list-outline" size={20} color="#005F46" />
+          <Ionicons name="list-outline" size={20} color={isDark ? '#34D399' : '#005F46'} />
           <View style={{ flex: 1, paddingRight: 8 }}>
-            <Text style={sharedStyles.linkText}>My Feature Requests / میری تجاویز</Text>
-            <Text style={sharedStyles.linkSubtext} numberOfLines={1}>Track submitted ideas, statuses & admin replies</Text>
+            <Text style={[sharedStyles.linkText, { color: colors.text }]}>My Feature Requests / میری تجاویز</Text>
+            <Text style={[sharedStyles.linkSubtext, { color: colors.textMuted }]} numberOfLines={1}>Track submitted ideas, statuses & admin replies</Text>
           </View>
         </View>
         <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />

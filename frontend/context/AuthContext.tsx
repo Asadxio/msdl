@@ -57,6 +57,10 @@ export type UserProfile = {
   founder?: boolean;
   organization_id?: string;
   gender?: 'male' | 'female' | 'unspecified';
+  is_minor?: boolean;
+  age_bracket?: string;
+  guardian_name?: string;
+  guardian_phone?: string;
   name_updated_at?: any;
 };
 
@@ -936,14 +940,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let finalStatus: UserProfile['status'] = 'pending';
       if (isVerified) {
         await withTimeout(currentUser.getIdToken(true), 10000).catch(() => {});
-        await withTimeout(
-          updateDoc(userRef, {
-            status: 'approved',
-            updated_at: serverTimestamp(),
-          }),
-          15000
-        ).catch(() => {});
-        finalStatus = 'approved';
+        try {
+          await withTimeout(
+            updateDoc(userRef, {
+              status: 'approved',
+              updated_at: serverTimestamp(),
+            }),
+            15000
+          );
+          finalStatus = 'approved';
+        } catch (approveErr) {
+          if (__DEV__) {
+            console.warn('[AuthContext] Google auto-approval update failed; keeping pending status until retry:', approveErr);
+          }
+          finalStatus = 'pending';
+        }
       }
 
       await withTimeout(

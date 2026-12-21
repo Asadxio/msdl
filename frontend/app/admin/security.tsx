@@ -9,6 +9,7 @@ import { goBackOrReplace } from '@/lib/navigation';
 /* eslint-disable react-hooks/exhaustive-deps */
 import { fetchSecurityEvents, detectAnomalies, buildIncidentTimeline, toCsvIncidentReport, type SecuritySeverity } from '@/lib/securityMonitoring';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -18,6 +19,7 @@ import { normalizeFirebaseError } from '@/lib/errors';
 
 export default function SecurityDashboard() {
   const { profile } = useAuth();
+  const { colors, isDark } = useTheme();
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || profile?.organization_id || DEFAULT_ORGANIZATION_ID).trim();
   const allowed = hasPermission(profile, 'admin.analytics.read');
@@ -68,57 +70,57 @@ export default function SecurityDashboard() {
 
   if (!allowed && profile) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Ionicons name="lock-closed-outline" size={48} color={COLORS.error} />
-        <Text style={styles.errorTitle}>Unauthorized Access</Text>
-        <Text style={styles.errorSub}>You do not have permission to view the security dashboard.</Text>
+        <Text style={[styles.errorTitle, { color: colors.text }]}>Unauthorized Access</Text>
+        <Text style={[styles.errorSub, { color: colors.textMuted }]}>You do not have permission to view the security dashboard.</Text>
       </View>
     );
   }
 
   const getSeverityBadgeStyle = (sev: string) => {
-    if (sev === 'high' || sev === 'critical') return { bg: '#FEE2E2', text: COLORS.error, icon: 'alert-circle' };
-    if (sev === 'medium') return { bg: '#FEF3C7', text: '#D97706', icon: 'warning' };
-    return { bg: '#E0F2FE', text: '#0284C7', icon: 'information-circle' };
+    if (sev === 'high' || sev === 'critical') return { bg: isDark ? '#3B151A' : '#FEE2E2', text: isDark ? '#FCA5A5' : COLORS.error, icon: 'alert-circle' };
+    if (sev === 'medium') return { bg: isDark ? '#3B2808' : '#FEF3C7', text: isDark ? '#FCD34D' : '#D97706', icon: 'warning' };
+    return { bg: isDark ? '#0C2D42' : '#E0F2FE', text: isDark ? '#7DD3FC' : '#0284C7', icon: 'information-circle' };
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Go back"
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          style={styles.backBtn}
+          style={[styles.backBtn, { backgroundColor: isDark ? '#1E293B' : COLORS.surfaceAlt }]}
           onPress={() => goBackOrReplace(router, '/more')}
         >
-          <Ionicons name="chevron-back" size={22} color={COLORS.primary} />
+          <Ionicons name="chevron-back" size={22} color={isDark ? '#34D399' : COLORS.primary} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Security Dashboard</Text>
-          <Text style={styles.subtitle}>System threat monitoring & anomaly detection</Text>
+          <Text style={[styles.title, { color: isDark ? '#34D399' : COLORS.primary }]}>Security Dashboard</Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>System threat monitoring & anomaly detection</Text>
         </View>
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Refresh security logs"
           accessibilityState={{ disabled: loading, busy: loading }}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          style={styles.refreshBtn}
+          style={[styles.refreshBtn, { backgroundColor: isDark ? '#1E293B' : COLORS.surfaceAlt }]}
           onPress={() => { void load(); }}
           disabled={loading}
         >
-          {loading ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="refresh" size={18} color={COLORS.primary} />}
+          {loading ? <ActivityIndicator size="small" color={isDark ? '#34D399' : COLORS.primary} /> : <Ionicons name="refresh" size={18} color={isDark ? '#34D399' : COLORS.primary} />}
         </TouchableOpacity>
       </View>
 
-      <View style={styles.topSection}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search" size={18} color={COLORS.textMuted} style={styles.searchIcon} />
+      <View style={[styles.topSection, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <View style={[styles.searchBox, { backgroundColor: isDark ? '#132C23' : COLORS.surfaceAlt, borderColor: colors.border }]}>
+          <Ionicons name="search" size={18} color={colors.textMuted} style={styles.searchIcon} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: colors.text }]}
             placeholder="Search security logs or events..."
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={colors.textMuted}
             value={q}
             onChangeText={setQ}
             onSubmitEditing={load}
@@ -130,7 +132,7 @@ export default function SecurityDashboard() {
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={() => { setQ(''); void load(); }}
             >
-              <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -143,10 +145,10 @@ export default function SecurityDashboard() {
                 accessibilityRole="tab"
                 accessibilityLabel={`Filter severity ${s}`}
                 accessibilityState={{ selected: severity === s }}
-                style={[styles.tabChip, severity === s && styles.tabChipActive]}
+                style={[styles.tabChip, { backgroundColor: isDark ? '#1E293B' : COLORS.surfaceAlt, borderColor: colors.border }, severity === s && styles.tabChipActive]}
                 onPress={() => setSeverity(s)}
               >
-                <Text style={[styles.tabChipText, severity === s && styles.tabChipTextActive]}>
+                <Text style={[styles.tabChipText, { color: colors.textMuted }, severity === s && styles.tabChipTextActive]}>
                   {s.toUpperCase()}
                 </Text>
               </TouchableOpacity>
@@ -164,20 +166,20 @@ export default function SecurityDashboard() {
         </View>
 
         <View style={styles.metricsRow}>
-          <View style={styles.metricBox}>
-            <Text style={styles.metricVal}>{events.length}</Text>
-            <Text style={styles.metricLabel}>Total Events</Text>
+          <View style={[styles.metricBox, { backgroundColor: isDark ? '#132C23' : COLORS.surfaceAlt, borderColor: colors.border }]}>
+            <Text style={[styles.metricVal, { color: colors.text }]}>{events.length}</Text>
+            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Total Events</Text>
           </View>
-          <View style={[styles.metricBox, anomalies.length > 0 && styles.metricBoxAlert]}>
-            <Text style={[styles.metricVal, anomalies.length > 0 && { color: COLORS.error }]}>{anomalies.length}</Text>
-            <Text style={styles.metricLabel}>Anomalies</Text>
+          <View style={[styles.metricBox, { backgroundColor: isDark ? '#132C23' : COLORS.surfaceAlt, borderColor: colors.border }, anomalies.length > 0 && (isDark ? { backgroundColor: '#3B151A', borderColor: '#7F1D1D' } : styles.metricBoxAlert)]}>
+            <Text style={[styles.metricVal, { color: colors.text }, anomalies.length > 0 && { color: isDark ? '#FCA5A5' : COLORS.error }]}>{anomalies.length}</Text>
+            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Anomalies</Text>
           </View>
-          <View style={styles.metricBox}>
+          <View style={[styles.metricBox, { backgroundColor: isDark ? '#132C23' : COLORS.surfaceAlt, borderColor: colors.border }]}>
             <View style={styles.statusBadge}>
               <View style={[styles.statusDot, { backgroundColor: anomalies.length > 0 ? COLORS.error : '#10B981' }]} />
-              <Text style={styles.statusText}>{anomalies.length > 0 ? 'ALERT' : 'SECURE'}</Text>
+              <Text style={[styles.statusText, { color: colors.text }]}>{anomalies.length > 0 ? 'ALERT' : 'SECURE'}</Text>
             </View>
-            <Text style={styles.metricLabel}>System Status</Text>
+            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>System Status</Text>
           </View>
         </View>
       </View>
@@ -214,7 +216,7 @@ export default function SecurityDashboard() {
         renderItem={({ item }) => {
           const badge = getSeverityBadgeStyle(item.severity);
           return (
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.cardHeader}>
                 <View style={[styles.badge, { backgroundColor: badge.bg }]}>
                   <Ionicons name={badge.icon as any} size={14} color={badge.text} />
@@ -222,13 +224,13 @@ export default function SecurityDashboard() {
                     {(item.severity || 'info').toUpperCase()}
                   </Text>
                 </View>
-                <Text style={styles.timeText}>
+                <Text style={[styles.timeText, { color: colors.textMuted }]}>
                   {item.created_at_ms ? new Date(item.created_at_ms).toLocaleString() : 'Recent'}
                 </Text>
               </View>
-              <Text style={styles.eventText}>{item.event || 'Security log recorded'}</Text>
+              <Text style={[styles.eventText, { color: colors.text }]}>{item.event || 'Security log recorded'}</Text>
               {!!item.details && (
-                <Text style={styles.detailsText} numberOfLines={2}>
+                <Text style={[styles.detailsText, { color: colors.textMuted }]} numberOfLines={2}>
                   {typeof item.details === 'object' ? JSON.stringify(item.details) : String(item.details)}
                 </Text>
               )}

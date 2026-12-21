@@ -16,11 +16,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { httpsCallable } from 'firebase/functions';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { functions, db } from '@/lib/firebase';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import * as ImagePicker from 'expo-image-picker';
+import { Image } from 'expo-image';
+import { functions, db, storage } from '@/lib/firebase';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/theme';
 import { ScreenRefreshControl } from '@/components/ui';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, getOrganizationMetadata } from '@/lib/tenantContext';
 import { CustomerSupportModal } from '@/components/CustomerSupportModal';
@@ -31,6 +35,7 @@ export default function OrganizationSettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { showToast } = useToast();
+  const { colors, isDark } = useTheme();
   const { profile, user, customClaims } = useAuth();
   const isSuperAdmin = hasSuperAdminAuthority({
     emailVerified: user?.emailVerified,
@@ -72,6 +77,7 @@ export default function OrganizationSettingsScreen() {
   const [telegramLink, setTelegramLink] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [supportModalVisible, setSupportModalVisible] = useState(false);
 
   useEffect(() => {
@@ -146,13 +152,81 @@ export default function OrganizationSettingsScreen() {
     activeOrg && (
       name !== (activeOrg.name || '') ||
       nameArabic !== (activeOrg.name_arabic || '') ||
+      tagline !== (activeOrg.tagline || '') ||
+      aboutMadrasa !== (activeOrg.about_madrasa || '') ||
+      logoUrl !== (activeOrg.logo_url || '') ||
       phone !== (activeOrg.phone || '') ||
       email !== (activeOrg.email || '') ||
+      address !== (activeOrg.address || '') ||
+      city !== (activeOrg.city || '') ||
+      stateName !== (activeOrg.state || '') ||
+      country !== (activeOrg.country || 'India') ||
+      timezone !== (activeOrg.timezone || 'Asia/Kolkata') ||
+      primaryColor !== (activeOrg.primary_color || '#005F46') ||
+      secondaryColor !== (activeOrg.secondary_color || '#C8A84E') ||
       upiId !== (activeOrg.upi_id || '') ||
+      upiName !== (activeOrg.upi_name || '') ||
       bankName !== (activeOrg.bank_name || '') ||
-      accountNumber !== (activeOrg.account_number || '')
+      accountNumber !== (activeOrg.account_number || '') ||
+      ifscCode !== (activeOrg.ifsc_code || '') ||
+      accountHolder !== (activeOrg.account_holder || '') ||
+      feeInstructions !== (activeOrg.fee_instructions || '') ||
+      standardFee !== (
+        typeof (activeOrg.standard_fee ?? activeOrg.monthly_fee) === 'number' &&
+        Number.isFinite(activeOrg.standard_fee ?? activeOrg.monthly_fee)
+          ? String(activeOrg.standard_fee ?? activeOrg.monthly_fee)
+          : ''
+      ) ||
+      donationContent !== (activeOrg.donation_content || '') ||
+      website !== (activeOrg.website || '') ||
+      whatsappChannel !== (activeOrg.whatsapp_channel || '') ||
+      whatsappContact !== (activeOrg.whatsapp_contact || '') ||
+      instagram !== (activeOrg.instagram || '') ||
+      youtubeLink !== (activeOrg.youtube_link || '') ||
+      telegramLink !== (activeOrg.telegram_link || '')
     )
   );
+
+  const handleUploadLogo = async () => {
+    if (uploadingLogo) return;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Please allow photo library access to upload your madrasa logo.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+
+      const asset = result.assets[0];
+      if (typeof asset.fileSize === 'number' && asset.fileSize > 5 * 1024 * 1024) {
+        Alert.alert('Image Too Large', 'Please choose a logo image under 5 MB.');
+        return;
+      }
+
+      setUploadingLogo(true);
+      const targetOrgId = activeOrgId || DEFAULT_ORGANIZATION_ID;
+      const extMatch = (asset.mimeType || '').includes('png') ? 'png' : 'jpg';
+      const contentType = extMatch === 'png' ? 'image/png' : 'image/jpeg';
+      const path = `organizations/${targetOrgId}/logo_${Date.now()}.${extMatch}`;
+      const response = await fetch(asset.uri);
+      const blob = await response.blob();
+      const sRef = storageRef(storage, path);
+      await uploadBytes(sRef, blob, { contentType });
+      const url = await getDownloadURL(sRef);
+      setLogoUrl(url);
+      showToast({ type: 'success', message: 'Logo uploaded. Tap Save Settings to publish.' });
+    } catch (err: any) {
+      Alert.alert('Upload Failed', err?.message || 'Could not upload logo image. You can also paste a public image URL.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleRefreshSettings = useCallback(async () => {
     if (hasUnsavedChanges) {
@@ -183,7 +257,13 @@ export default function OrganizationSettingsScreen() {
       console.warn('[OrgSettings] pull to refresh failed:', err);
       throw err;
     }
-  }, [activeOrgId, hasUnsavedChanges, activeOrg, name, nameArabic, phone, email, upiId, bankName, accountNumber]);
+  }, [
+    activeOrgId, hasUnsavedChanges, activeOrg,
+    name, nameArabic, tagline, aboutMadrasa, logoUrl, phone, email, address, city, stateName, country, timezone,
+    primaryColor, secondaryColor, upiId, upiName, bankName, accountNumber, ifscCode, accountHolder,
+    feeInstructions, standardFee, donationContent, website, whatsappChannel, whatsappContact,
+    instagram, youtubeLink, telegramLink,
+  ]);
 
   const { refreshing, onRefresh } = usePullToRefresh(handleRefreshSettings);
 
@@ -275,10 +355,10 @@ export default function OrganizationSettingsScreen() {
 
   if (!isAdmin && profile) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACING.xl }]}>
+      <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACING.xl, backgroundColor: colors.background }]}>
         <Ionicons name="lock-closed-outline" size={48} color={COLORS.error} />
-        <Text style={{ fontSize: 18, fontWeight: '700', color: COLORS.text, marginTop: SPACING.md }}>Unauthorized Access</Text>
-        <Text style={{ fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.xs }}>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text, marginTop: SPACING.md }}>Unauthorized Access</Text>
+        <Text style={{ fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: SPACING.xs }}>
           You do not have permission to configure organization settings.
         </Text>
         <TouchableOpacity
@@ -293,19 +373,30 @@ export default function OrganizationSettingsScreen() {
     );
   }
 
+  const themedInputStyle = [
+    styles.textInput,
+    {
+      backgroundColor: isDark ? '#132C23' : '#F8FAFC',
+      borderColor: isDark ? '#2E5043' : '#CBD5E1',
+      color: colors.text,
+    },
+  ];
+  const themedLabelStyle = [styles.fieldLabel, { color: colors.text }];
+  const themedSectionTitleStyle = [styles.sectionTitle, isDark && { color: '#34D399' }];
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 8, backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/(tabs)/about')} accessibilityRole="button" accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Madrasa Profile & Settings</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Madrasa Profile & Settings</Text>
         <TouchableOpacity style={styles.supportHeaderBtn} onPress={() => setSupportModalVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Open onboarding support">
-          <Ionicons name="headset-outline" size={20} color={COLORS.primary} />
+          <Ionicons name="headset-outline" size={20} color={isDark ? '#34D399' : COLORS.primary} />
         </TouchableOpacity>
       </View>
 
@@ -315,11 +406,11 @@ export default function OrganizationSettingsScreen() {
         refreshControl={<ScreenRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Status Card */}
-        <View style={styles.statusCard}>
+        <View style={[styles.statusCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.statusHeader}>
             <View>
-              <Text style={styles.statusOrgName}>{activeOrg?.name || 'Madrasa Workspace'}</Text>
-              <Text style={styles.statusOrgSlug}>ID: {activeOrgId || DEFAULT_ORGANIZATION_ID}</Text>
+              <Text style={[styles.statusOrgName, { color: colors.text }]}>{activeOrg?.name || 'Madrasa Workspace'}</Text>
+              <Text style={[styles.statusOrgSlug, { color: colors.textMuted }]}>ID: {activeOrgId || DEFAULT_ORGANIZATION_ID}</Text>
             </View>
             <View style={[
               styles.statusChip,
@@ -331,27 +422,27 @@ export default function OrganizationSettingsScreen() {
             </View>
           </View>
 
-          <View style={styles.quotasGrid}>
+          <View style={[styles.quotasGrid, { backgroundColor: isDark ? '#132C23' : '#F8FAFC' }]}>
             <View style={styles.quotaItem}>
-              <Text style={styles.quotaLabel}>Plan</Text>
-              <Text style={styles.quotaValue}>{(activeOrg?.plan_id || 'FULL').toUpperCase()}</Text>
+              <Text style={[styles.quotaLabel, { color: colors.textMuted }]}>Plan</Text>
+              <Text style={[styles.quotaValue, { color: colors.text }]}>{(activeOrg?.plan_id || 'FULL').toUpperCase()}</Text>
             </View>
             <View style={styles.quotaItem}>
-              <Text style={styles.quotaLabel}>Student Capacity</Text>
-              <Text style={styles.quotaValue}>{activeOrg?.student_limit || 10000} Max</Text>
+              <Text style={[styles.quotaLabel, { color: colors.textMuted }]}>Student Capacity</Text>
+              <Text style={[styles.quotaValue, { color: colors.text }]}>{activeOrg?.student_limit || 10000} Max</Text>
             </View>
             <View style={styles.quotaItem}>
-              <Text style={styles.quotaLabel}>Payment Status</Text>
-              <Text style={[styles.quotaValue, { color: paymentStatus === 'received' ? '#059669' : '#D97706' }]}>
+              <Text style={[styles.quotaLabel, { color: colors.textMuted }]}>Payment Status</Text>
+              <Text style={[styles.quotaValue, { color: paymentStatus === 'received' ? '#10B981' : '#F59E0B' }]}>
                 {paymentStatus.toUpperCase()}
               </Text>
             </View>
           </View>
 
           {paymentStatus === 'pending' && (
-            <View style={styles.paymentNoticeBox}>
-              <Ionicons name="information-circle-outline" size={18} color="#B45309" />
-              <Text style={styles.paymentNoticeText}>
+            <View style={[styles.paymentNoticeBox, isDark && { backgroundColor: '#3B2808', borderColor: '#92400E' }]}>
+              <Ionicons name="information-circle-outline" size={18} color={isDark ? '#FCD34D' : '#B45309'} />
+              <Text style={[styles.paymentNoticeText, isDark && { color: '#FDE68A' }]}>
                 Your madrasa is in trial mode. Upon payment confirmation, your account will be activated with full student capacity.
               </Text>
             </View>
@@ -359,64 +450,112 @@ export default function OrganizationSettingsScreen() {
         </View>
 
         {/* Form Fields */}
-        <View style={styles.formCard}>
-          <Text style={styles.sectionTitle}>Institutional Identity</Text>
+        <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={themedSectionTitleStyle}>Institutional Identity</Text>
 
-          <Text style={styles.fieldLabel}>Madrasa Name *</Text>
+          <Text style={themedLabelStyle}>Madrasa Name *</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={name}
             onChangeText={setName}
             placeholder="Official Name of Madrasa"
           />
 
-          <Text style={styles.fieldLabel}>Arabic Calligraphy Title (For Sanad & Receipts)</Text>
+          <Text style={themedLabelStyle}>Arabic Calligraphy Title (For Sanad & Receipts)</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={nameArabic}
             onChangeText={setNameArabic}
             placeholder="e.g. جامعة نور القرآن"
           />
 
-          <Text style={styles.fieldLabel}>Motto / Tagline</Text>
+          <Text style={themedLabelStyle}>Motto / Tagline</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={tagline}
             onChangeText={setTagline}
             placeholder="e.g. Nurturing Ilm, Haya & Tarbiyah"
           />
 
-          <Text style={styles.fieldLabel}>Logo URL (Optional)</Text>
+          <Text style={themedLabelStyle}>Madrasa Logo (Upload or URL)</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4, marginBottom: 8 }}>
+            {logoUrl.trim() ? (
+              <Image
+                source={{ uri: logoUrl.trim() }}
+                style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: isDark ? '#132C23' : '#F1F5F9', borderWidth: 1, borderColor: colors.border }}
+                contentFit="cover"
+                accessibilityLabel="Current madrasa logo preview"
+              />
+            ) : (
+              <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: isDark ? '#132C23' : '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
+                <Ionicons name="image-outline" size={22} color={colors.textMuted} />
+              </View>
+            )}
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: RADIUS.md,
+                backgroundColor: isDark ? '#0E241C' : '#ECFDF5',
+                borderWidth: 1,
+                borderColor: isDark ? '#1E4D3A' : '#A7F3D0',
+                opacity: uploadingLogo ? 0.6 : 1,
+              }}
+              onPress={() => { void handleUploadLogo(); }}
+              disabled={uploadingLogo}
+              accessibilityRole="button"
+              accessibilityLabel="Upload madrasa logo from gallery"
+              accessibilityState={{ disabled: uploadingLogo, busy: uploadingLogo }}
+            >
+              {uploadingLogo ? (
+                <ActivityIndicator size="small" color={isDark ? '#34D399' : COLORS.primary} />
+              ) : (
+                <Ionicons name="cloud-upload-outline" size={16} color={isDark ? '#34D399' : COLORS.primary} />
+              )}
+              <Text style={{ fontSize: 13, fontWeight: '700', color: isDark ? '#34D399' : COLORS.primary }}>
+                {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+              </Text>
+            </TouchableOpacity>
+          </View>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={logoUrl}
             onChangeText={setLogoUrl}
-            placeholder="https://..."
+            placeholder="https://... (or tap Upload Logo above)"
             autoCapitalize="none"
           />
 
-          <Text style={styles.fieldLabel}>About Our Madrasa (تفصیل و تعارف)</Text>
-          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
+          <Text style={themedLabelStyle}>About Our Madrasa (تفصیل و تعارف)</Text>
+          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: colors.textMuted }]}>
             Write the official description, mission, and background of your madrasa. This will be shown to your students and visitors.
           </Text>
           <TextInput
-            style={[styles.textInput, { height: 110, textAlignVertical: 'top' }]}
+            style={[themedInputStyle, { height: 110, textAlignVertical: 'top' }]}
+            placeholderTextColor={colors.textMuted}
             value={aboutMadrasa}
             onChangeText={setAboutMadrasa}
             placeholder="Write the introduction, mission, courses, and background of your madrasa..."
             multiline
           />
 
-          <Text style={styles.sectionTitle}>Official Contact & Help Desk</Text>
-          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
+          <Text style={themedSectionTitleStyle}>Official Contact & Help Desk</Text>
+          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: colors.textMuted }]}>
             This Phone and Email will be displayed to your students and parents in App Settings -&gt; Support.
           </Text>
 
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.fieldLabel}>Phone</Text>
+              <Text style={themedLabelStyle}>Phone</Text>
               <TextInput
-                style={styles.textInput}
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
                 value={phone}
                 onChangeText={setPhone}
                 placeholder="+91-..."
@@ -424,9 +563,10 @@ export default function OrganizationSettingsScreen() {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.fieldLabel}>Email</Text>
+              <Text style={themedLabelStyle}>Email</Text>
               <TextInput
-                style={styles.textInput}
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
                 value={email}
                 onChangeText={setEmail}
                 placeholder="admin@madrasa.edu"
@@ -436,9 +576,10 @@ export default function OrganizationSettingsScreen() {
             </View>
           </View>
 
-          <Text style={styles.fieldLabel}>Physical Address</Text>
+          <Text style={themedLabelStyle}>Physical Address</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={address}
             onChangeText={setAddress}
             placeholder="Street address / campus location"
@@ -446,18 +587,20 @@ export default function OrganizationSettingsScreen() {
 
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.fieldLabel}>City</Text>
+              <Text style={themedLabelStyle}>City</Text>
               <TextInput
-                style={styles.textInput}
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
                 value={city}
                 onChangeText={setCity}
                 placeholder="City"
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.fieldLabel}>State</Text>
+              <Text style={themedLabelStyle}>State</Text>
               <TextInput
-                style={styles.textInput}
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
                 value={stateName}
                 onChangeText={setStateName}
                 placeholder="State"
@@ -465,13 +608,13 @@ export default function OrganizationSettingsScreen() {
             </View>
           </View>
 
-          <Text style={styles.sectionTitle}>Branding Accents</Text>
-          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
+          <Text style={themedSectionTitleStyle}>Branding Accents</Text>
+          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: colors.textMuted }]}>
             Tap a color preset below or type a hex code.
           </Text>
 
           <View style={styles.swatchGroup}>
-            <Text style={styles.fieldLabel}>Primary Theme Color</Text>
+            <Text style={themedLabelStyle}>Primary Theme Color</Text>
             <View style={styles.swatchRow}>
               {['#005F46', '#047857', '#0F766E', '#1E3A8A', '#7C2D12', '#4C1D95'].map((hex) => (
                 <TouchableOpacity
@@ -479,7 +622,7 @@ export default function OrganizationSettingsScreen() {
                   style={[
                     styles.swatchCircle,
                     { backgroundColor: hex },
-                    primaryColor.toUpperCase() === hex && styles.swatchCircleSelected,
+                    primaryColor.toUpperCase() === hex && [styles.swatchCircleSelected, isDark && { borderColor: '#FFFFFF' }],
                   ]}
                   onPress={() => setPrimaryColor(hex)}
                   accessibilityLabel={`Select primary color ${hex}`}
@@ -491,7 +634,7 @@ export default function OrganizationSettingsScreen() {
           </View>
 
           <View style={styles.swatchGroup}>
-            <Text style={styles.fieldLabel}>Secondary Accent Color</Text>
+            <Text style={themedLabelStyle}>Secondary Accent Color</Text>
             <View style={styles.swatchRow}>
               {['#C8A84E', '#D97706', '#10B981', '#2563EB', '#B45309', '#64748B'].map((hex) => (
                 <TouchableOpacity
@@ -499,7 +642,7 @@ export default function OrganizationSettingsScreen() {
                   style={[
                     styles.swatchCircle,
                     { backgroundColor: hex },
-                    secondaryColor.toUpperCase() === hex && styles.swatchCircleSelected,
+                    secondaryColor.toUpperCase() === hex && [styles.swatchCircleSelected, isDark && { borderColor: '#FFFFFF' }],
                   ]}
                   onPress={() => setSecondaryColor(hex)}
                   accessibilityLabel={`Select secondary color ${hex}`}
@@ -512,18 +655,20 @@ export default function OrganizationSettingsScreen() {
 
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.fieldLabel}>Primary Color</Text>
+              <Text style={themedLabelStyle}>Primary Color</Text>
               <TextInput
-                style={styles.textInput}
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
                 value={primaryColor}
                 onChangeText={setPrimaryColor}
                 placeholder="#005F46"
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.fieldLabel}>Secondary Accent</Text>
+              <Text style={themedLabelStyle}>Secondary Accent</Text>
               <TextInput
-                style={styles.textInput}
+                style={themedInputStyle}
+                placeholderTextColor={colors.textMuted}
                 value={secondaryColor}
                 onChangeText={setSecondaryColor}
                 placeholder="#C8A84E"
@@ -531,14 +676,15 @@ export default function OrganizationSettingsScreen() {
             </View>
           </View>
 
-          <Text style={styles.sectionTitle}>Institutional Fee Collection (Direct UPI & Bank)</Text>
-          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
+          <Text style={themedSectionTitleStyle}>Institutional Fee Collection (Direct UPI & Bank)</Text>
+          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: colors.textMuted }]}>
             Students enrolled in your madrasa will pay course fees and donations directly to this UPI ID or Official Bank Account.
           </Text>
 
-          <Text style={styles.fieldLabel}>Institutional UPI ID (VPA)</Text>
+          <Text style={themedLabelStyle}>Institutional UPI ID (VPA)</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={upiId}
             onChangeText={setUpiId}
             placeholder="e.g. yourmadrasa@icici or 9876543210@upi"
@@ -546,42 +692,47 @@ export default function OrganizationSettingsScreen() {
             autoCorrect={false}
           />
 
-          <Text style={styles.fieldLabel}>UPI Payee Name (as registered in Bank / UPI)</Text>
+          <Text style={themedLabelStyle}>UPI Payee Name (as registered in Bank / UPI)</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={upiName}
             onChangeText={setUpiName}
             placeholder={name || 'Madrasa Official Name'}
           />
 
-          <Text style={styles.fieldLabel}>Bank Name</Text>
+          <Text style={themedLabelStyle}>Bank Name</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={bankName}
             onChangeText={setBankName}
             placeholder="e.g. State Bank of India, HDFC Bank, ICICI Bank"
           />
 
-          <Text style={styles.fieldLabel}>Account Holder / Beneficiary Name</Text>
+          <Text style={themedLabelStyle}>Account Holder / Beneficiary Name</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={accountHolder}
             onChangeText={setAccountHolder}
             placeholder={name || 'Official Account Holder Name'}
           />
 
-          <Text style={styles.fieldLabel}>Bank Account Number</Text>
+          <Text style={themedLabelStyle}>Bank Account Number</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={accountNumber}
             onChangeText={setAccountNumber}
             placeholder="e.g. 50100234567890"
             keyboardType="numeric"
           />
 
-          <Text style={styles.fieldLabel}>Bank IFSC Code</Text>
+          <Text style={themedLabelStyle}>Bank IFSC Code</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={ifscCode}
             onChangeText={(txt) => setIfscCode(txt.toUpperCase())}
             placeholder="e.g. SBIN0001234 or HDFC0001234"
@@ -589,27 +740,30 @@ export default function OrganizationSettingsScreen() {
             autoCorrect={false}
           />
 
-          <Text style={styles.fieldLabel}>Standard Monthly Fee (₹)</Text>
+          <Text style={themedLabelStyle}>Standard Monthly Fee (₹)</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={standardFee}
             onChangeText={(txt) => setStandardFee(txt.replace(/[^0-9]/g, ''))}
             placeholder="e.g. 500 (0 for free)"
             keyboardType="numeric"
           />
 
-          <Text style={styles.fieldLabel}>Donation Appeal Note (Optional)</Text>
+          <Text style={themedLabelStyle}>Donation Appeal Note (Optional)</Text>
           <TextInput
-            style={[styles.textInput, { height: 70, textAlignVertical: 'top' }]}
+            style={[themedInputStyle, { height: 70, textAlignVertical: 'top' }]}
+            placeholderTextColor={colors.textMuted}
             value={donationContent}
             onChangeText={setDonationContent}
             placeholder="Message shown to Sadaqah / Zakat contributors..."
             multiline
           />
 
-          <Text style={styles.fieldLabel}>Fee Payment Instructions / Notes</Text>
+          <Text style={themedLabelStyle}>Fee Payment Instructions / Notes</Text>
           <TextInput
-            style={[styles.textInput, { height: 70, textAlignVertical: 'top' }]}
+            style={[themedInputStyle, { height: 70, textAlignVertical: 'top' }]}
+            placeholderTextColor={colors.textMuted}
             value={feeInstructions}
             onChangeText={setFeeInstructions}
             placeholder="e.g. Fee Jama karne ke baad screenshot UTR number ke sath upload karein."
@@ -617,14 +771,15 @@ export default function OrganizationSettingsScreen() {
           />
 
           {/* Official Social & Support Channels */}
-          <Text style={styles.sectionTitle}>Official Social & Support Channels</Text>
-          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: COLORS.textMuted }]}>
+          <Text style={themedSectionTitleStyle}>Official Social & Support Channels</Text>
+          <Text style={[styles.fieldLabel, { marginBottom: 6, fontSize: 12, color: colors.textMuted }]}>
             Configure your madrasa&apos;s dedicated WhatsApp channel, direct support chat, YouTube, Instagram, and Telegram for your students and parents.
           </Text>
 
-          <Text style={styles.fieldLabel}>WhatsApp Channel Link</Text>
+          <Text style={themedLabelStyle}>WhatsApp Channel Link</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={whatsappChannel}
             onChangeText={setWhatsappChannel}
             placeholder="https://whatsapp.com/channel/..."
@@ -632,18 +787,20 @@ export default function OrganizationSettingsScreen() {
             keyboardType="url"
           />
 
-          <Text style={styles.fieldLabel}>Direct WhatsApp Support (Number or wa.me Link)</Text>
+          <Text style={themedLabelStyle}>Direct WhatsApp Support (Number or wa.me Link)</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={whatsappContact}
             onChangeText={setWhatsappContact}
             placeholder="e.g. +91 9876543210 or https://wa.me/..."
             autoCapitalize="none"
           />
 
-          <Text style={styles.fieldLabel}>Madrasa Official Website</Text>
+          <Text style={themedLabelStyle}>Madrasa Official Website</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={website}
             onChangeText={setWebsite}
             placeholder="https://yourmadrasa.org"
@@ -651,9 +808,10 @@ export default function OrganizationSettingsScreen() {
             keyboardType="url"
           />
 
-          <Text style={styles.fieldLabel}>Instagram Profile Link</Text>
+          <Text style={themedLabelStyle}>Instagram Profile Link</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={instagram}
             onChangeText={setInstagram}
             placeholder="https://instagram.com/yourmadrasa"
@@ -661,9 +819,10 @@ export default function OrganizationSettingsScreen() {
             keyboardType="url"
           />
 
-          <Text style={styles.fieldLabel}>YouTube Channel Link</Text>
+          <Text style={themedLabelStyle}>YouTube Channel Link</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={youtubeLink}
             onChangeText={setYoutubeLink}
             placeholder="https://youtube.com/@yourmadrasa"
@@ -671,9 +830,10 @@ export default function OrganizationSettingsScreen() {
             keyboardType="url"
           />
 
-          <Text style={styles.fieldLabel}>Telegram Channel / Group Link</Text>
+          <Text style={themedLabelStyle}>Telegram Channel / Group Link</Text>
           <TextInput
-            style={styles.textInput}
+            style={themedInputStyle}
+            placeholderTextColor={colors.textMuted}
             value={telegramLink}
             onChangeText={setTelegramLink}
             placeholder="https://t.me/yourmadrasa"
@@ -703,17 +863,17 @@ export default function OrganizationSettingsScreen() {
 
         {/* Customer Support CTA */}
         <TouchableOpacity
-          style={styles.supportBanner}
+          style={[styles.supportBanner, isDark && { backgroundColor: '#0E241C', borderColor: '#1E4D3A' }]}
           onPress={() => setSupportModalVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Contact platform onboarding team on WhatsApp"
         >
-          <Ionicons name="help-buoy-outline" size={24} color={COLORS.primary} style={{ marginRight: 12 }} />
+          <Ionicons name="help-buoy-outline" size={24} color={isDark ? '#34D399' : COLORS.primary} style={{ marginRight: 12 }} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.supportBannerTitle}>Need Assistance?</Text>
-            <Text style={styles.supportBannerSubtitle}>Contact Platform Onboarding Team on WhatsApp</Text>
+            <Text style={[styles.supportBannerTitle, isDark && { color: '#34D399' }]}>Need Assistance?</Text>
+            <Text style={[styles.supportBannerSubtitle, isDark && { color: colors.textMuted }]}>Contact Platform Onboarding Team on WhatsApp</Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </ScrollView>
 
