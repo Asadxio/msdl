@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "675123731963-05f5bjk6irjp60s7uepo31bv04f6j912.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.madrasatussalikat.lilbanat",
+            "certificate_hash": "867903619c19496406fbd808e5c186d6cce74798"
+          }
+        },
+        {
           "client_id": "675123731963-43mst85ne3obmub9nkicsdso61a7em7d.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
