@@ -56,37 +56,64 @@ export const adminRefundPayment = onCall(
       throw invalidArgumentError("A reason of at least 4 characters is required for refund.");
     }
 
-    // 2. Load target payment document
+    // 2. Atomically validate state & claim refund lease inside transaction (prevent concurrent double refunds)
     const paymentRef = collections.payments().doc(paymentId);
-    const paymentSnap = await paymentRef.get();
-    if (!paymentSnap.exists) {
-      throw invalidArgumentError(`Payment document not found: ${paymentId}`);
-    }
+    let paymentData: FirebaseFirestore.DocumentData;
+    let orgId = "mslb-main";
+    let alreadyRefundedResult: {
+      success: true;
+      paymentId: string;
+      refundId: string;
+      refundedAmount: number;
+      idempotent: true;
+    } | null = null;
 
-    const paymentData = paymentSnap.data()!;
-    const orgId = paymentData.organization_id || "mslb-main";
-    await assertTenantMember(admin.uid, admin.email, orgId, ["admin", "super_admin"]);
-    const currentState = paymentData.state ?? paymentData.status ?? "pending";
+    const txSnap = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(paymentRef);
+      if (!snap.exists) {
+        throw invalidArgumentError(`Payment document not found: ${paymentId}`);
+      }
+      const data = snap.data()!;
+      const resolvedOrg = data.organization_id || "mslb-main";
+      await assertTenantMember(admin.uid, admin.email, resolvedOrg, ["admin", "super_admin"]);
 
-    // 3. Idempotency check: if already refunded, return existing refund ID
-    if (currentState === "refunded") {
+      const stateNow = String(data.state ?? data.status ?? "pending").toLowerCase();
+      if (stateNow === "refunded") {
+        alreadyRefundedResult = {
+          success: true,
+          paymentId,
+          refundId: data.refund_id ?? "already_refunded",
+          refundedAmount: data.refunded_amount ?? data.amount ?? 0,
+          idempotent: true,
+        };
+        return { data, resolvedOrg };
+      }
+      if (stateNow === "refund_processing") {
+        throw invalidArgumentError("A refund is already in progress for this payment. Please wait a moment and refresh.");
+      }
+      if (stateNow !== "succeeded") {
+        throw invalidArgumentError(`Cannot refund payment in '${stateNow}' state. Only 'succeeded' payments can be refunded.`);
+      }
+      tx.update(paymentRef, {
+        state: "refund_processing",
+        status: "refund_processing",
+        refund_lock_at_ms: Date.now(),
+        updated_at: FieldValue.serverTimestamp(),
+      });
+      return { data, resolvedOrg };
+    });
+
+    paymentData = txSnap.data;
+    orgId = txSnap.resolvedOrg;
+
+    if (alreadyRefundedResult) {
       logger.info(`[adminRefundPayment] Payment ${paymentId} is already refunded.`);
-      return {
-        success: true,
-        paymentId,
-        refundId: paymentData.refund_id ?? "already_refunded",
-        refundedAmount: paymentData.refunded_amount ?? paymentData.amount ?? 0,
-        idempotent: true,
-      };
-    }
-
-    // 4. Validate transition: only 'succeeded' payments can be refunded
-    if (currentState !== "succeeded") {
-      throw invalidArgumentError(`Cannot refund payment in '${currentState}' state. Only 'succeeded' payments can be refunded.`);
+      return alreadyRefundedResult;
     }
 
     const providerPaymentId: string = paymentData.provider_payment_id ?? "";
     if (!providerPaymentId || !providerPaymentId.startsWith("pay_")) {
+      await paymentRef.update({ state: "succeeded", status: "succeeded" }).catch(() => {});
       throw invalidArgumentError(`Payment ${paymentId} does not have a valid Razorpay provider_payment_id.`);
     }
 
@@ -94,11 +121,23 @@ export const adminRefundPayment = onCall(
     const keyId = RAZORPAY_KEY_ID.value();
     const keySecret = RAZORPAY_KEY_SECRET.value();
     if (!keyId || !keySecret) {
+      await paymentRef.update({ state: "succeeded", status: "succeeded" }).catch(() => {});
       throw internalError("Razorpay credentials not configured in Secret Manager.");
     }
 
+    const maxRefundable = Number(paymentData.paid_amount ?? paymentData.amount ?? 0);
+    if (!Number.isFinite(maxRefundable) || maxRefundable <= 0) {
+      await paymentRef.update({ state: "succeeded", status: "succeeded" }).catch(() => {});
+      throw invalidArgumentError("Payment record does not contain a valid refundable amount.");
+    }
+    const requestedAmount = amount !== undefined ? Number(amount) : maxRefundable;
+    if (!Number.isInteger(requestedAmount) || requestedAmount <= 0 || requestedAmount > maxRefundable) {
+      await paymentRef.update({ state: "succeeded", status: "succeeded" }).catch(() => {});
+      throw invalidArgumentError(`Refund amount must be a positive integer up to ${maxRefundable}.`);
+    }
     const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
-    const refundAmount = amount && amount > 0 ? amount : paymentData.paid_amount ?? paymentData.amount;
+    const refundAmount = requestedAmount;
+    const isPartialRefund = refundAmount < maxRefundable;
 
     // 6. Call Razorpay Refund API server-side
     let rzpRefund: any;
@@ -114,9 +153,11 @@ export const adminRefundPayment = onCall(
       });
     } catch (err: any) {
       logger.error("[adminRefundPayment] Razorpay refund API failed", err);
+      await paymentRef.update({ state: "succeeded", status: "succeeded", updated_at: FieldValue.serverTimestamp() }).catch(() => {});
       // Log failure to audit trail
       await db.collection("payment_processor_audit_logs").add({
         event: "refund_api_failed",
+        organization_id: orgId,
         payment_doc_id: paymentId,
         provider_payment_id: providerPaymentId,
         admin_uid: admin.uid,
@@ -139,10 +180,10 @@ export const adminRefundPayment = onCall(
     // 7. Atomic batch update in Firestore
     const batch = db.batch();
 
-    // 7a. Update payment document
+    // 7a. Update payment document (preserve succeeded state for partial refunds)
     batch.update(paymentRef, {
-      state: "refunded",
-      status: "refunded",
+      state: isPartialRefund ? "succeeded" : "refunded",
+      status: isPartialRefund ? "partially_refunded" : "refunded",
       refund_id: refundId,
       refund_reason: reason.substring(0, 500),
       refunded_amount: refundAmount,
@@ -153,23 +194,13 @@ export const adminRefundPayment = onCall(
       updated_at_ms: nowMs,
     });
 
-    // 7b. Revoke course enrollment ONLY IF academic fee and courseId present
-    // CRITICAL: A donation refund MUST NOT accidentally revoke a student's academic enrollment!
-    if (isAcademic && userId && courseId) {
+    // 7b. Revoke ONLY this course's enrollment on a FULL academic refund.
+    // Partial refunds & single-course refunds must NOT wipe global subscriptions across other active courses!
+    if (isAcademic && !isPartialRefund && userId && courseId) {
       const enrollmentRef = collections.enrollments().doc(`${userId}:${courseId}`);
       batch.set(enrollmentRef, {
         status: "refunded",
         revoked_at: now,
-        revoked_at_ms: nowMs,
-        revoked_by: admin.uid,
-        refund_id: refundId,
-      }, { merge: true });
-
-      // 7c. Update subscription status only for academic refunds
-      const subscriptionRef = collections.subscriptions().doc(userId);
-      batch.set(subscriptionRef, {
-        status: "refunded",
-        updated_at: now,
         revoked_at_ms: nowMs,
         revoked_by: admin.uid,
         refund_id: refundId,
@@ -179,7 +210,8 @@ export const adminRefundPayment = onCall(
     // 7d. Immutable audit log entry
     const auditRef = db.collection("payment_processor_audit_logs").doc();
     batch.set(auditRef, {
-      event: isAcademic ? "academic_payment_refunded" : "donation_refunded",
+      event: isAcademic ? (isPartialRefund ? "academic_payment_partially_refunded" : "academic_payment_refunded") : "donation_refunded",
+      organization_id: orgId,
       payment_domain: paymentDomain,
       payment_type: paymentData.payment_type || paymentData.type,
       payment_doc_id: paymentId,

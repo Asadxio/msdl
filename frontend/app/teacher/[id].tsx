@@ -17,6 +17,7 @@ import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY, getTeacherAvatar, getCour
 import { useData, Course, CourseSubject } from '@/context/DataContext';
 import { normalizeGoogleDriveFileUrl } from '@/lib/links';
 import { useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
+import { doesTeacherAssignmentMatch } from '@/lib/teacherIdentity';
 
 export default function TeacherDetailScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -34,14 +35,10 @@ export default function TeacherDetailScreen() {
   // 1. Dynamic Matching of Courses genuinely associated with this teacher
   const matchedCourses = useMemo(() => {
     if (!teacher) return [];
-    const tId = teacher.id;
-    const tName = (teacher.name || '').trim().toLowerCase();
 
     return courses.filter((c) => {
-      // Direct teacher_id match
-      if (c.teacher_id && c.teacher_id === tId) return true;
-      // Lead teacher_name match
-      if (c.teacher_name && tName && c.teacher_name.toLowerCase().includes(tName)) return true;
+      // Exact teacher_id priority; exact/delimited name fallback only when teacher_id is unset
+      if (doesTeacherAssignmentMatch(c, teacher)) return true;
       // In teacher.courses array
       if (Array.isArray(teacher.courses) && teacher.courses.some((tc) => tc.toLowerCase() === c.name.toLowerCase())) {
         return true;
@@ -52,11 +49,7 @@ export default function TeacherDetailScreen() {
       }
       // Subject-level assignment
       if (Array.isArray(c.subjects) && c.subjects.length > 0) {
-        return c.subjects.some((s) => {
-          if (s.teacher_id && s.teacher_id === tId) return true;
-          if (s.teacher_name && tName && s.teacher_name.toLowerCase().includes(tName)) return true;
-          return false;
-        });
+        return c.subjects.some((s) => doesTeacherAssignmentMatch(s, teacher));
       }
       return false;
     });
@@ -65,17 +58,11 @@ export default function TeacherDetailScreen() {
   // 2. Helper to get subjects specifically taught by THIS teacher in a course
   const getTeacherSubjectsInCourse = (course: Course): CourseSubject[] => {
     if (!teacher || !Array.isArray(course.subjects)) return [];
-    const tId = teacher.id;
-    const tName = (teacher.name || '').trim().toLowerCase();
 
-    const specificSubjects = course.subjects.filter((s) => {
-      if (s.teacher_id && s.teacher_id === tId) return true;
-      if (s.teacher_name && tName && s.teacher_name.toLowerCase().includes(tName)) return true;
-      return false;
-    });
+    const specificSubjects = course.subjects.filter((s) => doesTeacherAssignmentMatch(s, teacher));
 
     // If teacher is the lead teacher of the course and no subject is explicitly marked, return all
-    if (specificSubjects.length === 0 && (course.teacher_id === tId || (course.teacher_name && course.teacher_name.toLowerCase().includes(tName)))) {
+    if (specificSubjects.length === 0 && doesTeacherAssignmentMatch(course, teacher)) {
       return course.subjects;
     }
 
@@ -85,16 +72,12 @@ export default function TeacherDetailScreen() {
   // 3. Dynamic Aggregation & Deduplication of Subjects Taught across all classes
   const distinctSubjectsTaught = useMemo(() => {
     if (!teacher) return [];
-    const tId = teacher.id;
-    const tName = (teacher.name || '').trim().toLowerCase();
     const subjectsMap = new Map<string, string>();
 
     courses.forEach((c) => {
       if (Array.isArray(c.subjects)) {
         c.subjects.forEach((s) => {
-          const isAssigned =
-            (s.teacher_id && s.teacher_id === tId) ||
-            (s.teacher_name && tName && s.teacher_name.toLowerCase().includes(tName));
+          const isAssigned = doesTeacherAssignmentMatch(s, teacher);
           if (isAssigned && s.name) {
             const cleanName = s.name.trim();
             if (!subjectsMap.has(cleanName.toLowerCase())) {

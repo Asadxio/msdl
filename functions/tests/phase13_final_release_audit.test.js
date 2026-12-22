@@ -129,10 +129,14 @@ test('P13-10: adminRefundPayment verifies admin role server-side via requireAdmi
     'adminRefundPayment must enforce requireAdminUser');
 });
 
-test('P13-11: sendNotification verifies admin role server-side via requireAdminUser', () => {
+test('P13-11: sendNotification verifies auth, tenant membership, and admin-only broadcast server-side', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'functions/src/notifications/sendNotification.ts'), 'utf8');
-  assert.ok(src.includes('const admin = await requireAdminUser(request)'),
-    'sendNotification must enforce requireAdminUser');
+  assert.ok(src.includes('const caller = await requireAuthenticatedUser(request)'),
+    'sendNotification must require authenticated caller');
+  assert.ok(src.includes('if ((payload.sendToAll || payload.targetRole) && !isAdmin)'),
+    'sendNotification must restrict broadcasts strictly to admins');
+  assert.ok(src.includes('if (!isAdmin && !isTeacher && recipientUids.length > 5)'),
+    'sendNotification must cap student recipient fanout');
 });
 
 // ============================================================

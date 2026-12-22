@@ -34,9 +34,27 @@ const PUBLIC_UTILITY_EXACT_PATHS = new Set([
   '/nearby-masjids',
   '/islamic-radio',
   '/flashcards',
+  '/hadeeth-enc',
+  '/islamhouse-library',
+  '/halal-checker',
 ]);
 
 const PUBLIC_UTILITY_PREFIXES = ['/hadith/', '/duas/', '/asma-ul-husna/'];
+
+const TEACHER_WORKSPACE_ROUTES = new Set([
+  '/teacher',
+  '/teacher/students',
+  '/teacher/lessons',
+  '/teacher/assignments',
+  '/teacher/progress',
+]);
+
+const TEACHER_WORKSPACE_PREFIXES = [
+  '/teacher/students/',
+  '/teacher/lessons/',
+  '/teacher/assignments/',
+  '/teacher/progress/',
+];
 
 /**
  * Single source of truth for offline/personal Islamic tools that any Indian Muslim
@@ -184,8 +202,11 @@ export function evaluateRouteAuthorization(
     return { allowed: false, redirectTo: '/unauthorized?required=teacher', reason: 'teacher-required' };
   }
 
-  // 9. Teacher Workspace Routes — /teacher, /teacher/*
-  if (cleanPath === '/teacher' || cleanPath.startsWith('/teacher/')) {
+  // 9. Teacher Workspace Routes (keep public /teacher/[id] profile open to approved students)
+  const isTeacherWorkspaceRoute =
+    TEACHER_WORKSPACE_ROUTES.has(cleanPath) ||
+    TEACHER_WORKSPACE_PREFIXES.some((prefix) => cleanPath.startsWith(prefix));
+  if (isTeacherWorkspaceRoute) {
     if (
       isSuperAdmin ||
       userRole === 'teacher' ||

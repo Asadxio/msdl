@@ -40,12 +40,21 @@ export default function FatawaDetailScreen() {
     if (!id) return;
     isFatwaBookmarked(id).then(setBookmarked);
 
-    const unsub = onSnapshot(doc(db, 'fatawa_questions', id), (docSnap) => {
-      if (docSnap.exists()) {
-        setQuestion(docSnap.data() as FatawaQuestion);
+    const unsub = onSnapshot(
+      doc(db, 'fatawa_questions', id),
+      (docSnap) => {
+        if (docSnap.exists()) {
+          setQuestion(docSnap.data() as FatawaQuestion);
+        } else {
+          setQuestion(null);
+        }
+        setLoading(false);
+      },
+      () => {
+        setQuestion(null);
+        setLoading(false);
       }
-      setLoading(false);
-    });
+    );
 
     return () => unsub();
   }, [id]);

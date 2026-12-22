@@ -6,7 +6,7 @@ import { db } from "../config/admin";
 import { AGORA_CREDENTIALS_JSON } from "../config/secrets";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
 import { assertOrgOperational, assertTenantMember } from "../shared/tenantAuth";
-import { invalidArgumentError, permissionDeniedError, internalError } from "../shared/errors";
+import { invalidArgumentError, notFoundError, permissionDeniedError, internalError } from "../shared/errors";
 
 interface GenerateAgoraTokenRequest {
   classId: string;
@@ -162,23 +162,85 @@ export const generateAgoraToken = onCall(
       : caller.organization_id || "mslb-main";
 
     const classSnap = await db.collection("live_classes").doc(classId).get();
-    if (classSnap.exists) {
-      const classOrg = String(classSnap.data()?.organization_id || "mslb-main").trim() || "mslb-main";
-      if (caller.role !== "super_admin" && classOrg !== targetOrg) {
-        throw permissionDeniedError("Cross-organization live class access denied.");
-      }
-      targetOrg = classOrg;
+    if (!classSnap.exists) {
+      throw notFoundError("Live class not found.");
     }
+    const classData = classSnap.data() || {};
+    const classOrg = String(classData.organization_id || "mslb-main").trim() || "mslb-main";
+    if (caller.role !== "super_admin" && classOrg !== targetOrg) {
+      throw permissionDeniedError("Cross-organization live class access denied.");
+    }
+    targetOrg = classOrg;
 
     await assertOrgOperational(targetOrg);
-    await assertTenantMember(caller.uid, caller.email, targetOrg, [
-      "student",
-      "teacher",
-      "assistant_teacher",
-      "moderator",
-      "admin",
-      "super_admin",
-    ]);
+    const membership = await assertTenantMember(
+      caller.uid,
+      caller.email,
+      targetOrg,
+      ["student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"],
+      {
+        emailVerified: caller.emailVerified,
+        customClaims: request.auth?.token as Record<string, unknown> | undefined,
+      }
+    );
+
+    const courseId = String(classData.course_id || "").trim();
+    const role = String(membership.role || caller.role || "student").toLowerCase();
+    const isAdminOrMod = role === "admin" || role === "super_admin" || role === "moderator";
+    const isTeacherRole = role === "teacher" || role === "assistant_teacher";
+    let canPublishAudio = true;
+
+    if (!isAdminOrMod) {
+      if (isTeacherRole) {
+        const isHostTeacher = String(classData.teacher_id || "").trim() === caller.uid;
+        let isAssignedToCourse = isHostTeacher;
+        if (!isAssignedToCourse && courseId) {
+          const [courseSnap, teacherSnap] = await Promise.all([
+            db.collection("courses").doc(courseId).get(),
+            db.collection("teachers").doc(caller.uid).get(),
+          ]);
+          const courseData = courseSnap.exists ? (courseSnap.data() || {}) : {};
+          const tData = teacherSnap.exists ? (teacherSnap.data() || {}) : {};
+          const assignedTeachers = Array.isArray(courseData.assigned_teachers) ? courseData.assigned_teachers : [];
+          const subjects = Array.isArray(courseData.subjects) ? courseData.subjects : [];
+          const teacherCourses = [
+            ...(Array.isArray(tData.assigned_courses) ? tData.assigned_courses : []),
+            ...(Array.isArray(tData.courses) ? tData.courses : []),
+          ].map((v) => String(v || "").trim());
+          isAssignedToCourse =
+            String(courseData.teacher_id || "").trim() === caller.uid ||
+            assignedTeachers.includes(caller.uid) ||
+            subjects.some((s: any) => String(s?.teacher_id || "").trim() === caller.uid) ||
+            teacherCourses.includes(courseId);
+        }
+        if (!isAssignedToCourse) {
+          throw permissionDeniedError("Only the assigned teacher or an admin can join this live class.");
+        }
+      } else {
+        if (!courseId) {
+          throw permissionDeniedError("This live class is missing an associated course.");
+        }
+        const enrollSnap = await db.collection("enrollments").doc(`${caller.uid}:${courseId}`).get();
+        const enrollData = enrollSnap.exists ? (enrollSnap.data() || {}) : {};
+        const enrollStatus = String(enrollData.status || "").toLowerCase();
+        const isEnrolled = enrollSnap.exists && (enrollStatus === "active" || enrollStatus === "completed");
+        if (!isEnrolled) {
+          throw permissionDeniedError("You must be actively enrolled in this course to join the live class.");
+        }
+        const participantSnap = await db
+          .collection("live_classes")
+          .doc(classId)
+          .collection("participants")
+          .doc(caller.uid)
+          .get();
+        const forceMuted = Boolean(participantSnap.exists && participantSnap.data()?.force_muted === true);
+        canPublishAudio = !(
+          classData.audio_muted_all === true ||
+          classData.privacy_shield_active === true ||
+          forceMuted
+        );
+      }
+    }
 
     let accounts: AgoraServerAccount[];
     try {
@@ -205,7 +267,7 @@ export const generateAgoraToken = onCall(
       channelName,
       uid,
       expireSeconds,
-      canPublishAudio: true,
+      canPublishAudio,
     });
 
     logger.info(`[generateAgoraToken] Issued token org=${targetOrg} classId=${classId} uid=${caller.uid}`);

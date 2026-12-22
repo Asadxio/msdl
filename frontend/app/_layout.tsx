@@ -399,8 +399,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     } else if (legalCheckSettled && !needsLegalAcceptance && inLegalGate) {
       startupLog('Navigation complete', { action: 'replace', route: '/', reason: 'legal-gate-complete' });
       performReplace('/');
-    } else if (inUnauthorized && (profile?.status === 'approved' || isSuperAdminAuth)) {
-      startupLog('Navigation complete', { action: 'replace', route: '/', reason: 'authorized-user-on-unauthorized' });
+    } else if (inUnauthorized && isSuperAdminAuth) {
+      // Allow regular approved users to see the /unauthorized explanation page; only rescue super_admin.
+      startupLog('Navigation complete', { action: 'replace', route: '/', reason: 'super-admin-on-unauthorized' });
       performReplace('/');
     } else if (!authDecision.allowed && authDecision.redirectTo) {
       startupLog('Navigation complete', { action: 'replace', route: authDecision.redirectTo, reason: authDecision.reason || 'route-auth-denied' });
@@ -598,10 +599,16 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       if (createdAt < sessionStart - 3000) return;
       // Do not self-notify
       if (String(docData.actor_id || '') === (user?.uid ?? '')) return;
-      const route = String(
-        (docData.route as string | undefined) ||
-        ((docData.channel as string) === 'live_classes' ? '/live-class' : '/notifications')
-      );
+      const rawRoute = docData.route;
+      const resolvedRouteStr =
+        typeof rawRoute === 'string' && rawRoute.trim()
+          ? rawRoute.trim()
+          : typeof rawRoute === 'object' && rawRoute !== null && typeof (rawRoute as any).pathname === 'string'
+          ? String((rawRoute as any).pathname)
+          : '';
+      const route =
+        resolvedRouteStr ||
+        ((docData.channel as string) === 'live_classes' ? '/live-class' : '/notifications');
       void Notifications.scheduleNotificationAsync({
         content: {
           title: String(docData.title || 'Suffah Notice'),
@@ -781,6 +788,22 @@ export default function RootLayout() {
               <Stack.Screen name="islamic-dashboard" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="islamic-calendar" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="islamic-radio" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="hadeeth-enc" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="islamhouse-library" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="halal-checker" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="hadith/index" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="hadith/[book]" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="duas/index" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="duas/[category]" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="asma-ul-husna/index" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="asma-ul-husna/[id]" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="azaan-audio/index" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="salah-guide/index" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="sabaq-diary" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="feature-requests/index" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="feature-requests/new" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="join/[slug]" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="onboarding/start-madrasa" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="nearby-masjids" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="asma-un-nabi" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="muhasabah" options={{ animation: 'slide_from_right' }} />
@@ -818,6 +841,8 @@ export default function RootLayout() {
               <Stack.Screen name="admin/ai-quiz-maker" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="admin/manage-quizzes" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="admin/send-push" options={{ animation: 'slide_from_bottom' }} />
+              <Stack.Screen name="admin/feature-requests" options={{ animation: 'slide_from_bottom' }} />
+              <Stack.Screen name="admin/islamic-content" options={{ animation: 'slide_from_bottom' }} />
               <Stack.Screen name="onboarding-entry" options={{ animation: 'fade' }} />
               <Stack.Screen name="onboarding-first-time" options={{ animation: 'fade' }} />
               <Stack.Screen name="select-madrasa" options={{ animation: 'slide_from_right' }} />

@@ -2,9 +2,20 @@ import type { DispatchNotificationInput, NotificationPayload } from '@/lib/notif
 
 export function buildNotificationRoute(input: Pick<DispatchNotificationInput, 'route' | 'data'>): string {
   if (input.route?.pathname) {
-    if (!input.route.params) return input.route.pathname;
-    const q = new URLSearchParams(input.route.params).toString();
-    return q ? `${input.route.pathname}?${q}` : input.route.pathname;
+    let resolvedPath = input.route.pathname;
+    const remainingParams: Record<string, string> = {};
+    if (input.route.params) {
+      for (const [k, v] of Object.entries(input.route.params)) {
+        const placeholder = `[${k}]`;
+        if (resolvedPath.includes(placeholder)) {
+          resolvedPath = resolvedPath.replace(placeholder, encodeURIComponent(String(v)));
+        } else {
+          remainingParams[k] = String(v);
+        }
+      }
+    }
+    const q = new URLSearchParams(remainingParams).toString();
+    return q ? `${resolvedPath}?${q}` : resolvedPath;
   }
   const d = input.data || {};
   const callId = String(d.call_id || '').trim();

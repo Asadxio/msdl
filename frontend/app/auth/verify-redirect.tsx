@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -21,8 +21,11 @@ export default function VerifyRedirectScreen() {
   const colors = getThemeColors(isDarkMode);
   const { user, refreshUser, refreshProfile } = useAuth();
   const [statusText, setStatusText] = useState('Confirming your account status…');
+  const resolvedRef = useRef(false);
 
   useEffect(() => {
+    if (resolvedRef.current) return;
+    resolvedRef.current = true;
     let active = true;
     const resolveRedirect = async () => {
       try {
@@ -48,7 +51,7 @@ export default function VerifyRedirectScreen() {
         safeReplace(router, '/auth/login');
       } catch {
         if (!active) return;
-        safeReplace(router, user ? '/auth/pending' : '/auth/login');
+        safeReplace(router, auth.currentUser ? '/auth/pending' : '/auth/login');
       }
     };
     const timer = setTimeout(() => {
@@ -58,7 +61,7 @@ export default function VerifyRedirectScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [params?.mode, refreshProfile, refreshUser, router, user]);
+  }, [params?.mode, refreshProfile, refreshUser, router]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>

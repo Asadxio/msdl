@@ -19,6 +19,7 @@ import {
 
 export interface ActiveLiveSessionInfo {
   classId: string;
+  organizationId?: string;
   channelName: string;
   classTitle?: string;
   teacherName?: string;
@@ -259,6 +260,7 @@ class AgoraVoiceService {
   private lastErrorMessage: string | null = null;
   private currentChannel: string | null = null;
   private localMuted = true;
+  private muteLocked = false;
   private isTeacherMode = false;
   private callbacks: Set<AgoraVoiceCallbacks> = new Set();
   private remoteUsers: Set<number> = new Set();
@@ -632,9 +634,10 @@ class AgoraVoiceService {
     if (session && session.classId) {
       return this.joinVoiceRoom({
         classId: session.classId,
+        organizationId: session.organizationId,
         uid: session.uid,
         isTeacher: session.isTeacher,
-        initialMuted: previousMute,
+        initialMuted: previousMute || this.muteLocked,
         classTitle: session.classTitle,
         teacherName: session.teacherName,
         preferredAppId: newAppId,
@@ -668,7 +671,12 @@ class AgoraVoiceService {
     const permGranted = await this.requestMicrophonePermission();
     if (!permGranted) {
       this.lastErrorMessage = 'Microphone permission was not granted on this device.';
-      this.callbacks.forEach((cb) => cb.onError?.(-1, this.lastErrorMessage!));
+      this.connectionStatus = 'failed';
+      this.callbacks.forEach((cb) => {
+        cb.onError?.(-1, this.lastErrorMessage!);
+        cb.onConnectionChange?.('failed', this.lastErrorMessage!);
+      });
+      return false;
     }
 
     const initialized = await this.initEngine(params.preferredAppId);
@@ -688,6 +696,7 @@ class AgoraVoiceService {
 
     this.activeSession = {
       classId: params.classId,
+      organizationId: params.organizationId,
       channelName,
       classTitle: params.classTitle,
       teacherName: params.teacherName,
@@ -793,19 +802,31 @@ class AgoraVoiceService {
     }
   }
 
+  public setMuteLocked(locked: boolean): void {
+    this.muteLocked = locked;
+    if (locked && !this.localMuted) {
+      void this.setMute(true);
+    }
+  }
+
+  public isMuteLocked(): boolean {
+    return this.muteLocked;
+  }
+
   public async setMute(muted: boolean): Promise<boolean> {
-    this.localMuted = muted;
+    const effectiveMuted = !muted && this.muteLocked ? true : muted;
+    this.localMuted = effectiveMuted;
 
     if (this.engine && this.isSupported()) {
       try {
         // Zero-latency instant mute/unmute without track renegotiation disruption
-        this.engine.muteLocalAudioStream(muted);
+        this.engine.muteLocalAudioStream(effectiveMuted);
       } catch (err) {
         console.warn('[AgoraVoice] Failed to mute/unmute:', err);
       }
     }
 
-    this.callbacks.forEach((cb) => cb.onMuteChanged?.(muted));
+    this.callbacks.forEach((cb) => cb.onMuteChanged?.(effectiveMuted));
     return this.localMuted;
   }
 
@@ -834,8 +855,10 @@ class AgoraVoiceService {
 
     try {
       this.isEchoTesting = true;
-      // If currently in a channel, leave temporarily for test
+      // If currently in a channel, leave temporarily for test and reset isJoined so rejoin succeeds
       if (this.isJoined) {
+        this.isJoined = false;
+        this.connectionStatus = 'disconnected';
         this.engine.leaveChannel();
       }
 
@@ -865,6 +888,7 @@ class AgoraVoiceService {
 
   public async leaveVoiceRoom(): Promise<void> {
     this.isJoined = false;
+    this.muteLocked = false;
     this.connectionStatus = 'disconnected';
     this.currentChannel = null;
     this.remoteUsers.clear();

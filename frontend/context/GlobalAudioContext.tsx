@@ -93,6 +93,12 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, []);
 
+  const playRequestIdRef = useRef(0);
+  const currentTrackRef = useRef<AudioTrack | null>(currentTrack);
+  const playlistRef = useRef<AudioTrack[]>(playlist);
+  currentTrackRef.current = currentTrack;
+  playlistRef.current = playlist;
+
   const onPlaybackStatusUpdate = (status: any) => {
     if (!status.isLoaded) {
       if (status.error) {
@@ -103,52 +109,65 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
 
+    const activeTrack = currentTrackRef.current;
     setIsPlaying(status.isPlaying);
     setIsBuffering(status.isBuffering);
     setPositionMs(status.positionMillis || 0);
-    setDurationMs(status.durationMillis || (currentTrack?.durationSeconds ? currentTrack.durationSeconds * 1000 : 0));
+    setDurationMs(status.durationMillis || (activeTrack?.durationSeconds ? activeTrack.durationSeconds * 1000 : 0));
 
     if (status.didJustFinish && !status.isLooping) {
-      handleAutoAdvance();
+      void handleAutoAdvance();
     }
   };
 
   const handleAutoAdvance = async () => {
-    if (playlist.length > 1 && currentTrack) {
-      const idx = playlist.findIndex((t) => t.id === currentTrack.id);
-      if (idx >= 0 && idx < playlist.length - 1) {
-        await playTrack(playlist[idx + 1], playlist);
+    const activeList = playlistRef.current;
+    const activeTrack = currentTrackRef.current;
+    if (activeList.length > 1 && activeTrack) {
+      const idx = activeList.findIndex((t) => t.id === activeTrack.id);
+      if (idx >= 0 && idx < activeList.length - 1) {
+        await playTrack(activeList[idx + 1], activeList);
         return;
       }
     }
     setIsPlaying(false);
   };
 
+  const unloadCurrentSound = async () => {
+    const prev = soundRef.current;
+    soundRef.current = null;
+    if (prev) {
+      try {
+        prev.setOnPlaybackStatusUpdate?.(null);
+      } catch {}
+      await prev.stopAsync().catch(() => {});
+      await prev.unloadAsync().catch(() => {});
+    }
+  };
+
   const playTrack = async (track: AudioTrack, newPlaylist?: AudioTrack[], initialPositionMs = 0) => {
+    const reqId = ++playRequestIdRef.current;
     try {
       await claimAudioFocus('global', async () => {
-        if (soundRef.current) {
-          await soundRef.current.stopAsync().catch(() => {});
-          await soundRef.current.unloadAsync().catch(() => {});
-          soundRef.current = null;
-        }
+        playRequestIdRef.current += 1;
+        await unloadCurrentSound();
         setIsPlaying(false);
         setMiniPlayerVisible(false);
         setExpandedModalVisible(false);
       });
+      if (reqId !== playRequestIdRef.current) return;
 
-      if (newPlaylist) {
-        setPlaylist(newPlaylist);
-      } else if (!playlist.some((t) => t.id === track.id)) {
-        setPlaylist([track]);
-      }
+      const resolvedList = newPlaylist
+        ? newPlaylist
+        : !playlistRef.current.some((t) => t.id === track.id)
+        ? [track]
+        : playlistRef.current;
+      playlistRef.current = resolvedList;
+      currentTrackRef.current = track;
+      setPlaylist(resolvedList);
 
       // Stop & unload previous sound cleanly
-      if (soundRef.current) {
-        await soundRef.current.stopAsync().catch(() => {});
-        await soundRef.current.unloadAsync().catch(() => {});
-        soundRef.current = null;
-      }
+      await unloadCurrentSound();
 
       setCurrentTrack(track);
       setMiniPlayerVisible(true);
@@ -161,6 +180,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
         shouldDuckAndroid: true,
         playThroughEarpieceAndroid: false,
       }).catch(() => {});
+      if (reqId !== playRequestIdRef.current) return;
 
       const { sound } = await Audio.Sound.createAsync(
         { uri: track.audioUrl },
@@ -174,12 +194,23 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
         onPlaybackStatusUpdate
       );
 
+      if (reqId !== playRequestIdRef.current) {
+        try {
+          sound.setOnPlaybackStatusUpdate?.(null);
+        } catch {}
+        await sound.stopAsync().catch(() => {});
+        await sound.unloadAsync().catch(() => {});
+        return;
+      }
+
       soundRef.current = sound;
       setIsBuffering(false);
     } catch (err) {
-      console.warn('[GlobalAudio] Failed to load track:', track.id, err);
-      setIsBuffering(false);
-      setIsPlaying(false);
+      if (reqId === playRequestIdRef.current) {
+        console.warn('[GlobalAudio] Failed to load track:', track.id, err);
+        setIsBuffering(false);
+        setIsPlaying(false);
+      }
     }
   };
 

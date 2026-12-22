@@ -381,7 +381,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               is_minor: false,
               age_bracket: '18_plus',
             });
-            if (isVerified) {
+            const shouldAutoApprove = isVerified ? await shouldAutoApproveVerifiedStudent(fallbackOrgId) : false;
+            if (shouldAutoApprove) {
               await updateDoc(doc(db, 'users', uid), {
                 status: 'approved',
                 updated_at: serverTimestamp(),
@@ -391,10 +392,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               uid,
               name: fallbackName,
               role: 'student',
-              status: isVerified ? 'approved' : 'pending',
+              status: shouldAutoApprove ? 'approved' : 'pending',
               organization_id: fallbackOrgId,
-              searchable: isVerified,
-              is_active: isVerified,
+              searchable: shouldAutoApprove,
+              is_active: shouldAutoApprove,
               photo_url: '',
               avatar: 'person',
               updated_at: serverTimestamp(),
@@ -405,7 +406,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               name: fallbackName,
               email: safeEmail,
               role: 'student',
-              status: isVerified ? 'approved' : 'pending',
+              status: shouldAutoApprove ? 'approved' : 'pending',
               organization_id: fallbackOrgId,
             };
             setProfile(healedProfile);
@@ -606,7 +607,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       is_minor: false,
                       age_bracket: '18_plus',
                     });
-                    if (isVerified) {
+                    const shouldAutoApprove = isVerified ? await shouldAutoApproveVerifiedStudent(fallbackOrgId) : false;
+                    if (shouldAutoApprove) {
                       await updateDoc(doc(db, 'users', firebaseUser.uid), {
                         status: 'approved',
                         updated_at: serverTimestamp(),
@@ -616,10 +618,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       uid: firebaseUser.uid,
                       name: fallbackName,
                       role: 'student',
-                      status: isVerified ? 'approved' : 'pending',
+                      status: shouldAutoApprove ? 'approved' : 'pending',
                       organization_id: fallbackOrgId,
-                      searchable: isVerified,
-                      is_active: isVerified,
+                      searchable: shouldAutoApprove,
+                      is_active: shouldAutoApprove,
                       photo_url: '',
                       avatar: 'person',
                       updated_at: serverTimestamp(),
@@ -666,28 +668,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   void refreshClaims();
                 }
 
-                // After email verification detected
+                // After email verification detected — respect campus auto_approve_verified_students policy
                 if (firebaseUser.emailVerified && nextProfile.status === 'pending' && nextProfile.role === 'student') {
                   try {
-                    await firebaseUser.getIdToken(true);
-                    await updateDoc(doc(db, 'users', firebaseUser.uid), {
-                      status: 'approved',
-                      updated_at: serverTimestamp(),
-                    });
-                    // Also update public_profiles
                     const resolvedOrgId = nextProfile.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
-                    await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
-                      uid: firebaseUser.uid,
-                      name: nextProfile.name || firebaseUser.displayName || 'Student',
-                      role: nextProfile.role,
-                      status: 'approved',
-                      organization_id: resolvedOrgId,
-                      searchable: true,
-                      is_active: true,
-                      updated_at: serverTimestamp(),
-                    }, { merge: true }).catch(() => {});
-                    nextProfile.status = 'approved';
-                    void dispatchWelcomeNotification(firebaseUser.uid, nextProfile.name, undefined, resolvedOrgId).catch(() => {});
+                    const shouldAutoApprove = await shouldAutoApproveVerifiedStudent(resolvedOrgId);
+                    if (shouldAutoApprove) {
+                      await firebaseUser.getIdToken(true);
+                      await updateDoc(doc(db, 'users', firebaseUser.uid), {
+                        status: 'approved',
+                        updated_at: serverTimestamp(),
+                      });
+                      // Also update public_profiles
+                      await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
+                        uid: firebaseUser.uid,
+                        name: nextProfile.name || firebaseUser.displayName || 'Student',
+                        role: nextProfile.role,
+                        status: 'approved',
+                        organization_id: resolvedOrgId,
+                        searchable: true,
+                        is_active: true,
+                        updated_at: serverTimestamp(),
+                      }, { merge: true }).catch(() => {});
+                      nextProfile.status = 'approved';
+                      void dispatchWelcomeNotification(firebaseUser.uid, nextProfile.name, undefined, resolvedOrgId).catch(() => {});
+                    }
                   } catch (e) {
                     // Non-fatal; user can re-login to retry
                   }
@@ -1451,6 +1456,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       await updateEmail(currentUser, safeEmail);
+      await currentUser.getIdToken(true).catch(() => {});
       await sendVerificationEmailWithFallback(currentUser, 10000);
       await AsyncStorage.removeItem(getVerificationResendKey(currentUser.uid)).catch(() => {});
       await setDoc(doc(db, 'users', currentUser.uid), {

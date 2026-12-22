@@ -97,8 +97,21 @@ export const createOrganization = onCall(
       .replace(/^-+|-+$/g, "");
 
     const orgId = (payload.id || payload.slug || generatedSlug).trim().toLowerCase();
-    if (!orgId || orgId.length < 2) {
-      throw invalidArgumentError("Invalid organization identifier or slug.");
+    const RESERVED_ORG_SLUGS = new Set([
+      "mslb-main",
+      "admin",
+      "super-admin",
+      "system",
+      "api",
+      "default",
+      "support",
+      "billing",
+      "suffah",
+      "root",
+      "auth",
+    ]);
+    if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(orgId) || RESERVED_ORG_SLUGS.has(orgId)) {
+      throw invalidArgumentError("Invalid or reserved organization identifier/slug (use 3–50 lowercase letters, numbers, or hyphens).");
     }
 
     const orgRef = db.collection("organizations").doc(orgId);
@@ -108,6 +121,25 @@ export const createOrganization = onCall(
     }
 
     const isSuperAdmin = caller.role === "super_admin";
+
+    // Prevent existing students/teachers/moderators of another campus from using self-service
+    // createOrganization to self-promote to admin or detach from their existing organization.
+    const existingCallerSnap = await db.collection("users").doc(caller.uid).get();
+    if (!isSuperAdmin && existingCallerSnap.exists) {
+      const existingRole = String(existingCallerSnap.data()?.role || "student").toLowerCase();
+      const existingStatus = String(existingCallerSnap.data()?.status || "pending").toLowerCase();
+      const existingOrg = String(existingCallerSnap.data()?.organization_id || "").trim();
+      if (
+        existingOrg &&
+        existingOrg !== orgId &&
+        ["student", "teacher", "assistant_teacher", "moderator"].includes(existingRole) &&
+        ["approved", "active", "pending"].includes(existingStatus)
+      ) {
+        throw permissionDeniedError(
+          "This account is already registered with an existing madrasa. Please sign up with a separate administrator email to create a new madrasa workspace."
+        );
+      }
+    }
 
     // Anti-spam guard: cap non-super_admin accounts at 2 active/trial organizations
     if (!isSuperAdmin) {
@@ -709,8 +741,20 @@ export const bulkImportStudents = onCall(
           { merge: true }
         );
 
-        // Optional class enrollment
+        // Optional class enrollment (verify course belongs to the caller's target organization)
         if (student.course_id) {
+          const courseSnap = await db.collection("courses").doc(student.course_id).get();
+          const courseOrg = courseSnap.exists
+            ? String(courseSnap.data()?.organization_id || "mslb-main").trim() || "mslb-main"
+            : "";
+          if (!courseSnap.exists || courseOrg !== organization_id) {
+            rowErrors.push({
+              row: importedCount + rowErrors.length + 1,
+              name: student.name,
+              error: `Course '${student.course_id}' does not belong to organization '${organization_id}'.`,
+            });
+            continue;
+          }
           const enrollmentRef = db.collection("enrollments").doc(`${studentDocId}:${student.course_id}`);
           batch.set(
             enrollmentRef,

@@ -149,13 +149,22 @@ export function evaluateProductIngredients(
     if (rule) matchedMap.set(rule.code, rule);
   }
 
+  // Word-boundary matching prevents false positives on "graham", "chamomile", "durum", "crumb",
+  // and excludes common non-alcoholic soft drinks (ginger beer, root beer, birch beer).
+  const sanitizedForScan = lowerText
+    .replace(/\b(?:ginger|root|birch|non[-\s]?alcoholic|alcohol[-\s]?free)\s+(?:beer|wine)\b/g, ' ');
+  const hasWordMatch = (haystack: string, keyword: string): boolean => {
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
+  };
+
   for (const kw of HARAM_KEYWORDS) {
-    if (lowerText.includes(kw)) {
+    if (hasWordMatch(sanitizedForScan, kw)) {
       flaggedTerms.push({ term: kw, status: 'haram' });
     }
   }
   for (const kw of MUSHBOOH_KEYWORDS) {
-    if (lowerText.includes(kw)) {
+    if (hasWordMatch(sanitizedForScan, kw)) {
       flaggedTerms.push({ term: kw, status: 'mushbooh' });
     }
   }

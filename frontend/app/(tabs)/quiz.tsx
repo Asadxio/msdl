@@ -678,22 +678,28 @@ export default function QuizScreen() {
   useEffect(() => {
     if (loading || result || questions.length === 0 || !selectedCategory) return;
     
-    // Reset timer on question change
+    // Reset timer on question change (keep timeout submission outside state updater to avoid stale closures/StrictMode double-fire)
     setTimeLeft(QUESTION_TIME_LIMIT);
+    let remaining = QUESTION_TIME_LIMIT;
+    let fired = false;
 
     const qTimer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          if (index < questions.length - 1) {
-            setIndex((currIdx) => Math.min(currIdx + 1, questions.length - 1));
-            return QUESTION_TIME_LIMIT;
-          }
+      remaining -= 1;
+      if (remaining <= 0) {
+        if (fired) return;
+        fired = true;
+        if (index < questions.length - 1) {
           clearInterval(qTimer);
+          setTimeLeft(QUESTION_TIME_LIMIT);
+          setIndex((currIdx) => Math.min(currIdx + 1, questions.length - 1));
+        } else {
+          clearInterval(qTimer);
+          setTimeLeft(0);
           void submitQuiz({ allowUnansweredOnTimeout: true });
-          return 0;
         }
-        return prev - 1;
-      });
+        return;
+      }
+      setTimeLeft(remaining);
     }, 1000);
 
     return () => clearInterval(qTimer);

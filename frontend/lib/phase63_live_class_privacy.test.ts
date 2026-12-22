@@ -61,15 +61,16 @@ describe("Phase 63: Mute All & Kill Video for Privacy (Pardah Master Switch)", (
       expect(screenSource).toContain("Ustaadha has initiated an instant privacy lockdown.");
     });
 
-    it("enforces student mic mute reactively when audio_muted_all or privacy_shield_active is true", () => {
-      expect(screenSource).toContain("if (liveClass.audio_muted_all || liveClass.privacy_shield_active) {");
+    it("enforces student mic mute reactively when audio_muted_all, privacy_shield_active, or selfForceMuted is true", () => {
+      expect(screenSource).toContain("const locked = Boolean(liveClass.audio_muted_all || liveClass.privacy_shield_active || selfForceMuted);");
+      expect(screenSource).toContain("agoraVoice.setMuteLocked(locked);");
       expect(screenSource).toContain("setMicMuted(true);");
     });
 
     it("locks student mic button and blocks external video bridge when privacy lockdown is active", () => {
       expect(screenSource).toContain("Microphone locked by Ustaadha (Mute All active)");
       expect(screenSource).toContain("Video Bridge Locked (Pardah Mode)");
-      expect(screenSource).toContain("Video Bridge Disabled 📷🚫");
+      expect(screenSource).toContain("Audio-Only Purdah Bridge 📷🚫");
     });
   });
 

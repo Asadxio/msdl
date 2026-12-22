@@ -126,10 +126,19 @@ export function dedupeNotificationEvent(key: string): boolean {
 
 const LEGACY_ROUTE_ALIASES: Record<string, string> = {
   '/(tabs)/quran': '/quran',
+  '/daily-hadith': '/hadith',
+  '/(tabs)/prayer': '/prayer-times',
+  '/(tabs)/profile': '/(tabs)/about',
 };
 
 function normalizeNotificationRoute(route: string): string {
-  return LEGACY_ROUTE_ALIASES[route] || route;
+  const clean = route.trim();
+  if (clean.startsWith('/certificate/')) {
+    return '/(tabs)/certificate';
+  }
+  const [pathOnly, queryStr] = clean.split('?');
+  const mapped = LEGACY_ROUTE_ALIASES[pathOnly] || pathOnly;
+  return queryStr ? `${mapped}?${queryStr}` : mapped;
 }
 
 export function resolveRouteFromNotificationData(data: Record<string, unknown>): string | null {

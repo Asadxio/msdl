@@ -223,37 +223,22 @@ export function subscribeToPublicFatawa(
 ): () => void {
   const targetOrg = orgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
 
-  const baseQuery = targetOrg === DEFAULT_ORGANIZATION_ID
-    ? (categoryFilter === 'all'
-        ? query(
-            collection(db, 'fatawa_questions'),
-            where('is_public', '==', true),
-            where('status', '==', 'answered'),
-            limit(150)
-          )
-        : query(
-            collection(db, 'fatawa_questions'),
-            where('is_public', '==', true),
-            where('status', '==', 'answered'),
-            where('category', '==', categoryFilter),
-            limit(150)
-          ))
-    : (categoryFilter === 'all'
-        ? query(
-            collection(db, 'fatawa_questions'),
-            where('is_public', '==', true),
-            where('status', '==', 'answered'),
-            where('organization_id', '==', targetOrg),
-            limit(150)
-          )
-        : query(
-            collection(db, 'fatawa_questions'),
-            where('is_public', '==', true),
-            where('status', '==', 'answered'),
-            where('organization_id', '==', targetOrg),
-            where('category', '==', categoryFilter),
-            limit(150)
-          ));
+  const baseQuery = categoryFilter === 'all'
+    ? query(
+        collection(db, 'fatawa_questions'),
+        where('is_public', '==', true),
+        where('status', '==', 'answered'),
+        where('organization_id', '==', targetOrg),
+        limit(150)
+      )
+    : query(
+        collection(db, 'fatawa_questions'),
+        where('is_public', '==', true),
+        where('status', '==', 'answered'),
+        where('organization_id', '==', targetOrg),
+        where('category', '==', categoryFilter),
+        limit(150)
+      );
 
   return onSnapshot(
     baseQuery,
@@ -299,10 +284,8 @@ export function subscribeToQuestionsForTeacher(
 ): () => void {
   const targetOrg = options.orgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
 
-  // Multi-tenant query: partition by madrasa
-  const q = targetOrg === DEFAULT_ORGANIZATION_ID
-    ? query(collection(db, 'fatawa_questions'))
-    : query(collection(db, 'fatawa_questions'), where('organization_id', '==', targetOrg));
+  // Multi-tenant query: always partition by madrasa (including default org)
+  const q = query(collection(db, 'fatawa_questions'), where('organization_id', '==', targetOrg));
 
   return onSnapshot(
     q,

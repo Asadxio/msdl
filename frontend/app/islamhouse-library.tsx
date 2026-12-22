@@ -102,7 +102,7 @@ export default function IslamHouseLibraryScreen() {
         tone="emerald"
         title="IslamHouse Library"
         subtitle="دار الإسلام العالمية"
-        onBack={() => goBackOrReplace(router, '/(tabs)/library')}
+        onBack={() => goBackOrReplace(router, '/guest-tools')}
       />
 
       {/* Language chips */}

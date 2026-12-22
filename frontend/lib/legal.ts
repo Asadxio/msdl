@@ -109,9 +109,18 @@ export async function acceptLegalDocs(userId: string, keys: LegalDocKey[]): Prom
   }
 }
 
-export async function createPrivacyRequest(userId: string, type: 'deletion' | 'export', reason: string): Promise<void> {
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+
+export async function createPrivacyRequest(
+  userId: string,
+  type: 'deletion' | 'export',
+  reason: string,
+  organizationId?: string
+): Promise<void> {
+  const resolvedOrgId = String(organizationId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
   await setDoc(doc(collection(db, 'privacy_requests')), {
     user_id: userId,
+    organization_id: resolvedOrgId,
     type,
     reason: reason.trim().slice(0, 600),
     state: 'requested',

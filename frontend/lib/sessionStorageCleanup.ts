@@ -15,7 +15,14 @@ export const PRESERVED_DEVICE_PREFERENCE_KEYS = new Set<string>([
   'settings_font_size', // Global font scale preference
   'settings_large_text', // Large text accessibility toggle
   'settings_reduce_motion', // Accessibility motion preference
-  'settings_wifi_only', // Network usage preference
+  'settings_wifi_only', // Legacy network usage preference
+  'settings_wifi_only_downloads', // Active Wi-Fi-only download preference
+  'settings_daily_hadith_reminders', // Daily Hadith local reminder toggle
+  'settings_daily_tilawat_reminders', // Daily Tilawat local reminder toggle
+  'settings_bedtime_dua_reminders', // Bedtime Dua local reminder toggle
+  'settings_sunnah_fasting_reminders', // Sunnah fasting local reminder toggle
+  'settings_weekly_quiz_reminders', // Weekly quiz local reminder toggle
+  '@suffah_azaan_preferences_v1', // Azaan audio preferences
   'settings_remember_pdf', // PDF viewer page resume preference
   'settings_notifications_enabled', // Device notification toggle
   'settings_notif_sound', // Device notification sound toggle

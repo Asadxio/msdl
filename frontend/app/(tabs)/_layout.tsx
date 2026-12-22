@@ -108,9 +108,12 @@ export default function TabLayout() {
       });
     });
 
-    const chatsQ = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', effectiveOrgId), limit(200))
-      : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), limit(200));
+    const chatsQ = query(
+      collection(db, 'chats'),
+      where('participants', 'array-contains', user.uid),
+      where('organization_id', '==', effectiveOrgId),
+      limit(200)
+    );
     const chatsKey = stableQueryKey(['tabs_chats_unread', user.uid, effectiveOrgId]);
     const unsubChats = subscribeDeduped(chatsKey, chatsQ as any, (snap) => {
       let count = 0;

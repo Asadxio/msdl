@@ -20,7 +20,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../config/admin";
 import { RAZORPAY_KEY_SECRET } from "../config/secrets";
 import { requireAuthenticatedUser } from "../auth/verifyAuth";
-import { invalidArgumentError, notFoundError, permissionDeniedError, internalError } from "../shared/errors";
+import { invalidArgumentError, failedPreconditionError, notFoundError, permissionDeniedError, internalError } from "../shared/errors";
 import { collections } from "../shared/firestore";
 
 export interface VerifyRazorpayPaymentRequest {
@@ -139,8 +139,12 @@ export const verifyRazorpayPayment = onCall(
       (["sadqa", "sadqah", "zakat", "fitra", "fitrah", "langar", "donation_other"].includes(paymentData.payment_type || paymentData.type) ? "donation" : "academic_fee");
     const isAcademic = paymentDomain === "academic_fee";
 
-    // 8. Idempotency: If payment is already succeeded, return immediately
-    const currentState = paymentData.state ?? paymentData.status;
+    // 8. Idempotency & terminal-state guard: never reactivate refunded/rejected/cancelled/failed payments
+    const currentState = String(paymentData.state ?? paymentData.status ?? "").toLowerCase();
+    if (["refunded", "rejected", "cancelled", "canceled", "failed"].includes(currentState)) {
+      logger.warn(`[verifyRazorpayPayment] Blocked reactivation of terminal payment docId=${paymentDocId} state=${currentState}`);
+      throw failedPreconditionError(`Payment cannot be verified because its current status is '${currentState}'.`);
+    }
     if (currentState === "succeeded") {
       logger.info(`[verifyRazorpayPayment] Payment already marked succeeded docId=${paymentDocId}`);
       const courseId = isAcademic ? paymentData.course_id : null;
@@ -222,6 +226,7 @@ export const verifyRazorpayPayment = onCall(
       payment_domain: paymentDomain,
       payment_type: paymentData.payment_type || paymentData.type,
       payment_doc_id: paymentDocId,
+      organization_id: orgId,
       user_id: user.uid,
       course_id: courseId,
       razorpay_order_id: orderId,

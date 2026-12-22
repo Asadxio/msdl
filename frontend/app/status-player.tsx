@@ -224,17 +224,21 @@ export default function StatusPlayer() {
     }
     if (!current) return;
     if (!paused) {
-      Animated.timing(progress, {
+      const anim = Animated.timing(progress, {
         toValue: 1,
         duration: effectiveDuration,
         useNativeDriver: false,
-      }).start(({ finished }) => {
+      });
+      anim.start(({ finished }) => {
         if (finished) setIndex((i: number) => (i + 1 < items.length ? i + 1 : i));
       });
-      timerRef.current = setTimeout(() => {
-        setIndex((i: number) => (i + 1 < items.length ? i + 1 : i));
-      }, effectiveDuration);
-      trackTimer('status_player_advance');
+      return () => {
+        anim.stop();
+        if (timerRef.current) {
+          clearTimeout(timerRef.current);
+          clearTimerTrack('status_player_advance');
+        }
+      };
     }
     return () => {
       if (timerRef.current) {

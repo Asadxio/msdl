@@ -11,8 +11,8 @@ export function classifySecuritySeverity(event: string, countWindow = 1): Securi
 
 export async function fetchSecurityEvents(filters: { q?: string; severity?: SecuritySeverity | 'all'; sinceMs?: number; pageSize?: number; organizationId?: string }) {
   const size = Math.min(100, Math.max(10, Number(filters.pageSize || 50)));
-  const constraints: any[] = [orderBy('created_at', 'desc'), limit(size)];
-  if (filters.organizationId && filters.organizationId !== 'mslb-main') {
+  const constraints: any[] = [orderBy('created_at_ms', 'desc'), limit(size)];
+  if (filters.organizationId) {
     constraints.unshift(where('organization_id', '==', filters.organizationId));
   }
   if (filters.severity && filters.severity !== 'all') constraints.unshift(where('severity', '==', filters.severity));

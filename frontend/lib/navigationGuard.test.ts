@@ -39,6 +39,9 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
       expect(evaluateRouteAuthorization('/hadith/bukhari', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/duas/morning', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/asma-ul-husna/1', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/hadeeth-enc', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/islamhouse-library', null, null)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/halal-checker', null, null)).toEqual({ allowed: true });
       expect(evaluateRouteAuthorization('/', null, null)).toEqual({
         allowed: false,
         redirectTo: '/guest-tools',
@@ -72,6 +75,11 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
         redirectTo: '/auth/login',
         reason: 'unauthenticated',
       });
+      expect(evaluateRouteAuthorization('/teacher/c_123', null, null)).toEqual({
+        allowed: false,
+        redirectTo: '/auth/login',
+        reason: 'unauthenticated',
+      });
     });
   });
 
@@ -85,6 +93,9 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
         redirectTo: '/auth/pending?state=pending',
         reason: 'approval-pending',
       });
+      expect(evaluateRouteAuthorization('/hadeeth-enc', user, profile)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/islamhouse-library', user, profile)).toEqual({ allowed: true });
+      expect(evaluateRouteAuthorization('/halal-checker', user, profile)).toEqual({ allowed: true });
     });
 
     it('redirects suspended users to /auth/pending?state=suspended', () => {
@@ -129,15 +140,22 @@ describe('navigationGuard — evaluateRouteAuthorization', () => {
     });
   });
 
-  describe('Teacher Route Protection (/teacher/*)', () => {
+  describe('Teacher Route Protection (workspace vs public /teacher/[id] profile)', () => {
     const teacherRoutes = [
       '/teacher',
       '/teacher/lessons',
       '/teacher/students',
       '/teacher/assignments',
       '/teacher/progress',
-      '/teacher/c_123',
     ];
+
+    it('allows approved students to view teacher profile pages (/teacher/[id])', () => {
+      const user = makeUser('s_1', 'student@mslb.edu');
+      const profile = makeProfile('student', 'approved', 'student@mslb.edu');
+      expect(evaluateRouteAuthorization('/teacher/c_123', user, profile)).toEqual({
+        allowed: true,
+      });
+    });
 
     it('denies students from accessing teacher routes and redirects to /unauthorized?required=teacher', () => {
       const user = makeUser('s_1', 'student@mslb.edu');

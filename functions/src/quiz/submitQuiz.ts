@@ -103,8 +103,10 @@ export const submitQuiz = onCall(
       logger.warn(`[submitQuiz] Failed to load org details for targetOrg=${targetOrg}`, orgErr);
     }
 
-    // Deduplication check
-    const dedupeKey = `quiz:${user.uid}:${category}:${nonce}`;
+    // Deduplication check (sanitize category so '/' cannot break Firestore doc path)
+    const safeCategoryKey = encodeURIComponent(category.trim()).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safeNonceKey = encodeURIComponent(String(nonce)).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const dedupeKey = `quiz:${user.uid}:${safeCategoryKey}:${safeNonceKey}`;
     const dedupeRef = collections.operationDedupe().doc(dedupeKey);
     const existing = await dedupeRef.get();
     if (existing.exists) {
@@ -115,6 +117,7 @@ export const submitQuiz = onCall(
         percentage: existingData.percentage ?? 0,
         passed: existingData.passed ?? false,
         resultId: existingData.resultId ?? "",
+        certificateId: existingData.certificateId || undefined,
         duplicate: true,
         breakdown: existingData.breakdown ?? [],
       };
@@ -157,7 +160,13 @@ export const submitQuiz = onCall(
       answerKeyMap[doc.id] = { correctAnswer, explanation };
     });
 
-    const total = validDocs.length;
+    const submittedIds = Object.keys(answers || {});
+    // Match getQuizQuestions.ts (limit 60): only grade against the pool actually served when category has > 60 questions.
+    // Prevent gaming via tiny answer sets by requiring at least the served batch size (capped at 60).
+    const servedBatchCap = Math.min(validDocs.length, 60);
+    const total = validDocs.length > 60
+      ? Math.max(servedBatchCap, Math.min(validDocs.length, submittedIds.length))
+      : validDocs.length;
 
     // Timing check (from quizSecurity.py logic)
     if (startedAtMs && typeof startedAtMs === "number") {
@@ -225,30 +234,22 @@ export const submitQuiz = onCall(
       created_at: FieldValue.serverTimestamp(), // backward compat
     };
 
+    // Authoritative student name from Firestore profile (never trust client-supplied spoofable name)
+    let authoritativeStudentName = user.email || "Student";
+    try {
+      const studentSnap = await collections.users().doc(user.uid).get();
+      const docName = studentSnap.exists ? String(studentSnap.data()?.name || "").trim() : "";
+      if (docName) authoritativeStudentName = docName;
+    } catch (nameErr) {
+      logger.warn(`[submitQuiz] Failed to load authoritative profile name for uid=${user.uid}`, nameErr);
+    }
+
     if (request.data?.course_id) {
       resultDocData.course_id = String(request.data.course_id).trim();
     }
-    if (request.data?.student_name) {
-      resultDocData.student_name = String(request.data.student_name).trim();
-    }
+    resultDocData.student_name = authoritativeStudentName;
 
-    const resultRef = collections.quizResults().add(resultDocData);
-
-    // Write dedupe BEFORE awaiting result (prevent race condition)
-    await dedupeRef.set({
-      uid: user.uid,
-      organization_id: targetOrg,
-      category,
-      nonce,
-      score,
-      total,
-      percentage,
-      passed,
-      createdAtMs: Date.now(),
-      breakdown,
-    });
-
-    const resultDoc = await resultRef;
+    const resultDoc = await collections.quizResults().add(resultDocData);
     const resultId = resultDoc.id;
 
     logger.info(`[submitQuiz] Result written resultId=${resultId} uid=${user.uid} org=${targetOrg} score=${score}/${total}`);
@@ -263,7 +264,7 @@ export const submitQuiz = onCall(
       const serialSalt = Math.random().toString(36).slice(2, 6).toUpperCase();
       const serialId = `${orgSlug}-QZ-${new Date().getFullYear()}-${serialCat}-${serialUser}${serialSalt}`;
 
-      const studentName = String(request.data?.student_name || user.email || "Student").trim();
+      const studentName = authoritativeStudentName;
       const gradeLabel = percentage >= 90
         ? "Distinction (Mumtaz - ممتاز)"
         : percentage >= 80
@@ -315,7 +316,7 @@ export const submitQuiz = onCall(
           institution_name: orgName,
           institution_arabic: orgArabic,
           completion_date: completionDate,
-          hijri_date: "1447 AH",
+          hijri_date: currentHijriYear,
           created_at: issuedAt,
         }),
         collections.certificateVerifications().doc(certificateId).set({
@@ -324,7 +325,7 @@ export const submitQuiz = onCall(
           studentNameMasked: (studentName.split(" ")[0] || "طالبہ") + " (محفوظ)",
           issuedAt,
           completionDate,
-          hijriDate: "1447 AH",
+          hijriDate: currentHijriYear,
           gradeLabel,
           scorePercentage: percentage,
           status: "issued",
@@ -335,6 +336,21 @@ export const submitQuiz = onCall(
         logger.warn("[submitQuiz] Certificate creation warning:", certErr);
       });
     }
+
+    await dedupeRef.set({
+      uid: user.uid,
+      organization_id: targetOrg,
+      category,
+      nonce,
+      score,
+      total,
+      percentage,
+      passed,
+      resultId,
+      certificateId: certificateId || null,
+      createdAtMs: Date.now(),
+      breakdown,
+    });
 
     // Return graded result with breakdown and explanations for revision mode
     return { score, total, percentage, passed, resultId, certificateId, certificateData, breakdown };

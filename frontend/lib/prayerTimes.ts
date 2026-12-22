@@ -288,7 +288,13 @@ export function calculatePrayerTimes(
   const solarNoonDecimal = (sunriseDecimal + sunsetDecimal) / 2;
   const zuhrDecimal = normalizeHour(solarNoonDecimal + 0.05);
 
-  const ishaAngle = settings.shafaqType === 'ahmar' ? 12 : settings.ishaAngle;
+  // Egyptian method uses explicit 17.5° Isha angle; generic Shafaq Ahmar option uses 15° (not 12°).
+  const ishaAngle =
+    settings.shafaqType === 'ahmar' &&
+    settings.method !== PRAYER_METHODS.egyptian.method &&
+    settings.method !== PRAYER_METHODS.ummAlQura.method
+      ? 15
+      : settings.ishaAngle;
   let ishaDecimal: number;
   if (settings.method === PRAYER_METHODS.ummAlQura.method) {
     ishaDecimal = normalizeHour(sunsetDecimal + settings.ishaAngle);
@@ -444,13 +450,15 @@ export function getSolarAltitude(date: Date, latitude: number, longitude: number
   const cosDec = Math.cos(Math.asin(sinDec));
   // Hour angle from current local time
   const localHour = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
-  const ra = normalizeDeg(toDegrees(Math.atan(0.91764 * Math.tan(toRadians(l)))));
-  const lQuadrant = Math.floor(l / 90) * 90;
-  const raQuadrant = Math.floor(ra / 90) * 90;
-  const raNorm = (ra + (lQuadrant - raQuadrant)) / 15;
-  const equationOfTime = (raNorm - (0.06571 * t) - 6.622);
-  const solarNoonLocal = 12 - lngHour + equationOfTime;
-  const hourAngle = (localHour - solarNoonLocal) * 15;
+  // Compute local solar noon from verified solarTime sunrise/sunset (handles timezone offset & wrap-around)
+  const sunriseDec = solarTime(date, latitude, longitude, 90.833, false);
+  const sunsetDec = solarTime(date, latitude, longitude, 90.833, true);
+  const span = sunsetDec >= sunriseDec ? sunsetDec - sunriseDec : sunsetDec + 24 - sunriseDec;
+  const solarNoonLocal = normalizeHour(sunriseDec + span / 2);
+  let hourDiff = localHour - solarNoonLocal;
+  if (hourDiff > 12) hourDiff -= 24;
+  if (hourDiff < -12) hourDiff += 24;
+  const hourAngle = hourDiff * 15;
   const cosZenith =
     sinDec * Math.sin(toRadians(latitude)) +
     cosDec * Math.cos(toRadians(latitude)) * Math.cos(toRadians(hourAngle));
@@ -471,23 +479,24 @@ export function getSunAzimuth(date: Date, latitude: number, longitude: number): 
   const sinDec = 0.39782 * Math.sin(toRadians(l));
   const cosDec = Math.cos(Math.asin(sinDec));
   const localHour = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
-  const ra = normalizeDeg(toDegrees(Math.atan(0.91764 * Math.tan(toRadians(l)))));
-  const lQuadrant = Math.floor(l / 90) * 90;
-  const raQuadrant = Math.floor(ra / 90) * 90;
-  const raNorm = (ra + (lQuadrant - raQuadrant)) / 15;
-  const equationOfTime = raNorm - (0.06571 * t) - 6.622;
-  const solarNoonLocal = 12 - lngHour + equationOfTime;
-  const hourAngle = (localHour - solarNoonLocal) * 15;
+  const sunriseDec = solarTime(date, latitude, longitude, 90.833, false);
+  const sunsetDec = solarTime(date, latitude, longitude, 90.833, true);
+  const span = sunsetDec >= sunriseDec ? sunsetDec - sunriseDec : sunsetDec + 24 - sunriseDec;
+  const solarNoonLocal = normalizeHour(sunriseDec + span / 2);
+  let hourDiff = localHour - solarNoonLocal;
+  if (hourDiff > 12) hourDiff -= 24;
+  if (hourDiff < -12) hourDiff += 24;
+  const hourAngle = hourDiff * 15;
   const cosZ =
     sinDec * Math.sin(toRadians(latitude)) +
     cosDec * Math.cos(toRadians(latitude)) * Math.cos(toRadians(hourAngle));
   const zenith = toDegrees(Math.acos(Math.max(-1, Math.min(1, cosZ))));
-  let az = toDegrees(
-    Math.acos(
-      (sinDec - Math.cos(toRadians(zenith)) * Math.sin(toRadians(latitude))) /
-      (Math.sin(toRadians(zenith)) * Math.cos(toRadians(latitude)))
-    )
-  );
+  const denom = Math.sin(toRadians(zenith)) * Math.cos(toRadians(latitude));
+  if (Math.abs(denom) < 1e-6) {
+    return hourAngle > 0 ? 270 : 90;
+  }
+  const cosAz = (sinDec - Math.cos(toRadians(zenith)) * Math.sin(toRadians(latitude))) / denom;
+  let az = toDegrees(Math.acos(Math.max(-1, Math.min(1, cosAz))));
   if (hourAngle > 0) az = 360 - az;
   return normalizeDeg(az);
 }

@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { dispatchNotification } from '@/lib/dispatchNotification';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 export type CallState = 'initiating' | 'ringing' | 'connecting' | 'connected' | 'reconnecting' | 'failed' | 'ended' | 'declined' | 'missed';
 
@@ -31,14 +32,26 @@ export async function createOutgoingCall(calleeId: string, mode: 'audio' | 'vide
   const caller = auth.currentUser;
   if (!caller?.uid) throw new Error('Please sign in again.');
   if (!calleeId || calleeId === caller.uid) throw new Error('Invalid recipient.');
+  // Enforce Purdah audio-only calling policy across SUFFAH
+  const effectiveMode: 'audio' = 'audio';
+  void mode;
+  const orgId = (getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+  const nowMs = Date.now();
   const callRef = doc(collection(db, 'calls'));
   const channel = `MSDL-CALL-${caller.uid.slice(0, 8)}-${calleeId.slice(0, 8)}-${callRef.id.slice(0, 8)}`;
   await setDoc(callRef, {
     caller_id: caller.uid,
     callee_id: calleeId,
+    organization_id: orgId,
     status: 'ringing',
-    mode,
+    mode: effectiveMode,
     channel_name: channel,
+    caller_agora_uid: 0,
+    callee_agora_uid: 0,
+    expires_at_epoch: Math.floor(nowMs / 1000) + 120,
+    last_heartbeat_at: nowMs,
+    caller_last_seen: nowMs,
+    callee_last_seen: 0,
     created_at: serverTimestamp(),
     updated_at: serverTimestamp(),
   });
@@ -46,8 +59,9 @@ export async function createOutgoingCall(calleeId: string, mode: 'audio' | 'vide
     channel: 'calls',
     event: 'call_incoming',
     title: 'Incoming call',
-    body: mode === 'video' ? 'Video call incoming' : 'Voice call incoming',
+    body: 'Voice call incoming',
     recipientIds: [calleeId],
+    organization_id: orgId,
     data: { call_id: callRef.id },
     dedupeId: `call_incoming:${callRef.id}`,
   }).catch(() => {});

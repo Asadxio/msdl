@@ -184,7 +184,12 @@ export default function FlashcardsScreen() {
     });
   };
 
-  // PanResponder configuration
+  const handleSwipeCompleteRef = useRef(handleSwipeComplete);
+  useEffect(() => {
+    handleSwipeCompleteRef.current = handleSwipeComplete;
+  });
+
+  // PanResponder configuration (delegates through ref to avoid stale cards/index closures)
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
@@ -205,10 +210,10 @@ export default function FlashcardsScreen() {
 
         if (gestureState.dx > 100) {
           // Swipe Right: Mastered / Know
-          handleSwipeComplete('right');
+          handleSwipeCompleteRef.current('right');
         } else if (gestureState.dx < -100) {
           // Swipe Left: Needs Practice / Don't Know
-          handleSwipeComplete('left');
+          handleSwipeCompleteRef.current('left');
         } else {
           // Spring back to center
           Animated.spring(pan, {

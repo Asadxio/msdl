@@ -91,6 +91,7 @@ export default function LiveClassroomScreen() {
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [micMuted, setMicMuted] = useState(true);
+  const [selfForceMuted, setSelfForceMuted] = useState(false);
   const [waveAnim] = useState(new Animated.Value(1));
   const userExplicitlyLeftRef = useRef(false);
 
@@ -273,15 +274,23 @@ export default function LiveClassroomScreen() {
         return;
       }
 
-      // 2. Participant was force-muted by teacher
-      if (selfRecord.force_muted && !isTeacher) {
-        setMicMuted(true);
-        agoraVoice.setMute(true).catch(() => {});
+      // 2. Participant was force-muted / unmuted by teacher
+      if (!isTeacher) {
+        const isForceMuted = Boolean(selfRecord.force_muted);
+        setSelfForceMuted(isForceMuted);
+        if (isForceMuted) {
+          setMicMuted(true);
+          agoraVoice.setMuteLocked(true);
+          agoraVoice.setMute(true).catch(() => {});
+        } else {
+          const roomLocked = Boolean(liveClass?.audio_muted_all || liveClass?.privacy_shield_active);
+          agoraVoice.setMuteLocked(roomLocked);
+        }
       }
     });
 
     return () => unsubSelf();
-  }, [classId, user?.uid, isTeacher, router]);
+  }, [classId, user?.uid, isTeacher, router, liveClass?.audio_muted_all, liveClass?.privacy_shield_active]);
 
   // Phase 80: Realtime In-App Voice Engine via Agora.io RTC
   useEffect(() => {
@@ -412,15 +421,19 @@ export default function LiveClassroomScreen() {
     }
   }, [liveClass?.agora_app_id, classId]);
 
-  // Reactive Privacy Enforcement: force student mic mute when Ustaadha locks audio or triggers shield
+  // Reactive Privacy Enforcement: force student mic mute when Ustaadha locks audio, force-mutes, or triggers shield
   useEffect(() => {
     if (!isTeacher && liveClass) {
-      if (liveClass.audio_muted_all || liveClass.privacy_shield_active) {
+      const locked = Boolean(liveClass.audio_muted_all || liveClass.privacy_shield_active || selfForceMuted);
+      agoraVoice.setMuteLocked(locked);
+      if (locked) {
         setMicMuted(true);
         agoraVoice.setMute(true).catch(() => {});
       }
+    } else if (isTeacher) {
+      agoraVoice.setMuteLocked(false);
     }
-  }, [isTeacher, liveClass?.audio_muted_all, liveClass?.privacy_shield_active]);
+  }, [isTeacher, liveClass?.audio_muted_all, liveClass?.privacy_shield_active, selfForceMuted]);
 
   // Audio wave animation pulse
   useEffect(() => {
@@ -916,10 +929,18 @@ export default function LiveClassroomScreen() {
         return;
       }
 
-      // If meet_url is specified use it; otherwise fallback to canonical Jitsi room for seamless classroom bridge
+      // Prefer explicit configured meet_url; never open a predictable public video room for Purdah classes.
       const rawMeetUrl = (liveClass.meet_url || '').trim();
-      const fallbackRoomName = `mslb-class-${(liveClass.course_id || liveClass.id || 'general').replace(/[^a-zA-Z0-9]/g, '')}`;
-      const effectiveUrl = rawMeetUrl.length > 0 ? rawMeetUrl : `https://meet.jit.si/${fallbackRoomName}`;
+      if (!rawMeetUrl) {
+        Alert.alert(
+          'External Bridge Unavailable',
+          'No external meeting link has been configured for this class. Please continue using the built-in Purdah audio-only classroom.'
+        );
+        return;
+      }
+      const effectiveUrl = rawMeetUrl.includes('meet.jit.si')
+        ? `${rawMeetUrl.split('#')[0]}#config.startWithVideoMuted=true&config.startWithAudioMuted=true&config.disableVideo=true`
+        : rawMeetUrl;
 
       const canOpen = await Linking.canOpenURL(effectiveUrl).catch(() => false);
       if (canOpen) {
@@ -1002,20 +1023,23 @@ export default function LiveClassroomScreen() {
 
   const handleToggleKillVideo = async () => {
     if (!classId || !isTeacher) return;
-    const isCurrentlyDisabled = !!liveClass?.camera_disabled_all;
+    if (liveClass?.camera_disabled_all) {
+      // Strictly audio-only Purdah policy: never re-enable video inside SUFFAH classrooms
+      Alert.alert(
+        'Audio-Only Purdah Policy 🔒',
+        'SUFFAH live classrooms are permanently audio-only to protect student Purdah and modesty. Video feeds cannot be enabled.'
+      );
+      return;
+    }
     setTogglingVideo(true);
     try {
-      await killAllVideo(classId, profile, !isCurrentlyDisabled);
-      if (!isCurrentlyDisabled) {
-        Alert.alert(
-          'Video Killed for Privacy 📷🚫',
-          'In-app video controls are disabled. Classroom is strictly audio & Mushaf mode. Note: Google Meet runs externally — verify your camera is turned off in Google Meet.\n\n(نوٹ: ایپ ویڈیو لاک ہے۔ گوگل میٹ میں کیمرہ خود بند رکھیے)'
-        );
-      } else {
-        Alert.alert('Video Allowed', 'Video feeds are now allowed under teacher discretion.');
-      }
+      await killAllVideo(classId, profile, true);
+      Alert.alert(
+        'Video Killed for Privacy 📷🚫',
+        'In-app video controls are disabled. Classroom is strictly audio & Mushaf mode. Note: Google Meet runs externally — verify your camera is turned off in Google Meet.\n\n(نوٹ: ایپ ویڈیو لاک ہے۔ گوگل میٹ میں کیمرہ خود بند رکھیے)'
+      );
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to toggle video privacy');
+      Alert.alert('Error', err?.message || 'Failed to lock video privacy');
     } finally {
       setTogglingVideo(false);
     }
@@ -1654,12 +1678,14 @@ export default function LiveClassroomScreen() {
         {/* Audio Controls & External Bridge */}
         <View style={styles.controlsCard}>
           {/* Student Mute Lockdown Banner */}
-          {!isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active) && (
+          {!isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active || selfForceMuted) && (
             <View style={styles.studentMuteLockBanner}>
               <Ionicons name="lock-closed" size={14} color="#991B1B" />
               <Text style={styles.studentMuteLockText}>
                 {liveClass.privacy_shield_active
                   ? 'Microphone locked: Emergency Privacy Shield active (Verify Google Meet mic is off)'
+                  : selfForceMuted
+                  ? 'Your microphone has been muted by Ustaadha.'
                   : 'Microphone locked by Ustaadha (Mute All active). Verify Google Meet mic is off.'}
               </Text>
             </View>
@@ -1669,24 +1695,26 @@ export default function LiveClassroomScreen() {
             style={[
               styles.micBtn,
               !micMuted && styles.micBtnActive,
-              !isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active) && styles.micBtnDisabled,
+              !isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active || selfForceMuted) && styles.micBtnDisabled,
             ]}
             accessibilityRole="button"
             accessibilityLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}
             accessibilityState={{ selected: !micMuted }}
             onPress={async () => {
-              if (!isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active)) {
+              if (!isTeacher && (liveClass.audio_muted_all || liveClass.privacy_shield_active || selfForceMuted)) {
                 Alert.alert(
                   'Microphone Locked 🔒',
                   liveClass.privacy_shield_active
                     ? 'Ustaadha has engaged the Emergency Privacy Shield. All audio streams are secured.'
+                    : selfForceMuted
+                    ? 'Your microphone has been muted by Ustaadha. Please raise your hand in the Tilawat Queue to request a turn.'
                     : 'Ustaadha has activated Mute All for class discipline and modesty. Please raise your hand in the Tilawat Queue to request a turn.'
                 );
                 return;
               }
               const nextMuted = !micMuted;
-              setMicMuted(nextMuted);
-              await agoraVoice.setMute(nextMuted).catch(() => {});
+              const effectiveMuted = await agoraVoice.setMute(nextMuted).catch(() => micMuted);
+              setMicMuted(effectiveMuted);
             }}
           >
             <Ionicons
@@ -1708,10 +1736,10 @@ export default function LiveClassroomScreen() {
             accessibilityRole="button"
             accessibilityLabel={liveClass.camera_disabled_all ? 'Join audio only bridge with video locked for Purdah' : 'Join live audio or Meet bridge'}
             onPress={() => {
-              if (liveClass.camera_disabled_all && !isTeacher) {
+              if (liveClass.camera_disabled_all) {
                 Alert.alert(
-                  'Video Bridge Disabled 📷🚫',
-                  'External camera/video bridge is disabled under Pardah Mode. To hear and participate in the live voice discussion, you may join for Audio Only. Please keep your camera turned OFF.\n\n(پردہ کی خاطر اپنا کیمرہ بند رکھیے اور صرف آواز کے لیے شامل ہوئیے)',
+                  'Audio-Only Purdah Bridge 📷🚫',
+                  'External camera/video is disabled under Purdah Mode. You may join for Audio Only. Please keep your camera turned OFF.\n\n(پردہ کی خاطر اپنا کیمرہ بند رکھیے اور صرف آواز کے لیے شامل ہوئیے)',
                   [
                     { text: 'Cancel', style: 'cancel' },
                     {

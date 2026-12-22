@@ -197,6 +197,7 @@ export async function createFeatureRequest(
   try {
     const historyCol = collection(db, 'feature_suggestions', docRef.id, 'history');
     await addDoc(historyCol, {
+      organization_id: docPayload.organization_id,
       previousStatus: 'none',
       newStatus: 'pending',
       changedBy: input.userId,
@@ -346,6 +347,7 @@ export async function updateFeatureRequestStatus(
   try {
     const historyCol = collection(db, 'feature_suggestions', requestId, 'history');
     await addDoc(historyCol, {
+      organization_id: existing.organization_id || DEFAULT_ORGANIZATION_ID,
       previousStatus: previousStatus || existing.status || 'pending',
       newStatus,
       changedBy: adminId,
@@ -363,6 +365,7 @@ export async function updateFeatureRequestStatus(
     try {
       const notesCol = collection(db, 'feature_suggestions', requestId, 'admin_notes');
       await addDoc(notesCol, {
+        organization_id: existing.organization_id || DEFAULT_ORGANIZATION_ID,
         note: adminNotes.trim(),
         authorId: adminId,
         authorName: adminName,

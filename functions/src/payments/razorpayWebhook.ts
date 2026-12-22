@@ -25,10 +25,9 @@ import { RAZORPAY_KEY_SECRET } from "../config/secrets";
 import { collections } from "../shared/firestore";
 import { deliverPushNotificationInternal } from "../notifications/sendNotification";
 
-// Supported Razorpay webhook events
+// Supported Razorpay webhook events (captured/paid only — never grant access on uncaptured payment.authorized)
 const SUPPORTED_EVENTS = [
   "payment.captured",
-  "payment.authorized",
   "order.paid",
 ];
 
@@ -119,32 +118,39 @@ export const razorpayWebhook = onRequest(
       return;
     }
 
-    // 7. Replay/duplicate protection via payment_gateway_events
+    // 7. Atomic replay/duplicate protection via payment_gateway_events transaction
     if (eventId) {
       const dedupeRef = db.collection("payment_gateway_events").doc(eventId);
-      const existing = await dedupeRef.get();
-      if (existing.exists) {
+      const isDuplicate = await db.runTransaction(async (tx) => {
+        const existing = await tx.get(dedupeRef);
+        if (existing.exists) {
+          const st = String(existing.data()?.status || "").toLowerCase();
+          // Allow retry only if a prior attempt explicitly failed
+          if (st !== "failed") {
+            return true;
+          }
+        }
+        tx.set(dedupeRef, {
+          event_id: eventId,
+          event_type: eventType,
+          received_at_ms: Date.now(),
+          received_at: FieldValue.serverTimestamp(),
+          status: "processing",
+        }, { merge: true });
+        return false;
+      });
+      if (isDuplicate) {
         logger.info(`[razorpayWebhook] Duplicate event id=${eventId}, acknowledging safely`);
-        // Log the duplicate attempt
         await db.collection("payment_processor_audit_logs").add({
           event: "webhook_duplicate",
           event_id: eventId,
           event_type: eventType,
           received_at_ms: Date.now(),
           received_at: FieldValue.serverTimestamp(),
-        }).catch(() => {}); // Non-fatal
-        res.status(200).send("OK"); // Idempotent — already processed
+        }).catch(() => {});
+        res.status(200).send("OK");
         return;
       }
-
-      // Mark event as processing (write before finalization to prevent race)
-      await dedupeRef.set({
-        event_id: eventId,
-        event_type: eventType,
-        received_at_ms: Date.now(),
-        received_at: FieldValue.serverTimestamp(),
-        status: "processing",
-      });
     }
 
     // 8. Route to payment finalizer
@@ -173,9 +179,8 @@ export const razorpayWebhook = onRequest(
         }).catch(() => {});
       }
 
-      // Return 200 to prevent Razorpay from retrying — log failure internally
-      // (Razorpay will retry on 5xx; return 200 with internal error logging)
-      res.status(200).send("OK");
+      // Return 500 so Razorpay retries transient failures (failed event doc is eligible for retry above)
+      res.status(500).send("Webhook finalization error");
     }
   }
 );
@@ -230,9 +235,14 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
   const paymentData = paymentDoc.data();
   const paymentDocId = paymentDoc.id;
 
-  // 2. Idempotency check — do not finalize already-succeeded payments
-  if (paymentData.state === "succeeded" || paymentData.status === "succeeded") {
+  // 2. Idempotency & terminal-state check — never reactivate refunded/rejected/cancelled payments
+  const currentState = String(paymentData.state || paymentData.status || "").toLowerCase();
+  if (currentState === "succeeded") {
     logger.info(`[finalizePayment] Payment already succeeded id=${paymentDocId} — skipping`);
+    return;
+  }
+  if (["refunded", "rejected", "cancelled", "canceled"].includes(currentState)) {
+    logger.warn(`[finalizePayment] Ignoring webhook for terminal payment id=${paymentDocId} state=${currentState}`);
     return;
   }
 
@@ -248,11 +258,12 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
     return;
   }
 
-  // 2b. Strict amount and currency consistency validation
-  if (paidAmount > 0 && paymentData.amount && paidAmount !== paymentData.amount) {
+  // 2b. Strict amount and currency consistency validation (reject zero/missing paidAmount)
+  if (paymentData.amount && (paidAmount <= 0 || paidAmount !== paymentData.amount)) {
     logger.error(`[finalizePayment] Amount mismatch! Expected: ${paymentData.amount}, Received: ${paidAmount}`);
     await db.collection("payment_processor_audit_logs").add({
       event: "finalization_amount_mismatch",
+      organization_id: orgId,
       payment_doc_id: paymentDocId,
       expected_amount: paymentData.amount,
       received_amount: paidAmount,
@@ -330,6 +341,7 @@ async function finalizePayment(payload: any, eventType: string, eventId: string)
     payment_domain: paymentDomain,
     payment_type: paymentData.payment_type || paymentData.type,
     payment_doc_id: paymentDocId,
+    organization_id: orgId,
     user_id: userId,
     course_id: courseId,
     razorpay_order_id: razorpayOrderId,

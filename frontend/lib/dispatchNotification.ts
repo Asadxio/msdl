@@ -244,6 +244,7 @@ export async function dispatchNotification(
   let skipped = 0;
 
   // ── Step 1: Write Firestore notification records ──────────────────────────
+  const allowedRecipients: string[] = [];
   if (isSendToAll) {
     // Single "all" broadcast record
     try {
@@ -271,7 +272,7 @@ export async function dispatchNotification(
     }
   } else {
     const uniqueRecipients = Array.from(new Set(input.recipientIds.filter(Boolean)));
-    const allowed: string[] = [];
+    const allowed: string[] = allowedRecipients;
 
     // Preference filtering (per-recipient)
     await Promise.all(
@@ -341,17 +342,20 @@ export async function dispatchNotification(
     );
   }
 
-  // ── Step 2: Push via backend (FCM + Expo) ────────────────────────────────
-  const pushResult = await sendPushViaCloudFunction({
-    title: input.title,
-    body: input.body,
-    data: payload,
-    recipientIds: isSendToAll ? [] : input.recipientIds,
-    sendToAll: isSendToAll,
-    dedupeId,
-    channel: input.channel,
-    organization_id: targetOrgId,
-  });
+  // ── Step 2: Push via backend (FCM + Expo) — honor preference/quiet-hours/mute filtering ──
+  const pushRecipients = isSendToAll ? [] : allowedRecipients;
+  const pushResult = !isSendToAll && pushRecipients.length === 0
+    ? { sent: 0, failed: 0, noToken: 0, providerErrors: 0 }
+    : await sendPushViaCloudFunction({
+        title: input.title,
+        body: input.body,
+        data: payload,
+        recipientIds: pushRecipients,
+        sendToAll: isSendToAll,
+        dedupeId,
+        channel: input.channel,
+        organization_id: targetOrgId,
+      });
 
   logger.info('[notification_dispatch_complete]', {
     dedupe_id: dedupeId,

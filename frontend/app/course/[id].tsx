@@ -45,6 +45,7 @@ import {
   getTeacherAvatar,
 } from "@/constants/theme";
 import { useData } from "@/context/DataContext";
+import { doesTeacherAssignmentMatch } from "@/lib/teacherIdentity";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ScalePressable, ScreenRefreshControl, EmptyState } from "@/components/ui";
@@ -232,10 +233,11 @@ export default function CourseDetailScreen() {
   );
   const [activeTab, setActiveTab] = useState<'overview' | 'live' | 'audio' | 'curriculum'>('overview');
   const currentTeacher = useMemo(() => {
-    return teachers.find(
-      (t) =>
-        t.id === user?.uid ||
-        (profile?.name && t.name?.toLowerCase().includes(profile.name.toLowerCase())),
+    const exactId = teachers.find((t) => t.id === user?.uid || (t as any).user_uid === user?.uid);
+    if (exactId) return exactId;
+    if (!profile?.name) return undefined;
+    return teachers.find((t) =>
+      doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: t.name }, { id: null, name: profile.name })
     );
   }, [teachers, user?.uid, profile?.name]);
 
@@ -1022,9 +1024,13 @@ export default function CourseDetailScreen() {
               onPressTeacher={(teacherId) => safePush(`/teacher/${teacherId}`)}
               onOpenLiveClass={safePushLiveClass}
               onOpenExternalLink={(url) => { void openExternalLink(url); }}
-              onOpenSubjectChat={(teacherId) =>
-                router.push(teacherId ? (`/chat/${teacherId}` as any) : '/(tabs)/chats')
-              }
+              onOpenSubjectChat={(teacherId) => {
+                if (teacherId && user?.uid && teacherId !== user.uid) {
+                  router.push(`/chat/direct_${[user.uid, teacherId].sort().join('_')}` as any);
+                } else {
+                  router.push('/(tabs)/chats');
+                }
+              }}
               onFreeEnroll={handleFreeEnroll}
               onPayAndEnroll={(cId) => router.push({ pathname: '/payment', params: { courseId: cId } })}
               onShowAlert={(title, message, buttons) => Alert.alert(title, message, buttons)}

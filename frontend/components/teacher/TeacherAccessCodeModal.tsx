@@ -136,7 +136,7 @@ export function TeacherAccessCodeModal({
                       setCode(val.toUpperCase());
                       if (errorMsg) setErrorMsg(null);
                     }}
-                    placeholder="e.g. TCH-0001 ya SUMRA"
+                    placeholder="Enter Admin-issued Access Code"
                     placeholderTextColor={COLORS.textMuted}
                     autoCapitalize="characters"
                     autoCorrect={false}

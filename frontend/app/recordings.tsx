@@ -224,11 +224,9 @@ export default function RecordingsScreen() {
     try {
       const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
 
-      // 1. Scoped Course Query
+      // 1. Scoped Course Query (always filter organization_id including default org)
       const coursesRef = collection(db, 'courses');
-      const coursesQuery = (!isDefaultOrg && activeOrgId)
-        ? query(coursesRef, where('organization_id', '==', currentOrg), limit(300))
-        : query(coursesRef, limit(300));
+      const coursesQuery = query(coursesRef, where('organization_id', '==', currentOrg), limit(300));
 
       // 2. For Students: Academic Enrollment Check BEFORE querying recordings so Firestore `list` rules succeed
       const isStudentRole = profile?.role === 'student';
@@ -258,12 +256,11 @@ export default function RecordingsScreen() {
             return getDocs(
               query(
                 recordingsRef,
+                where('organization_id', '==', currentOrg),
                 where('course_id', 'in', chunk),
                 where('is_published', '==', true),
                 where('is_deleted', '==', false)
               )
-            ).catch(() =>
-              getDocs(query(recordingsRef, where('course_id', 'in', chunk), where('is_published', '==', true)))
             );
           }),
         ]);

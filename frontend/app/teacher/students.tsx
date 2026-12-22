@@ -32,6 +32,7 @@ import { COLORS, RADIUS, SPACING, SHADOWS } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { getTeacherAcademicScope } from '@/lib/teacherScoping';
+import { doesTeacherAssignmentMatch } from '@/lib/teacherIdentity';
 import { fetchTeacherStudentRoster, TeacherStudentRosterItem } from '@/lib/teacherAcademics';
 import { goBackOrReplace } from '@/lib/navigation';
 
@@ -53,12 +54,10 @@ export default function TeacherStudentsScreen() {
 
   // Match canonical teacher record
   const currentTeacher = useMemo(() => {
-    return teachers.find(
-      (t) =>
-        t.id === user?.uid ||
-        t.user_uid === user?.uid ||
-        (profile?.name && t.name?.toLowerCase().includes(profile.name.toLowerCase()))
-    );
+    const exactId = teachers.find((t) => t.id === user?.uid || t.user_uid === user?.uid);
+    if (exactId) return exactId;
+    if (!profile?.name) return undefined;
+    return teachers.find((t) => doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: t.name }, { id: null, name: profile.name }));
   }, [teachers, user?.uid, profile?.name]);
 
   // Academic scope for this teacher

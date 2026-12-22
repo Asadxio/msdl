@@ -5,6 +5,7 @@ import { withTimeout } from '@/lib/errors';
 import { normalizeRole } from '@/lib/roles';
 import type { UserProfile } from '@/context/AuthContext';
 import { MODERATION_ACTIONS, type ModerationAction, type ModerationSeverity, type EvidenceSnapshot } from '@/lib/moderationDomain';
+import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 
 const REPORT_COOLDOWN_MS = 30_000;
 const DUP_WINDOW_MS = 5 * 60_000;
@@ -36,10 +37,17 @@ export async function createModerationReport(input: {
       if (x.accused_user_id === input.accusedUserId && x.reason === input.reason && now - ts < DUP_WINDOW_MS) throw new Error('duplicate_report');
     }
   }
-  const evidenceRef = await addDoc(collection(db, 'moderation_evidence'), { ...input.evidence, source: input.source, created_at: serverTimestamp() });
+  const orgId = (getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+  const evidenceRef = await addDoc(collection(db, 'moderation_evidence'), {
+    ...input.evidence,
+    organization_id: orgId,
+    source: input.source,
+    created_at: serverTimestamp(),
+  });
   return addDoc(collection(db, 'moderation_reports'), {
     reporter_id: input.reporterId,
     accused_user_id: input.accusedUserId,
+    organization_id: orgId,
     reason: input.reason,
     severity: input.severity || 'medium',
     state: 'pending',

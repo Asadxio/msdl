@@ -33,7 +33,6 @@ import {
   internalError,
 } from "../shared/errors";
 import { collections } from "../shared/firestore";
-import { isSuperAdminEmail } from "../shared/tenantAuth";
 import { syncUserChatsRtdbParticipation } from "../notifications/rtdbAccessSync";
 
 /**
@@ -89,7 +88,7 @@ export async function executeAccountDeletion(
   internalOptions?: InternalTestOptions
 ): Promise<ProcessDeletionResponse> {
   const isAdmin = caller.role === "admin" || caller.role === "super_admin";
-  const isPlatformSuperAdmin = caller.role === "super_admin" || isSuperAdminEmail(caller.email);
+  const isPlatformSuperAdmin = caller.role === "super_admin";
   let callerOrgId =
     typeof caller.organization_id === "string" && caller.organization_id.trim()
       ? caller.organization_id.trim()
@@ -122,6 +121,7 @@ export async function executeAccountDeletion(
   // --------------------------------------------------------------------------
   // STEP 0: VALIDATE REQUEST DOCUMENT OR CREATE TRACKED JOB FOR DIRECT DELETION
   // --------------------------------------------------------------------------
+  const isDirectInvocation = !requestId;
   if (requestId) {
     privacyReqRef = db.collection("privacy_requests").doc(requestId);
 
@@ -312,10 +312,16 @@ export async function executeAccountDeletion(
     }
 
     // Auto-create persistent privacy request so direct deletions are fully tracked, auditable, and retryable on failure
+    const targetSnapForOrg = await collections.users().doc(cleanTargetUid).get();
+    const resolvedTargetOrg =
+      targetSnapForOrg.exists && typeof targetSnapForOrg.data()?.organization_id === "string" && targetSnapForOrg.data()!.organization_id.trim()
+        ? targetSnapForOrg.data()!.organization_id.trim()
+        : callerOrgId || "mslb-main";
     const autoReqRef = db.collection("privacy_requests").doc();
     await autoReqRef.set({
       user_id: cleanTargetUid,
       target_uid: cleanTargetUid,
+      organization_id: resolvedTargetOrg,
       source: "in_app_direct",
       type: "deletion",
       reason,
@@ -346,7 +352,7 @@ export async function executeAccountDeletion(
   logger.info(`[processAccountDeletion] Initiating deletion for targetUid=${sanitizedLogId} by caller=${caller.uid.slice(0, 8)}*** (isSelf=${isSelf}, isAdmin=${isAdmin})`);
 
   // Enforce recent authentication if direct self-deletion carries token auth_time (> 15 mins old)
-  if (isSelf && !requestId && typeof caller.authTimeSeconds === "number" && caller.authTimeSeconds > 0) {
+  if (isSelf && isDirectInvocation && typeof caller.authTimeSeconds === "number" && caller.authTimeSeconds > 0) {
     const ageSec = Math.floor(Date.now() / 1000) - caller.authTimeSeconds;
     if (ageSec > 900) {
       throw failedPreconditionError("Please sign out and sign back in recently before deleting your account.");
@@ -481,6 +487,12 @@ export async function executeAccountDeletion(
       guardian_phone: null,
       photo_url: null,
       avatar: null,
+      referral_code: null,
+      referred_by: null,
+      is_minor: null,
+      age_bracket: null,
+      whatsapp_consent: null,
+      role: "deleted",
       fcm_tokens: [],
       expo_push_tokens: [],
       status: "deleted",
@@ -501,8 +513,9 @@ export async function executeAccountDeletion(
   // 3d. Delete online presence
   batch.delete(db.collection("presence").doc(cleanTargetUid));
 
-  // 3e. Delete notification settings
+  // 3e. Delete notification settings (legacy + v2 preferences subdoc)
   batch.delete(db.collection("user_notification_settings").doc(cleanTargetUid));
+  batch.delete(db.collection("users").doc(cleanTargetUid).collection("preferences").doc("notifications"));
 
   // 3f. Delete subcollections (compliance records) & organization memberships
   batch.delete(db.collection("users").doc(cleanTargetUid).collection("compliance").doc("legal_acceptance"));

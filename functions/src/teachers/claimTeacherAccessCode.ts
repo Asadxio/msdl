@@ -41,6 +41,85 @@ interface ClaimTeacherResponse {
   assignedCourseNames: string[];
 }
 
+export function normalizeTeacherDisplayName(value: unknown): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+export function doesTeacherNameMatchExact(
+  assignedTeacherName: unknown,
+  candidateTeacherName: unknown
+): boolean {
+  const target = normalizeTeacherDisplayName(candidateTeacherName);
+  if (!target) return false;
+  const raw = String(assignedTeacherName || "").trim();
+  if (!raw) return false;
+  const normalizedFull = normalizeTeacherDisplayName(raw);
+  if (normalizedFull === target) return true;
+  // Support explicitly delimited co-teacher lists (e.g. "Amina Begum & Sumra Fatma")
+  // without allowing substring collisions like "Amina" matching "Amina Begum".
+  return raw
+    .split(/[,&|;/]+/)
+    .map((part) => normalizeTeacherDisplayName(part))
+    .some((part) => part.length > 0 && part === target);
+}
+
+export function resolveTeacherClaimTarget<
+  T extends { id: string; data: () => Record<string, any> }
+>(
+  docs: T[],
+  cleanCode: string
+): { targetDoc: T | null; ambiguous: boolean } {
+  const exactMatches: T[] = [];
+  const nameTokenMatches: T[] = [];
+
+  for (const docSnap of docs) {
+    const data = docSnap.data() || {};
+    const docId = docSnap.id;
+    const instId = String(data.teacher_id || "").trim().toUpperCase();
+    const accessCode = String(data.access_code || "").trim().toUpperCase();
+    const teacherName = String(data.name || "").trim().toUpperCase();
+
+    const matchDocId = docId.toUpperCase() === cleanCode;
+    const matchInstId = Boolean(instId && instId === cleanCode);
+    const matchAccessCode = Boolean(accessCode && accessCode === cleanCode);
+
+    if (matchDocId || matchInstId || matchAccessCode) {
+      exactMatches.push(docSnap);
+      continue;
+    }
+
+    // Legacy first-name shortcut (only permitted when unique inside the campus)
+    const firstName = teacherName.split(" ")[0] || "";
+    const matchNameToken = Boolean(
+      firstName &&
+        (cleanCode === firstName ||
+          cleanCode === `TCH-${firstName}` ||
+          cleanCode === `${firstName}786` ||
+          cleanCode === `${firstName}123`)
+    );
+    if (matchNameToken) {
+      nameTokenMatches.push(docSnap);
+    }
+  }
+
+  if (exactMatches.length === 1) {
+    return { targetDoc: exactMatches[0], ambiguous: false };
+  }
+  if (exactMatches.length > 1) {
+    return { targetDoc: null, ambiguous: true };
+  }
+  if (nameTokenMatches.length === 1) {
+    return { targetDoc: nameTokenMatches[0], ambiguous: false };
+  }
+  if (nameTokenMatches.length > 1) {
+    return { targetDoc: null, ambiguous: true };
+  }
+  return { targetDoc: null, ambiguous: false };
+}
+
 export const claimTeacherAccessCode = onCall(
   { region: "us-central1" },
   async (request: CallableRequest<ClaimTeacherRequest>): Promise<ClaimTeacherResponse> => {
@@ -73,39 +152,26 @@ export const claimTeacherAccessCode = onCall(
       docs: scopedTeacherDocs,
       forEach: (cb: (doc: typeof scopedTeacherDocs[number]) => void) => scopedTeacherDocs.forEach(cb),
     };
-    let targetDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+    const { targetDoc, ambiguous } = resolveTeacherClaimTarget(teachersSnap.docs, cleanCode);
 
-    for (const docSnap of teachersSnap.docs) {
-      const data = docSnap.data();
-      const docId = docSnap.id;
-      const instId = (data.teacher_id || "").trim().toUpperCase();
-      const accessCode = (data.access_code || "").trim().toUpperCase();
-      const teacherName = (data.name || "").trim().toUpperCase();
-
-      // Check matches
-      const matchDocId = docId.toUpperCase() === cleanCode;
-      const matchInstId = instId && instId === cleanCode;
-      const matchAccessCode = accessCode && accessCode === cleanCode;
-      
-      // Also match easy prefix (e.g. "SUMRA" matches "Sumra Fatma" or "TCH-SUMRA")
-      const firstName = teacherName.split(" ")[0] || "";
-      const matchNameToken = (
-        (firstName && cleanCode === firstName) ||
-        (cleanCode === `TCH-${firstName}`) ||
-        (cleanCode === `${firstName}786`) ||
-        (cleanCode === `${firstName}123`)
+    if (ambiguous) {
+      logger.warn(`[claimTeacherAccessCode] Ambiguous code "${rawCode}" matched multiple teachers in org=${callerOrg}`);
+      throw invalidArgumentError(
+        "Multiple teachers in your madrasa match this name/code. Please enter your exact unique Teacher ID (e.g. TCH-0001) or the unique Access Code issued by your Administrator."
       );
-
-      if (matchDocId || matchInstId || matchAccessCode || matchNameToken) {
-        targetDoc = docSnap;
-        break;
-      }
     }
 
     if (!targetDoc) {
       logger.warn(`[claimTeacherAccessCode] Invalid code attempted: "${rawCode}" by uid=${user.uid} org=${callerOrg}`);
       throw notFoundError(
         `Invalid Teacher Code for your selected campus (${callerOrg}). If your code is for another Madrasa, switch campus from Select Madrasa first or confirm the code with your Administrator.`
+      );
+    }
+
+    // Prevent admins/super_admins/moderators from silently downgrading themselves to teacher
+    if (["admin", "super_admin", "moderator"].includes(String(user.role || "").toLowerCase())) {
+      throw permissionDeniedError(
+        "Administrators and moderators cannot downgrade their role using a Teacher Access Code. Link courses from Manage Academics instead."
       );
     }
 
@@ -116,20 +182,51 @@ export const claimTeacherAccessCode = onCall(
 
     logger.info(`[claimTeacherAccessCode] Found faculty profile: "${teacherName}" (docId=${teacherDocId}, instId=${teacherId})`);
 
-    // 3. Hijack Prevention
+    // 3. Anti-Hijack & Ownership Verification
+    // - If a dedicated access_code exists on the teacher doc, never accept predictable first-name/sequential shortcuts alone.
+    // - If an email is registered on the teacher doc (even before first claim), caller's verified email MUST match it.
     const existingUid = teacherData.user_uid;
     const existingEmail = (teacherData.email || "").toLowerCase().trim();
     const callerEmail = (user.email || "").toLowerCase().trim();
+    const storedAccessCode = String(teacherData.access_code || "").trim().toUpperCase();
+    const isExactAccessCodeMatch = Boolean(storedAccessCode && cleanCode === storedAccessCode);
+    const isSameEmail = Boolean(existingEmail && callerEmail && existingEmail === callerEmail);
 
-    if (existingUid && existingUid !== user.uid) {
-      // If the email matches or user is admin, allow re-linking
-      const isSameEmail = existingEmail && existingEmail === callerEmail;
-      const isAdminCaller = user.role === "super_admin" || user.role === "admin";
+    if (existingEmail && !isSameEmail) {
+      logger.warn(`[claimTeacherAccessCode] Email mismatch on teacher doc=${teacherDocId} (caller uid=${user.uid})`);
+      throw permissionDeniedError(
+        "This teacher profile is assigned to a different email address. Please sign in with the official email registered by your Administrator."
+      );
+    }
 
-      if (!isSameEmail && !isAdminCaller) {
-        logger.warn(`[claimTeacherAccessCode] Code "${rawCode}" already claimed by uid=${existingUid} (caller uid=${user.uid})`);
-        throw permissionDeniedError("This teacher code has already been linked to another account. Please contact the administrator.");
+    if (storedAccessCode && !isExactAccessCodeMatch && !isSameEmail) {
+      logger.warn(`[claimTeacherAccessCode] Weak/non-matching code rejected for teacher doc=${teacherDocId}`);
+      throw permissionDeniedError(
+        "Please enter the exact unique Access Code issued by your Administrator."
+      );
+    }
+
+    if (!storedAccessCode && !isSameEmail && !existingEmail) {
+      // Unclaimed profile with neither email nor access_code must not be claimable via predictable name guesses
+      const firstName = String(teacherName).trim().toUpperCase().split(" ")[0] || "";
+      const isWeakNameGuess = Boolean(
+        firstName &&
+          (cleanCode === firstName ||
+            cleanCode === `TCH-${firstName}` ||
+            cleanCode === `${firstName}786` ||
+            cleanCode === `${firstName}123`)
+      );
+      if (isWeakNameGuess) {
+        logger.warn(`[claimTeacherAccessCode] Predictable name-only claim blocked for doc=${teacherDocId}`);
+        throw permissionDeniedError(
+          "For security, name-only teacher codes are disabled. Please ask your Administrator for your unique Access Code or official email link."
+        );
       }
+    }
+
+    if (existingUid && existingUid !== user.uid && !isSameEmail) {
+      logger.warn(`[claimTeacherAccessCode] Code "${rawCode}" already claimed by uid=${existingUid} (caller uid=${user.uid})`);
+      throw permissionDeniedError("This teacher code has already been linked to another account. Please contact the administrator.");
     }
 
     // 4. Resolve assigned courses
@@ -158,11 +255,9 @@ export const claimTeacherAccessCode = onCall(
       const cId = cSnap.id;
       const cName = cData.title || cData.name || "";
       const cTeacherId = cData.teacher_id || "";
-      const cTeacherName = (cData.teacher_name || "").toLowerCase();
-      const normTName = teacherName.toLowerCase();
 
       const isDirectIdMatch = cTeacherId === teacherDocId || cTeacherId === teacherId;
-      const isNameMatch = normTName && (cTeacherName.includes(normTName) || normTName.includes(cTeacherName));
+      const isNameMatch = !cTeacherId && doesTeacherNameMatchExact(cData.teacher_name, teacherName);
       const isInAssignedList = assignedCoursesList.some(
         (a) => a === cId || a.toLowerCase() === cName.toLowerCase()
       );

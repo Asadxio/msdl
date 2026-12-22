@@ -134,6 +134,71 @@ async function runTestSuite() {
     assert.strictEqual(matchedNames.includes('Ula Jamat'), false);
   });
 
+  // 7. Ambiguity & Exact Matching Isolation (Real Compiled Helpers)
+  await test('Isolation: Ambiguous first-name codes are rejected when two teachers share a first name', async () => {
+    const { resolveTeacherClaimTarget } = require('../lib/teachers/claimTeacherAccessCode.js');
+    const docs = [
+      {
+        id: 'uid_ayesha_1',
+        data: () => ({
+          teacher_id: 'TCH-0001',
+          access_code: 'AYESHA-K1',
+          name: 'Ayesha Khan',
+        }),
+      },
+      {
+        id: 'uid_ayesha_2',
+        data: () => ({
+          teacher_id: 'TCH-0002',
+          access_code: 'AYESHA-S2',
+          name: 'Ayesha Siddiqui',
+        }),
+      },
+      {
+        id: 'uid_sumra_1',
+        data: () => ({
+          teacher_id: 'TCH-0003',
+          access_code: 'SUMRA-F3',
+          name: 'Sumra Fatma',
+        }),
+      },
+    ];
+
+    // Legacy first-name shortcuts must fail closed as ambiguous when two Ayeshas exist
+    for (const ambiguousCode of ['AYESHA', 'TCH-AYESHA', 'AYESHA786', 'AYESHA123']) {
+      const res = resolveTeacherClaimTarget(docs, ambiguousCode);
+      assert.strictEqual(res.targetDoc, null, `Code "${ambiguousCode}" must not pick an arbitrary Ayesha`);
+      assert.strictEqual(res.ambiguous, true, `Code "${ambiguousCode}" must be flagged ambiguous`);
+    }
+
+    // Exact institutional ID or unique access code must select the exact teacher
+    const byInstId = resolveTeacherClaimTarget(docs, 'TCH-0002');
+    assert.strictEqual(byInstId.ambiguous, false);
+    assert.strictEqual(byInstId.targetDoc.id, 'uid_ayesha_2');
+
+    const byAccessCode = resolveTeacherClaimTarget(docs, 'AYESHA-K1');
+    assert.strictEqual(byAccessCode.ambiguous, false);
+    assert.strictEqual(byAccessCode.targetDoc.id, 'uid_ayesha_1');
+
+    // Unique legacy first-name shortcut continues to work inside the campus
+    const uniqueShortcut = resolveTeacherClaimTarget(docs, 'SUMRA');
+    assert.strictEqual(uniqueShortcut.ambiguous, false);
+    assert.strictEqual(uniqueShortcut.targetDoc.id, 'uid_sumra_1');
+  });
+
+  await test('Isolation: Exact & delimited co-teacher matching blocks substring collisions', async () => {
+    const { doesTeacherNameMatchExact } = require('../lib/teachers/claimTeacherAccessCode.js');
+
+    assert.strictEqual(doesTeacherNameMatchExact('Amina', 'Amina'), true);
+    assert.strictEqual(doesTeacherNameMatchExact('  Amina   Khan ', 'amina khan'), true);
+    assert.strictEqual(doesTeacherNameMatchExact('Amina Begum', 'Amina'), false);
+    assert.strictEqual(doesTeacherNameMatchExact('Amina', 'Amina Begum'), false);
+    assert.strictEqual(doesTeacherNameMatchExact('Amina Begum & Sumra Fatma', 'Amina Begum'), true);
+    assert.strictEqual(doesTeacherNameMatchExact('Amina Begum, Sumra Fatma', 'Sumra Fatma'), true);
+    assert.strictEqual(doesTeacherNameMatchExact('Amina Begum & Sumra Fatma', 'Amina'), false);
+    assert.strictEqual(doesTeacherNameMatchExact('', 'Amina'), false);
+  });
+
   console.log('\n========================================================================');
   console.log(`   PHASE 77 RESULTS: ${passed} PASSED | ${failed} FAILED`);
   console.log('========================================================================\n');

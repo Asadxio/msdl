@@ -93,9 +93,10 @@ export default function TaharatTrackerScreen() {
   const [endDateInput, setEndDateInput] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Privacy PIN Gate & Habit Settings Modal State
+  // Privacy PIN Gate & Habit Settings Modal State (fail-closed until PIN check resolves)
   const [hasPin, setHasPin] = useState(false);
-  const [isUnlocked, setIsUnlocked] = useState(true);
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [pinCheckDone, setPinCheckDone] = useState(false);
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState('');
   const [isVerifyingPin, setIsVerifyingPin] = useState(false);
@@ -121,19 +122,23 @@ export default function TaharatTrackerScreen() {
     setQadhaTotal(data.qadhaFastsTotal);
     setQadhaDone(data.qadhaFastsCompleted);
     setHasPin(data.hasPin);
-    if (data.hasPin) {
-      setIsUnlocked((prev) => (data.entries.length === 0 && !prev ? false : prev));
+    if (!data.hasPin) {
+      setIsUnlocked(true);
     }
+    setPinCheckDone(true);
     setGhuslReminderState(data.ghuslReminderEnabled);
     setNamazRecord(todayNamaz);
   };
 
   useEffect(() => {
     void loadTaharatData().then((d) => {
-      if (d.hasPin) setIsUnlocked(false);
+      setHasPin(d.hasPin);
+      setIsUnlocked(!d.hasPin);
+      setPinCheckDone(true);
     });
     void refreshData();
   }, []);
+  void pinCheckDone;
 
   const purityStatus: PurityCalculationResult = getCurrentPurityStatus(entries, habit);
   const activeCycle = entries.find((e) => !e.endDate);

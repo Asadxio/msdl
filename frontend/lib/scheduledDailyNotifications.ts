@@ -175,7 +175,7 @@ export async function scheduleDailyHadithAzkar(enabled: boolean): Promise<void> 
         data: {
           channelId: 'spiritual',
           type: 'daily_hadith',
-          screen: '/daily-hadith',
+          screen: '/hadith',
         },
       },
       trigger: {
@@ -241,7 +241,7 @@ export async function scheduleBedtimeDua(enabled: boolean): Promise<void> {
         data: {
           channelId: 'spiritual',
           type: 'bedtime_dua',
-          screen: '/daily-hadith',
+          screen: '/hadith',
         },
       },
       trigger: {
@@ -298,7 +298,7 @@ export async function scheduleJummahReminders(enabled: boolean): Promise<void> {
         data: {
           channelId: 'spiritual',
           type: 'saat_al_ijabah',
-          screen: '/(tabs)/prayer',
+          screen: '/prayer-times',
         },
       },
       trigger: {
@@ -334,7 +334,7 @@ export async function scheduleSunnahFastingReminders(enabled: boolean): Promise<
         data: {
           channelId: 'reminders',
           type: 'sunnah_fast_monday',
-          screen: '/(tabs)/prayer',
+          screen: '/prayer-times',
         },
       },
       trigger: {
@@ -356,7 +356,7 @@ export async function scheduleSunnahFastingReminders(enabled: boolean): Promise<
         data: {
           channelId: 'reminders',
           type: 'sunnah_fast_thursday',
-          screen: '/(tabs)/prayer',
+          screen: '/prayer-times',
         },
       },
       trigger: {
@@ -425,7 +425,7 @@ export async function scheduleMonthlyCardReminder(enabled: boolean): Promise<voi
         data: {
           channelId: 'reminders',
           type: 'monthly_progress_review',
-          screen: '/(tabs)/profile',
+          screen: '/(tabs)/progress',
         },
       },
       trigger: {

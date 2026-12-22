@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   Share,
@@ -283,14 +284,10 @@ export default function HadithReaderScreen() {
                         if (isCurrentPlaying) {
                           pauseTrack();
                         } else {
-                          playTrack({
-                            id: item.id,
-                            titleEn: `${bookInfo.titleEnglish} #${item.hadithNumber}`,
-                            subtitle: item.urduText.slice(0, 85) || item.englishText.slice(0, 85),
-                            audioUrl: `https://everyayah.com/data/hadith/${item.id}.mp3`,
-                            category: 'hadith',
-                            arabicTitle: item.arabicText.slice(0, 60),
-                          });
+                          Alert.alert(
+                            'Audio Unavailable',
+                            'Hadith audio recitation is not yet available for this collection. Please use Read or Share mode.'
+                          );
                         }
                       }}
                       style={[

@@ -100,10 +100,13 @@ export default function SabaqDiaryScreen() {
   // Roster fetching for teachers & admins
   useEffect(() => {
     if (!isTeacherOrAdmin) return;
-    const isDefault = activeOrgId === 'mslb-main' || !activeOrgId;
-    const q = isDefault
-      ? query(collection(db, 'users'), where('role', '==', 'student'), limit(300))
-      : query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', activeOrgId), limit(300));
+    const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+    const q = query(
+      collection(db, 'users'),
+      where('role', '==', 'student'),
+      where('organization_id', '==', targetOrg),
+      limit(300)
+    );
 
     const unsub = onSnapshot(
       q,
@@ -186,18 +189,19 @@ export default function SabaqDiaryScreen() {
         const items: SabaqDiaryEntry[] = [];
         snap.forEach((d) => items.push(d.data() as SabaqDiaryEntry));
         items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        if (items.length > 0) {
-          setEntries(items);
-          await cacheStudentSabaqDiary(targetStudentId, items);
-        }
+        setEntries(items);
+        await cacheStudentSabaqDiary(targetStudentId, items);
       }
 
       // 3. If teacher/admin, refetch student roster
       if (isTeacherOrAdmin) {
-        const isDefault = activeOrgId === 'mslb-main' || !activeOrgId;
-        const rosterQ = isDefault
-          ? query(collection(db, 'users'), where('role', '==', 'student'), limit(300))
-          : query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', activeOrgId), limit(300));
+        const targetOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+        const rosterQ = query(
+          collection(db, 'users'),
+          where('role', '==', 'student'),
+          where('organization_id', '==', targetOrg),
+          limit(300)
+        );
         const rosterSnap = await getDocs(rosterQ);
         const list: StudentRosterItem[] = [];
         rosterSnap.forEach((d) => {
@@ -228,8 +232,16 @@ export default function SabaqDiaryScreen() {
   }, [entries]);
 
   const handleOpenModal = () => {
-    setStudentName(isTeacherOrAdmin ? '' : profile?.name || 'Taliba');
-    setStudentId(isTeacherOrAdmin ? '' : user?.uid || '');
+    if (isTeacherOrAdmin) {
+      // Preserve currently selected student if already chosen; otherwise default to first roster student.
+      if (!studentId.trim() && rosterStudents.length > 0) {
+        setStudentId(rosterStudents[0].id);
+        setStudentName(rosterStudents[0].name);
+      }
+    } else {
+      setStudentName(profile?.name || 'Taliba');
+      setStudentId(user?.uid || '');
+    }
     setEntryDate(new Date().toISOString().slice(0, 10));
     setEntryStatus('present');
     setSabaqText('');
@@ -247,7 +259,11 @@ export default function SabaqDiaryScreen() {
   };
 
   const handleSaveEntry = async () => {
-    const finalStudentId = studentId.trim() || user?.uid || '';
+    if (isTeacherOrAdmin && !studentId.trim()) {
+      Alert.alert('Select Student', 'Please select a student before saving a Sabaq Diary entry.');
+      return;
+    }
+    const finalStudentId = isTeacherOrAdmin ? studentId.trim() : (user?.uid || '');
     const finalStudentName = studentName.trim() || profile?.name || 'Taliba';
 
     if (!finalStudentName) {

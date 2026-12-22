@@ -195,10 +195,16 @@ test('P12-13: RAZORPAY_KEY_SECRET is accessed exclusively server-side from Secre
 // PART 6: NOTIFICATIONS & BROADCAST DISPATCH
 // ============================================================
 
-test('P12-14: sendNotification Cloud Function enforces requireAdminUser server-side', () => {
+test('P12-14: sendNotification enforces authenticated tenant membership and admin-only broadcasts', () => {
   const sendNotifSrc = fs.readFileSync(path.join(repoRoot, 'functions/src/notifications/sendNotification.ts'), 'utf8');
-  assert.ok(sendNotifSrc.includes('const admin = await requireAdminUser(request)'),
-    'Must call requireAdminUser(request) before dispatching notifications');
+  assert.ok(sendNotifSrc.includes('const caller = await requireAuthenticatedUser(request)'),
+    'Must authenticate caller before dispatching notifications');
+  assert.ok(sendNotifSrc.includes('await assertTenantMember('),
+    'Must enforce tenant membership for non-super_admin callers');
+  assert.ok(sendNotifSrc.includes('if ((payload.sendToAll || payload.targetRole) && !isAdmin)'),
+    'Must restrict broadcasts and role targeting strictly to admins');
+  assert.ok(!sendNotifSrc.includes('isSuperAdminEmail('),
+    'Must never elevate authority via hardcoded email strings');
 });
 
 test('P12-15: Notification recipient token is fetched from server-controlled user_tokens collection', () => {

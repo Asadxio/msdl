@@ -517,7 +517,11 @@ export async function getHadiths(
           const engMatch =
             engData?.hadiths?.find((e: any) => Number(e?.hadithnumber) === Number(h.hadithnumber)) ||
             engData?.hadiths?.[idx];
-          const urdMatch = urdData?.hadiths?.[idx];
+          const urdMatch =
+            urdData?.hadiths?.find((u: any) => Number(u?.hadithnumber) === Number(h.hadithnumber)) ||
+            (Number(urdData?.hadiths?.[idx]?.hadithnumber) === Number(h.hadithnumber)
+              ? urdData?.hadiths?.[idx]
+              : undefined);
           const seedFallback = seedByNumber.get(Number(h.hadithnumber));
           const urdText = urdMatch?.text || seedFallback?.urduText || '';
           const engText = engMatch?.text || seedFallback?.englishText || '';

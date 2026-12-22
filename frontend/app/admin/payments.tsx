@@ -23,7 +23,7 @@ import { ScreenRefreshControl } from "@/components/ui";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { IslamicReceiptModal } from '@/components/IslamicReceiptModal';
 import { shareReceiptToWhatsApp, type FeeReceiptData } from '@/lib/receiptGenerator';
-import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
+import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 import { useToast } from '@/components/ui/ToastProvider';
 import { isDonationPayment, normalizePaymentAmountInr } from '@/lib/paymentAmount';
 
@@ -126,13 +126,12 @@ export default function AdminPaymentsScreen() {
       cursorRef.current = null;
       setCursor(null);
       setPayments([]);
+      setSummaryPayments([]);
       setLoading(true);
     }
     try {
-      const tenantExtra: any[] = [];
-      if (!isDefaultOrg && activeOrgId) {
-        tenantExtra.push(where('organization_id', '==', activeOrgId));
-      }
+      const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+      const tenantExtra: any[] = [where('organization_id', '==', currentOrg)];
 
       if (statusFilter !== 'all') {
         const [statePage, statusPage] = await Promise.all([

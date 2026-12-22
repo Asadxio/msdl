@@ -35,6 +35,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { getTeacherAcademicScope } from '@/lib/teacherScoping';
 import { useActiveOrganization } from '@/lib/tenantContext';
+import { doesTeacherAssignmentMatch } from '@/lib/teacherIdentity';
 import {
   createTeacherLesson,
   updateTeacherLesson,
@@ -79,12 +80,10 @@ export default function TeacherLessonsScreen() {
 
   // Teacher scope
   const currentTeacher = useMemo(() => {
-    return teachers.find(
-      (t) =>
-        t.id === user?.uid ||
-        t.user_uid === user?.uid ||
-        (profile?.name && t.name?.toLowerCase().includes(profile.name.toLowerCase()))
-    );
+    const exactId = teachers.find((t) => t.id === user?.uid || t.user_uid === user?.uid);
+    if (exactId) return exactId;
+    if (!profile?.name) return undefined;
+    return teachers.find((t) => doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: t.name }, { id: null, name: profile.name }));
   }, [teachers, user?.uid, profile?.name]);
 
   const scope = useMemo(() => {

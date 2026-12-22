@@ -563,7 +563,7 @@ export const onCertificateIssuedTrigger = onDocumentWritten(
       const courseName = afterData.course_name || afterData.course_title || "Course";
       const title = "🎓 مبارک ہو! سند جاری ہو گئی (Certificate Issued)";
       const body = `ماشاءاللہ! Congratulations! Your official Sanad / Certificate for "${courseName}" has been issued. Tap to view and download.`;
-      const route = `/certificate/${certificateId}`;
+      const route = "/(tabs)/certificate";
       const dedupeId = `cert_issued_${certificateId}`;
 
       // Deliver native FCM push (certificate milestone bypasses quiet hours, respects announcements opt-out)

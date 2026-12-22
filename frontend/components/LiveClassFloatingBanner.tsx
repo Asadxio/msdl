@@ -74,8 +74,15 @@ export function LiveClassFloatingBanner() {
 
   const handleToggleMute = async () => {
     const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    await agoraVoice.setMute(nextMuted).catch(() => {});
+    if (!nextMuted && agoraVoice.isMuteLocked()) {
+      Alert.alert(
+        'Microphone Locked 🔒',
+        'Your microphone is locked by Ustaadha (Mute All, Force Mute, or Emergency Privacy Shield). Return to the classroom to raise your hand.'
+      );
+      return;
+    }
+    const effective = await agoraVoice.setMute(nextMuted).catch(() => isMuted);
+    setIsMuted(effective);
   };
 
   const handleLeaveClass = () => {

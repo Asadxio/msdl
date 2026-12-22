@@ -101,7 +101,8 @@ export default function VerifySanadScreen() {
               placeholderTextColor="#94A3B8"
               value={searchId}
               onChangeText={setSearchId}
-              autoCapitalize="characters"
+              autoCapitalize="none"
+              autoCorrect={false}
               returnKeyType="search"
               onSubmitEditing={() => handleVerify()}
             />

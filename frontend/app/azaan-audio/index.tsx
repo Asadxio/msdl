@@ -229,7 +229,7 @@ export default function AzaanAudioScreen() {
             />
           </View>
           <Text style={styles.progressTime}>
-            {formatTime(playbackState.durationMs || (currentRecitation?.durationSeconds || 0) * 100)}
+            {formatTime(playbackState.durationMs || (currentRecitation?.durationSeconds || 0) * 1000)}
           </Text>
         </View>
       </View>

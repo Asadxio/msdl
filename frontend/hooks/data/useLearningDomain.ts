@@ -415,9 +415,8 @@ export function useLearningDomain({
         throw new Error('Invalid assignment id');
       }
 
-      const cachedSubmissions = await cacheGet<AssignmentSubmission[]>(
-        getAssignmentSubmissionsCacheKey(assignmentId),
-      );
+      const scopedCacheKey = getAssignmentSubmissionsCacheKey(`${userUid || 'anon'}:${effectiveOrgId}:${assignmentId}`);
+      const cachedSubmissions = await cacheGet<AssignmentSubmission[]>(scopedCacheKey);
       if (cachedSubmissions?.length) {
         setSubmissions((prev) =>
           mergeUniqueById(
@@ -425,13 +424,14 @@ export function useLearningDomain({
             cachedSubmissions,
           ),
         );
-        setCourseContentError((prev) => ({ ...prev, [assignmentId]: '' }));
+        setCourseContentError((prev) => ({ ...prev, [contentKey]: '' }));
         return;
       }
 
       const submissionsQuery = query(
         collection(db, 'submissions'),
         where('assignment_id', '==', assignmentId),
+        where('organization_id', '==', effectiveOrgId),
         orderBy(documentId(), 'asc'),
         limit(200),
       );
@@ -444,11 +444,11 @@ export function useLearningDomain({
         ),
       );
       await cacheSet(
-        getAssignmentSubmissionsCacheKey(assignmentId),
+        scopedCacheKey,
         nextSubmissions,
         ASSIGNMENT_SUBMISSIONS_CACHE_TTL_MS,
       ).catch(() => {});
-      setCourseContentError((prev) => ({ ...prev, [assignmentId]: '' }));
+      setCourseContentError((prev) => ({ ...prev, [contentKey]: '' }));
     } catch (err: unknown) {
       setCourseContentError((prev) => ({
         ...prev,
@@ -457,7 +457,7 @@ export function useLearningDomain({
     } finally {
       setCourseContentLoading((prev) => ({ ...prev, [contentKey]: false }));
     }
-  }, []);
+  }, [effectiveOrgId, userUid]);
 
   const fetchCourseModules = useCallback(
     (courseId: string) => loadCourseModules(courseId, false),
@@ -641,6 +641,7 @@ export function useLearningDomain({
           doc(db, 'learning_state', userUid),
           {
             user_id: userUid,
+            organization_id: effectiveOrgId,
             last_opened_lesson_id: lesson.id,
             updated_at: serverTimestamp(),
           },
@@ -648,7 +649,7 @@ export function useLearningDomain({
         ),
       ).catch(() => {});
     },
-    [userUid],
+    [effectiveOrgId, userUid],
   );
 
   const markLessonComplete = useCallback(
@@ -657,6 +658,7 @@ export function useLearningDomain({
       try {
         const targetCourseOrg =
           courses.find((c) => c.id === lesson.course_id)?.organization_id || effectiveOrgId;
+        const alreadyQuizDone = Boolean(lessonProgress[lesson.id]?.quizCompleted);
         await withTimeout(
           setDoc(
             doc(db, 'lesson_progress', `${userUid}_${lesson.id}`),
@@ -667,7 +669,7 @@ export function useLearningDomain({
               lesson_id: lesson.id,
               organization_id: targetCourseOrg,
               completed: true,
-              quiz_completed: false,
+              ...(alreadyQuizDone ? { quiz_completed: true } : {}),
               updated_at: serverTimestamp(),
             },
             { merge: true },
@@ -690,7 +692,7 @@ export function useLearningDomain({
         return false;
       }
     },
-    [courses, effectiveOrgId, userUid],
+    [courses, effectiveOrgId, lessonProgress, userUid],
   );
 
   const markLessonQuizComplete = useCallback(
@@ -726,6 +728,14 @@ export function useLearningDomain({
         );
         return true;
       } catch (err: any) {
+        const code = String(err?.code || '');
+        if (code.includes('permission-denied') || code.includes('unauthenticated')) {
+          logger.warn(
+            'Permission denied saving lesson quiz:',
+            normalizeFirebaseError(err, 'Failed to save lesson quiz'),
+          );
+          return false;
+        }
         logger.warn(
           'Failed to save lesson quiz immediately (queued offline):',
           normalizeFirebaseError(err, 'Failed to save lesson quiz'),

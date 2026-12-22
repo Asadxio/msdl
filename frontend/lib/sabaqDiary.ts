@@ -168,26 +168,28 @@ export async function recordSabaqEntry(params: {
     }
     await cacheStudentSabaqDiary(params.studentId, updated);
 
-    // Ghalati 2 Resolution: Dual-sync with official attendance collection
-    try {
-      const attCourseId = (params.courseId || 'general').trim() || 'general';
-      const attDocId = getAttendanceDocId(params.studentId, targetDate, attCourseId);
-      const attRef = doc(collection(db, 'attendance'), attDocId);
-      await setDoc(attRef, {
-        user_id: params.studentId,
-        user_name: params.studentName,
-        date: targetDate,
-        status: params.status || 'present',
-        course_id: attCourseId,
-        marked_by: 'sabaq_diary',
-        marked_by_uid: params.teacherId,
-        marked_by_name: params.teacherName,
-        organization_id: targetOrg,
-        marked_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-      }, { merge: true });
-    } catch (attErr) {
-      console.warn('[SabaqDiary] Attendance dual-sync warning:', attErr);
+    // Ghalati 2 Resolution: Dual-sync with official attendance collection (skip 'leave' — rules allow 'present' | 'absent')
+    if (params.status !== 'leave') {
+      try {
+        const attCourseId = (params.courseId || 'general').trim() || 'general';
+        const attDocId = getAttendanceDocId(params.studentId, targetDate, attCourseId);
+        const attRef = doc(collection(db, 'attendance'), attDocId);
+        await setDoc(attRef, {
+          user_id: params.studentId,
+          user_name: params.studentName,
+          date: targetDate,
+          status: params.status === 'absent' ? 'absent' : 'present',
+          course_id: attCourseId,
+          marked_by: 'sabaq_diary',
+          marked_by_uid: params.teacherId,
+          marked_by_name: params.teacherName,
+          organization_id: targetOrg,
+          marked_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        }, { merge: true });
+      } catch (attErr) {
+        console.warn('[SabaqDiary] Attendance dual-sync warning:', attErr);
+      }
     }
   } catch (err) {
     console.warn('[SabaqDiary] Network write failed/timed out, queuing offline:', err);
@@ -299,8 +301,12 @@ export async function flushOfflineSabaqQueue(): Promise<{ synced: number; failed
     for (const item of queue) {
       try {
         const docRef = doc(db, 'sabaq_records', item.id);
+        const { created_at: _staleCreatedAt, updated_at: _staleUpdatedAt, ...rest } = item as any;
+        void _staleCreatedAt;
+        void _staleUpdatedAt;
         const payload = {
-          ...item,
+          ...rest,
+          created_at: serverTimestamp(),
           updated_at: serverTimestamp(),
         };
         await withTimeout(setDoc(docRef, payload, { merge: true }), 10000, 'Sync timed out');

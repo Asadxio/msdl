@@ -44,7 +44,8 @@ function inspectCachedPdfs(): CachedPdfStats {
   let count = 0;
   let bytes = 0;
   try {
-    const dirs = [Paths.document, Paths.cache];
+    // Only inspect Paths.document here — Paths.cache PDFs are already counted inside totalDisposableBytes.
+    const dirs = [Paths.document];
     for (const dir of dirs) {
       if (!dir?.exists) continue;
       for (const item of dir.list()) {
@@ -63,7 +64,8 @@ function inspectCachedPdfs(): CachedPdfStats {
 function purgeCachedPdfs(): number {
   let freedBytes = 0;
   try {
-    const dirs = [Paths.document, Paths.cache];
+    // Only inspect Paths.document here — Paths.cache PDFs are already counted inside totalDisposableBytes.
+    const dirs = [Paths.document];
     for (const dir of dirs) {
       if (!dir?.exists) continue;
       for (const item of dir.list()) {

@@ -256,20 +256,13 @@ export default function AttendanceScreen() {
     }
 
     const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
-    const usersQ = isDefaultOrg
-      ? query(
-          collection(db, 'users'),
-          where('status', '==', 'approved'),
-          where('role', '==', 'student'),
-          limit(500)
-        )
-      : query(
-          collection(db, 'users'),
-          where('status', '==', 'approved'),
-          where('role', '==', 'student'),
-          where('organization_id', '==', currentOrg),
-          limit(500)
-        );
+    const usersQ = query(
+      collection(db, 'users'),
+      where('status', '==', 'approved'),
+      where('role', '==', 'student'),
+      where('organization_id', '==', currentOrg),
+      limit(500)
+    );
 
     const unsub = onSnapshot(
       usersQ,

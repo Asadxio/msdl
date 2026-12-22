@@ -338,24 +338,26 @@ export default function MoreLandingScreen() {
         </View>
       </View>
 
-      {/* ─── Faculty Access Banner ─── */}
-      <ScalePressable
-        style={styles.facultyQuickCard}
-        onPress={() => setTeacherCodeModalVisible(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Enter Teacher Code"
-      >
-        <View style={styles.facultyCardIcon}>
-          <Ionicons name="key" size={22} color="#D97706" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.facultyCardTitle}>Enter Teacher Code / استاد کوڈ</Text>
-          <Text style={styles.facultyCardSub}>
-            Activate your Ustaadha/Teacher account & courses
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="#D97706" />
-      </ScalePressable>
+      {/* ─── Faculty Access Banner (students only — prevent staff/admin role downgrade) ─── */}
+      {!isAdmin && profile?.role !== 'teacher' && profile?.role !== 'assistant_teacher' && profile?.role !== 'moderator' && (
+        <ScalePressable
+          style={styles.facultyQuickCard}
+          onPress={() => setTeacherCodeModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Enter Teacher Code"
+        >
+          <View style={styles.facultyCardIcon}>
+            <Ionicons name="key" size={22} color="#D97706" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.facultyCardTitle}>Enter Teacher Code / استاد کوڈ</Text>
+            <Text style={styles.facultyCardSub}>
+              Activate your Ustaadha/Teacher account & courses
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#D97706" />
+        </ScalePressable>
+      )}
 
       {/* ─── Menu Sections ─── */}
       {MENU_SECTIONS.filter(s => s.adminOnly ? isAdmin : true).map((section) => (

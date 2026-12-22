@@ -31,7 +31,7 @@ export function normalizePaymentAmountInr(item: {
   ) {
     return raw / 100;
   }
-  return raw > 10000 ? raw / 100 : raw;
+  return raw;
 }
 
 export function formatMonthlyDueDateLabel(referenceDate = new Date(), dueDay?: number | null): string {

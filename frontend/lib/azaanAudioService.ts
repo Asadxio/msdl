@@ -82,8 +82,8 @@ export async function playAzaan(azaanId: string): Promise<void> {
   const item = getAzaanById(azaanId);
   if (!item) return;
 
-  await claimAudioFocus('azaan', stopAzaan);
   await stopAzaan();
+  await claimAudioFocus('azaan', stopAzaan);
   await initializeAudioMode();
 
   try {
@@ -112,6 +112,7 @@ export async function playAzaan(azaanId: string): Promise<void> {
 
         if (status.didJustFinish) {
           currentAzaanId = null;
+          releaseAudioFocus('azaan');
         }
       }
     );
@@ -147,6 +148,7 @@ export async function pauseAzaan(): Promise<void> {
 export async function resumeAzaan(): Promise<void> {
   if (activeSound) {
     try {
+      await claimAudioFocus('azaan', stopAzaan);
       await activeSound.playAsync();
     } catch {}
   }

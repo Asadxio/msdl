@@ -559,6 +559,7 @@ export default function ChatDetailScreen() {
   const recordingRef = useRef<AudioRecording | null>(null);
   const flushOutboxRef = useRef<(() => Promise<void>) | null>(null);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingStartedAtRef = useRef<number>(0);
   const [targetProfile, setTargetProfile] = useState<{ name: string; avatar: string; photo_url?: string; role?: string } | null>(null);
   const [chatNotFound, setChatNotFound] = useState(false);
   const [chatDocExists, setChatDocExists] = useState<boolean>(!id?.startsWith('direct_'));
@@ -718,6 +719,7 @@ export default function ChatDetailScreen() {
 
   useEffect(() => {
     if (!id) return;
+    setMessages([]);
     setLoading(true);
     setSendError('');
     setChatNotFound(false);
@@ -1522,6 +1524,7 @@ export default function ChatDetailScreen() {
         setRecordingDuration(0);
 
         const startTime = Date.now();
+        recordingStartedAtRef.current = startTime;
         if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
         recordingTimerRef.current = setInterval(() => {
           const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
@@ -1546,7 +1549,9 @@ export default function ChatDetailScreen() {
 
       const rec = recordingRef.current;
       recordingRef.current = null;
-      const durationSec = recordingDuration;
+      const startedAt = recordingStartedAtRef.current;
+      recordingStartedAtRef.current = 0;
+      const durationSec = startedAt > 0 ? Math.max(recordingDuration, Math.floor((Date.now() - startedAt) / 1000)) : recordingDuration;
       setIsRecording(false);
       setRecordingDuration(0);
 

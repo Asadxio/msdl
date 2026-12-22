@@ -14,6 +14,31 @@ import type { UserProfile } from '@/context/AuthContext';
 import { withTimeout } from '@/lib/errors';
 import { createAdminLog } from '@/lib/adminLogs';
 
+/**
+ * Strict teacher-name matcher used ONLY when an authoritative `teacher_id` is absent.
+ * Prevents substring collisions (e.g. "Amina" matching "Amina Begum") while still
+ * supporting explicitly delimited co-teacher lists (e.g. "Amina Begum & Sumra Fatma").
+ */
+export function doesTeacherAssignmentMatch(
+  assignment: { teacher_id?: string | null; teacher_name?: string | null },
+  teacher: { id?: string | null; name?: string | null }
+): boolean {
+  const tId = String(teacher.id || '').trim();
+  const assignedId = String(assignment.teacher_id || '').trim();
+  if (assignedId) {
+    return Boolean(tId && assignedId === tId);
+  }
+  const targetName = String(teacher.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const rawAssignedName = String(assignment.teacher_name || '').trim();
+  if (!targetName || !rawAssignedName) return false;
+  const fullNormalized = rawAssignedName.toLowerCase().replace(/\s+/g, ' ');
+  if (fullNormalized === targetName) return true;
+  return rawAssignedName
+    .split(/[,&|;/]+/)
+    .map((part) => part.trim().toLowerCase().replace(/\s+/g, ' '))
+    .some((part) => part.length > 0 && part === targetName);
+}
+
 export const TEACHER_ID_PREFIX = 'TCH-';
 
 export interface TeacherProfile {

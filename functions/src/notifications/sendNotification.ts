@@ -19,9 +19,9 @@ import { https, logger } from "firebase-functions/v2";
 import { onCall } from "firebase-functions/v2/https";
 import { messaging } from "../config/admin";
 import { collections, db } from "../shared/firestore";
-import { requireAdminUser } from "../auth/verifyAuth";
+import { requireAuthenticatedUser } from "../auth/verifyAuth";
 import { invalidArgumentError, permissionDeniedError } from "../shared/errors";
-import { assertOrgOperational, assertTenantMember, isSuperAdminEmail } from "../shared/tenantAuth";
+import { assertOrgOperational, assertTenantMember } from "../shared/tenantAuth";
 import { FieldValue } from "firebase-admin/firestore";
 
 export interface NotificationRequest {
@@ -425,17 +425,22 @@ export const sendNotification = onCall(
     region: "us-central1",
   },
   async (request: https.CallableRequest<NotificationRequest>) => {
-    // 1. Require admin user
-    const admin = await requireAdminUser(request);
-    const userDoc = await collections.users().doc(admin.uid).get();
+    // 1. Require authenticated user (role-scoped below: admins broadcast, teachers/students send targeted)
+    const caller = await requireAuthenticatedUser(request);
+    const userDoc = await collections.users().doc(caller.uid).get();
     if (!userDoc.exists) {
       throw permissionDeniedError("User profile not found.");
     }
 
     const userProfile = userDoc.data()!;
-    const role = String(userProfile.role || "student").toLowerCase();
-    const isAdmin = role === "admin" || role === "super_admin" || isSuperAdminEmail(admin.email);
+    const role = String(caller.role || userProfile.role || "student").toLowerCase();
+    const isSuper = role === "super_admin";
+    const isAdmin = role === "admin" || isSuper;
     const isTeacher = role === "teacher" || role === "assistant_teacher";
+    const callerStatus = String(userProfile.status || "pending").trim().toLowerCase();
+    if (!isSuper && callerStatus !== "approved" && callerStatus !== "active") {
+      throw permissionDeniedError("Your account must be approved before sending notifications.");
+    }
 
     const payload = request.data;
     const targetOrg = (payload?.organization_id || userProfile.organization_id || "mslb-main").trim();
@@ -443,11 +448,17 @@ export const sendNotification = onCall(
     // Verify organization operational status
     await assertOrgOperational(targetOrg, false);
 
-    // Enforce Tenant Administration boundary via direct membership doc lookup (zero composite index required)
-    const isSuper = role === "super_admin" || isSuperAdminEmail(admin.email);
-    const callerOrg = (userProfile.organization_id || "mslb-main").trim();
-    if (!isSuper && targetOrg !== callerOrg) {
-      await assertTenantMember(admin.uid, admin.email, targetOrg, ["admin", "super_admin"]);
+    // Enforce Tenant Membership boundary for all non-super_admin callers (including same org)
+    if (!isSuper) {
+      const allowedRoles = isAdmin
+        ? (["admin", "super_admin"] as const)
+        : isTeacher
+        ? (["teacher", "assistant_teacher", "admin", "super_admin"] as const)
+        : (["student", "moderator", "teacher", "assistant_teacher", "admin", "super_admin"] as const);
+      await assertTenantMember(caller.uid, caller.email, targetOrg, [...allowedRoles], {
+        emailVerified: caller.emailVerified,
+        customClaims: request.auth?.token as Record<string, unknown> | undefined,
+      });
     }
 
     // 2. Validate content
@@ -512,7 +523,7 @@ export const sendNotification = onCall(
       data: payload.data,
       channelId: payload.channelId || "default",
       organizationId: targetOrg,
-      sentByUid: admin.uid,
+      sentByUid: caller.uid,
     });
 
     // 6. Record metadata in notifications collection for in-app history
@@ -525,7 +536,7 @@ export const sendNotification = onCall(
         sent: result.sent,
         failed: result.failed,
         noToken: result.noToken,
-        sentByUid: admin.uid,
+        sentByUid: caller.uid,
         organization_id: targetOrg,
         sentAtMs: Date.now(),
         status: "sent",

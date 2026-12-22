@@ -147,10 +147,11 @@ export default function BookViewerScreen() {
 
   const currentTheme = THEME_CONFIG[readingTheme];
 
-  // Resilient PDF Viewer URLs: Google Docs Viewer with direct Drive preview fallback
+  // Resilient PDF Viewer URLs: safely normalize Google Drive links without corrupting /view or /preview
   const rawPdfUrl = (book.pdf_url || '').trim();
-  const drivePreviewUrl = rawPdfUrl.includes('drive.google.com')
-    ? rawPdfUrl.replace(/\/uc\?export=download&id=/i, '/file/d/').concat('/preview')
+  const driveIdMatch = rawPdfUrl.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([a-zA-Z0-9_-]+)/i);
+  const drivePreviewUrl = driveIdMatch?.[1]
+    ? `https://drive.google.com/file/d/${driveIdMatch[1]}/preview`
     : rawPdfUrl;
 
   const baseViewerUrl = rawPdfUrl.includes('drive.google.com')
@@ -180,13 +181,13 @@ export default function BookViewerScreen() {
 
   const handleDownload = () => {
     Linking.openURL(book.pdf_url).catch(() => {
-      Linking.openURL(book.pdf_url);
+      // Non-fatal — device may lack a handler for this URL
     });
   };
 
   const handleViewExternal = () => {
     Linking.openURL(viewerUrl).catch(() => {
-      Linking.openURL(book.pdf_url);
+      Linking.openURL(book.pdf_url).catch(() => {});
     });
   };
 

@@ -1,4 +1,5 @@
 import { Course, CourseSubject, Teacher } from '../context/DataContext';
+import { doesTeacherAssignmentMatch } from './teacherIdentity';
 
 describe('Professional Teacher Profile & Enhanced Faculty Directory Suite', () => {
   const teacherSumra: Teacher = {
@@ -141,5 +142,47 @@ describe('Professional Teacher Profile & Enhanced Faculty Directory Suite', () =
     const fallbackExp = teacherFatima.experience_years ? `${teacherFatima.experience_years}` : '—';
     expect(fallbackBio).toContain('Dedicated faculty member');
     expect(fallbackExp).toBe('—');
+  });
+
+  it('prevents substring collisions while preserving exact ID and delimited co-teacher matching', () => {
+    const amina: Teacher = {
+      id: 'uid_amina',
+      name: 'Amina',
+      title: 'Muallima',
+      courses: [],
+    };
+    const aminaBegum: Teacher = {
+      id: 'uid_amina_begum',
+      name: 'Amina Begum',
+      title: 'Senior Muallima',
+      courses: [],
+    };
+
+    // Substring collision blocked when teacher_id is unset
+    expect(doesTeacherAssignmentMatch({ teacher_name: 'Amina Begum' }, amina)).toBe(false);
+    expect(doesTeacherAssignmentMatch({ teacher_name: 'Amina' }, aminaBegum)).toBe(false);
+
+    // Exact normalized name match succeeds when teacher_id is unset
+    expect(doesTeacherAssignmentMatch({ teacher_name: '  Amina  ' }, amina)).toBe(true);
+    expect(doesTeacherAssignmentMatch({ teacher_name: 'amina   begum' }, aminaBegum)).toBe(true);
+
+    // Explicitly delimited co-teacher lists match full names without substring leakage
+    expect(
+      doesTeacherAssignmentMatch({ teacher_name: 'Amina Begum & Sumra Fatma' }, aminaBegum)
+    ).toBe(true);
+    expect(
+      doesTeacherAssignmentMatch({ teacher_name: 'Amina Begum, Sumra Fatma' }, amina)
+    ).toBe(false);
+
+    // Authoritative teacher_id always takes precedence over teacher_name
+    expect(
+      doesTeacherAssignmentMatch({ teacher_id: 'uid_amina_begum', teacher_name: 'Amina' }, amina)
+    ).toBe(false);
+    expect(
+      doesTeacherAssignmentMatch(
+        { teacher_id: 'uid_amina_begum', teacher_name: 'Amina Begum' },
+        aminaBegum
+      )
+    ).toBe(true);
   });
 });

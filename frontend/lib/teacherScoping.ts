@@ -10,6 +10,7 @@
  */
 
 import { Course, CourseSubject, Teacher } from '@/context/DataContext';
+import { doesTeacherAssignmentMatch } from '@/lib/teacherIdentity';
 
 export interface TeacherAcademicScope {
   teacherUid: string;
@@ -64,21 +65,20 @@ export function isTeacherAssignedToCourse(
     return true;
   }
 
-  // 2. Direct course teacher_name matching
-  const cTeacherName = norm(course.teacher_name);
-  if (teacherName && cTeacherName && (cTeacherName === teacherName || cTeacherName.includes(teacherName) || teacherName.includes(cTeacherName))) {
+  // 2. Direct course teacher_name matching (strict full/delimited name — no substring collision)
+  if (doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: course.teacher_name }, { id: teacher?.id, name: teacher?.name })) {
     return true;
   }
 
-  // 3. Teacher assigned_courses or courses array contains course ID or name
+  // 3. Teacher assigned_courses or courses array contains exact course ID or name (ignore empty strings)
   const assignedList = [
     ...(Array.isArray(teacher?.assigned_courses) ? teacher.assigned_courses : []),
     ...(Array.isArray(teacher?.courses) ? teacher.courses : []),
-  ].map(norm);
+  ].map(norm).filter(Boolean);
 
   const cId = norm(course.id);
   const cName = norm(course.name);
-  if (assignedList.some((a) => a === cId || a === cName || (cName && cName.includes(a)))) {
+  if (assignedList.some((a) => (cId && a === cId) || (cName && a === cName))) {
     return true;
   }
 
@@ -119,19 +119,17 @@ export function isTeacherAssignedToSubject(
     if (teacherUserUid && subTeacherId === teacherUserUid) return true;
   }
 
-  const subTeacherName = norm(subject.teacher_name);
-  if (teacherName && subTeacherName && (subTeacherName === teacherName || subTeacherName.includes(teacherName) || teacherName.includes(subTeacherName))) {
+  if (doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: subject.teacher_name }, { id: teacher?.id, name: teacher?.name })) {
     return true;
   }
 
   // If the subject has no specific teacher assigned, but the teacher is the course-level teacher
-  if (!subTeacherId && !subTeacherName) {
+  if (!subTeacherId && !norm(subject.teacher_name)) {
     const cTeacherId = norm(course?.teacher_id);
     if (cTeacherId && (cTeacherId === uid || cTeacherId === teacherDocId || cTeacherId === teacherInstId || cTeacherId === teacherUserUid)) {
       return true;
     }
-    const cTeacherName = norm(course?.teacher_name);
-    if (teacherName && cTeacherName && (cTeacherName === teacherName || cTeacherName.includes(teacherName))) {
+    if (!cTeacherId && doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: course?.teacher_name }, { id: teacher?.id, name: teacher?.name })) {
       return true;
     }
   }
@@ -172,18 +170,17 @@ export function getTeacherAssignedSubjects(
     )) {
       return true;
     }
-    const cTeacherName = norm(course.teacher_name);
-    if (teacherName && cTeacherName && (cTeacherName === teacherName || cTeacherName.includes(teacherName))) {
+    if (doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: course.teacher_name }, { id: teacher?.id, name: teacher?.name })) {
       return true;
     }
 
     const assignedList = [
       ...(Array.isArray(teacher?.assigned_courses) ? teacher.assigned_courses : []),
       ...(Array.isArray(teacher?.courses) ? teacher.courses : []),
-    ].map(norm);
+    ].map(norm).filter(Boolean);
     const cId = norm(course.id);
     const cName = norm(course.name);
-    return assignedList.some((a) => a === cId || a === cName || (cName && cName.includes(a)));
+    return assignedList.some((a) => (cId && a === cId) || (cName && a === cName));
   })();
 
   return course.subjects.filter((sub) => {
@@ -262,7 +259,7 @@ export function getTeacherAcademicScope(
           (teacherInstId && cId === teacherInstId) ||
           (teacherUserUid && cId === teacherUserUid)
         ) ||
-        (teacherName && cTeacherName && (cTeacherName === teacherName || cTeacherName.includes(teacherName)))
+        doesTeacherAssignmentMatch({ teacher_id: null, teacher_name: course.teacher_name }, { id: teacher?.id, name: teacher?.name })
       );
       isCourseLevelTeacherByCourseId.set(course.id, isCourseLevel);
     }

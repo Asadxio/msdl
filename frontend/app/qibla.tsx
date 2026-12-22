@@ -300,6 +300,10 @@ export default function QiblaScreen() {
             setHeadingSource(hasTrue ? 'True North' : 'Magnetic North');
             setSmoothHeading(headingVal, data.accuracy ?? 3);
           });
+          if (!mounted) {
+            sub?.remove?.();
+            return;
+          }
           headingSub = sub;
           return;
         }

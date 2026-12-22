@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY, getTeacherAvatar } from '@/constants/theme';
 import { useData, Teacher } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
+import { doesTeacherAssignmentMatch } from '@/lib/teacherIdentity';
 import { EmptyState, FadeInView, ScalePressable, ScreenRefreshControl } from '@/components/ui';
 import { normalizeGoogleDriveFileUrl } from '@/lib/links';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -18,23 +19,19 @@ function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean })
   const router = useRouter();
   const { showToast } = useToast();
   const { courses } = useData();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
   const avatarSource = teacher.photo_url ? { uri: normalizeGoogleDriveFileUrl(teacher.photo_url) } : getTeacherAvatar(teacher.id);
   const initial = (teacher.name || 'T').charAt(0).toUpperCase();
 
-  // Dynamic subject count
+  // Dynamic subject count (strict ID / full-name match)
   const subjectsTaughtCount = React.useMemo(() => {
-    const tId = teacher.id;
-    const tName = (teacher.name || '').trim().toLowerCase();
     const subSet = new Set<string>();
 
     courses.forEach((c) => {
       if (Array.isArray(c.subjects)) {
         c.subjects.forEach((s) => {
-          const isAssigned =
-            (s.teacher_id && s.teacher_id === tId) ||
-            (s.teacher_name && tName && s.teacher_name.toLowerCase().includes(tName));
+          const isAssigned = doesTeacherAssignmentMatch(s, teacher);
           if (isAssigned && s.name) {
             subSet.add(s.name.trim().toLowerCase());
           }
@@ -45,22 +42,20 @@ function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean })
   }, [teacher, courses]);
 
   const coursesTaughtCount = React.useMemo(() => {
-    const tId = teacher.id;
-    const tName = (teacher.name || '').trim().toLowerCase();
     return courses.filter((c) => {
-      if (c.teacher_id && c.teacher_id === tId) return true;
-      if (c.teacher_name && tName && c.teacher_name.toLowerCase().includes(tName)) return true;
+      if (doesTeacherAssignmentMatch(c, teacher)) return true;
       if (Array.isArray(teacher.courses) && teacher.courses.some((tc) => tc.toLowerCase() === c.name.toLowerCase())) return true;
       if (Array.isArray(teacher.assigned_courses) && teacher.assigned_courses.includes(c.id)) return true;
-      if (Array.isArray(c.subjects) && c.subjects.some((s) => s.teacher_id === tId || (s.teacher_name && tName && s.teacher_name.toLowerCase().includes(tName)))) return true;
+      if (Array.isArray(c.subjects) && c.subjects.some((s) => doesTeacherAssignmentMatch(s, teacher))) return true;
       return false;
     }).length;
   }, [teacher, courses]);
 
   const handleStartChat = (e: any) => {
     e?.stopPropagation?.();
-    if (teacher.id) {
-      router.push(`/chat/${teacher.id}` as any);
+    if (teacher.id && user?.uid && teacher.id !== user.uid) {
+      const directId = `direct_${[user.uid, teacher.id].sort().join('_')}`;
+      router.push(`/chat/${directId}` as any);
     } else {
       router.push('/(tabs)/chats');
     }
@@ -103,7 +98,7 @@ function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean })
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
             <Ionicons name="book-outline" size={13} color={COLORS.primary} />
-            <Text style={styles.statText}>{coursesTaughtCount > 0 ? coursesTaughtCount : teacher.courses.length} Classes</Text>
+            <Text style={styles.statText}>{coursesTaughtCount > 0 ? coursesTaughtCount : (Array.isArray(teacher.courses) ? teacher.courses.length : 0)} Classes</Text>
           </View>
           {subjectsTaughtCount > 0 ? (
             <View style={styles.statItem}>
@@ -113,7 +108,7 @@ function TeacherCard({ teacher, isOnly }: { teacher: Teacher; isOnly: boolean })
           ) : null}
         </View>
         <Text style={styles.coursesText} numberOfLines={2}>
-          {teacher.courses && teacher.courses.length > 0 ? `Teaches: ${teacher.courses.join(', ')}` : 'Dedicated Madrasa Faculty'}
+          {Array.isArray(teacher.courses) && teacher.courses.length > 0 ? `Teaches: ${teacher.courses.join(', ')}` : 'Dedicated Madrasa Faculty'}
         </Text>
 
         {/* Admin Quick Code Copy Badge */}

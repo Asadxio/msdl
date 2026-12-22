@@ -73,9 +73,13 @@ export function calculateWirasat(inputs: WirasatInputs): WirasatResult {
   const sons = Math.max(0, Math.floor(inputs.sonsCount));
   const daughters = Math.max(0, Math.floor(inputs.daughtersCount));
   const hasChildren = sons > 0 || daughters > 0;
-  const brothers = hasChildren || inputs.fatherAlive ? 0 : Math.max(0, Math.floor(inputs.fullBrothersCount));
-  const sisters = hasChildren || inputs.fatherAlive ? 0 : Math.max(0, Math.floor(inputs.fullSistersCount));
+  // Under Sunni consensus (Bukhari #6736), daughters do NOT block full brothers or sisters.
+  // Only sons (male descendants) or the father block full siblings.
+  const brothers = sons > 0 || inputs.fatherAlive ? 0 : Math.max(0, Math.floor(inputs.fullBrothersCount));
+  const sisters = sons > 0 || inputs.fatherAlive ? 0 : Math.max(0, Math.floor(inputs.fullSistersCount));
   const siblingTotalCount = inputs.fullBrothersCount + inputs.fullSistersCount;
+  const isUmariyyatayn =
+    inputs.hasSpouse && inputs.motherAlive && inputs.fatherAlive && !hasChildren && siblingTotalCount < 2;
 
   interface InternalShare {
     heir: string;
@@ -113,18 +117,31 @@ export function calculateWirasat(inputs: WirasatInputs): WirasatResult {
     }
   }
 
-  // 2. Mother Fixed Share (Quran 4:11)
+  // 2. Mother Fixed Share (Quran 4:11 & Umariyyatayn ruling)
   if (inputs.motherAlive) {
-    const sixth = hasChildren || siblingTotalCount >= 2;
-    const ratio = sixth ? 1 / 6 : 1 / 3;
-    fixed.push({
-      heir: 'Mother (Umm)',
-      count: 1,
-      ratio,
-      fractionLabel: sixth ? '1/6' : '1/3',
-      ruleBasis: sixth ? 'Qur’an 4:11 (children or ≥2 siblings present)' : 'Qur’an 4:11 (no children, <2 siblings)',
-      eligibleForRadd: true,
-    });
+    if (isUmariyyatayn) {
+      const spouseRatio = inputs.deceasedGender === 'male' ? 1 / 4 : 1 / 2;
+      const ratio = (1 - spouseRatio) / 3;
+      fixed.push({
+        heir: 'Mother (Umm)',
+        count: 1,
+        ratio,
+        fractionLabel: inputs.deceasedGender === 'male' ? '1/4 (1/3 of Remainder)' : '1/6 (1/3 of Remainder)',
+        ruleBasis: 'Umariyyatayn ruling (1/3 of residue after spouse)',
+        eligibleForRadd: false,
+      });
+    } else {
+      const sixth = hasChildren || siblingTotalCount >= 2;
+      const ratio = sixth ? 1 / 6 : 1 / 3;
+      fixed.push({
+        heir: 'Mother (Umm)',
+        count: 1,
+        ratio,
+        fractionLabel: sixth ? '1/6' : '1/3',
+        ruleBasis: sixth ? 'Qur’an 4:11 (children or ≥2 siblings present)' : 'Qur’an 4:11 (no children, <2 siblings)',
+        eligibleForRadd: true,
+      });
+    }
   }
 
   // 3. Father Fixed / Residuary Share (Quran 4:11)
@@ -249,6 +266,15 @@ export function calculateWirasat(inputs: WirasatInputs): WirasatResult {
           ruleBasis: 'Qur’an 4:176 (joint ’Asabah with brother)',
         });
       }
+    } else if (daughters > 0 && sisters > 0) {
+      // 'Asabah ma'a al-ghayr (Bukhari #6736): full sister(s) take residue alongside daughter(s)
+      allShares.push({
+        heir: sisters === 1 ? 'Full Sister' : 'Full Sisters',
+        count: sisters,
+        ratio: residue,
+        fractionLabel: 'Residuary (’Asabah ma’a al-ghayr)',
+        ruleBasis: 'Hadith (Bukhari #6736): Sisters inherit residue with daughters',
+      });
     } else {
       // Radd to non-spouse blood Quranic heirs if eligible, otherwise spouse / Bayt al-Mal
       const raddPool = allShares.filter((s) => s.eligibleForRadd);
