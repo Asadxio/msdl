@@ -92,10 +92,14 @@ export default function IslamicRadioScreen() {
         subtitle="إذاعة القرآن الكريم"
         onBack={() => goBackOrReplace(router, '/more')}
         rightElement={
-          currentTrack?.id?.includes('radio') ? (
+          currentTrack?.id && (
+            currentTrack.id.includes('radio') ||
+            haramainChannels.some((ch) => ch.id === currentTrack.id)
+          ) ? (
             <TouchableOpacity
               style={styles.backBtn}
               onPress={() => void stopTrack()}
+              accessibilityRole="button"
               accessibilityLabel="Stop live radio"
             >
               <Ionicons name="stop" size={18} color="#E5C378" />
@@ -174,40 +178,54 @@ export default function IslamicRadioScreen() {
                 )}
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {haramainChannels.slice(0, 2).map((ch) => (
-                  <TouchableOpacity
-                    key={ch.id}
-                    style={{
-                      flex: 1,
-                      backgroundColor: colors.primaryDeep,
-                      borderRadius: RADIUS.md,
-                      borderWidth: 1,
-                      borderColor: colors.goldBorder,
-                      padding: 10,
-                      gap: 4,
-                    }}
-                    onPress={() =>
-                      void playTrack({
-                        id: ch.id,
-                        titleEn: ch.name,
-                        subtitle: ch.subtitle,
-                        artistOrSource: 'MP3Quran v4 Live',
-                        category: 'quran',
-                        audioUrl: ch.streamUrl,
-                      })
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel={`Play ${ch.name}`}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Ionicons name="radio" size={14} color="#E5C378" />
-                      <Text style={{ color: '#E5C378', fontSize: 10, fontWeight: '800' }}>● {ch.city.toUpperCase()}</Text>
-                    </View>
-                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
-                      {ch.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {haramainChannels.slice(0, 2).map((ch) => {
+                  const isActiveCh = currentTrack?.id === ch.id;
+                  const isPlayingCh = isActiveCh && isPlaying;
+                  return (
+                    <TouchableOpacity
+                      key={ch.id}
+                      style={{
+                        flex: 1,
+                        backgroundColor: colors.primaryDeep,
+                        borderRadius: RADIUS.md,
+                        borderWidth: 1,
+                        borderColor: isActiveCh ? '#E5C378' : colors.goldBorder,
+                        padding: 10,
+                        gap: 4,
+                      }}
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        if (isActiveCh) {
+                          if (isPlaying) {
+                            void pauseTrack();
+                          } else {
+                            void resumeTrack();
+                          }
+                          return;
+                        }
+                        void playTrack({
+                          id: ch.id,
+                          titleEn: ch.name,
+                          subtitle: ch.subtitle,
+                          artistOrSource: 'MP3Quran v4 Live',
+                          category: 'quran',
+                          audioUrl: ch.streamUrl,
+                        });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${isPlayingCh ? 'Pause' : 'Play'} ${ch.name}`}
+                      accessibilityState={{ selected: isActiveCh }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Ionicons name={isPlayingCh ? 'pause' : 'radio'} size={14} color="#E5C378" />
+                        <Text style={{ color: '#E5C378', fontSize: 10, fontWeight: '800' }}>● {ch.city.toUpperCase()}</Text>
+                      </View>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                        {ch.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           ) : null

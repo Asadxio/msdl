@@ -534,6 +534,7 @@ export default function QuranReaderScreen() {
         });
       }
 
+      let lastSavedWallMs = 0;
       newSound.setOnPlaybackStatusUpdate((playbackStatus) => {
         // Discard callbacks from aborted or in-flight cancelled tracks
         if (activePlayRequestId.current !== thisRequestId || isStoppingOrPausingRef.current) {
@@ -669,6 +670,7 @@ export default function QuranReaderScreen() {
         surahNumber: surahNum,
       });
 
+      let lastSavedWallMs = 0;
       newSound.setOnPlaybackStatusUpdate((playbackStatus) => {
         if (activePlayRequestId.current !== thisRequestId || isStoppingOrPausingRef.current) {
           return;
@@ -684,7 +686,8 @@ export default function QuranReaderScreen() {
             scrollToAyat(syncedAyat);
           }
         }
-        if (posMs > 2000) {
+        if (posMs > 2000 && (playbackStatus.didJustFinish || Date.now() - lastSavedWallMs >= 10000)) {
+          lastSavedWallMs = Date.now();
           void saveQuranAudioPlayback({
             surahNumber: surahNum,
             ayatNumber: lastSyncedAyatRef.current || 1,
@@ -706,6 +709,10 @@ export default function QuranReaderScreen() {
       });
     } catch (error) {
       console.warn('Full surah audio error:', error);
+      setIsPlayingAudio(false);
+      setIsFullSurahPlaying(false);
+      setPlayingAyatNum(null);
+      lastSyncedAyatRef.current = null;
       void dismissMediaPlaybackNotification();
     } finally {
       if (activePlayRequestId.current === thisRequestId) {
@@ -883,20 +890,20 @@ export default function QuranReaderScreen() {
 
         {/* Full Surah Audio Button (From user website collection) */}
         <TouchableOpacity
-          style={[styles.audioPillBtn, isFullSurahPlaying && styles.audioPillBtnActive]}
+          style={[styles.audioPillBtn, isFullSurahPlaying && isPlayingAudio && styles.audioPillBtnActive]}
           onPress={() => { void playFullSurahAudio(); }}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel={isFullSurahPlaying ? 'Pause full Surah audio' : 'Play full Surah audio'}
-          accessibilityState={{ selected: isFullSurahPlaying }}
+          accessibilityLabel={isFullSurahPlaying && isPlayingAudio ? 'Pause full Surah audio' : 'Play full Surah audio'}
+          accessibilityState={{ selected: isFullSurahPlaying && isPlayingAudio }}
         >
           {audioLoading && isFullSurahPlaying ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <ActivityIndicator size="small" color={isPlayingAudio ? '#FFFFFF' : '#032F28'} />
           ) : (
-            <Ionicons name={isFullSurahPlaying ? 'pause' : 'play'} size={14} color={isFullSurahPlaying ? '#FFFFFF' : '#032F28'} />
+            <Ionicons name={isFullSurahPlaying && isPlayingAudio ? 'pause' : 'play'} size={14} color={isFullSurahPlaying && isPlayingAudio ? '#FFFFFF' : '#032F28'} />
           )}
-          <Text style={[styles.audioPillText, isFullSurahPlaying && styles.audioPillTextActive]}>
-            {isFullSurahPlaying ? 'Playing' : 'Audio'}
+          <Text style={[styles.audioPillText, isFullSurahPlaying && isPlayingAudio && styles.audioPillTextActive]}>
+            {isFullSurahPlaying && isPlayingAudio ? 'Playing' : 'Audio'}
           </Text>
         </TouchableOpacity>
 

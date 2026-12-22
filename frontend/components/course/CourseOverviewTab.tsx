@@ -50,6 +50,24 @@ export const CourseOverviewTab = React.memo(function CourseOverviewTab({
   onShowAlert,
   styles,
 }: CourseOverviewTabProps) {
+  const courseLessonIds = new Set<string>();
+  safeModules.forEach((m) => {
+    const modLessons = getLessonsForModule(m.id);
+    if (Array.isArray(modLessons)) {
+      modLessons.forEach((l: any) => {
+        if (l?.id) courseLessonIds.add(String(l.id));
+      });
+    }
+  });
+  const totalCourseLessons = courseLessonIds.size || safeModules.reduce(
+    (acc, m) =>
+      acc + (Array.isArray(getLessonsForModule(m.id)) ? getLessonsForModule(m.id).length : 0),
+    0,
+  );
+  const completedCourseLessons = Object.entries(safeProgress || {}).filter(
+    ([lessonId, p]) => courseLessonIds.has(lessonId) && p?.completed,
+  ).length;
+
   return (
     <>
       {/* Progress Summary Card */}
@@ -58,13 +76,9 @@ export const CourseOverviewTab = React.memo(function CourseOverviewTab({
           <View style={styles.progressSummaryHeader}>
             <Text style={styles.progressSummaryTitle}>Your Learning Progress</Text>
             {(() => {
-              const total = safeModules.reduce(
-                (acc, m) =>
-                  acc + (Array.isArray(getLessonsForModule(m.id)) ? getLessonsForModule(m.id).length : 0),
-                0,
-              );
-              const completed = Object.values(safeProgress).filter((p) => p?.completed).length;
-              const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+              const total = totalCourseLessons;
+              const completed = completedCourseLessons;
+              const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
               return (
                 <View style={{ width: '100%' }}>
                   {pct === 100 && (
@@ -99,12 +113,9 @@ export const CourseOverviewTab = React.memo(function CourseOverviewTab({
       {/* Course Completion Pathway & Sanad Milestones */}
       <CourseMilestoneCard
         isEnrolled={!isLockedForStudent}
-        totalLessons={safeModules.reduce(
-          (acc, m) =>
-            acc + (Array.isArray(getLessonsForModule(m.id)) ? getLessonsForModule(m.id).length : 0),
-          0,
-        )}
+        totalLessons={totalCourseLessons}
         progressMap={safeProgress}
+        courseLessonIds={courseLessonIds}
       />
 
       {/* Teacher Card */}

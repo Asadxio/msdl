@@ -127,16 +127,11 @@ export default function StatusScreen() {
   }, []);
 
   useEffect(() => {
-    const q = effectiveOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(
-          collection(db, "status_updates"),
-          where("organization_id", "==", effectiveOrgId),
-          orderBy("created_at", "desc"),
-        )
-      : query(
-          collection(db, "status_updates"),
-          orderBy("created_at", "desc"),
-        );
+    const q = query(
+      collection(db, "status_updates"),
+      where("organization_id", "==", effectiveOrgId),
+      orderBy("created_at", "desc"),
+    );
     const unsub = subscribeDeduped(
       stableQueryKey(["status_feed", user?.uid || "", profile?.role || "", effectiveOrgId]),
       q as any,
@@ -157,11 +152,15 @@ export default function StatusScreen() {
           if (user?.uid && hiddenUsers.includes(user.uid)) return;
           const aud = data.audience === "teachers" || data.audience === "students" || data.audience === "custom" ? data.audience : "everyone";
           const audUsers = Array.isArray(data.audience_user_ids) ? data.audience_user_ids : [];
-          const canView = aud === "everyone"
-            || (aud === "teachers" && profile?.role === "teacher")
-            || (aud === "students" && profile?.role === "student")
-            || (aud === "custom" && user?.uid && audUsers.includes(user.uid))
-            || profile?.role === "admin";
+          const isOwnPost = Boolean(user?.uid && data.user_id === user.uid);
+          const roleNow = String(profile?.role || "").toLowerCase();
+          const canView = isOwnPost
+            || aud === "everyone"
+            || (aud === "teachers" && (roleNow === "teacher" || roleNow === "assistant_teacher"))
+            || (aud === "students" && roleNow === "student")
+            || (aud === "custom" && Boolean(user?.uid && audUsers.includes(user.uid)))
+            || roleNow === "admin"
+            || roleNow === "super_admin";
           if (!canView) return;
           next.push({
             id: d.id,
@@ -664,7 +663,6 @@ export default function StatusScreen() {
           ListEmptyComponent={listEmpty}
           renderItem={({ item }) => (
             <View style={styles.card}>
-              {void markViewed(item)}
               <View style={styles.authorRow}>
                 <Text style={styles.cardName}>{item.user_name}</Text>
                 {(item.role === "teacher" || item.role === "admin") ? (
@@ -741,7 +739,7 @@ export default function StatusScreen() {
                   style={styles.ghostBtn}
                   accessibilityRole="button"
                   accessibilityLabel={`Open full story player for ${item.user_name}`}
-                  onPress={() => router.push(`/status-player?data=${encodeURIComponent(JSON.stringify(visibleItems.map((s) => ({ id: s.id, user_name: s.user_name, text: s.text, media_url: s.media_url, media_type: s.media_type || '' }))))}`)}
+                  onPress={() => router.push({ pathname: "/status-player", params: { itemsJson: JSON.stringify(visibleItems), start: String(Math.max(0, visibleItems.findIndex((x) => x.id === item.id))) } } as never)}
                 >
                   <Text style={styles.ghostBtnText}>Open Story Player</Text>
                 </TouchableOpacity>

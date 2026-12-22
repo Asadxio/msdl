@@ -183,9 +183,7 @@ export function TeacherDashboard({
   // Real-time enrollments listener to get student counts by course (scoped to active madrasa)
   useEffect(() => {
     const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
-    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'enrollments'), where('organization_id', '==', currentOrg), limit(500))
-      : query(collection(db, 'enrollments'), limit(500));
+    const q = query(collection(db, 'enrollments'), where('organization_id', '==', currentOrg), limit(500));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -322,7 +320,8 @@ export function TeacherDashboard({
   useEffect(() => {
     if (!user?.uid) return;
     const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const assignedIds = myAssignedCourses.map((c: any) => String(c?.id || '').trim()).filter(Boolean);
     const q = query(
       collection(db, 'attendance'),
@@ -342,6 +341,8 @@ export function TeacherDashboard({
         snap.forEach((d) => {
           const data = d.data();
           if ((data.organization_id || DEFAULT_ORGANIZATION_ID) !== currentOrg) return;
+          const st = String(data.status || '').trim().toLowerCase();
+          if (st !== 'present' && st !== 'late') return;
           if (assignedCourseMeta.ids.size === 0 || (data.course_id && assignedCourseMeta.ids.has(String(data.course_id).toLowerCase()))) {
             count++;
           }
@@ -357,18 +358,12 @@ export function TeacherDashboard({
   useEffect(() => {
     const currentOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
     setLoadingQuizzes(true);
-    const q = currentOrg !== DEFAULT_ORGANIZATION_ID
-      ? query(
-          collection(db, 'quiz_results'),
-          where('organization_id', '==', currentOrg),
-          orderBy('created_at', 'desc'),
-          limit(25)
-        )
-      : query(
-          collection(db, 'quiz_results'),
-          orderBy('created_at', 'desc'),
-          limit(25)
-        );
+    const q = query(
+      collection(db, 'quiz_results'),
+      where('organization_id', '==', currentOrg),
+      orderBy('created_at', 'desc'),
+      limit(25)
+    );
 
     const unsub = onSnapshot(
       q,

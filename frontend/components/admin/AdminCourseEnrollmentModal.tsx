@@ -103,10 +103,11 @@ export function AdminCourseEnrollmentModal({
 
     (async () => {
       try {
+        const targetOrg = (activeOrgId || 'mslb-main').trim();
         const q = query(
           collection(db, 'enrollments'),
           where('user_id', '==', student.id),
-          ...(activeOrgId !== 'mslb-main' ? [where('organization_id', '==', activeOrgId)] : [])
+          where('organization_id', '==', targetOrg)
         );
         const snap = await withTimeout(getDocs(q), 8000);
         const map: Record<string, boolean> = {};

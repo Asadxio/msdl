@@ -331,9 +331,7 @@ export default function LibraryScreen() {
 
   useEffect(() => {
     const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
-    const q = targetOrg !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'categories'), where('organization_id', '==', targetOrg), orderBy('name'))
-      : query(collection(db, 'categories'), orderBy('name'));
+    const q = query(collection(db, 'categories'), where('organization_id', '==', targetOrg), orderBy('name'));
     const unsub = onSnapshot(q, (snap) => {
       const arr: { id: string; name: string }[] = [];
       snap.forEach((d) => {
@@ -342,6 +340,8 @@ export default function LibraryScreen() {
         arr.push({ id: d.id, name: String(data.name || '') });
       });
       setCategories(arr.filter((c) => c.name.trim()));
+    }, () => {
+      setCategories([]);
     });
     return unsub;
   }, [activeOrgId]);

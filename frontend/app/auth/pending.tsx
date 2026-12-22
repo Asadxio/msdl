@@ -89,7 +89,7 @@ export default function PendingScreen() {
   const hasProfileBlocker = Boolean(profileIssue);
   const displayEmailVerified = freshEmailVerified;
   const needsVerification = !displayEmailVerified && !isSuperAdmin;
-  const displayStatus = displayEmailVerified ? 'active' : profile?.status;
+  const displayStatus = profile?.status || (displayEmailVerified ? 'pending' : 'pending');
   const busy = checking || resending || signingOut;
   const cooldownRemainingSeconds = lastEmailSentAt
     ? Math.max(0, Math.ceil((lastEmailSentAt + 60000 - nowMs) / 1000))
@@ -103,7 +103,7 @@ export default function PendingScreen() {
     }
   }, []);
 
-  const navigateAfterVerified = useCallback(async () => {
+  const navigateAfterVerified = useCallback(async (forceApproved = false) => {
     const superAdminExempt = hasSuperAdminAuthority({
       emailVerified: Boolean(auth.currentUser?.emailVerified),
       customClaims,
@@ -111,6 +111,11 @@ export default function PendingScreen() {
       profileStatus: profile?.status,
     });
     if (!auth.currentUser?.emailVerified && !superAdminExempt) {
+      return;
+    }
+    const statusNow = String(profile?.status || '').toLowerCase();
+    const isBlocked = ['rejected', 'suspended', 'deactivated'].includes(statusNow) || Boolean(profileIssue);
+    if (isBlocked && !superAdminExempt) {
       return;
     }
     if (navigationTriggeredRef.current) return;
@@ -129,7 +134,8 @@ export default function PendingScreen() {
     }
 
     // Ensure profile status in Firestore is marked approved for email-verified students (when org policy allows)
-    if (auth.currentUser?.uid && profile?.role === 'student' && profile?.status === 'pending') {
+    let isNowApproved = forceApproved || statusNow === 'approved' || statusNow === 'active' || superAdminExempt;
+    if (!isNowApproved && auth.currentUser?.uid && profile?.role === 'student' && profile?.status === 'pending') {
       try {
         const orgId = profile?.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
         const allowAutoApprove = await shouldAutoApproveVerifiedStudent(orgId);
@@ -148,6 +154,7 @@ export default function PendingScreen() {
             is_active: true,
             updated_at: serverTimestamp(),
           }, { merge: true }).catch(() => {});
+          isNowApproved = true;
         }
       } catch (e) {
         console.warn('Auto-approval status update:', e);
@@ -155,16 +162,22 @@ export default function PendingScreen() {
     }
 
     // Apply any Teacher Access Code entered during signup automatically after email verification
+    // Delete the pending code ONLY after claimCall succeeds (prevent permanent loss on transient errors).
     try {
       const pendingCode = (await AsyncStorage.getItem('@suffah_pending_teacher_code_v1'))?.trim();
       if (pendingCode) {
-        await AsyncStorage.removeItem('@suffah_pending_teacher_code_v1');
         const { httpsCallable } = await import('firebase/functions');
         const { functions } = await import('@/lib/firebase');
         const claimCall = httpsCallable(functions, 'claimTeacherAccessCode');
         await claimCall({ code: pendingCode });
+        await AsyncStorage.removeItem('@suffah_pending_teacher_code_v1');
+        isNowApproved = true;
       }
     } catch (claimErr: any) {
+      const errCode = String(claimErr?.code || '');
+      if (errCode.includes('not-found') || errCode.includes('permission-denied') || errCode.includes('invalid-argument')) {
+        await AsyncStorage.removeItem('@suffah_pending_teacher_code_v1').catch(() => {});
+      }
       console.warn('[Pending] Auto-claim pending teacher code warning:', claimErr?.message || claimErr);
     }
 
@@ -172,10 +185,14 @@ export default function PendingScreen() {
       logger.error('Email verification profile refresh failed before navigation', err);
       console.log('[EmailVerification] Any caught errors', err);
     });
+    if (!isNowApproved) {
+      navigationTriggeredRef.current = false;
+      return;
+    }
     // Use safeReplace for atomic startup navigation while maintaining router.replace('/') compatibility
     safeReplace(router, '/');
     // router.replace('/');
-  }, [router, stopPolling, profile, customClaims]);
+  }, [router, stopPolling, profile, customClaims, profileIssue]);
 
   const refreshVerificationStatus = useCallback(async (source: 'mount' | 'manual' | 'poll' | 'foreground' | 'deep_link', showUnverifiedMessage = false) => {
     if (verificationCheckInFlightRef.current) {
@@ -291,8 +308,13 @@ export default function PendingScreen() {
 
       if (verified) {
         await markVerificationStatus(currentUser.uid, true, resendCount);
-        setMessage({ type: 'success', text: 'Email verified. Redirecting...' });
-        await navigateAfterVerified();
+        if (profile?.status === 'approved' || isSuperAdmin) {
+          setMessage({ type: 'success', text: 'Email verified. Redirecting...' });
+          await navigateAfterVerified(true);
+        } else {
+          setMessage({ type: 'info', text: 'Email verified. Awaiting administrator approval for your account.' });
+          await navigateAfterVerified(false);
+        }
       } else if (showUnverifiedMessage) {
         await markVerificationStatus(currentUser.uid, false, resendCount);
         setMessage({ type: 'info', text: 'Email not verified yet. Please verify and try again.' });
@@ -307,7 +329,7 @@ export default function PendingScreen() {
     } finally {
       verificationCheckInFlightRef.current = false;
     }
-  }, [navigateAfterVerified, resendCount]);
+  }, [navigateAfterVerified, resendCount, profile?.status, isSuperAdmin]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -524,8 +546,8 @@ export default function PendingScreen() {
     await handleSignOut(); // onPress={handleSignOut}
   };
 
-  // Differentiated Terminal / Blocker States (rejected, suspended, deactivated)
-  const effectiveState = explicitState || profile?.status;
+  // Differentiated Terminal / Blocker States (prefer live profile status over stale URL ?state= param)
+  const effectiveState = profile?.status || explicitState;
   if (effectiveState === 'rejected' || effectiveState === 'suspended' || effectiveState === 'deactivated') {
     const isStateRejected = effectiveState === 'rejected';
     const isStateSuspended = effectiveState === 'suspended';

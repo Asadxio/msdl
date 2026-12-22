@@ -488,25 +488,52 @@ export async function fetchTeacherStudentRoster(
       const studentId = userDocData?.student_id || userDocData?.studentId || null;
 
       // Filter attendance for this student & course
-      const studentAtt = attendanceRecords.filter((a) => a.user_id === sUid && a.course_id === cId);
+      const courseOrg = String((course as any)?.organization_id || enr.organization_id || 'mslb-main').trim();
+      const studentAtt = attendanceRecords.filter(
+        (a) => a.user_id === sUid && String(a.course_id || '').toLowerCase() === cId.toLowerCase()
+      );
       const attPresent = studentAtt.filter((a) => a.status === 'present').length;
       const attAbsent = studentAtt.filter((a) => a.status === 'absent').length;
       const attTotal = studentAtt.length;
-      const attPercentage = attTotal > 0 ? Math.round((attPresent / attTotal) * 100) : 100;
+      const attPercentage = attTotal > 0 ? Math.round((attPresent / attTotal) * 100) : 0;
 
-      // Filter submissions for this student
-      const studentSubs = submissionsList.filter((s) => s.user_id === sUid);
+      // Filter submissions for this student, organization, and course
+      const studentSubs = submissionsList.filter((s) => {
+        if (s.user_id !== sUid) return false;
+        const sOrg = String(s.organization_id || 'mslb-main').trim();
+        if (sOrg !== courseOrg) return false;
+        if (s.course_id && String(s.course_id).toLowerCase() !== cId.toLowerCase()) return false;
+        return true;
+      });
       const subReviewed = studentSubs.filter((s) => s.status === 'reviewed').length;
       const subPending = studentSubs.filter((s) => s.status === 'submitted').length;
 
-      // Filter quiz results for this student
-      const studentQuizzes = quizList.filter((q) => q.user_id === sUid || q.uid === sUid);
+      // Filter quiz results for this student, organization, and course (when tagged)
+      const getQuizTs = (q: any): number => {
+        if (typeof q?.created_at?.toMillis === 'function') return q.created_at.toMillis();
+        if (typeof q?.submittedAtMs === 'number') return q.submittedAtMs;
+        if (typeof q?.created_at === 'number') return q.created_at;
+        if (typeof q?.created_at === 'string') {
+          const parsed = Date.parse(q.created_at);
+          return Number.isFinite(parsed) ? parsed : 0;
+        }
+        return 0;
+      };
+      const studentQuizzes = quizList
+        .filter((q) => {
+          if (q.user_id !== sUid && q.uid !== sUid) return false;
+          const qOrg = String(q.organization_id || 'mslb-main').trim();
+          if (qOrg !== courseOrg) return false;
+          if (q.course_id && String(q.course_id).toLowerCase() !== cId.toLowerCase()) return false;
+          return true;
+        })
+        .sort((a, b) => getQuizTs(b) - getQuizTs(a));
       const quizCount = studentQuizzes.length;
       const avgPercentage = quizCount > 0
         ? Math.round(studentQuizzes.reduce((acc, q) => acc + (Number(q.percentage) || 0), 0) / quizCount)
         : 0;
 
-      const lastQuiz = studentQuizzes.length > 0 ? studentQuizzes[studentQuizzes.length - 1] : undefined;
+      const lastQuiz = studentQuizzes.length > 0 ? studentQuizzes[0] : undefined;
 
       // Subjects taught by teacher in this course
       const assignedSubjects = (scope.subjectsByCourseId.get(cId) || []).map((s) => s.name);

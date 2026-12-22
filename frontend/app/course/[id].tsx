@@ -358,8 +358,14 @@ export default function CourseDetailScreen() {
 
   const showJoinNow = useMemo(() => {
     if (!classTimeLabel) return true;
-    const [hh, mm] = classTimeLabel.split(":").map((n) => Number(n));
+    const match = classTimeLabel.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+    if (!match) return true;
+    let hh = Number(match[1]);
+    const mm = Number(match[2]);
+    const meridiem = match[3]?.toUpperCase();
     if (!Number.isFinite(hh) || !Number.isFinite(mm)) return true;
+    if (meridiem === "PM" && hh < 12) hh += 12;
+    if (meridiem === "AM" && hh === 12) hh = 0;
     const now = new Date();
     const slot = new Date();
     slot.setHours(hh, mm, 0, 0);
@@ -482,6 +488,7 @@ export default function CourseDetailScreen() {
         await uploadAudioLesson({
           courseId,
           teacherId: user.uid,
+          organizationId: courseOrgId,
           title: audioTitle,
           description: audioDescription,
           duration: 0,

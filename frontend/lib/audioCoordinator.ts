@@ -1,4 +1,4 @@
-type AudioSourceKey = 'global' | 'quran_reader' | 'dars_recording' | 'azaan';
+type AudioSourceKey = 'global' | 'quran_reader' | 'dars_recording' | 'azaan' | 'voice_note';
 
 const activeStoppers = new Map<AudioSourceKey, () => Promise<void> | void>();
 

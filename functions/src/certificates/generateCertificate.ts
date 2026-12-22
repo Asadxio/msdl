@@ -32,9 +32,13 @@ export const generateCertificate = onCall(
     const uid = request.auth.uid;
 
     // 2. Input validation
-    const courseId = request.data?.courseId;
-    if (!courseId || typeof courseId !== "string") {
+    const rawCourseId = request.data?.courseId;
+    if (!rawCourseId || typeof rawCourseId !== "string") {
       throw new HttpsError("invalid-argument", "courseId is required");
+    }
+    const courseId = rawCourseId.trim();
+    if (!courseId || /[\/\\]|\.\./.test(courseId)) {
+      throw new HttpsError("invalid-argument", "Invalid courseId");
     }
 
     // 3. Deterministic certificate ID
@@ -194,6 +198,17 @@ export const generateCertificate = onCall(
 
     // 10. Firestore metadata write
     const issuedAt = FieldValue.serverTimestamp();
+    const completionDate = new Date().toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
+    let hijriDate = "";
+    try {
+      hijriDate = `${new Intl.DateTimeFormat("en-TN-u-ca-islamic", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date())} AH`;
+    } catch {
+      hijriDate = "";
+    }
     await collections.certificates().doc(certificateId).set({
       uid,
       user_id: uid,
@@ -208,7 +223,8 @@ export const generateCertificate = onCall(
       course_name: courseTitle,
       storageUrl,
       issuedAt,
-      completion_date: new Date().toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" }),
+      completion_date: completionDate,
+      ...(hijriDate ? { hijri_date: hijriDate } : {}),
       status: "issued",
       format: "pdf",
       source: "cloud_function_v2",
@@ -226,6 +242,8 @@ export const generateCertificate = onCall(
       courseTitle,
       studentNameMasked: (studentName.split(" ")[0] || "طالبہ") + " (محفوظ)",
       issuedAt,
+      completionDate,
+      ...(hijriDate ? { hijriDate } : {}),
       status: "issued",
       institution: institutionName,
       organization_id: orgId,

@@ -40,7 +40,11 @@ export default function DataPrivacyScreen() {
   const insets = useSafeAreaInsets();
 
   const submit = async (type: 'deletion' | 'export') => {
-    if (!user?.uid || loading) return;
+    if (loading) return;
+    if (!user?.uid) {
+      Alert.alert('Sign In Required', 'Please sign in to your account to submit a data export or deletion request.');
+      return;
+    }
     const trimmed = reason.trim();
     if (trimmed.length < 8) {
       setError('Please provide at least 8 characters so support can process your request safely.');
@@ -62,7 +66,10 @@ export default function DataPrivacyScreen() {
   };
 
   const handlePermanentAccountDeletion = async () => {
-    if (!auth.currentUser || !user?.uid) return;
+    if (!auth.currentUser || !user?.uid) {
+      Alert.alert('Sign In Required', 'Please sign in before deleting your account.');
+      return;
+    }
     if (deleteConfirmationInput.trim().toUpperCase() !== 'DELETE') {
       Alert.alert('Confirmation Mismatch', 'Please type DELETE in capital letters to confirm account deletion.');
       return;
@@ -83,14 +90,7 @@ export default function DataPrivacyScreen() {
         throw new Error(res.data?.message || 'Server-side account deletion failed.');
       }
 
-      // 2. Record immediate deletion request in compliance audit trail
-      try {
-        await createPrivacyRequest(uid, 'deletion', 'Immediate user self-service account deletion');
-      } catch (auditErr) {
-        console.warn('Could not create privacy deletion request audit:', auditErr);
-      }
-
-      // 3. Client-side Firebase Auth cleanup (handled gracefully as server has already deleted Auth record)
+      // 2. Client-side Firebase Auth cleanup (server processAccountDeletion already persisted & completed the privacy_requests audit record)
       if (auth.currentUser) {
         try {
           await deleteUser(auth.currentUser);

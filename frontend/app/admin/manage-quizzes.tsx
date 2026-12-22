@@ -82,18 +82,11 @@ export default function AdminManageQuizzesScreen() {
     }
     try {
       const q = collection(db, 'quizzes');
-      let snap;
-      if (activeOrgId !== 'mslb-main') {
-        const qRef = selectedCategory && selectedCategory !== 'all'
-          ? query(q, where('organization_id', '==', activeOrgId), where('category', '==', selectedCategory))
-          : query(q, where('organization_id', '==', activeOrgId));
-        snap = await getDocs(qRef);
-      } else {
-        const qRef = selectedCategory && selectedCategory !== 'all'
-          ? query(q, where('category', '==', selectedCategory))
-          : q;
-        snap = await getDocs(qRef);
-      }
+      const targetOrg = (activeOrgId || 'mslb-main').trim();
+      const qRef = selectedCategory && selectedCategory !== 'all'
+        ? query(q, where('organization_id', '==', targetOrg), where('category', '==', selectedCategory))
+        : query(q, where('organization_id', '==', targetOrg));
+      const snap = await getDocs(qRef);
 
       const list: QuizDoc[] = [];
       snap.forEach((d) => {
@@ -131,8 +124,9 @@ export default function AdminManageQuizzesScreen() {
   const { refreshing, onRefresh } = usePullToRefresh(useCallback(() => fetchQuestions(false), [fetchQuestions]));
 
   useEffect(() => {
+    if (!allowed) return;
     fetchQuestions();
-  }, [fetchQuestions]);
+  }, [allowed, fetchQuestions]);
 
   const filteredQuestions = useMemo(() => {
     if (!search.trim()) return questions;

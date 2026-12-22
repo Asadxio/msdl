@@ -17,27 +17,34 @@ function getRecordingsDir(): Directory {
   return dir;
 }
 
-function getRecordingFile(recordingId: string): File {
+function getRecordingFile(recordingId: string, orgId?: string): File {
+  const safeOrg = orgId ? `${orgId.replace(/[^a-zA-Z0-9_-]/g, '_')}__` : '';
   const safeId = recordingId.replace(/[^a-zA-Z0-9_-]/g, '_');
   const dir = getRecordingsDir();
-  return new File(dir, `${safeId}.m4a`);
+  return new File(dir, `${safeOrg}${safeId}.m4a`);
 }
 
 /**
- * Get the local file path for a given recording ID
+ * Get the local file path for a given recording ID (optionally scoped to organization)
  */
-export function getLocalAudioUri(recordingId: string): string {
-  const file = getRecordingFile(recordingId);
+export function getLocalAudioUri(recordingId: string, orgId?: string): string {
+  const file = getRecordingFile(recordingId, orgId);
   return file.uri;
 }
 
 /**
  * Checks if a recording has been downloaded to local device storage
  */
-export async function isAudioCached(recordingId: string): Promise<boolean> {
+export async function isAudioCached(recordingId: string, orgId?: string): Promise<boolean> {
   try {
-    const file = getRecordingFile(recordingId);
-    return Boolean(file.exists && file.size > 0);
+    const file = getRecordingFile(recordingId, orgId);
+    if (file.exists && file.size > 0) return true;
+    // Backward-compatible fallback check for legacy unscoped cached file when orgId is provided
+    if (orgId) {
+      const legacy = getRecordingFile(recordingId);
+      return Boolean(legacy.exists && legacy.size > 0);
+    }
+    return false;
   } catch {
     return false;
   }
@@ -46,10 +53,20 @@ export async function isAudioCached(recordingId: string): Promise<boolean> {
 /**
  * Returns the playable URI (local file:// if cached, otherwise remote https:// URL)
  */
-export async function getPlayableAudioUri(recordingId: string, remoteUrl: string): Promise<string> {
-  const cached = await isAudioCached(recordingId);
-  if (cached) {
-    return getLocalAudioUri(recordingId);
+export async function getPlayableAudioUri(recordingId: string, remoteUrl: string, orgId?: string): Promise<string> {
+  try {
+    const scopedFile = getRecordingFile(recordingId, orgId);
+    if (scopedFile.exists && scopedFile.size > 0) {
+      return scopedFile.uri;
+    }
+    if (orgId) {
+      const legacyFile = getRecordingFile(recordingId);
+      if (legacyFile.exists && legacyFile.size > 0) {
+        return legacyFile.uri;
+      }
+    }
+  } catch {
+    // fall through to remote URL
   }
   return remoteUrl;
 }
@@ -60,9 +77,10 @@ export async function getPlayableAudioUri(recordingId: string, remoteUrl: string
 export async function downloadAudioForOffline(
   recordingId: string,
   remoteUrl: string,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  orgId?: string
 ): Promise<string> {
-  const file = getRecordingFile(recordingId);
+  const file = getRecordingFile(recordingId, orgId);
   onProgress?.(10);
 
   try {
@@ -92,11 +110,17 @@ export async function downloadAudioForOffline(
 /**
  * Deletes a cached recording from local device storage to free up disk space
  */
-export async function deleteCachedAudio(recordingId: string): Promise<void> {
+export async function deleteCachedAudio(recordingId: string, orgId?: string): Promise<void> {
   try {
-    const file = getRecordingFile(recordingId);
+    const file = getRecordingFile(recordingId, orgId);
     if (file.exists) {
       file.delete();
+    }
+    if (orgId) {
+      const legacy = getRecordingFile(recordingId);
+      if (legacy.exists) {
+        legacy.delete();
+      }
     }
   } catch {
     // best-effort cleanup
@@ -121,9 +145,12 @@ export async function purgeAllCachedRecordings(): Promise<void> {
 /**
  * Gets the size in Megabytes of a downloaded file
  */
-export async function getCachedAudioSizeMb(recordingId: string): Promise<number> {
+export async function getCachedAudioSizeMb(recordingId: string, orgId?: string): Promise<number> {
   try {
-    const file = getRecordingFile(recordingId);
+    let file = getRecordingFile(recordingId, orgId);
+    if ((!file.exists || typeof file.size !== 'number') && orgId) {
+      file = getRecordingFile(recordingId);
+    }
     if (file.exists && typeof file.size === 'number') {
       return Number((file.size / (1024 * 1024)).toFixed(1));
     }

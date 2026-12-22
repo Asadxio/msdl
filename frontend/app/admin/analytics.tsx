@@ -141,46 +141,31 @@ export default function AdminAnalyticsScreen() {
         allPaymentsSnap,
       ] = await Promise.all([
         getCountFromServer(
-          isDefaultOrg
-            ? query(collection(db, 'users'), where('role', '==', 'student'))
-            : query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', tenantId))
+          query(collection(db, 'users'), where('role', '==', 'student'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getCountFromServer(
-          isDefaultOrg
-            ? query(collection(db, 'users'), where('role', '==', 'teacher'))
-            : query(collection(db, 'users'), where('role', '==', 'teacher'), where('organization_id', '==', tenantId))
+          query(collection(db, 'users'), where('role', '==', 'teacher'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getCountFromServer(
-          isDefaultOrg
-            ? query(collection(db, 'users'), where('role', '==', 'admin'))
-            : query(collection(db, 'users'), where('role', '==', 'admin'), where('organization_id', '==', tenantId))
+          query(collection(db, 'users'), where('role', '==', 'admin'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getDocs(
-          isDefaultOrg
-            ? query(collection(db, 'users'), where('last_login_at', '>=', cutoffDateTs))
-            : query(collection(db, 'users'), where('organization_id', '==', tenantId))
+          query(collection(db, 'users'), where('organization_id', '==', tenantId))
         ).catch(() => ({ size: 0, docs: [] as any[] })),
 
         getCountFromServer(
-          isDefaultOrg
-            ? collection(db, 'courses')
-            : query(collection(db, 'courses'), where('organization_id', '==', tenantId))
+          query(collection(db, 'courses'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        (isDefaultOrg
-          ? getCountFromServer(query(collection(db, 'courses'), where('status', '==', 'active')))
-          : getDocs(query(collection(db, 'courses'), where('organization_id', '==', tenantId))).then((snap) => ({
-              data: () => ({ count: snap.docs.filter((d) => d.data()?.status === 'active').length }),
-            }))
-        ).catch(() => ({ data: () => ({ count: 0 }) })),
+        getDocs(query(collection(db, 'courses'), where('organization_id', '==', tenantId))).then((snap) => ({
+          data: () => ({ count: snap.docs.filter((d) => d.data()?.status === 'active').length }),
+        })).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getCountFromServer(
-          isDefaultOrg
-            ? collection(db, 'quiz_results')
-            : query(collection(db, 'quiz_results'), where('organization_id', '==', tenantId))
+          query(collection(db, 'quiz_results'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
         getDocs(
           query(
@@ -193,14 +178,10 @@ export default function AdminAnalyticsScreen() {
           )
         ).catch(() => ({ forEach: () => {} })),
         getDocs(
-          isDefaultOrg
-            ? query(collection(db, 'live_classes'), orderBy('started_at', 'desc'), limit(200))
-            : query(collection(db, 'live_classes'), where('organization_id', '==', tenantId), orderBy('created_at', 'desc'), limit(200))
+          query(collection(db, 'live_classes'), where('organization_id', '==', tenantId), orderBy('created_at', 'desc'), limit(200))
         ).catch(() => ({ size: 0 })),
         getDocs(
-          isDefaultOrg
-            ? query(collection(db, 'payments'), limit(2000))
-            : query(collection(db, 'payments'), where('organization_id', '==', tenantId), limit(2000))
+          query(collection(db, 'payments'), where('organization_id', '==', tenantId), limit(2000))
         ).catch(() => ({ forEach: () => {} })),
       ]);
 
@@ -257,16 +238,12 @@ export default function AdminAnalyticsScreen() {
       });
 
       let activeUsers30d = 0;
-      if (isDefaultOrg) {
-        activeUsers30d = activeUsersSnap.size;
-      } else {
-        const cutoffMs = cutoffDateTs.toMillis();
-        activeUsersSnap.docs?.forEach((d: any) => {
-          const ll = d.data()?.last_login_at;
-          const ms = ll?.toMillis ? ll.toMillis() : (ll?.seconds ? ll.seconds * 1000 : 0);
-          if (ms >= cutoffMs) activeUsers30d++;
-        });
-      }
+      const cutoffMs = cutoffDateTs.toMillis();
+      activeUsersSnap.docs?.forEach((d: any) => {
+        const ll = d.data()?.last_login_at;
+        const ms = ll?.toMillis ? ll.toMillis() : (ll?.seconds ? ll.seconds * 1000 : 0);
+        if (ms >= cutoffMs) activeUsers30d++;
+      });
 
       setMetrics({
         totalStudents: studentsCount.data().count,
@@ -315,9 +292,7 @@ export default function AdminAnalyticsScreen() {
     if (isAdmin) {
       loadAnalytics().catch(() => setLoading(false));
       // 12.5 — Fetch courses scoped to active madrasa for course-specific quiz export
-      const coursesQ = isDefaultOrg
-        ? collection(db, 'courses')
-        : query(collection(db, 'courses'), where('organization_id', '==', activeOrgId));
+      const coursesQ = query(collection(db, 'courses'), where('organization_id', '==', activeOrgId));
       getDocs(coursesQ).then((snap) => {
         const list: Array<{ id: string; name: string }> = [];
         snap.forEach((d) => {

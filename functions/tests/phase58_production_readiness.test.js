@@ -266,11 +266,18 @@ async function runPhase58Suite() {
   await test('PR58-10: Self-service account deletion creates audit in privacy_requests', async () => {
     const privacyPath = path.join(frontendDir, 'app/data-privacy.tsx');
     const content = fs.readFileSync(privacyPath, 'utf8');
+    const processorPath = path.join(functionsDir, 'src/privacy/processAccountDeletion.ts');
+    const processorContent = fs.readFileSync(processorPath, 'utf8');
 
     assert.ok(
-      content.includes("createPrivacyRequest(uid, 'deletion'") ||
-      content.includes("createPrivacyRequest(user.uid, 'deletion'"),
-      'data-privacy.tsx must record deletion request in compliance audit trail'
+      content.includes('createPrivacyRequest(user.uid, type, trimmed)') &&
+      content.includes("'processAccountDeletion'"),
+      'data-privacy.tsx must support manual privacy requests and invoke processAccountDeletion for direct deletion'
+    );
+    assert.ok(
+      processorContent.includes('db.collection("privacy_requests").doc()') &&
+      processorContent.includes('type: "deletion"'),
+      'processAccountDeletion.ts must persist a server-side privacy_requests audit record for direct self-service deletions'
     );
   });
 

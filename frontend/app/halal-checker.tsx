@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -153,7 +154,11 @@ export default function HalalCheckerScreen() {
           />
         </>
       ) : (
-        <View style={[styles.barcodeWrap, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.barcodeWrap, { paddingBottom: Math.max(insets.bottom, 24) }]}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={[styles.inputBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Ionicons name="barcode-outline" size={20} color={colors.gold} />
             <TextInput
@@ -250,7 +255,7 @@ export default function HalalCheckerScreen() {
               </View>
             );
           })()}
-        </View>
+        </ScrollView>
       )}
     </View>
   );

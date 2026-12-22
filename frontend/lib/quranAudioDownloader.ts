@@ -103,10 +103,8 @@ export async function downloadSurahAudio(
     try {
       downloadedFile = await File.downloadFileAsync(remoteUrl, file, { idempotent: true });
     } catch (primaryErr) {
-      console.warn(`[QuranDownloader] Primary archive download failed for Surah ${surahNumber}, trying CDN fallback:`, primaryErr);
-      const sStr = String(surahNumber).padStart(3, '0');
-      const fallbackUrl = `https://server8.mp3quran.net/afs/${sStr}.mp3`;
-      downloadedFile = await File.downloadFileAsync(fallbackUrl, file, { idempotent: true });
+      console.warn(`[QuranDownloader] Urdu translation audio download failed for Surah ${surahNumber}:`, primaryErr);
+      throw new Error(`Urdu translation audio for Surah ${surahNumber} is temporarily unavailable. Please try again later.`);
     }
     onProgress?.(85);
 

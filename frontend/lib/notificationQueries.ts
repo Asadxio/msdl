@@ -27,20 +27,13 @@ export function buildScopedNotificationQueries(params: {
     {
       key: 'direct_user',
       description: `notifications direct user_id == ${uid} org=${targetOrg} orderBy created_at desc limit ${limitCount}`,
-      ref: isDefaultOrg
-        ? query(
-            collection(db, 'notifications'),
-            where('user_id', '==', uid),
-            orderBy('created_at', 'desc'),
-            limit(limitCount)
-          )
-        : query(
-            collection(db, 'notifications'),
-            where('user_id', '==', uid),
-            where('organization_id', '==', targetOrg),
-            orderBy('created_at', 'desc'),
-            limit(limitCount)
-          ),
+      ref: query(
+        collection(db, 'notifications'),
+        where('user_id', '==', uid),
+        where('organization_id', '==', targetOrg),
+        orderBy('created_at', 'desc'),
+        limit(limitCount)
+      ),
     },
     {
       key: 'org_broadcast_all',

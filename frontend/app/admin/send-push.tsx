@@ -147,9 +147,7 @@ export default function AdminSendPushScreen() {
       try {
         const tenantOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
         const col = collection(db, 'users');
-        const statsQuery = isDefaultOrg
-          ? query(col, limitQ(300))
-          : query(col, where('organization_id', '==', tenantOrg), limitQ(300));
+        const statsQuery = query(col, where('organization_id', '==', tenantOrg), limitQ(300));
         const uSnap = await getDocs(statsQuery);
         let userCount = 0;
         let tokens = 0;
@@ -185,9 +183,7 @@ export default function AdminSendPushScreen() {
     try {
       const tenantOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
       const notifCol = collection(db, 'notifications');
-      const q = isDefaultOrg
-        ? query(notifCol, orderBy('created_at', 'desc'), limitQ(30))
-        : query(notifCol, where('organization_id', '==', tenantOrg), orderBy('created_at', 'desc'), limitQ(30));
+      const q = query(notifCol, where('organization_id', '==', tenantOrg), orderBy('created_at', 'desc'), limitQ(30));
       const snap = await getDocs(q);
       const rows: SentNotificationItem[] = [];
       snap.forEach((docSnap) => {
@@ -229,13 +225,17 @@ export default function AdminSendPushScreen() {
         const prefix = q;
         const end = `${prefix}\uf8ff`;
         const col = collection(db, 'users');
-        const tenantFilter = !isDefaultOrg && activeOrgId
-          ? [where('organization_id', '==', activeOrgId)]
-          : [];
-        const nameQuery = query(col, ...tenantFilter, where('displayName', '>=', prefix), where('displayName', '<=', end), orderBy('displayName'), limitQ(20));
+        const expectedOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
+        const nameQuery = query(
+          col,
+          where('organization_id', '==', expectedOrg),
+          where('name', '>=', prefix),
+          where('name', '<=', end),
+          orderBy('name'),
+          limitQ(20)
+        );
         let snaps = await getDocs(nameQuery);
         const rows: SearchUser[] = [];
-        const expectedOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
         if (!snaps.empty) {
           snaps.forEach((d) => {
             const data = d.data() as any;
@@ -244,7 +244,7 @@ export default function AdminSendPushScreen() {
             rows.push({ id: d.id, name: data.displayName || data.name || d.id, email: data.email, photoURL: data.photoURL || data.avatarURL });
           });
         } else {
-          const emailQuery = query(col, ...tenantFilter, where('email', '>=', prefix), where('email', '<=', end), orderBy('email'), limitQ(20));
+          const emailQuery = query(col, where('organization_id', '==', expectedOrg), where('email', '>=', prefix), where('email', '<=', end), orderBy('email'), limitQ(20));
           snaps = await getDocs(emailQuery);
           snaps.forEach((d) => {
             const data = d.data() as any;
@@ -370,15 +370,18 @@ export default function AdminSendPushScreen() {
       } else if (targetMode === 'class' && selectedCourseId) {
         const enrolledQ = query(
           collection(db, 'enrollments'),
+          where('organization_id', '==', tenantOrgId),
           where('course_id', '==', selectedCourseId),
           where('status', '==', 'active')
         );
         const enrolledDocs = await getDocs(enrolledQ);
         targetUserIds = enrolledDocs.docs.map((d) => d.data().user_id).filter(Boolean);
       } else if (targetMode === 'teachers') {
-        const teachersQ = !isDefaultOrg && activeOrgId
-          ? query(collection(db, 'users'), where('role', '==', 'teacher'), where('organization_id', '==', activeOrgId))
-          : query(collection(db, 'users'), where('role', '==', 'teacher'));
+        const teachersQ = query(
+          collection(db, 'users'),
+          where('role', '==', 'teacher'),
+          where('organization_id', '==', tenantOrgId)
+        );
         const teacherDocs = await getDocs(teachersQ);
         targetUserIds = teacherDocs.docs
           .filter((d) => {
@@ -597,7 +600,7 @@ export default function AdminSendPushScreen() {
                   .filter((c) => {
                     const cOrg = c.organization_id || DEFAULT_ORGANIZATION_ID;
                     const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
-                    return cOrg === currentOrg || isDefaultOrg;
+                    return cOrg === currentOrg;
                   })
                   .map((course) => {
                   const isSelected = selectedCourseId === course.id;

@@ -88,7 +88,7 @@ export default function QuizScreen() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<{ score: number; total: number } | null>(null);
+  const [result, setResult] = useState<{ score: number; total: number; passed?: boolean } | null>(null);
   const [scoreBreakdown, setScoreBreakdown] = useState<ScoreBreakdownItem[]>([]);
   const [error, setError] = useState('');
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -321,7 +321,7 @@ export default function QuizScreen() {
   const shareQuizResultViaWhatsApp = () => {
     if (!result) return;
     const pct = result.total > 0 ? Math.round((result.score / result.total) * 100) : 0;
-    const passed = pct >= 60;
+    const passed = typeof result.passed === 'boolean' ? result.passed : pct >= QUIZ_PASS_THRESHOLD_PERCENT;
     const studentName = profile?.name || user?.displayName || 'طالبہ';
     const categoryName = selectedCategory || 'دینی معلومات';
 
@@ -454,7 +454,8 @@ export default function QuizScreen() {
       const serverResult = submitResult.data as any;
 
       console.info('[QuizSubmission] 5. API request success - quiz result saved');
-      setResult({ score: serverResult.score, total: serverResult.total });
+      const serverPassed = typeof serverResult.passed === 'boolean' ? serverResult.passed : undefined;
+      setResult({ score: serverResult.score, total: serverResult.total, passed: serverPassed });
       
       const serverBreakdown = serverResult.breakdown || [];
       const keyMap: Record<string, { correctAnswer: string; explanation: string }> = {};
@@ -479,7 +480,10 @@ export default function QuizScreen() {
 
       // Trigger Official Certificate modal from server-issued certificateId (with legacy fallback)
       const percentage = serverResult.total > 0 ? Math.round((serverResult.score / serverResult.total) * 100) : 0;
-      if (percentage >= QUIZ_PASS_THRESHOLD_PERCENT && user?.uid) {
+      const didPassQuiz = typeof serverResult.passed === 'boolean'
+        ? serverResult.passed
+        : percentage >= QUIZ_PASS_THRESHOLD_PERCENT;
+      if (didPassQuiz && user?.uid) {
         resolveQuizCertificateFromSubmit({
           serverResult,
           userId: user.uid,
@@ -674,6 +678,9 @@ export default function QuizScreen() {
     }).catch(() => {});
   }, [answers, questions, user?.uid, result, selectedCategory]);
 
+  const submitQuizRef = useRef(submitQuiz);
+  submitQuizRef.current = submitQuiz;
+
   // 3.1 Per-question 30-second countdown timer
   useEffect(() => {
     if (loading || result || questions.length === 0 || !selectedCategory) return;
@@ -695,7 +702,7 @@ export default function QuizScreen() {
         } else {
           clearInterval(qTimer);
           setTimeLeft(0);
-          void submitQuiz({ allowUnansweredOnTimeout: true });
+          void submitQuizRef.current({ allowUnansweredOnTimeout: true });
         }
         return;
       }

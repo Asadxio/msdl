@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio, type AudioSound, type AVPlaybackStatus } from '@/lib/audioEngine';
+import { claimAudioFocus, releaseAudioFocus } from '@/lib/audioCoordinator';
 import { COLORS, RADIUS, SHADOWS } from '@/constants/theme';
 import { functions } from '@/lib/firebase';
 import { resolveProtectedMediaUrl } from '@/lib/protectedMediaCache';
@@ -40,21 +41,38 @@ export function VoiceNotePlayer({
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState((durationSec || 0) * 1000);
   const mountedRef = useRef(true);
+  const soundRef = useRef<AudioSound | null>(null);
+  const activeKeyRef = useRef(`${mediaPath || ''}::${mediaUrl || ''}`);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      releaseAudioFocus('voice_note');
+      if (soundRef.current) {
+        soundRef.current.unloadAsync().catch(() => {});
+        soundRef.current = null;
+      }
     };
   }, []);
 
+  // Unload and reset player state if source media changes (e.g., recycled FlatList row)
   useEffect(() => {
-    return () => {
-      if (sound) {
-        sound.unloadAsync().catch(() => {});
+    const nextKey = `${mediaPath || ''}::${mediaUrl || ''}`;
+    if (activeKeyRef.current !== nextKey) {
+      activeKeyRef.current = nextKey;
+      const oldSound = soundRef.current;
+      soundRef.current = null;
+      setSound(null);
+      setIsPlaying(false);
+      setPositionMs(0);
+      setDurationMs((durationSec || 0) * 1000);
+      if (oldSound) {
+        oldSound.stopAsync().catch(() => {});
+        oldSound.unloadAsync().catch(() => {});
       }
-    };
-  }, [sound]);
+    }
+  }, [mediaPath, mediaUrl, durationSec]);
 
   const togglePlayback = async () => {
     if ((!mediaUrl && !mediaPath) || isUploading) return;
@@ -62,8 +80,13 @@ export function VoiceNotePlayer({
     if (sound) {
       if (isPlaying) {
         await sound.pauseAsync().catch(() => {});
+        releaseAudioFocus('voice_note');
         if (mountedRef.current) setIsPlaying(false);
       } else {
+        await claimAudioFocus('voice_note', async () => {
+          await soundRef.current?.pauseAsync().catch(() => {});
+          if (mountedRef.current) setIsPlaying(false);
+        });
         await sound.playAsync().catch(() => {});
         if (mountedRef.current) setIsPlaying(true);
       }
@@ -72,6 +95,10 @@ export function VoiceNotePlayer({
 
     try {
       if (mountedRef.current) setIsLoading(true);
+      await claimAudioFocus('voice_note', async () => {
+        await soundRef.current?.pauseAsync().catch(() => {});
+        if (mountedRef.current) setIsPlaying(false);
+      });
       await Audio.setAudioModeAsync({
         playsInSilentModeIOS: true,
         staysActiveInBackground: false,
@@ -93,6 +120,7 @@ export function VoiceNotePlayer({
         }
         setIsPlaying(status.isPlaying);
         if (status.didJustFinish) {
+          releaseAudioFocus('voice_note');
           setIsPlaying(false);
           setPositionMs(0);
         }
@@ -161,6 +189,7 @@ export function VoiceNotePlayer({
         return;
       }
 
+      soundRef.current = created.sound;
       setSound(created.sound);
       setIsPlaying(true);
     } catch {

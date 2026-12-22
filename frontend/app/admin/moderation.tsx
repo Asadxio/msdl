@@ -35,8 +35,7 @@ export default function ModerationDashboard() {
   const load = async (dir: 'next' | 'prev' | 'reset' = 'reset') => {
     if (!allowed) return;
     setLoading(true);
-    const extra: any[] = [where('state', '==', state)];
-    if (effectiveOrgId !== DEFAULT_ORGANIZATION_ID) extra.push(where('organization_id', '==', effectiveOrgId));
+    const extra: any[] = [where('state', '==', state), where('organization_id', '==', effectiveOrgId)];
     if (severity !== 'all') extra.push(where('severity', '==', severity));
     const page = await fetchCursorPage<any>({ ref: collection(db, 'moderation_reports'), orderField: 'created_at', orderDirection: 'desc', pageSize: ADMIN_DEFAULT_PAGE_SIZE, cursor: dir === 'reset' ? null : cursor, direction: dir === 'reset' ? 'next' : dir, extra }).catch(() => null);
     if (page) {

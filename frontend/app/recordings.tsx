@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, StatusBar, TouchableOpacity, ActivityIndicator,
   FlatList, Alert, TextInput, ScrollView, Modal, Dimensions,
@@ -104,6 +104,7 @@ function formatRecordingDate(date: Date | null): string {
 
 type RecordingItem = {
   id: string;
+  class_id?: string;
   title: string;
   description?: string;
   notes_text?: string;
@@ -183,15 +184,16 @@ export default function RecordingsScreen() {
   // Check offline cache status for all items
   const checkOfflineCacheForItems = useCallback(async (recordingsList: RecordingItem[]) => {
     const map: Record<string, boolean> = {};
+    const currentOrg = activeOrgId || DEFAULT_ORGANIZATION_ID;
     for (const rec of recordingsList) {
         if (rec.is_local_only) {
           map[rec.id] = true;
         } else {
-          map[rec.id] = await isAudioCached(rec.id);
+          map[rec.id] = await isAudioCached(rec.id, rec.organization_id || currentOrg);
         }
       }
     setOfflineMap(map);
-  }, []);
+  }, [activeOrgId]);
 
   // Cleanup audio on unmount
   useEffect(() => {
@@ -351,6 +353,7 @@ export default function RecordingsScreen() {
             }
             localItems.push({
               id: loc.id,
+              class_id: (loc as any).class_id || loc.id.replace('rec_local_', ''),
               title: loc.title,
               description: loc.description || '',
               notes_text: '',
@@ -420,9 +423,12 @@ export default function RecordingsScreen() {
     await fetchRecordings(false);
   }, [fetchRecordings]));
 
+  const stopActiveSoundRef = useRef(stopActiveSound);
+  stopActiveSoundRef.current = stopActiveSound;
+
   // Tenant Switch Cleanup: Stop playing audio and clear state when active tenant changes
   useEffect(() => {
-    void stopActiveSound();
+    void stopActiveSoundRef.current();
     setItems([]);
     setCourseMap({});
     setSelectedCourseId('');
@@ -475,9 +481,10 @@ export default function RecordingsScreen() {
       if (item.is_local_only || item.file_url.startsWith('file://')) {
         playUri = item.file_url;
       } else {
-        const cachedAlready = await isAudioCached(item.id);
+        const recOrg = item.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
+        const cachedAlready = await isAudioCached(item.id, recOrg);
         if (cachedAlready) {
-          playUri = await getPlayableAudioUri(item.id, item.file_url);
+          playUri = await getPlayableAudioUri(item.id, item.file_url, recOrg);
         } else {
           const authUrl = await resolveAuthenticatedRecordingPlaybackUrl(item.id, item.file_url);
           playUri = prepareExternalUrl(authUrl) || authUrl;
@@ -558,9 +565,15 @@ export default function RecordingsScreen() {
       setDownloadProgressMap((prev) => ({ ...prev, [item.id]: 1 }));
       const resolvedUrl = await resolveAuthenticatedRecordingPlaybackUrl(item.id, item.file_url);
       const rawUrl = prepareExternalUrl(resolvedUrl) || resolvedUrl;
-      await downloadAudioForOffline(item.id, rawUrl, (percent) => {
-        setDownloadProgressMap((prev) => ({ ...prev, [item.id]: percent }));
-      });
+      const recOrg = item.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID;
+      await downloadAudioForOffline(
+        item.id,
+        rawUrl,
+        (percent) => {
+          setDownloadProgressMap((prev) => ({ ...prev, [item.id]: percent }));
+        },
+        recOrg
+      );
       setOfflineMap((prev) => ({ ...prev, [item.id]: true }));
       showToast({ type: 'success', message: `"${item.title}" saved for offline listening.` });
     } catch (err: any) {
@@ -582,7 +595,7 @@ export default function RecordingsScreen() {
         text: 'Remove',
         style: 'destructive',
         onPress: async () => {
-          await deleteCachedAudio(item.id);
+          await deleteCachedAudio(item.id, item.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID);
           setOfflineMap((prev) => ({ ...prev, [item.id]: false }));
         },
       },
@@ -604,7 +617,7 @@ export default function RecordingsScreen() {
           duration_sec: item.duration_sec || 0,
           size_bytes: item.size_bytes || 0,
           created_at: item.created_at || new Date().toISOString(),
-          class_id: item.id.replace('rec_local_', ''),
+          class_id: item.class_id || item.id.replace('rec_local_', ''),
           course_id: item.course_id || '',
           teacher_id: item.teacher_id || user?.uid || '',
           teacher_name: item.teacher_name || profile?.name || 'Ustaadha',
@@ -762,7 +775,7 @@ export default function RecordingsScreen() {
             if (item.is_local_only || item.id.startsWith('rec_local_')) {
               await deleteClassRecording(item.id);
             } else {
-              await deleteCachedAudio(item.id);
+              await deleteCachedAudio(item.id, item.organization_id || activeOrgId || DEFAULT_ORGANIZATION_ID);
               await deleteCloudClassRecording(item.id, item.storage_path);
             }
             setItems((prev) => prev.filter((it) => it.id !== item.id));
@@ -1484,6 +1497,10 @@ export default function RecordingsScreen() {
                       accessibilityState={{ disabled: savingNotes, busy: savingNotes }}
                       onPress={async () => {
                         if (!activePlayingItem) return;
+                        if (activePlayingItem.is_local_only || activePlayingItem.id.startsWith('rec_local_')) {
+                          Alert.alert('Upload Required', 'Please upload this local recording to the cloud before saving Dars notes.');
+                          return;
+                        }
                         setSavingNotes(true);
                         try {
                           await updateCloudRecordingDetails(activePlayingItem.id, {

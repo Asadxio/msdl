@@ -140,7 +140,11 @@ export default function DigitalTasbeehScreen() {
 
   // Counter State
   const [count, setCount] = useState<number>(0);
+  const countRef = useRef<number>(0);
+  const fatimaStepRef = useRef<number>(0);
   const [laps, setLaps] = useState<number>(0);
+  countRef.current = count;
+  fatimaStepRef.current = fatimaStep;
   const [hapticsMode, setHapticsMode] = useState<'light' | 'medium' | 'off'>('light');
   const [fullScreenMode, setFullScreenMode] = useState<boolean>(false);
 
@@ -275,37 +279,38 @@ export default function DigitalTasbeehScreen() {
     const updatedStats = queueTasbeehTap(1);
     setStats(updatedStats);
 
-    // 4. Functional Count State Update
-    setCount((prevCount) => {
-      const nextCount = prevCount + 1;
-      const target = currentDhikrInfo.target;
+    // 4. Compute next count outside state updater so side effects never double-fire in StrictMode
+    const nextCount = countRef.current + 1;
+    const target = currentDhikrInfo.target;
 
-      if (nextCount >= target) {
-        // 9.1 Target reached special multi-burst haptic vibration
-        triggerCelebrationVibration();
+    if (nextCount >= target) {
+      // 9.1 Target reached special multi-burst haptic vibration
+      triggerCelebrationVibration();
+      countRef.current = 0;
+      setCount(0);
 
-        if (selectedPresetId === 'fatima') {
-          if (fatimaStep < 2) {
-            setFatimaStep((step) => step + 1);
-            return 0;
-          } else {
-            // Full 100 complete
-            setFatimaStep(0);
-            setLaps((l) => l + 1);
-            recordTasbeehLap();
-            Alert.alert('ماشاءاللہ! 🌟', 'تسبیحِ فاطمہ کے ۱۰۰ اذکار مکمل ہو گئے!');
-            return 0;
-          }
+      if (selectedPresetId === 'fatima') {
+        if (fatimaStepRef.current < 2) {
+          const nextStep = fatimaStepRef.current + 1;
+          fatimaStepRef.current = nextStep;
+          setFatimaStep(nextStep);
         } else {
+          // Full 100 complete
+          fatimaStepRef.current = 0;
+          setFatimaStep(0);
           setLaps((l) => l + 1);
           recordTasbeehLap();
-          return 0;
+          Alert.alert('ماشاءاللہ! 🌟', 'تسبیحِ فاطمہ کے ۱۰۰ اذکار مکمل ہو گئے!');
         }
+      } else {
+        setLaps((l) => l + 1);
+        recordTasbeehLap();
       }
-
-      return nextCount;
-    });
-  }, [hapticsMode, currentDhikrInfo.target, selectedPresetId, fatimaStep, scaleAnim]);
+    } else {
+      countRef.current = nextCount;
+      setCount(nextCount);
+    }
+  }, [hapticsMode, currentDhikrInfo.target, selectedPresetId, scaleAnim]);
 
   // Manual Decrement (-1)
   const handleDecrement = () => {

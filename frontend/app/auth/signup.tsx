@@ -584,6 +584,10 @@ export default function SignupScreen() {
 
   const handleGoogleSignup = async () => {
     if (loading || googleLoading) return;
+    if (!platformConfig.signups_enabled) {
+      setError('New account registrations are temporarily paused. Please try again later.');
+      return;
+    }
     Keyboard.dismiss();
     setGoogleLoading(true);
     setError('');

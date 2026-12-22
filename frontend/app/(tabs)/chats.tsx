@@ -276,12 +276,8 @@ export default function ChatsScreen() {
     if (!user?.uid) return;
     setError('');
     try {
-      const participantsQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-        ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(100))
-        : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'), limit(100));
-      const broadcastQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-        ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(50))
-        : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'), limit(50));
+      const participantsQ = query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(100));
+      const broadcastQ = query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(50));
       const [participantSnap, broadcastSnap] = await Promise.all([getDocs(participantsQ), getDocs(broadcastQ)]);
       const directAndGroups: ChatItem[] = [];
       participantSnap.forEach((d) => {
@@ -316,12 +312,8 @@ export default function ChatsScreen() {
     if (!user) return;
     setChats([]);
 
-    const participantsQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(100))
-      : query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), orderBy('updated_at', 'desc'), limit(100));
-    const broadcastQ = targetOrgId !== DEFAULT_ORGANIZATION_ID
-      ? query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(50))
-      : query(collection(db, 'chats'), where('type', '==', 'broadcast'), orderBy('updated_at', 'desc'), limit(50));
+    const participantsQ = query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(100));
+    const broadcastQ = query(collection(db, 'chats'), where('type', '==', 'broadcast'), where('organization_id', '==', targetOrgId), orderBy('updated_at', 'desc'), limit(50));
 
     const unsubA = subscribeDeduped(stableQueryKey(['chats_participants', user.uid, targetOrgId]), participantsQ as any, (snap) => {
       const arr: ChatItem[] = [];

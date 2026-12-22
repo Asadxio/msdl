@@ -146,10 +146,7 @@ export default function RegisterMadrasaScreen() {
         }
       }
 
-      // Switch active tenant context before calling createOrganization & refreshing profile
-      await setActiveOrganizationId(cleanSlug);
-
-      // Call Cloud Function to provision the Organization, owner user profile, and owner membership securely via Admin SDK
+      // Call Cloud Function first; switch active tenant context ONLY after provisioning succeeds
       const createOrgCall = httpsCallable(functions, 'createOrganization');
       await createOrgCall({
         id: cleanSlug,
@@ -166,6 +163,8 @@ export default function RegisterMadrasaScreen() {
         upi_id: upiId.trim(),
         upi_name: cleanName,
       });
+
+      await setActiveOrganizationId(cleanSlug);
 
       await auth.currentUser?.getIdToken(true).catch(() => {});
       if (refreshProfile) {
@@ -212,8 +211,15 @@ export default function RegisterMadrasaScreen() {
         );
       }
     } catch (err: any) {
-      if (createdFreshUser) {
-        // Prevent orphaned unlinked Auth user from blocking retries with email-already-in-use
+      const errCode = String(err?.code || '').toLowerCase();
+      const errMsg = String(err?.message || '').toLowerCase();
+      const isAmbiguousNetworkErr =
+        errCode.includes('deadline-exceeded') ||
+        errCode.includes('unavailable') ||
+        errMsg.includes('timeout') ||
+        errMsg.includes('network');
+      if (createdFreshUser && !isAmbiguousNetworkErr) {
+        // Only delete Auth user on definitive rejection so timeouts never orphan a newly created org
         await createdFreshUser.delete().catch(() => {});
       }
       console.error('[RegisterMadrasa] Submission failed:', err);

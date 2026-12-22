@@ -325,7 +325,9 @@ export default function ManageAcademicsScreen() {
     try {
       const lessonQuery = !isDefaultOrg
         ? query(collection(db, 'lessons'), where('organization_id', '==', currentOrg))
-        : collection(db, 'lessons');
+        : isSuperAdminActor
+          ? collection(db, 'lessons')
+          : query(collection(db, 'lessons'), where('organization_id', '==', DEFAULT_ORGANIZATION_ID));
       const lessonSnap = await withTimeout(getDocs(lessonQuery), 8000);
       const nextLessons: LessonItem[] = [];
       lessonSnap.forEach((d) => {
@@ -435,8 +437,10 @@ export default function ManageAcademicsScreen() {
     }
     setRosterLoading(true);
     try {
+      const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
       const q = query(
         collection(db, 'enrollments'),
+        where('organization_id', '==', targetOrg),
         where('course_id', '==', courseId),
         where('status', '==', 'active')
       );
@@ -462,7 +466,7 @@ export default function ManageAcademicsScreen() {
     } finally {
       setRosterLoading(false);
     }
-  }, []);
+  }, [activeOrgId]);
 
   useEffect(() => {
     if (selectedRosterCourseId) {
@@ -598,16 +602,19 @@ export default function ManageAcademicsScreen() {
     }));
   };
 
+  const lastFetchedOrgRef = useRef<string | null>(null);
   useEffect(() => {
     if (profile && !isAdmin) {
       router.replace('/unauthorized?required=admin');
       return;
     }
-    if (isAdmin && !initialFetchedRef.current) {
+    const targetOrg = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
+    if (isAdmin && (!initialFetchedRef.current || lastFetchedOrgRef.current !== targetOrg)) {
       initialFetchedRef.current = true;
+      lastFetchedOrgRef.current = targetOrg;
       fetchData();
     }
-  }, [isAdmin, profile, fetchData]);
+  }, [isAdmin, profile, activeOrgId, fetchData]);
 
   useEffect(() => {
     if (!selectedTeacherId) {

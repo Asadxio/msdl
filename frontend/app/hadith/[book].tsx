@@ -25,6 +25,7 @@ import {
   HADITH_BOOKS,
   addRecentHadith,
   getHadithBook,
+  getHadithByNumber,
   getHadithChapters,
   getHadiths,
   isHadithBookmarked,
@@ -73,22 +74,34 @@ export default function HadithReaderScreen() {
   const loadHadithData = useCallback(async () => {
     setLoading(true);
     try {
+      const requestedNum = queryHadithNumber ? parseInt(String(queryHadithNumber), 10) : 0;
       const res = await getHadiths(bookId, selectedChapter, page, 10);
-      setHadiths(res.hadiths);
-      setTotalCount(res.total);
+      let loadedHadiths = res.hadiths;
+      let loadedTotal = res.total;
+
+      if (requestedNum > 0 && page === 1 && !loadedHadiths.some((h) => h.hadithNumber === requestedNum)) {
+        const directMatch = await getHadithByNumber(bookId, requestedNum);
+        if (directMatch) {
+          loadedHadiths = [directMatch, ...loadedHadiths.filter((h) => h.id !== directMatch.id)];
+          loadedTotal = Math.max(loadedTotal, loadedHadiths.length);
+        }
+      }
+
+      setHadiths(loadedHadiths);
+      setTotalCount(loadedTotal);
 
       // check bookmark status for each
       const bMap: Record<string, boolean> = {};
-      for (const h of res.hadiths) {
+      for (const h of loadedHadiths) {
         bMap[h.id] = await isHadithBookmarked(h.id);
-        if (h.hadithNumber === Number(queryHadithNumber)) {
+        if (requestedNum > 0 && h.hadithNumber === requestedNum) {
           addRecentHadith(h, bookInfo.titleEnglish);
         }
       }
       setBookmarkedMap(bMap);
 
-      if (res.hadiths.length > 0 && !queryHadithNumber) {
-        addRecentHadith(res.hadiths[0], bookInfo.titleEnglish);
+      if (loadedHadiths.length > 0 && !requestedNum) {
+        addRecentHadith(loadedHadiths[0], bookInfo.titleEnglish);
       }
     } finally {
       setLoading(false);
@@ -121,13 +134,26 @@ export default function HadithReaderScreen() {
     });
   };
 
-  const handleJumpToHadith = () => {
+  const handleJumpToHadith = async () => {
     const target = parseInt(jumpHadithInput.trim(), 10);
-    if (!target) return;
+    if (!target || target <= 0) return;
     setShowChapterModal(false);
     setJumpHadithInput('');
-    // Calculate approximate page or chapter
-    loadHadithData();
+    setLoading(true);
+    try {
+      const found = await getHadithByNumber(bookId, target);
+      if (found) {
+        setHadiths([found]);
+        setTotalCount(1);
+        const isSaved = await isHadithBookmarked(found.id);
+        setBookmarkedMap({ [found.id]: isSaved });
+        addRecentHadith(found, bookInfo.titleEnglish);
+      } else {
+        Alert.alert('Hadith Not Found', `Hadith #${target} could not be loaded from ${bookInfo.titleEnglish}.`);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const currentChapterObj = chapters.find((c) => c.chapterNumber === selectedChapter);
@@ -435,13 +461,19 @@ export default function HadithReaderScreen() {
               <Text style={styles.pageIndicator}>Page {page}</Text>
 
               <TouchableOpacity
-                style={styles.pageNavBtn}
-                onPress={() => setPage(page + 1)}
+                style={[styles.pageNavBtn, totalCount > 0 && page * 10 >= totalCount && styles.pageNavBtnDisabled]}
+                onPress={() => {
+                  if (!(totalCount > 0 && page * 10 >= totalCount)) {
+                    setPage(page + 1);
+                  }
+                }}
+                disabled={totalCount > 0 && page * 10 >= totalCount}
                 accessibilityRole="button"
                 accessibilityLabel="Next hadith page"
+                accessibilityState={{ disabled: totalCount > 0 && page * 10 >= totalCount }}
               >
-                <Text style={styles.pageNavText}>Next</Text>
-                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                <Text style={[styles.pageNavText, totalCount > 0 && page * 10 >= totalCount && { color: '#94A3B8' }]}>Next</Text>
+                <Ionicons name="arrow-forward" size={16} color={totalCount > 0 && page * 10 >= totalCount ? '#94A3B8' : '#FFFFFF'} />
               </TouchableOpacity>
             </View>
           }

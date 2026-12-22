@@ -149,7 +149,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
 
   const fetchKpiSummary = useCallback(async (force = false) => {
     const tenantId = activeOrgId || DEFAULT_ORGANIZATION_ID;
-    const tenantCacheKey = `admin_kpi_summary_${tenantId}_v2`;
+    const tenantCacheKey = `admin_kpi_summary_${tenantId}_${isSuperAdmin ? 'sa' : 'adm'}_v2`;
 
     try {
       if (!force) {
@@ -191,66 +191,42 @@ export const AdminDashboard = React.memo(function AdminDashboard({
         attendanceSnap,
       ] = await Promise.all([
         getCountFromServer(
-          isDefaultOrg
-            ? query(usersCol, where('role', '==', 'student'))
-            : query(usersCol, where('role', '==', 'student'), where('organization_id', '==', tenantId))
+          query(usersCol, where('role', '==', 'student'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getCountFromServer(
-          isDefaultOrg
-            ? query(usersCol, where('status', '==', 'pending'))
-            : query(usersCol, where('status', '==', 'pending'), where('organization_id', '==', tenantId))
+          query(usersCol, where('status', '==', 'pending'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // Payment pending/submitted by legacy `status` field
         getCountFromServer(
-          isDefaultOrg
-            ? query(paymentsCol, where('status', 'in', ['pending', 'submitted']))
-            : query(paymentsCol, where('status', 'in', ['pending', 'submitted']), where('organization_id', '==', tenantId))
+          query(paymentsCol, where('status', 'in', ['pending', 'submitted']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // Payment pending/submitted by newer `state` field (Direct UPI uses `submitted`)
         getCountFromServer(
-          isDefaultOrg
-            ? query(paymentsCol, where('state', 'in', ['pending', 'submitted']))
-            : query(paymentsCol, where('state', 'in', ['pending', 'submitted']), where('organization_id', '==', tenantId))
+          query(paymentsCol, where('state', 'in', ['pending', 'submitted']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // CORRECTED: privacy field is `state`, pending states are requested/reviewing/processing
         getCountFromServer(
-          (isDefaultOrg || isSuperAdmin)
+          isSuperAdmin
             ? query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']))
             : query(privacyCol, where('state', 'in', ['requested', 'reviewing', 'processing']), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // CORRECTED: collection is moderation_reports, state field (not status)
         getCountFromServer(
-          isDefaultOrg
-            ? query(modCol, where('state', '==', 'pending'))
-            : query(modCol, where('state', '==', 'pending'), where('organization_id', '==', tenantId))
+          query(modCol, where('state', '==', 'pending'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         getCountFromServer(
-          isDefaultOrg
-            ? query(notifCol, where('type', '==', 'announcement'))
-            : query(notifCol, where('type', '==', 'announcement'), where('organization_id', '==', tenantId))
+          query(notifCol, where('type', '==', 'announcement'), where('organization_id', '==', tenantId))
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
-        // CORRECTED: live classes use created_at (not scheduled_at, which is never written).
-        // Count classes with active status created today scoped to tenant.
         getCountFromServer(
-          isDefaultOrg
-            ? query(
-                liveCol,
-                where('created_at', '>=', Timestamp.fromDate(startOfDay)),
-                where('created_at', '<=', Timestamp.fromDate(endOfDay))
-              )
-            : query(
-                liveCol,
-                where('organization_id', '==', tenantId),
-                where('created_at', '>=', Timestamp.fromDate(startOfDay)),
-                where('created_at', '<=', Timestamp.fromDate(endOfDay))
-              )
+          query(
+            liveCol,
+            where('organization_id', '==', tenantId),
+            where('created_at', '>=', Timestamp.fromDate(startOfDay)),
+            where('created_at', '<=', Timestamp.fromDate(endOfDay))
+          )
         ).catch(() => ({ data: () => ({ count: 0 }) })),
 
         // Today's attendance records always scoped to active organization (matches Firestore allow list)
@@ -293,7 +269,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
     } finally {
       setLoadingKpi(false);
     }
-  }, [activeOrgId, isDefaultOrg]);
+  }, [activeOrgId, isDefaultOrg, isSuperAdmin]);
 
   useEffect(() => {
     void fetchKpiSummary(false);

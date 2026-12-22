@@ -97,8 +97,14 @@ export default function TeacherStudentsScreen() {
       });
       return Array.from(allSubs);
     }
-    const subs = scope.subjectsByCourseId.get(selectedCourseFilter) || [];
-    return subs.map((s) => s.name);
+    let subs = scope.subjectsByCourseId.get(selectedCourseFilter);
+    if (!subs) {
+      const targetLower = selectedCourseFilter.toLowerCase();
+      scope.subjectsByCourseId.forEach((val, key) => {
+        if (!subs && key.toLowerCase() === targetLower) subs = val;
+      });
+    }
+    return (subs || []).map((s) => s.name);
   }, [selectedCourseFilter, scope]);
 
   // Filtered roster based on course, subject, and search query

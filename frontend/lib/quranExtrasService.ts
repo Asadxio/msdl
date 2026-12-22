@@ -217,32 +217,34 @@ export async function fetchAyatTafsir(
   }
 
   // Fallback: api.quran.com/api/v4/quran/tafsirs/{id}?verse_key=s:a
-  const quranComId = edition.quranComId ?? 169;
-  const fallbackUrl = `https://api.quran.com/api/v4/quran/tafsirs/${quranComId}?verse_key=${surahNumber}:${ayatNumber}`;
-  try {
-    const res = await fetchWithTimeout(fallbackUrl, 10000);
-    if (res.ok) {
-      const json = await res.json();
-      const tafsirEntry = Array.isArray(json?.tafsirs) ? json.tafsirs[0] : json?.tafsir;
-      const cleaned = stripHtmlTags(String(tafsirEntry?.text || ''));
-      if (cleaned.length > 0) {
-        const result: AyatTafsirResult = {
-          editionSlug: edition.slug,
-          editionName: edition.name,
-          author: edition.author,
-          language: edition.language,
-          surahNumber,
-          ayatNumber,
-          text: cleaned,
-          source: 'quran_com',
-        };
-        memoryTafsirCache.set(cacheKey, result);
-        AsyncStorage.setItem(`${TAFSIR_CACHE_PREFIX}${cacheKey}`, JSON.stringify(result)).catch(() => {});
-        return result;
+  // Only fall back when the selected edition has a matching api.quran.com ID so we never mislabel English tafsir as Urdu/Arabic.
+  if (typeof edition.quranComId === 'number') {
+    const fallbackUrl = `https://api.quran.com/api/v4/quran/tafsirs/${edition.quranComId}?verse_key=${surahNumber}:${ayatNumber}`;
+    try {
+      const res = await fetchWithTimeout(fallbackUrl, 10000);
+      if (res.ok) {
+        const json = await res.json();
+        const tafsirEntry = Array.isArray(json?.tafsirs) ? json.tafsirs[0] : json?.tafsir;
+        const cleaned = stripHtmlTags(String(tafsirEntry?.text || ''));
+        if (cleaned.length > 0) {
+          const result: AyatTafsirResult = {
+            editionSlug: edition.slug,
+            editionName: edition.name,
+            author: edition.author,
+            language: edition.language,
+            surahNumber,
+            ayatNumber,
+            text: cleaned,
+            source: 'quran_com',
+          };
+          memoryTafsirCache.set(cacheKey, result);
+          AsyncStorage.setItem(`${TAFSIR_CACHE_PREFIX}${cacheKey}`, JSON.stringify(result)).catch(() => {});
+          return result;
+        }
       }
+    } catch {
+      // handled below
     }
-  } catch {
-    // handled below
   }
 
   throw new Error('Unable to load Tafsir right now. Please check your internet connection.');

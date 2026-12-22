@@ -52,6 +52,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/context/AuthContext';
 import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME, getOrgDisplayBranding } from '@/lib/tenantContext';
+import { doesTeacherAssignmentMatch } from '@/lib/teacherIdentity';
 import { getRenameProfileTitle } from '@/lib/studentLabels';
 // Canonical fallback: Madrasatu-s-Salikat Lil Banat
 // Unified destinations: /payment (Pay Fees) & /settings (Settings)
@@ -283,14 +284,13 @@ export default function AboutScreen() {
 
   const myAssignedCoursesCount = useMemo(() => {
     if (!courses) return 0;
-    if (!profile?.name) return courses.length;
-    const teacherNameNorm = profile.name.trim().toLowerCase();
-    const assigned = courses.filter(
-      (c) =>
-        (c.teacher_name && c.teacher_name.toLowerCase().includes(teacherNameNorm)) ||
-        (user?.uid && (c as any).teacher_id === user.uid)
+    const assigned = courses.filter((c) =>
+      doesTeacherAssignmentMatch(
+        { teacher_id: (c as any).teacher_id, teacher_name: c.teacher_name },
+        { id: user?.uid, name: profile?.name }
+      )
     );
-    return assigned.length > 0 ? assigned.length : courses.length;
+    return assigned.length;
   }, [courses, profile?.name, user?.uid]);
 
   useEffect(() => {
@@ -307,9 +307,12 @@ export default function AboutScreen() {
       setTeacherLiveCount(count);
     }, () => {});
 
-    const qSub = isDefaultOrg
-      ? query(collection(db, 'submissions'), where('status', '==', 'submitted'), limit(20))
-      : query(collection(db, 'submissions'), where('organization_id', '==', targetOrg), where('status', '==', 'submitted'), limit(20));
+    const qSub = query(
+      collection(db, 'submissions'),
+      where('organization_id', '==', targetOrg),
+      where('status', '==', 'submitted'),
+      limit(20)
+    );
     const unsubSub = onSnapshot(qSub, (snap) => setTeacherSubmissionsCount(snap.size), () => {});
 
     const todayStr = getInstitutionalDateString(new Date());
@@ -346,7 +349,7 @@ export default function AboutScreen() {
       unsubSub();
       unsubAtt();
     };
-  }, [isTeacher, user?.uid, orgLoading, isDefaultOrg, effectiveOrgId]);
+  }, [isTeacher, user?.uid, orgLoading, isDefaultOrg, effectiveOrgId, courses]);
 
   const rotateInspiration = useCallback(() => {
     setInspirationIdx((prev) => (prev + 1) % ISLAMIC_INSPIRATIONS.length);
@@ -568,20 +571,13 @@ export default function AboutScreen() {
   useEffect(() => {
     if (!user) return;
     const targetOrg = effectiveOrgId || DEFAULT_ORGANIZATION_ID;
-    const q = isDefaultOrg
-      ? query(
-          collection(db, 'payments'),
-          where('user_id', '==', user.uid),
-          orderBy('created_at', 'desc'),
-          limit(50)
-        )
-      : query(
-          collection(db, 'payments'),
-          where('user_id', '==', user.uid),
-          where('organization_id', '==', targetOrg),
-          orderBy('created_at', 'desc'),
-          limit(50)
-        );
+    const q = query(
+      collection(db, 'payments'),
+      where('user_id', '==', user.uid),
+      where('organization_id', '==', targetOrg),
+      orderBy('created_at', 'desc'),
+      limit(50)
+    );
     const unsub = onSnapshot(q, (snap) => {
       const arr: PaymentItem[] = [];
       snap.forEach((d) => {

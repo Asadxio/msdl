@@ -122,9 +122,11 @@ export default function AdminPrivacyRequestsScreen() {
     try {
       const qRef = isSuperAdmin
         ? query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'))
-        : effectiveOrgId !== DEFAULT_ORGANIZATION_ID
-          ? query(collection(db, 'privacy_requests'), where('organization_id', '==', effectiveOrgId), orderBy('created_at', 'desc'))
-          : query(collection(db, 'privacy_requests'), orderBy('created_at', 'desc'));
+        : query(
+            collection(db, 'privacy_requests'),
+            where('organization_id', '==', effectiveOrgId),
+            orderBy('created_at', 'desc')
+          );
       const snap = await getDocs(qRef);
       setRequests(
         snap.docs

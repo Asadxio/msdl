@@ -26,9 +26,19 @@ export function computeCourseMilestones(params: {
   isEnrolled: boolean;
   totalLessons: number;
   progressMap: Record<string, { completed?: boolean; quizCompleted?: boolean }> | null | undefined;
+  courseLessonIds?: Set<string> | string[];
 }): CourseMilestoneSummary {
   const totalLessons = Math.max(0, Math.floor(params.totalLessons || 0));
-  const entries = params.progressMap ? Object.values(params.progressMap) : [];
+  const allowedIds = params.courseLessonIds
+    ? params.courseLessonIds instanceof Set
+      ? params.courseLessonIds
+      : new Set(params.courseLessonIds)
+    : null;
+  const entries = params.progressMap
+    ? Object.entries(params.progressMap)
+        .filter(([lessonId]) => !allowedIds || allowedIds.has(lessonId))
+        .map(([, val]) => val)
+    : [];
   const completedLessons = entries.filter((p) => Boolean(p?.completed)).length;
   const quizzesCompleted = entries.filter((p) => Boolean(p?.quizCompleted)).length;
   const clampedCompleted = totalLessons > 0 ? Math.min(totalLessons, completedLessons) : completedLessons;

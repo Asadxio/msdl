@@ -37,11 +37,13 @@ function StatusVideoSlide({
   paused,
   style,
   onReady,
+  onDuration,
 }: {
   uri: string;
   paused: boolean;
   style: any;
   onReady: () => void;
+  onDuration?: (durationMs: number) => void;
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
@@ -53,14 +55,20 @@ function StatusVideoSlide({
   useEffect(() => {
     const statusSub = player.addListener('statusChange', (event: any) => {
       const nextStatus = event?.status;
-      if (nextStatus === 'readyToPlay' || nextStatus === 'error') {
+      if (nextStatus === 'readyToPlay') {
+        const durSec = Number(player.duration);
+        if (onDuration && Number.isFinite(durSec) && durSec > 0) {
+          onDuration(Math.round(durSec * 1000));
+        }
+        onReady();
+      } else if (nextStatus === 'error') {
         onReady();
       }
     });
     return () => {
       statusSub?.remove?.();
     };
-  }, [player, onReady]);
+  }, [player, onReady, onDuration]);
 
   useEffect(() => {
     if (paused) {
@@ -101,6 +109,7 @@ export default function StatusPlayer() {
   const [index, setIndex] = useState(Math.max(0, Number(start || 0) || 0));
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [videoDurationMs, setVideoDurationMs] = useState<number | null>(null);
   const progress = useRef(new Animated.Value(0)).current;
   const timerRef = useRef<any>(null);
   const mountedRef = useRef(true);
@@ -140,7 +149,11 @@ export default function StatusPlayer() {
           (status: AVPlaybackStatus) => {
             if (!status.isLoaded) return;
             if (status.didJustFinish) {
-              setIndex((i: number) => (i + 1 < items.length ? i + 1 : i));
+              if (index + 1 < items.length) {
+                setIndex(index + 1);
+              } else {
+                goBackOrReplace(router, '/status');
+              }
             }
           }
         );
@@ -206,14 +219,21 @@ export default function StatusPlayer() {
     }
   }, [current?.media_type, paused, waveAnim]);
 
-  // Story duration calculation: 30s for audio status, 5s for images/text
+  // Story duration calculation: actual video duration if available, 30s for audio status, 5s for images/text
   const effectiveDuration = useMemo(() => {
     if (!current) return DEFAULT_IMAGE_DURATION_MS;
     if (current.media_type === 'audio') {
       return Number(current.duration_ms) || AUDIO_STATUS_DURATION_MS;
     }
+    if (current.media_type === 'video' && videoDurationMs && videoDurationMs > 0) {
+      return videoDurationMs;
+    }
     return DEFAULT_IMAGE_DURATION_MS;
-  }, [current]);
+  }, [current, videoDurationMs]);
+
+  useEffect(() => {
+    setVideoDurationMs(null);
+  }, [index]);
 
   useEffect(() => {
     setLoading(true);
@@ -230,7 +250,13 @@ export default function StatusPlayer() {
         useNativeDriver: false,
       });
       anim.start(({ finished }) => {
-        if (finished) setIndex((i: number) => (i + 1 < items.length ? i + 1 : i));
+        if (finished) {
+          if (index + 1 < items.length) {
+            setIndex(index + 1);
+          } else {
+            goBackOrReplace(router, '/status');
+          }
+        }
       });
       return () => {
         anim.stop();
@@ -376,6 +402,7 @@ export default function StatusPlayer() {
               paused={paused}
               style={styles.media}
               onReady={() => setLoading(false)}
+              onDuration={(durMs) => setVideoDurationMs(durMs)}
             />
           ) : current.media_type === 'audio' ? (
             <View style={styles.audioPlayerContainer}>

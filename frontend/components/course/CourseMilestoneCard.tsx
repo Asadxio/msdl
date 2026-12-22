@@ -8,15 +8,17 @@ export interface CourseMilestoneCardProps {
   isEnrolled: boolean;
   totalLessons: number;
   progressMap: Record<string, { completed?: boolean; quizCompleted?: boolean }> | null | undefined;
+  courseLessonIds?: Set<string> | string[];
 }
 
 export const CourseMilestoneCard = React.memo(function CourseMilestoneCard({
   isEnrolled,
   totalLessons,
   progressMap,
+  courseLessonIds,
 }: CourseMilestoneCardProps) {
   const { colors, radius, typography } = useDesignTokens();
-  const summary = computeCourseMilestones({ isEnrolled, totalLessons, progressMap });
+  const summary = computeCourseMilestones({ isEnrolled, totalLessons, progressMap, courseLessonIds });
 
   return (
     <View
