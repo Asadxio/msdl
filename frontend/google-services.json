@@ -31,6 +31,22 @@
           }
         },
         {
+          "client_id": "675123731963-8g7mffipdj5375k7cvlu2af83j27ujh2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.madrasatussalikat.lilbanat",
+            "certificate_hash": "c87b5545ab60e037db6a139961dd394f7d0e3de0"
+          }
+        },
+        {
+          "client_id": "675123731963-fuba0qdap0l73g616s0s5o4a8t4lg3ae.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.madrasatussalikat.lilbanat",
+            "certificate_hash": "28035f0cdfee562bb865f670adeab840fee1ba97"
+          }
+        },
+        {
           "client_id": "675123731963-ui0u7oepqlhvd4m541h05q0h5k8mb4q4.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
