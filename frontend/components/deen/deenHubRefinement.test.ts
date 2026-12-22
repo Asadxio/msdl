@@ -115,9 +115,9 @@ describe('Home & Deen Hub UX Refinement Regression Suite', () => {
 
       const allTools = DEEN_HUB_SECTIONS.flatMap((s) => s.items);
       const uniqueIds = new Set(allTools.map((t) => t.id));
-      expect(TOTAL_DEEN_HUB_TOOLS).toBe(23);
-      expect(allTools).toHaveLength(23);
-      expect(uniqueIds.size).toBe(23);
+      expect(TOTAL_DEEN_HUB_TOOLS).toBe(26);
+      expect(allTools).toHaveLength(26);
+      expect(uniqueIds.size).toBe(26);
       allTools.forEach((tool) => {
         expect(tool.route.startsWith('/')).toBe(true);
       });

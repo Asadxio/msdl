@@ -120,6 +120,35 @@ export default function HadithLibraryIndexScreen() {
       </View>
 
       {/* ─── Tabs Bar ─── */}
+      <TouchableOpacity
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginHorizontal: SPACING.md,
+          marginBottom: 8,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          borderRadius: RADIUS.md,
+          backgroundColor: COLORS.goldBg,
+          borderWidth: 1,
+          borderColor: COLORS.goldBorder,
+          gap: 8,
+        }}
+        onPress={() => router.push('/hadeeth-enc' as any)}
+        accessibilityRole="button"
+        accessibilityLabel="Open HadeethEnc Sharh and Verification in Urdu, Hindi, Kannada, English, and Arabic"
+      >
+        <Ionicons name="shield-checkmark" size={18} color={COLORS.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.text }}>
+            HadeethEnc • Sharh &amp; Grade Explorer
+          </Text>
+          <Text style={{ fontSize: 11, color: COLORS.textSecondary }}>
+            Verified explanations in Urdu, Hindi, Kannada, English &amp; Arabic
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={COLORS.goldText} />
+      </TouchableOpacity>
       <View style={styles.tabBar}>
         <TouchableOpacity
           style={[styles.tabItem, activeTab === 'collections' && styles.tabItemActive]}

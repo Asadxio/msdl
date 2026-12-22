@@ -90,11 +90,11 @@ export const PINNED_DEEN_FAVORITES: HubTool[] = [
 export const PINNED_TOOL_IDS = new Set(PINNED_DEEN_FAVORITES.map((fav) => fav.id));
 
 /**
- * All 23 Deen Hub tools organized into 4 semantic categories (zero features removed):
+ * All 26 Deen Hub tools organized into 4 semantic categories (zero features removed):
  * - Daily Essentials (4)
- * - Islamic Learning (7)
+ * - Islamic Learning (9)
  * - Daily Practice (8)
- * - Community & Education (4)
+ * - Community & Education (5)
  */
 export const DEEN_HUB_SECTIONS: HubSection[] = [
   {
@@ -198,6 +198,22 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         icon: 'ribbon-outline',
         color: '#B45309',
         route: '/asma-un-nabi',
+      },
+      {
+        id: 'hadeeth-enc',
+        title: 'HadeethEnc Sharh & Verification',
+        sub: 'Authentic Hadith grades & explanations in Ur/Hi/Kn/En/Ar',
+        icon: 'shield-checkmark-outline',
+        color: '#065F46',
+        route: '/hadeeth-enc',
+      },
+      {
+        id: 'islamhouse-library',
+        title: 'IslamHouse Global Library',
+        sub: 'Verified PDFs, articles, fatwas & audio in 5 languages',
+        icon: 'globe-outline',
+        color: '#0F766E',
+        route: '/islamhouse-library',
       },
     ],
   },
@@ -310,6 +326,14 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         icon: 'cube-outline',
         color: '#059669',
         route: '/umrah-hajj',
+      },
+      {
+        id: 'halal-checker',
+        title: 'Halal E-Number & Barcode Checker',
+        sub: 'Check E-numbers offline or Open Food Facts barcode (no camera)',
+        icon: 'nutrition-outline',
+        color: '#047857',
+        route: '/halal-checker',
       },
     ],
   },

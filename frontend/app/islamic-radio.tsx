@@ -18,7 +18,10 @@ import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   CURATED_RADIOS,
+  HaramainLiveChannel,
   IslamicRadioStation,
+  fetchAudioTafsirCatalog,
+  fetchHaramainLiveChannels,
   fetchIslamicRadios,
 } from '@/lib/quranExtrasService';
 
@@ -32,6 +35,8 @@ export default function IslamicRadioScreen() {
     useGlobalAudio();
 
   const [stations, setStations] = useState<IslamicRadioStation[]>(CURATED_RADIOS);
+  const [haramainChannels, setHaramainChannels] = useState<HaramainLiveChannel[]>([]);
+  const [audioTafsirCount, setAudioTafsirCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('All');
   const [search, setSearch] = useState('');
@@ -40,6 +45,11 @@ export default function IslamicRadioScreen() {
     fetchIslamicRadios()
       .then((list) => setStations(list))
       .finally(() => setLoading(false));
+    fetchHaramainLiveChannels().then((list) => setHaramainChannels(list)).catch(() => {});
+    fetchAudioTafsirCatalog().then((items) => {
+      const total = items.reduce((sum, item) => sum + (item.itemCount || 0), 0);
+      setAudioTafsirCount(total);
+    }).catch(() => {});
   }, []);
 
   const filtered = useMemo(() => {
@@ -158,6 +168,58 @@ export default function IslamicRadioScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 90 }]}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          haramainChannels.length > 0 ? (
+            <View style={{ marginBottom: 10, gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.goldText }}>
+                  LIVE HARAMAIN STREAMS (MP3Quran v4)
+                </Text>
+                {audioTafsirCount > 0 && (
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                    {audioTafsirCount} Tafsir episodes ready
+                  </Text>
+                )}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {haramainChannels.slice(0, 2).map((ch) => (
+                  <TouchableOpacity
+                    key={ch.id}
+                    style={{
+                      flex: 1,
+                      backgroundColor: colors.primaryDeep,
+                      borderRadius: RADIUS.md,
+                      borderWidth: 1,
+                      borderColor: colors.goldBorder,
+                      padding: 10,
+                      gap: 4,
+                    }}
+                    onPress={() =>
+                      void playTrack({
+                        id: ch.id,
+                        titleEn: ch.name,
+                        subtitle: ch.subtitle,
+                        artistOrSource: 'MP3Quran v4 Live',
+                        category: 'quran',
+                        audioUrl: ch.streamUrl,
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Play ${ch.name}`}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Ionicons name="radio" size={14} color="#E5C378" />
+                      <Text style={{ color: '#E5C378', fontSize: 10, fontWeight: '800' }}>● {ch.city.toUpperCase()}</Text>
+                    </View>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                      {ch.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null
+        }
         renderItem={({ item }) => {
           const isCurrent = currentTrack?.id === item.id;
           const isStationPlaying = isCurrent && isPlaying;

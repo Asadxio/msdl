@@ -648,3 +648,113 @@ export async function fetchIslamicRadios(): Promise<IslamicRadioStation[]> {
 
   return CURATED_RADIOS;
 }
+
+/* ─────────────────── MP3Quran API v4: Live Haramain TV & Audio Tafsir ─────────────────── */
+
+export interface HaramainLiveChannel {
+  id: string;
+  name: string;
+  streamUrl: string;
+  city: 'Makkah' | 'Madinah' | 'Live';
+  subtitle: string;
+}
+
+export interface AudioTafsirCatalogItem {
+  id: number;
+  name: string;
+  language: string;
+  itemCount: number;
+}
+
+const DEFAULT_HARAMAIN_CHANNELS: HaramainLiveChannel[] = [
+  {
+    id: 'haramain-tv-quran',
+    name: 'Makkah — Quran TV Live',
+    streamUrl: 'https://win.holol.com/live/quran/playlist.m3u8',
+    city: 'Makkah',
+    subtitle: '24/7 Masjid al-Haram Official Broadcast (HLS)',
+  },
+  {
+    id: 'haramain-tv-sunnah',
+    name: 'Madinah — Sunnah TV Live',
+    streamUrl: 'https://win.holol.com/live/sunnah/playlist.m3u8',
+    city: 'Madinah',
+    subtitle: '24/7 Masjid an-Nabawi Official Broadcast (HLS)',
+  },
+];
+
+export async function fetchHaramainLiveChannels(): Promise<HaramainLiveChannel[]> {
+  try {
+    const res = await fetchWithTimeout('https://api.mp3quran.net/v4/tv', 9000);
+    if (res.ok) {
+      const json = await res.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      const mapped: HaramainLiveChannel[] = rows
+        .map((r: any) => {
+          const url = String(r?.stream_url || r?.url || '').trim();
+          const name = String(r?.name || '').trim();
+          if (!/^https?:\/\//i.test(url) || !name) return null;
+          const isSunnah = /sunna|سنة|nabawi/i.test(name + ' ' + url);
+          const isQuran = /quran|قرآن|haram/i.test(name + ' ' + url);
+          return {
+            id: `mp3q_v4_tv_${r.id}`,
+            name: isSunnah ? 'Madinah — Sunnah TV Live' : isQuran ? 'Makkah — Quran TV Live' : name,
+            streamUrl: url,
+            city: isSunnah ? 'Madinah' : isQuran ? 'Makkah' : 'Live',
+            subtitle: name,
+          } as HaramainLiveChannel;
+        })
+        .filter((x: HaramainLiveChannel | null): x is HaramainLiveChannel => Boolean(x));
+      if (mapped.length > 0) return mapped;
+    }
+  } catch {
+    // fallback to defaults / v3 below
+  }
+
+  try {
+    const res = await fetchWithTimeout('https://www.mp3quran.net/api/v3/live-tv?language=eng', 8000);
+    if (res.ok) {
+      const json = await res.json();
+      const rows = Array.isArray(json?.livetv) ? json.livetv : [];
+      const mapped: HaramainLiveChannel[] = rows
+        .map((r: any) => {
+          const url = String(r?.url || '').trim();
+          const name = String(r?.name || '').trim();
+          if (!/^https?:\/\//i.test(url) || !name) return null;
+          const isSunnah = /sunna/i.test(name + ' ' + url);
+          return {
+            id: `mp3q_v3_tv_${r.id}`,
+            name: isSunnah ? 'Madinah — Sunnah TV Live' : 'Makkah — Quran TV Live',
+            streamUrl: url,
+            city: isSunnah ? 'Madinah' : 'Makkah',
+            subtitle: name,
+          } as HaramainLiveChannel;
+        })
+        .filter((x: HaramainLiveChannel | null): x is HaramainLiveChannel => Boolean(x));
+      if (mapped.length > 0) return mapped;
+    }
+  } catch {
+    // fallback to curated defaults
+  }
+
+  return DEFAULT_HARAMAIN_CHANNELS;
+}
+
+export async function fetchAudioTafsirCatalog(): Promise<AudioTafsirCatalogItem[]> {
+  try {
+    const res = await fetchWithTimeout('https://api.mp3quran.net/v4/tafsirs', 9000);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const rows = Array.isArray(json?.data) ? json.data : [];
+    return rows
+      .map((r: any) => ({
+        id: Number(r?.id || 0),
+        name: String(r?.name || '').trim(),
+        language: String(r?.language || 'ar').trim(),
+        itemCount: Number(r?.item_count || 0),
+      }))
+      .filter((r: AudioTafsirCatalogItem) => r.id > 0 && r.name.length > 0);
+  } catch {
+    return [];
+  }
+}

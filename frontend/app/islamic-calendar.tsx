@@ -34,6 +34,11 @@ import {
   syncHijriWithAlAdhan,
   type IslamicCalendarEvent,
 } from '@/lib/islamicCalendarService';
+import {
+  HilalMoonStatus,
+  computeOfflineMoonEstimate,
+  fetchLiveMoonStatus,
+} from '@/lib/moonSightingService';
 import { goBackOrReplace } from '@/lib/navigation';
 
 const HIJRI_MONTH_NORMALIZATION: Record<string, string> = {
@@ -64,9 +69,11 @@ export default function IslamicCalendarScreen() {
   const [aladhanSync, setAladhanSync] = useState<AlAdhanHijriSyncResult | null>(null);
   const [syncingAladhan, setSyncingAladhan] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [moonStatus, setMoonStatus] = useState<HilalMoonStatus>(() => computeOfflineMoonEstimate());
 
   useEffect(() => {
     loadMoonSightingOffset().then((saved) => setMoonOffset(saved));
+    fetchLiveMoonStatus().then((status) => setMoonStatus(status)).catch(() => {});
   }, []);
 
   const now = useMemo(() => new Date(), []);
@@ -283,6 +290,32 @@ export default function IslamicCalendarScreen() {
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
+
+        {/* Live Hilal & Moon Phase Card (CycleCalcs API v2 + Offline Estimate) */}
+        <View
+          style={[
+            styles.syncCard,
+            { backgroundColor: cardBg, borderColor: cardBorder },
+          ]}
+        >
+          <View style={styles.syncTopRow}>
+            <Text style={{ fontSize: 28, marginRight: 10 }}>{moonStatus.emoji}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.syncTitle, { color: colors.text }]}>
+                {moonStatus.phaseName} • {moonStatus.illuminationPercent}% Lit
+              </Text>
+              <Text style={[styles.syncSub, { color: colors.textSecondary }]}>
+                Moon Age: {moonStatus.ageDays}d (Day {moonStatus.dayOfCycle} of lunar cycle)
+              </Text>
+              <Text style={[styles.aladhanText, { color: isDark ? '#FCD34D' : '#8A631A', marginTop: 2 }]}>
+                Hilal: {moonStatus.hilalAssessment}
+              </Text>
+            </View>
+          </View>
+          <Text style={[styles.aladhanText, { color: colors.textMuted, fontSize: 10, marginTop: 6 }]}>
+            {moonStatus.source === 'cyclecalcs' ? 'Live astronomy: CycleCalcs v2' : 'Offline astronomical estimate'} • Local Hilal committee remains authoritative.
+          </Text>
+        </View>
 
         {/* Moon Sighting Adjustment (-1 / 0 / +1) & Live AlAdhan Sync */}
         <View

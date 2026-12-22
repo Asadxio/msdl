@@ -525,6 +525,36 @@ export default function LibraryScreen() {
           numColumns={numColumns}
           ListHeaderComponent={
             <View>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginHorizontal: SPACING.md,
+                  marginTop: 8,
+                  marginBottom: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  borderRadius: RADIUS.md,
+                  backgroundColor: COLORS.goldBg,
+                  borderWidth: 1,
+                  borderColor: COLORS.goldBorder,
+                  gap: 8,
+                }}
+                onPress={() => router.push('/islamhouse-library' as any)}
+                accessibilityRole="button"
+                accessibilityLabel="Open IslamHouse Global Library for free PDFs, Fatwas, and Audio"
+              >
+                <Ionicons name="globe-outline" size={20} color={COLORS.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.text }}>
+                    IslamHouse Global Library
+                  </Text>
+                  <Text style={{ fontSize: 11, color: COLORS.textSecondary }}>
+                    Free verified PDFs, Articles, Fatwas &amp; Audio (Ur/Hi/Kn/En/Ar)
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={COLORS.goldText} />
+              </TouchableOpacity>
               {/* Recently Viewed (when not searching) */}
               {recentlyViewedBooks.length > 0 && !debouncedSearch ? (
                 <View style={styles.recentlyViewedSection}>
