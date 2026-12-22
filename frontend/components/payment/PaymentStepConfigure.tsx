@@ -15,6 +15,7 @@ import { formatMonthlyDueDateLabel } from '@/lib/paymentAmount';
 export interface PaymentStepConfigureProps {
   activeDomain: 'academic_fee' | 'donation';
   activeOrgName?: string;
+  feeDueDay?: number;
   monthlyFeeVal: number;
   upiLoading: boolean;
   hasUpiConfigured: boolean;
@@ -52,6 +53,7 @@ export interface PaymentStepConfigureProps {
 export const PaymentStepConfigure = React.memo(function PaymentStepConfigure({
   activeDomain,
   activeOrgName,
+  feeDueDay,
   monthlyFeeVal,
   upiLoading,
   hasUpiConfigured,
@@ -129,7 +131,7 @@ export const PaymentStepConfigure = React.memo(function PaymentStepConfigure({
                     {activeOrgName || DEFAULT_ORGANIZATION_NAME}
                   </Text>
                   <Text style={styles.quickFeeSub}>
-                    Monthly Madrasa Fee • ماہانہ فیس ({new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}) · Due {formatMonthlyDueDateLabel()}
+                    Monthly Madrasa Fee • ماہانہ فیس ({new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}) · Due {formatMonthlyDueDateLabel(new Date(), feeDueDay)}
                   </Text>
                 </View>
                 <View style={styles.quickFeeAmountBadge}>

@@ -80,6 +80,9 @@ export const submitQuiz = onCall(
       : (targetOrg.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase() || "SUFFAH");
     let orgName = isDefaultOrg ? "Madrasatu-s-Salikat Lil Banat" : "Digital Madrasa";
     let orgArabic = isDefaultOrg ? "مدرسۃ السالکات للبنات" : "";
+    // Default 60% preserved for backward compatibility unless org explicitly configures passing_score_percent
+    const QUIZ_PASS_THRESHOLD_PERCENT = 60;
+    let passingScorePercent = QUIZ_PASS_THRESHOLD_PERCENT;
     try {
       const orgDoc = await db.collection("organizations").doc(targetOrg).get();
       if (orgDoc.exists) {
@@ -87,6 +90,14 @@ export const submitQuiz = onCall(
         orgName = String(orgData.name || orgName);
         if (orgData.slug) orgSlug = String(orgData.slug).toUpperCase();
         if (orgData.name_arabic) orgArabic = String(orgData.name_arabic);
+        if (
+          typeof orgData.passing_score_percent === "number" &&
+          Number.isFinite(orgData.passing_score_percent) &&
+          orgData.passing_score_percent >= 0 &&
+          orgData.passing_score_percent <= 100
+        ) {
+          passingScorePercent = Math.round(orgData.passing_score_percent);
+        }
       }
     } catch (orgErr) {
       logger.warn(`[submitQuiz] Failed to load org details for targetOrg=${targetOrg}`, orgErr);
@@ -192,9 +203,8 @@ export const submitQuiz = onCall(
     }
 
     const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-    // Unified institutional pass threshold (aligned with >= 60% certificate qualification)
-    const QUIZ_PASS_THRESHOLD_PERCENT = 60;
-    const passed = percentage >= QUIZ_PASS_THRESHOLD_PERCENT;
+    // Enforce campus-configured passing_score_percent (defaults to 60% when unset)
+    const passed = percentage >= passingScorePercent;
 
     // Write result via Admin SDK
     const resultDocData: Record<string, any> = {
@@ -207,6 +217,7 @@ export const submitQuiz = onCall(
       total_questions: total,
       total,
       percentage,
+      pass_threshold_percent: passingScorePercent,
       passed,
       nonce,
       submittedAtMs: Date.now(),
@@ -242,10 +253,10 @@ export const submitQuiz = onCall(
 
     logger.info(`[submitQuiz] Result written resultId=${resultId} uid=${user.uid} org=${targetOrg} score=${score}/${total}`);
 
-    // If student passed with >= 60%, automatically persist verified certificate & public verification doc via Admin SDK
+    // If student meets the organization passing threshold, persist verified certificate & public verification doc
     let certificateId: string | undefined = undefined;
     let certificateData: SubmitQuizResponse["certificateData"] = undefined;
-    if (percentage >= QUIZ_PASS_THRESHOLD_PERCENT) {
+    if (percentage >= passingScorePercent) {
       certificateId = `cert_quiz_${user.uid}_${category.replace(/[^a-zA-Z0-9]/g, "_")}_${Date.now()}`;
       const serialCat = category.replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "GEN";
       const serialUser = user.uid.slice(-3).toUpperCase();

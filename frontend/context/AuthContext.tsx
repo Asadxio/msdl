@@ -27,7 +27,7 @@ import { logger } from '@/lib/logger';
 import { startupLog } from '@/lib/startup';
 import { normalizeRole, type AppRole, type OnboardingRole } from '@/lib/roles';
 import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
-import { getActiveOrganizationIdSync, setActiveOrganizationId, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { getActiveOrganizationIdSync, setActiveOrganizationId, shouldAutoApproveVerifiedStudent, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import {
   markSignupCompleted,
   markVerificationEmailSent,
@@ -939,21 +939,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const isVerified = Boolean(currentUser.emailVerified);
       let finalStatus: UserProfile['status'] = 'pending';
       if (isVerified) {
-        await withTimeout(currentUser.getIdToken(true), 10000).catch(() => {});
-        try {
-          await withTimeout(
-            updateDoc(userRef, {
-              status: 'approved',
-              updated_at: serverTimestamp(),
-            }),
-            15000
-          );
-          finalStatus = 'approved';
-        } catch (approveErr) {
-          if (__DEV__) {
-            console.warn('[AuthContext] Google auto-approval update failed; keeping pending status until retry:', approveErr);
+        const allowAutoApprove = await shouldAutoApproveVerifiedStudent(targetOrgId);
+        if (allowAutoApprove) {
+          await withTimeout(currentUser.getIdToken(true), 10000).catch(() => {});
+          try {
+            await withTimeout(
+              updateDoc(userRef, {
+                status: 'approved',
+                updated_at: serverTimestamp(),
+              }),
+              15000
+            );
+            finalStatus = 'approved';
+          } catch (approveErr) {
+            if (__DEV__) {
+              console.warn('[AuthContext] Google auto-approval update failed; keeping pending status until retry:', approveErr);
+            }
+            finalStatus = 'pending';
           }
-          finalStatus = 'pending';
         }
       }
 

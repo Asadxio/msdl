@@ -135,6 +135,11 @@ describe('Auth flow hardening regressions (signup, signin, reset, rules)', () =>
       'app/more/index.tsx',
       'app/auth/pending.tsx',
       'components/admin/AdminDashboard.tsx',
+      'app/chat/[id].tsx',
+      'app/payment.tsx',
+      'app/register-madrasa.tsx',
+      'app/timetable.tsx',
+      'context/DataContext.tsx',
       'lib/adminLogs.ts',
       'lib/notifications.ts',
     ];

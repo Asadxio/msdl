@@ -15,7 +15,7 @@ import { logger } from '@/lib/logger';
 import { VERIFICATION_ACTION_CODE_SETTINGS, sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
 import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { dispatchWelcomeNotification } from '@/lib/notifications';
-import { getActiveOrganizationIdSync, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
+import { getActiveOrganizationIdSync, shouldAutoApproveVerifiedStudent, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
 import {
   getVerificationFunnelRecord,
   markPendingScreenOpened,
@@ -128,24 +128,27 @@ export default function PendingScreen() {
       }
     }
 
-    // Ensure profile status in Firestore is marked approved for email-verified students
+    // Ensure profile status in Firestore is marked approved for email-verified students (when org policy allows)
     if (auth.currentUser?.uid && profile?.role === 'student' && profile?.status === 'pending') {
       try {
         const orgId = profile?.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
-        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
-          status: 'approved',
-          updated_at: serverTimestamp(),
-        });
-        await setDoc(doc(db, 'public_profiles', auth.currentUser.uid), {
-          uid: auth.currentUser.uid,
-          name: profile?.name || auth.currentUser.displayName || 'Student',
-          role: profile?.role || 'student',
-          status: 'approved',
-          organization_id: orgId,
-          searchable: true,
-          is_active: true,
-          updated_at: serverTimestamp(),
-        }, { merge: true }).catch(() => {});
+        const allowAutoApprove = await shouldAutoApproveVerifiedStudent(orgId);
+        if (allowAutoApprove) {
+          await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+            status: 'approved',
+            updated_at: serverTimestamp(),
+          });
+          await setDoc(doc(db, 'public_profiles', auth.currentUser.uid), {
+            uid: auth.currentUser.uid,
+            name: profile?.name || auth.currentUser.displayName || 'Student',
+            role: profile?.role || 'student',
+            status: 'approved',
+            organization_id: orgId,
+            searchable: true,
+            is_active: true,
+            updated_at: serverTimestamp(),
+          }, { merge: true }).catch(() => {});
+        }
       } catch (e) {
         console.warn('Auto-approval status update:', e);
       }
@@ -217,28 +220,32 @@ export default function PendingScreen() {
             const userRole = data.role || 'student';
             if (userRole === 'student' && data.status === 'pending') {
               const orgId = data.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
-              await updateDoc(userDocRef, {
-                status: 'approved',
-                updated_at: serverTimestamp(),
-              });
-              await setDoc(doc(db, 'public_profiles', currentUser.uid), {
-                uid: currentUser.uid,
-                name: data.name || currentUser.displayName || 'Student',
-                role: userRole,
-                status: 'approved',
-                organization_id: orgId,
-                searchable: true,
-                is_active: true,
-                updated_at: serverTimestamp(),
-              }, { merge: true }).catch(() => {});
-              void dispatchWelcomeNotification(currentUser.uid, data.name || currentUser.displayName || undefined, undefined, orgId).catch(() => {});
-              logger.info('[EmailVerification] Student auto-approved in Firestore upon verification', { uid: currentUser.uid });
+              const allowAutoApprove = await shouldAutoApproveVerifiedStudent(orgId);
+              if (allowAutoApprove) {
+                await updateDoc(userDocRef, {
+                  status: 'approved',
+                  updated_at: serverTimestamp(),
+                });
+                await setDoc(doc(db, 'public_profiles', currentUser.uid), {
+                  uid: currentUser.uid,
+                  name: data.name || currentUser.displayName || 'Student',
+                  role: userRole,
+                  status: 'approved',
+                  organization_id: orgId,
+                  searchable: true,
+                  is_active: true,
+                  updated_at: serverTimestamp(),
+                }, { merge: true }).catch(() => {});
+                void dispatchWelcomeNotification(currentUser.uid, data.name || currentUser.displayName || undefined, undefined, orgId).catch(() => {});
+                logger.info('[EmailVerification] Student auto-approved in Firestore upon verification', { uid: currentUser.uid });
+              }
             }
           } else {
             // Auto-heal missing document upon email verification
             const fallbackName = currentUser.displayName || (currentUser.email?.split('@')[0] || 'طالبہ');
             const safeEmail = (currentUser.email || '').trim().toLowerCase();
             const activeOrg = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
+            const allowAutoApprove = await shouldAutoApproveVerifiedStudent(activeOrg);
             logger.info('[EmailVerification] Auto-healing verified user document:', currentUser.uid);
             await setDoc(userDocRef, {
               name: fallbackName,
@@ -254,18 +261,20 @@ export default function PendingScreen() {
               is_minor: false,
               age_bracket: '18_plus',
             });
-            await updateDoc(userDocRef, {
-              status: 'approved',
-              updated_at: serverTimestamp(),
-            }).catch(() => {});
+            if (allowAutoApprove) {
+              await updateDoc(userDocRef, {
+                status: 'approved',
+                updated_at: serverTimestamp(),
+              }).catch(() => {});
+            }
             await setDoc(doc(db, 'public_profiles', currentUser.uid), {
               uid: currentUser.uid,
               name: fallbackName,
               role: 'student',
-              status: 'approved',
+              status: allowAutoApprove ? 'approved' : 'pending',
               organization_id: activeOrg,
-              searchable: true,
-              is_active: true,
+              searchable: allowAutoApprove,
+              is_active: allowAutoApprove,
               photo_url: '',
               avatar: 'person',
               updated_at: serverTimestamp(),
@@ -380,7 +389,10 @@ export default function PendingScreen() {
               updates.role = 'student';
             }
             if (currentUser.emailVerified && data.status === 'pending' && (data.role === 'student' || !data.role)) {
-              updates.status = 'approved';
+              const orgId = data.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
+              if (await shouldAutoApproveVerifiedStudent(orgId)) {
+                updates.status = 'approved';
+              }
             }
             if (Object.keys(updates).length > 0) {
               updates.updated_at = serverTimestamp();
@@ -392,6 +404,7 @@ export default function PendingScreen() {
             const safeEmail = (currentUser.email || '').trim().toLowerCase();
             const isVerified = Boolean(currentUser.emailVerified);
             const activeOrg = getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID;
+            const allowAutoApprove = isVerified && (await shouldAutoApproveVerifiedStudent(activeOrg));
             await currentUser.getIdToken(true).catch(() => {});
             await setDoc(userDocRef, {
               name: fallbackName,
@@ -407,7 +420,7 @@ export default function PendingScreen() {
               is_minor: false,
               age_bracket: '18_plus',
             });
-            if (isVerified) {
+            if (allowAutoApprove) {
               await updateDoc(userDocRef, {
                 status: 'approved',
                 updated_at: serverTimestamp(),
@@ -417,10 +430,10 @@ export default function PendingScreen() {
               uid: currentUser.uid,
               name: fallbackName,
               role: 'student',
-              status: isVerified ? 'approved' : 'pending',
+              status: allowAutoApprove ? 'approved' : 'pending',
               organization_id: activeOrg,
-              searchable: isVerified,
-              is_active: isVerified,
+              searchable: allowAutoApprove,
+              is_active: allowAutoApprove,
               photo_url: '',
               avatar: 'person',
               updated_at: serverTimestamp(),

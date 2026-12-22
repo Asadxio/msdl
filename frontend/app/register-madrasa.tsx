@@ -24,7 +24,6 @@ import { useAuth } from '@/context/AuthContext';
 import { setActiveOrganizationId } from '@/lib/tenantContext';
 import { sendVerificationEmailWithFallback } from '@/lib/emailVerificationSettings';
 import { markVerificationEmailSent, trackEmailVerificationError } from '@/lib/emailVerificationAnalytics';
-import { isFounderEmail } from '@/lib/founderPolicy';
 import { COLORS } from '@/constants/theme';
 import { goBackOrReplace } from '@/lib/navigation';
 
@@ -178,8 +177,7 @@ export default function RegisterMadrasaScreen() {
       const currentAuthUser = auth.currentUser;
       const needsEmailVerification = Boolean(
         currentAuthUser &&
-        !currentAuthUser.emailVerified &&
-        !isFounderEmail(currentAuthUser.email || '')
+        !currentAuthUser.emailVerified
       );
 
       if (needsEmailVerification) {

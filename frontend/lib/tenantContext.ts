@@ -228,6 +228,25 @@ export async function getOrganizationMetadata(orgId: string): Promise<Organizati
 }
 
 /**
+ * Checks the campus `auto_approve_verified_students` policy before performing
+ * any client-side auto-approval transition for email-verified students.
+ * Fails closed (`false`) if the organization policy document cannot be read.
+ */
+export async function shouldAutoApproveVerifiedStudent(orgId?: string | null): Promise<boolean> {
+  try {
+    const cleanOrgId = (orgId || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+    const snap = await getDoc(doc(db, 'organizations', cleanOrgId));
+    if (!snap.exists()) {
+      return true;
+    }
+    return snap.data()?.auto_approve_verified_students !== false;
+  } catch (err) {
+    console.warn('[TenantContext] Failed to read auto_approve_verified_students policy; keeping pending:', err);
+    return false;
+  }
+}
+
+/**
  * Ensures the default organization exists in Firestore without overwriting existing data.
  */
 export async function ensureDefaultOrganization(): Promise<Organization> {

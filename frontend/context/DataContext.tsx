@@ -28,7 +28,7 @@ import { dispatchNotification } from '@/lib/dispatchNotification';
 import { createRoleNotification } from '@/lib/notifications';
 import { cacheGet, cacheSet } from '@/lib/cacheManager';
 import { perfStart, perfEnd } from '@/lib/performanceMonitor';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { filterTeacherAssignedCourses } from '@/lib/enrollments';
 import { OFFICIAL_COURSES_CATALOG, mergeWithOfficialCourses } from '@/lib/officialCourses';
 import { getActiveOrganizationIdSync, useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -338,7 +338,7 @@ export function useData() {
 }
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
-  const { profile, user, authLoading } = useAuth();
+  const { profile, user, customClaims, authLoading } = useAuth();
   const { activeOrgId } = useActiveOrganization();
   const effectiveOrgId = (activeOrgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
   const [courses, setCourses] = useState<Course[]>([]);
@@ -350,7 +350,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     profile?.role === 'admin' ||
     profile?.role === 'super_admin' ||
     profile?.founder === true ||
-    isFounderEmail(profile?.email)
+    hasSuperAdminAuthority({
+      emailVerified: user?.emailVerified,
+      customClaims,
+      profileRole: profile?.role,
+      profileStatus: profile?.status,
+    })
   );
 
   const {

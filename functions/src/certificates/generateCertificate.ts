@@ -79,6 +79,7 @@ export const generateCertificate = onCall(
     }
 
     let institutionName = "Suffah Madrasa";
+    let minAttendancePercent: number | null = null;
     try {
       const orgSnap = await db.collection("organizations").doc(orgId).get();
       if (orgSnap.exists) {
@@ -89,10 +90,46 @@ export const generateCertificate = onCall(
         if (oData?.name) {
           institutionName = oData.name;
         }
+        if (
+          typeof oData?.min_attendance_percent === "number" &&
+          Number.isFinite(oData.min_attendance_percent) &&
+          oData.min_attendance_percent > 0 &&
+          oData.min_attendance_percent <= 100
+        ) {
+          minAttendancePercent = Math.round(oData.min_attendance_percent);
+        }
       }
     } catch (orgErr: any) {
       if (orgErr instanceof HttpsError) throw orgErr;
       logger.warn(`[generateCertificate] Could not load organization "${orgId}", falling back to default name:`, orgErr);
+    }
+
+    // 6b. Enforce organization minimum attendance policy when explicitly configured & tracked
+    let recordedAttendancePercent: number | null = null;
+    if (minAttendancePercent !== null) {
+      const attendanceSnap = await db
+        .collection("attendance")
+        .where("user_id", "==", uid)
+        .where("course_id", "==", courseId)
+        .limit(500)
+        .get();
+      const orgAttendanceDocs = attendanceSnap.docs.filter((d) => {
+        const attOrg = String(d.data()?.organization_id || "mslb-main").trim() || "mslb-main";
+        return attOrg === orgId;
+      });
+      if (orgAttendanceDocs.length > 0) {
+        const presentCount = orgAttendanceDocs.filter((d) => {
+          const st = String(d.data()?.status || "").trim().toLowerCase();
+          return st === "present" || st === "late" || st === "excused";
+        }).length;
+        recordedAttendancePercent = Math.round((presentCount / orgAttendanceDocs.length) * 100);
+        if (recordedAttendancePercent < minAttendancePercent) {
+          throw new HttpsError(
+            "failed-precondition",
+            `Minimum ${minAttendancePercent}% attendance is required to generate this certificate (current: ${recordedAttendancePercent}%).`
+          );
+        }
+      }
     }
 
     // 7. Student name load
@@ -175,6 +212,8 @@ export const generateCertificate = onCall(
       status: "issued",
       format: "pdf",
       source: "cloud_function_v2",
+      ...(minAttendancePercent !== null ? { min_attendance_percent: minAttendancePercent } : {}),
+      ...(recordedAttendancePercent !== null ? { attendance_percent: recordedAttendancePercent } : {}),
       created_at: issuedAt,
     });
 

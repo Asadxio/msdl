@@ -34,8 +34,12 @@ export function normalizePaymentAmountInr(item: {
   return raw > 10000 ? raw / 100 : raw;
 }
 
-export function formatMonthlyDueDateLabel(referenceDate = new Date()): string {
-  const dueDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 10);
+export function formatMonthlyDueDateLabel(referenceDate = new Date(), dueDay?: number | null): string {
+  const safeDay =
+    typeof dueDay === 'number' && Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 28
+      ? dueDay
+      : 5;
+  const dueDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), safeDay);
   return dueDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 

@@ -44,7 +44,7 @@ import { logFirestoreFailure } from '@/lib/firestoreDebug';
 import { canSendMessage, canDeleteMessageForEveryone, canDeleteMessageForEveryoneWithWindow, canAddReaction } from '@/lib/chatPermissions';
 import { getTeacherAvailability, isTeacherCurrentlyAvailable } from '@/lib/teacherAvailability';
 import { withTimeout } from '@/lib/errors';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import {
   setRealtimeTyping,
   subscribeToRealtimeTyping,
@@ -520,7 +520,17 @@ export default function ChatDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useDesignTokens();
-  const { user, profile } = useAuth();
+  const { user, profile, customClaims } = useAuth();
+  const isSuperAdmin = useMemo(
+    () =>
+      hasSuperAdminAuthority({
+        emailVerified: user?.emailVerified,
+        customClaims,
+        profileRole: profile?.role,
+        profileStatus: profile?.status,
+      }),
+    [user?.emailVerified, customClaims, profile?.role, profile?.status]
+  );
 
   const [chat, setChat] = useState<ChatMeta | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
@@ -627,7 +637,7 @@ export default function ChatDetailScreen() {
         if (snap.exists()) {
           const data = snap.data();
           const targetOrg = (data.organization_id || DEFAULT_ORGANIZATION_ID).trim();
-          if (targetOrg !== expectedOrg && !isFounderEmail(profile?.email || user?.email || '')) {
+          if (targetOrg !== expectedOrg && !isSuperAdmin) {
             setSendError('Messaging across different madrasas is not permitted.');
             setTargetProfile(null);
             return;
@@ -644,7 +654,7 @@ export default function ChatDetailScreen() {
     return () => {
       active = false;
     };
-  }, [directTargetId, targetId, profile?.organization_id, profile?.email, user?.email]);
+  }, [directTargetId, targetId, profile?.organization_id, isSuperAdmin]);
 
   useEffect(() => {
     const otherId = targetId || directTargetId;
@@ -918,7 +928,7 @@ export default function ChatDetailScreen() {
     }
   };
 
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || isFounderEmail(profile?.email || '');
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || isSuperAdmin;
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'assistant_teacher';
   const chatParticipants = useMemo(() => {
     if (Array.isArray(chat?.participants) && chat.participants.length > 0) {

@@ -261,6 +261,21 @@ export const createRazorpayOrder = onCall(
       "student", "teacher", "assistant_teacher", "moderator", "admin", "super_admin"
     ]);
 
+    // Resolve organization fee_due_day policy (metadata only — never block late payments)
+    let feeDueDay = 5;
+    try {
+      const orgSnap = await db.collection("organizations").doc(orderOrgId).get();
+      if (orgSnap.exists) {
+        const rawDueDay = orgSnap.data()?.fee_due_day;
+        if (typeof rawDueDay === "number" && Number.isInteger(rawDueDay) && rawDueDay >= 1 && rawDueDay <= 28) {
+          feeDueDay = rawDueDay;
+        }
+      }
+    } catch (orgErr) {
+      logger.warn(`[createRazorpayOrder] Could not load fee_due_day for org=${orderOrgId}; using default 5:`, orgErr);
+    }
+    const isPastDueDay = paymentDomain === "academic_fee" && new Date().getDate() > feeDueDay;
+
     // 5. Duplicate pending order protection (reuse if created within last 10 minutes)
     const tenMinutesAgoMs = Date.now() - (10 * 60 * 1000);
     const existingPendingSnap = await collections.payments()
@@ -338,6 +353,7 @@ export const createRazorpayOrder = onCall(
       state: "pending",
       status: "pending",
       receipt_id: receiptId,
+      ...(paymentDomain === "academic_fee" ? { fee_due_day: feeDueDay, is_past_due_day: isPastDueDay } : {}),
       created_at: FieldValue.serverTimestamp(),
       created_at_ms: Date.now(),
       source: "cloud_function_v2",

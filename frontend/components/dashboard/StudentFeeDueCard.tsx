@@ -13,6 +13,7 @@ interface StudentFeeDueCardProps {
   organizationId?: string;
   organizationName?: string;
   monthlyFee?: number;
+  feeDueDay?: number;
   upiConfigured: boolean;
   bankConfigured?: boolean;
 }
@@ -21,6 +22,7 @@ export function StudentFeeDueCard({
   organizationId,
   organizationName,
   monthlyFee = 500,
+  feeDueDay,
   upiConfigured,
   bankConfigured = false,
 }: StudentFeeDueCardProps) {
@@ -158,7 +160,7 @@ export function StudentFeeDueCard({
 
       <View style={styles.bodyRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.amountText}>₹{monthlyFee} <Text style={styles.amountSub}>/ Month · Due {formatMonthlyDueDateLabel(now)}</Text></Text>
+          <Text style={styles.amountText}>₹{monthlyFee} <Text style={styles.amountSub}>/ Month · Due {formatMonthlyDueDateLabel(now, feeDueDay)}</Text></Text>
           <Text style={styles.dueTitle}>Academic Fee • {madrasaName}</Text>
           <Text style={styles.dueDescription}>
             {upiConfigured

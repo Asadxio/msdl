@@ -93,6 +93,8 @@ describe('Phase 2 Core Experience Verification (WS01, WS03, WS04, WS05)', () => 
       expect(isDonationPayment({ payment_type: 'zakat' })).toBe(true);
       expect(isDonationPayment({ payment_domain: 'academic_fee' })).toBe(false);
       expect(formatMonthlyDueDateLabel(new Date(2026, 2, 1))).toContain('2026');
+      expect(formatMonthlyDueDateLabel(new Date(2026, 2, 1), 15)).toContain('15');
+      expect(formatMonthlyDueDateLabel(new Date(2026, 2, 1), 99)).toContain('5');
     });
 
     it('supports completed status receipts in payment-history.tsx', () => {

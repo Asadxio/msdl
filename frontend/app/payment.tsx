@@ -23,7 +23,7 @@ import { PaymentStepGateway } from "@/components/payment/PaymentStepGateway";
 import { PaymentStepSuccess } from "@/components/payment/PaymentStepSuccess";
 import { BankAccountDetailsCard } from "@/components/payment/BankAccountDetailsCard";
 import { useAuth } from "@/context/AuthContext";
-import { isFounderEmail } from "@/lib/founderPolicy";
+import { hasSuperAdminAuthority } from "@/lib/founderPolicy";
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_NAME } from "@/lib/tenantContext";
 import { useData } from "@/context/DataContext";
 import { db, auth, storage, functions } from "@/lib/firebase";
@@ -64,7 +64,13 @@ export default function PaymentFlowScreen() {
   const { colors } = useDesignTokens();
   const { showToast } = useToast();
   const params = useLocalSearchParams<{ courseId?: string; domain?: string }>();
-  const { user, profile, authLoading } = useAuth();
+  const { user, profile, customClaims, authLoading } = useAuth();
+  const isSuperAdmin = hasSuperAdminAuthority({
+    emailVerified: user?.emailVerified,
+    customClaims,
+    profileRole: profile?.role,
+    profileStatus: profile?.status,
+  });
   const isAdmin = profile?.role === "admin" || profile?.role === "super_admin";
   const { activeOrg, activeOrgId, loading: orgLoading } = useActiveOrganization();
   const { courses } = useData();
@@ -193,7 +199,7 @@ export default function PaymentFlowScreen() {
     setSavingAdminSettings(true);
     setAdminSaveMessage("");
     try {
-      if (isMslbOrg && (profile?.role === "super_admin" || isFounderEmail(profile?.email || user?.email))) {
+      if (isMslbOrg && isSuperAdmin) {
         await setDoc(doc(db, "app_settings", "platform"), {
           fees_amount: val,
           donation_content: adminDonationNote,
@@ -999,6 +1005,7 @@ export default function PaymentFlowScreen() {
             <PaymentStepConfigure
               activeDomain={activeDomain}
               activeOrgName={activeOrg?.name}
+              feeDueDay={activeOrg?.fee_due_day}
               monthlyFeeVal={monthlyFeeVal}
               upiLoading={upiLoading}
               hasUpiConfigured={hasUpiConfigured}
@@ -1038,6 +1045,7 @@ export default function PaymentFlowScreen() {
                     organizationId={activeOrg?.id}
                     organizationName={activeOrg?.name}
                     monthlyFee={monthlyFeeVal}
+                    feeDueDay={activeOrg?.fee_due_day}
                     upiConfigured={hasUpiConfigured}
                     bankConfigured={hasBankConfigured}
                   />

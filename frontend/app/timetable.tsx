@@ -39,7 +39,7 @@ import {
 } from '@/lib/academicCalendar';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
-import { isFounderEmail } from '@/lib/founderPolicy';
+import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { DEFAULT_ORGANIZATION_ID, useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
 import { goBackOrReplace } from '@/lib/navigation';
 import { ScreenRefreshControl, SegmentedControl } from '@/components/ui';
@@ -69,7 +69,7 @@ export default function MadrasaTimetableScreen() {
   const { colors } = useDesignTokens();
   const { t } = useLanguage();
   const { showToast } = useToast();
-  const { profile, user } = useAuth();
+  const { profile, user, customClaims } = useAuth();
   const { courses } = useData();
   const { activeOrgId, activeOrg } = useActiveOrganization();
   const orgId = (activeOrgId || DEFAULT_ORGANIZATION_ID).trim();
@@ -77,8 +77,17 @@ export default function MadrasaTimetableScreen() {
 
   const isAdmin = useMemo(() => {
     const role = String(profile?.role || '').toLowerCase();
-    return role === 'admin' || role === 'super_admin' || isFounderEmail(profile?.email || user?.email || '');
-  }, [profile?.role, profile?.email, user?.email]);
+    return (
+      role === 'admin' ||
+      role === 'super_admin' ||
+      hasSuperAdminAuthority({
+        emailVerified: user?.emailVerified,
+        customClaims,
+        profileRole: profile?.role,
+        profileStatus: profile?.status,
+      })
+    );
+  }, [profile?.role, profile?.status, user?.emailVerified, customClaims]);
 
   const [activeTab, setActiveTab] = useState<'timetable' | 'holidays' | 'calendar'>('timetable');
   const [selectedDay, setSelectedDay] = useState<string>(() => getTodayWeekdayName());

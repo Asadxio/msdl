@@ -13,7 +13,7 @@
 import { logger } from "firebase-functions/v2";
 import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { FieldValue, QueryDocumentSnapshot } from "firebase-admin/firestore";
-import { db } from "../config/admin";
+import { auth, db } from "../config/admin";
 import { collections } from "../shared/firestore";
 import { deliverPushNotificationInternal } from "./sendNotification";
 import { filterEligibleRecipients } from "./notificationPreferences";
@@ -859,6 +859,44 @@ export const onPendingStudentSignupNotifyAdminsTrigger = onDocumentCreated(
     if (status === "approved" || status === "active") return;
 
     const orgId = String(userData.organization_id || "mslb-main").trim() || "mslb-main";
+
+    // Enforce campus auto_approve_verified_students policy for newly created student accounts
+    if (role === "student") {
+      try {
+        const [orgSnap, authUser] = await Promise.all([
+          db.collection("organizations").doc(orgId).get(),
+          auth.getUser(userId).catch(() => null),
+        ]);
+        const autoApproveEnabled = !orgSnap.exists || orgSnap.data()?.auto_approve_verified_students !== false;
+        if (autoApproveEnabled && authUser?.emailVerified === true) {
+          const now = FieldValue.serverTimestamp();
+          await Promise.all([
+            db.collection("users").doc(userId).set(
+              { status: "approved", auto_approved: true, updated_at: now },
+              { merge: true }
+            ),
+            db.collection("public_profiles").doc(userId).set(
+              {
+                uid: userId,
+                name: String(userData.name || authUser.displayName || "Student").trim() || "Student",
+                role: "student",
+                status: "approved",
+                organization_id: orgId,
+                searchable: true,
+                is_active: true,
+                updated_at: now,
+              },
+              { merge: true }
+            ),
+          ]);
+          logger.info(`[onPendingStudentSignupNotifyAdminsTrigger] Auto-approved verified student ${userId} (org=${orgId})`);
+          return;
+        }
+      } catch (autoErr) {
+        logger.warn(`[onPendingStudentSignupNotifyAdminsTrigger] Auto-approve policy check failed for ${userId}; falling back to admin review:`, autoErr);
+      }
+    }
+
     const rawName = String(userData.name || "").trim();
     const displayName = rawName.length > 0 ? rawName : "A new student";
 
