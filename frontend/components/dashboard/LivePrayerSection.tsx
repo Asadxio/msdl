@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { PrayerTimesHeroCard } from '@/components/dashboard/PrayerTimesHeroCard';
 import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
-import { formatTime } from '@/lib/hijriFormat';
+import { formatClock, resolveCityTimeZone } from '@/lib/prayerTimes';
 import { savePrayerHeroTheme, type PrayerHeroThemeId } from '@/lib/prayerStorage';
 
 interface LivePrayerSectionProps {
@@ -40,6 +40,12 @@ export const LivePrayerSection = React.memo(function LivePrayerSection({
     void savePrayerHeroTheme(themeId);
   }, []);
 
+  const activeTimeZone = resolveCityTimeZone(prayerSettings || undefined);
+  const formatCityTime = useCallback(
+    (d: Date) => formatClock(d, activeTimeZone),
+    [activeTimeZone]
+  );
+
   return (
     <PrayerTimesHeroCard
       city={prayerSettings?.city}
@@ -51,7 +57,7 @@ export const LivePrayerSection = React.memo(function LivePrayerSection({
       urduCountdown={nextPrayerCountdownUrdu}
       prayers={prayersList}
       now={now}
-      formatTime={formatTime}
+      formatTime={formatCityTime}
       themeId={prayerSettings?.heroTheme}
       onSelectTheme={handleSelectTheme}
       noHorizontalMargin={noHorizontalMargin}

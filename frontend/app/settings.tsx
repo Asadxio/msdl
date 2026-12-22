@@ -701,7 +701,9 @@ export default function SettingsScreen() {
     setAzanSound(enabled);
     await AsyncStorage.setItem(AZAN_SOUND_KEY, enabled ? 'true' : 'false').catch(() => {});
     const prefs = await getAzaanPreferences();
-    await saveAzaanPreferences({ ...prefs, enabled });
+    const updatedPrefs = { ...prefs, enabled };
+    await saveAzaanPreferences(updatedPrefs);
+    scheduleOfflinePrayerAlarms(undefined, undefined, { customAzaanPrefs: updatedPrefs }).catch(() => {});
   };
 
   const handleTogglePrayerNotifications = async (enabled: boolean) => {

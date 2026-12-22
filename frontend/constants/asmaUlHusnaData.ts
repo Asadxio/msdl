@@ -17,7 +17,6 @@ export const ASMA_UL_HUSNA: AllahName[] = [
     explanationEn: 'The One who has plenty of mercy for the believers and the blasphemers in this world and especially for the believers in the hereafter.',
     explanationUr: 'وہ ذات جو دنیا میں تمام مخلوقات پر اور آخرت میں خاص طور پر مومنوں پر بے پایاں رحم فرمانے والی ہے۔',
     quranicReference: 'Surah Taha 20:5',
-    audioUrl: 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3'
   },
   {
     id: 2,
@@ -28,7 +27,6 @@ export const ASMA_UL_HUSNA: AllahName[] = [
     explanationEn: 'The One who bestows continuous and special mercy upon His faithful servants.',
     explanationUr: 'وہ ذات جس کا رحم ہمیشہ جاری رہنے والا ہے، خصوصاً ایمان والوں پر۔',
     quranicReference: 'Surah Al-Fatihah 1:3',
-    audioUrl: 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/3.mp3'
   },
   {
     id: 3,

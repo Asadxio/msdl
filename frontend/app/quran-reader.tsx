@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Platform, Share, StyleSheet,
+  ActivityIndicator, Alert, FlatList, Platform, Share, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -27,13 +27,15 @@ import {
   CURATED_QARIS,
   DEFAULT_TAFSIR_EDITION_SLUG,
   QuranReciter,
+  canQariPlayPerAyah,
   fetchAyahTimings,
   findActiveAyatFromPosition,
-  getPreferredQariId,
+  getPreferredQari,
   getPreferredTafsirEdition,
   getQariAyatAudioUrl,
   getQariFullSurahAudioUrl,
   getReciterById,
+  savePreferredQari,
 } from '@/lib/quranExtrasService';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
 import { QuranReaderSettingsOverlay } from '@/components/quran/QuranReaderSettingsOverlay';
@@ -141,6 +143,59 @@ export default function QuranReaderScreen() {
   const isFullSurahRef = useRef(false);
   const playingAyatNumRef = useRef<number | null>(null);
   const handoffTriggeredRef = useRef(false);
+  const countedAyatsRef = useRef<Set<number>>(new Set());
+  const lastViewSavedAyatRef = useRef<number>(initialAyat);
+  const lastViewSavedMsRef = useRef<number>(0);
+  const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 60 });
+
+  useEffect(() => {
+    countedAyatsRef.current = new Set();
+    lastViewSavedAyatRef.current = initialAyat;
+    lastViewSavedMsRef.current = 0;
+  }, [surahNum, initialAyat]);
+
+  const recordAyatProgress = useCallback(
+    (ayatNum: number, countForKhatam: boolean) => {
+      if (!surahMeta || !Number.isFinite(ayatNum) || ayatNum < 1) return;
+      const nowMs = Date.now();
+      if (ayatNum !== lastViewSavedAyatRef.current && nowMs - lastViewSavedMsRef.current >= 1500) {
+        lastViewSavedAyatRef.current = ayatNum;
+        lastViewSavedMsRef.current = nowMs;
+        void saveLastRead({
+          surahNumber: surahNum,
+          ayatNumber: ayatNum,
+          surahName: surahMeta.englishName,
+          timestamp: nowMs,
+        });
+      }
+      if (countForKhatam && !countedAyatsRef.current.has(ayatNum)) {
+        countedAyatsRef.current.add(ayatNum);
+        void incrementKhatamAyats(1);
+      }
+    },
+    [surahNum, surahMeta],
+  );
+
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: Array<{ item?: QuranAyat }> }) => {
+      const topItem = viewableItems?.[0]?.item;
+      if (!topItem || !surahMeta) return;
+      const nowMs = Date.now();
+      if (
+        topItem.number !== lastViewSavedAyatRef.current &&
+        nowMs - lastViewSavedMsRef.current >= 1500
+      ) {
+        lastViewSavedAyatRef.current = topItem.number;
+        lastViewSavedMsRef.current = nowMs;
+        void saveLastRead({
+          surahNumber: surahNum,
+          ayatNumber: topItem.number,
+          surahName: surahMeta.englishName,
+          timestamp: nowMs,
+        });
+      }
+    },
+  ).current;
 
   useEffect(() => {
     isPlayingAudioRef.current = isPlayingAudio;
@@ -190,7 +245,7 @@ export default function QuranReaderScreen() {
   };
 
   useEffect(() => {
-    getPreferredQariId().then((id) => setSelectedQari(getReciterById(id)));
+    getPreferredQari().then((qari) => setSelectedQari(qari));
     getPreferredTafsirEdition().then((slug) => setTafsirEditionSlug(slug));
     AsyncStorage.getItem('@msdl_quran_reading_theme')
       .then((val) => {
@@ -242,7 +297,7 @@ export default function QuranReaderScreen() {
         playbackSpeedRef.current = speed;
       }
       if (savedPos && (savedPos.ayatNumber > 1 || savedPos.positionMillis > 2000 || savedPos.isFullSurah)) {
-        if (savedPos.qariId) {
+        if (savedPos.qariId && savedPos.qariId !== selectedQariRef.current.id) {
           setSelectedQari(getReciterById(savedPos.qariId));
         }
         setResumeCandidate(savedPos);
@@ -298,26 +353,42 @@ export default function QuranReaderScreen() {
     };
   }, [surahNum, initialAyat]);
 
-  const checkOfflineAudioStatus = async () => {
+  const checkOfflineAudioStatus = useCallback(async (qariIdOverride?: string) => {
     try {
-      const downloaded = await isSurahAudioDownloaded(surahNum);
+      const qId = qariIdOverride || selectedQariRef.current.id;
+      const downloaded = await isSurahAudioDownloaded(surahNum, qId);
       setIsAudioDownloaded(downloaded);
       if (downloaded) {
-        const size = await getSurahAudioSizeMb(surahNum);
+        const size = await getSurahAudioSizeMb(surahNum, qId);
         setDownloadedSizeMb(size);
+      } else {
+        setDownloadedSizeMb(0);
       }
     } catch {
       // best-effort check
     }
-  };
+  }, [surahNum]);
+
+  useEffect(() => {
+    void checkOfflineAudioStatus(selectedQari.id);
+  }, [selectedQari.id, checkOfflineAudioStatus]);
 
   const handleDownloadAudio = async () => {
     if (downloadProgress !== null || !surahMeta) return;
     try {
       setDownloadProgress(1);
-      const meta = await downloadSurahAudio(surahNum, surahMeta.englishName, (pct) => {
-        setDownloadProgress(pct);
-      });
+      const qari = selectedQariRef.current;
+      const remoteUrl = qari.isUrduTranslationMode
+        ? null
+        : getQariFullSurahAudioUrl(qari, surahNum);
+      const meta = await downloadSurahAudio(
+        surahNum,
+        surahMeta.englishName,
+        (pct) => {
+          setDownloadProgress(pct);
+        },
+        { qariId: qari.id, remoteUrl },
+      );
       setIsAudioDownloaded(true);
       setDownloadedSizeMb(meta.sizeMb);
       setToastMessage(`Downloaded ${surahMeta.englishName} audio (${meta.sizeMb} MB) for offline use`);
@@ -330,16 +401,31 @@ export default function QuranReaderScreen() {
     }
   };
 
-  const handleDeleteAudio = async () => {
-    try {
-      await deleteDownloadedSurahAudio(surahNum);
-      setIsAudioDownloaded(false);
-      setDownloadedSizeMb(0);
-      setToastMessage('Offline audio deleted to free storage');
-      setTimeout(() => setToastMessage(null), 3000);
-    } catch {
-      // best-effort
-    }
+  const handleDeleteAudio = () => {
+    const qari = selectedQariRef.current;
+    const surahLabel = surahMeta?.englishName || `Surah ${surahNum}`;
+    Alert.alert(
+      'Delete Offline Audio?',
+      `Remove downloaded ${surahLabel} audio (${downloadedSizeMb} MB) for ${qari.nameEn} from this device?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteDownloadedSurahAudio(surahNum, qari.id);
+              setIsAudioDownloaded(false);
+              setDownloadedSizeMb(0);
+              setToastMessage('Offline audio deleted to free storage');
+              setTimeout(() => setToastMessage(null), 3000);
+            } catch {
+              // best-effort
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleCycleSpeed = async () => {
@@ -360,10 +446,9 @@ export default function QuranReaderScreen() {
       if (!surahMeta) throw new Error('Invalid surah number');
       const data = await fetchSurah(surahNum, surahMeta.blogSlug, surahMeta.englishName);
       setSurahData(data);
-      setIsOffline(Date.now() - data.fetchedAt > 60000);
+      setIsOffline(data.source === 'cache' || data.source === 'starter');
       setStatus('ready');
       await saveLastRead({ surahNumber: surahNum, ayatNumber: initialAyat, surahName: surahMeta.englishName, timestamp: Date.now() });
-      await incrementKhatamAyats(1);
     } catch (err) {
       console.error('loadSurah error:', err);
       setStatus('error');
@@ -500,6 +585,13 @@ export default function QuranReaderScreen() {
       });
 
       const qari = selectedQariRef.current;
+      if (!canQariPlayPerAyah(qari)) {
+        setAudioLoading(false);
+        setToastMessage(`${qari.nameEn} supports full-Surah streaming. Playing full Surah instead.`);
+        setTimeout(() => setToastMessage(null), 2800);
+        void playFullSurahAudio(0);
+        return;
+      }
       const audioUrl = getQariAyatAudioUrl(qari, surahNum, ayatNum);
       currentAudioUrlRef.current = audioUrl;
       currentPositionMsRef.current = initialPositionMs;
@@ -544,7 +636,12 @@ export default function QuranReaderScreen() {
         if (!playbackStatus.isLoaded) return;
 
         currentPositionMsRef.current = playbackStatus.positionMillis || 0;
-        if (playbackStatus.positionMillis && playbackStatus.positionMillis > 1000) {
+        if (
+          playbackStatus.positionMillis &&
+          playbackStatus.positionMillis > 1000 &&
+          (playbackStatus.didJustFinish || Date.now() - lastSavedWallMs >= 5000)
+        ) {
+          lastSavedWallMs = Date.now();
           void saveQuranAudioPlayback({
             surahNumber: surahNum,
             ayatNumber: ayatNum,
@@ -558,6 +655,7 @@ export default function QuranReaderScreen() {
         }
 
         if (playbackStatus.didJustFinish) {
+          recordAyatProgress(ayatNum, true);
           const targetRepeats = hifzLoopCountRef.current;
           if (targetRepeats === 0 || hifzRepeatDoneRef.current + 1 < targetRepeats) {
             hifzRepeatDoneRef.current += 1;
@@ -624,10 +722,14 @@ export default function QuranReaderScreen() {
       let usingUrduTranslation = false;
 
       if (!qari.isUrduTranslationMode) {
-        streamUri = getQariFullSurahAudioUrl(qari, surahNum);
+        const qariRemote = getQariFullSurahAudioUrl(qari, surahNum);
+        const playable = await getPlayableSurahAudioUri(surahNum, qari.id, qariRemote);
+        if (playable.isOffline || qariRemote) {
+          streamUri = playable.uri;
+        }
       }
       if (!streamUri) {
-        const playable = await getPlayableSurahAudioUri(surahNum);
+        const playable = await getPlayableSurahAudioUri(surahNum, 'urdu_translation');
         streamUri = playable.uri;
         usingUrduTranslation = true;
       }
@@ -684,6 +786,7 @@ export default function QuranReaderScreen() {
             lastSyncedAyatRef.current = syncedAyat;
             setPlayingAyatNum(syncedAyat);
             scrollToAyat(syncedAyat);
+            recordAyatProgress(syncedAyat, true);
           }
         }
         if (posMs > 2000 && (playbackStatus.didJustFinish || Date.now() - lastSavedWallMs >= 10000)) {
@@ -1022,6 +1125,8 @@ export default function QuranReaderScreen() {
           maxToRenderPerBatch={10}
           windowSize={7}
           removeClippedSubviews={Platform.OS === 'android'}
+          viewabilityConfig={viewabilityConfigRef.current}
+          onViewableItemsChanged={onViewableItemsChanged}
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
               flatListRef.current?.scrollToOffset({
@@ -1334,6 +1439,7 @@ export default function QuranReaderScreen() {
         selectedQariId={selectedQari.id}
         onSelectQari={(qari) => {
           void stopCurrentAudio();
+          void savePreferredQari(qari);
           setSelectedQari(qari);
           setToastMessage(`Reciter: ${qari.nameEn}`);
           setTimeout(() => setToastMessage(null), 2000);

@@ -28,6 +28,29 @@ export interface SurahData {
   totalAyat: number;
   ayats: QuranAyat[];
   fetchedAt: number;
+  /** Distinguishes true offline cache/starter data from freshly fetched network responses. */
+  source?: 'cache' | 'network' | 'starter';
+}
+
+/**
+ * Strips a duplicated leading Bismillah from Ayah 1 on Surahs other than Al-Fatihah (1)
+ * and At-Tawbah (9), since the reader UI displays a single Bismillah banner above the list.
+ * Matches both standard and Uthmani spellings (including BOM, Alef Wasla, sukun variants, and Tatweel).
+ */
+export function stripLeadingBismillah(text: string, surahNumber: number, ayatNumber: number): string {
+  if (!text || surahNumber === 1 || surahNumber === 9 || ayatNumber !== 1) return text;
+  const cleaned = text.replace(/^\uFEFF/, '');
+  const bismillahPrefix =
+    /^\s*بِس[\u0640\u0652\u06E1]*مِ\s+[اٱ]ل[\u0651\u064E\u064B\u0640]*ل[\u0651\u064E\u0670\u0640]*ه[\u0650\u064D]*\s+[اٱ]لر[\u0651\u064E\u0640]*ح[\u0652\u06E1]*م[\u064E\u0640\u0670]*ن[\u0650]*\s+[اٱ]لر[\u0651\u064E\u0640]*ح[\u0650]*[يی][\u0652\u06E1]*م[\u0650]*\s+/u;
+  return cleaned.replace(bismillahPrefix, '').trimStart();
+}
+
+export function normalizeSurahAyats(surahNumber: number, ayats: QuranAyat[]): QuranAyat[] {
+  return ayats.map((a) =>
+    a.number === 1
+      ? { ...a, arabic: stripLeadingBismillah(a.arabic, surahNumber, a.number) }
+      : a
+  );
 }
 
 // API endpoints
@@ -118,7 +141,7 @@ async function fetchFromAlquranCloud(surahNumber: number): Promise<{ ayats: Qura
   const ayats: QuranAyat[] = arabicEdition.ayahs.map((a: any, idx: number) => ({
     number: a.numberInSurah,
     globalNumber: a.number,
-    arabic: a.text,
+    arabic: stripLeadingBismillah(a.text, surahNumber, a.numberInSurah),
     roman: transliterationEdition.ayahs[idx]?.text || '',
     urduMeaning: urduEdition.ayahs[idx]?.text || '',
     surahNumber,
@@ -153,7 +176,7 @@ async function fetchFromQuranCom(surahNumber: number, surahName: string): Promis
     return {
       number: v.verse_number,
       globalNumber: v.id,
-      arabic: v.text_uthmani || '',
+      arabic: stripLeadingBismillah(v.text_uthmani || '', surahNumber, v.verse_number),
       roman: cleanRoman,
       urduMeaning: cleanUrdu,
       surahNumber,
@@ -215,7 +238,11 @@ export async function fetchSurah(surahNumber: number, blogSlug: string, surahNam
     try {
       const parsed: SurahData = JSON.parse(cached);
       if (parsed.ayats && parsed.ayats.length > 0) {
-        return parsed;
+        return {
+          ...parsed,
+          ayats: normalizeSurahAyats(surahNumber, parsed.ayats),
+          source: 'cache',
+        };
       }
     } catch {
       // Cache corrupted, continue to fetch
@@ -258,7 +285,11 @@ export async function fetchSurah(surahNumber: number, blogSlug: string, surahNam
       // 4. Last Line of Defense: Check if this Surah is in the bundled STARTER_SURAHS
       if (STARTER_SURAHS[surahNumber]) {
         console.log(`[QuranApi] Serving offline bundled starter data for Surah ${surahNumber}`);
-        return STARTER_SURAHS[surahNumber];
+        return {
+          ...STARTER_SURAHS[surahNumber],
+          ayats: normalizeSurahAyats(surahNumber, STARTER_SURAHS[surahNumber].ayats),
+          source: 'starter',
+        };
       }
 
       // Re-throw if totally unavailable and not in starters
@@ -290,10 +321,14 @@ export async function fetchSurah(surahNumber: number, blogSlug: string, surahNam
     fetchedAt: Date.now(),
   };
 
-  // 5. Cache for offline future use
-  await cacheSurah(surahNumber, JSON.stringify(surahData));
+  // 5. Cache for offline future use (persist without transient 'network' source flag)
+  const toCache: SurahData = {
+    ...surahData,
+    ayats: normalizeSurahAyats(surahNumber, resultAyats),
+  };
+  await cacheSurah(surahNumber, JSON.stringify(toCache));
 
-  return surahData;
+  return { ...toCache, source: 'network' };
 }
 
 // ─── Fetch + Serve Daily Ayat ─────────────────────────────────────────────────

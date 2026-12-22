@@ -30,6 +30,7 @@ import { useFonts } from 'expo-font';
 import { SUFFAH_FONT_ASSETS } from '@/theme/fonts';
 import { initPushNotifications, registerDevicePushToken } from '@/lib/pushNotifications';
 import { syncAutomatedNotificationSchedules } from '@/lib/scheduledDailyNotifications';
+import { scheduleOfflinePrayerAlarms } from '@/lib/prayerAlarmService';
 import { checkAndTriggerInactivityNudge } from '@/lib/inactivityNudge';
 import { validateConfig, getMissingConfigVars } from '@/lib/config';
 import { dedupeNotificationEvent, resolveRouteFromNotificationData } from '@/lib/notificationCenter';
@@ -539,7 +540,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     initPushNotifications()
-      .then(() => syncAutomatedNotificationSchedules())
+      .then(() =>
+        Promise.allSettled([
+          syncAutomatedNotificationSchedules(),
+          scheduleOfflinePrayerAlarms(undefined, undefined, { requestPermissionIfMissing: false }),
+        ])
+      )
       .catch((error) => {
       console.log('[Notifications] initPushNotifications effect ERROR', error);
     });

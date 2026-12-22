@@ -27,6 +27,7 @@ import {
   AudioPlaybackState,
 } from '@/lib/azaanAudioService';
 import { AzaanPreference, AzaanRecitation } from '@/types/islamic';
+import { scheduleOfflinePrayerAlarms } from '@/lib/prayerAlarmService';
 
 export default function AzaanAudioScreen() {
   const router = useRouter();
@@ -106,6 +107,7 @@ export default function AzaanAudioScreen() {
     };
     setPreferences(updated);
     await saveAzaanPreferences(updated);
+    void scheduleOfflinePrayerAlarms(undefined, undefined, { customAzaanPrefs: updated }).catch(() => {});
   };
 
   const handleUpdateNotificationSound = async (
@@ -129,6 +131,7 @@ export default function AzaanAudioScreen() {
     };
     setPreferences(updated);
     await saveAzaanPreferences(updated);
+    void scheduleOfflinePrayerAlarms(undefined, undefined, { customAzaanPrefs: updated }).catch(() => {});
   };
 
   const handleTogglePreAzaan = async (value: boolean) => {
@@ -139,6 +142,7 @@ export default function AzaanAudioScreen() {
     };
     setPreferences(updated);
     await saveAzaanPreferences(updated);
+    void scheduleOfflinePrayerAlarms(undefined, undefined, { customAzaanPrefs: updated }).catch(() => {});
   };
 
   return (

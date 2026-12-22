@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated, I18nManager, Platform, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -26,7 +26,8 @@ import { LivePrayerSection } from '@/components/dashboard/LivePrayerSection';
 import { QuickAccessGrid } from '@/components/dashboard/QuickAccessGrid';
 import { buildTodaysJourneyChecklist, computeDashboardStats } from '@/lib/studentDashboardHelpers';
 import { ROUTES } from '@/lib/routes';
-import { formatHijri, formatTime } from '@/lib/hijriFormat';
+import { formatHijri } from '@/lib/hijriFormat';
+import { formatClock, resolveCityTimeZone } from '@/lib/prayerTimes';
 import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 
 interface StaffHomeDashboardProps {
@@ -46,7 +47,12 @@ const StaffHomeDashboard = React.memo(function StaffHomeDashboard({
   onRefresh,
   refreshing,
 }: StaffHomeDashboardProps) {
-  const { currentPrayer, nextPrayer } = usePrayerSchedule({ liveTick: false });
+  const { prayerSettings, currentPrayer, nextPrayer } = usePrayerSchedule({ liveTick: false });
+  const activeTimeZone = resolveCityTimeZone(prayerSettings || undefined);
+  const formatCityTime = useCallback(
+    (d: Date) => formatClock(d, activeTimeZone),
+    [activeTimeZone]
+  );
 
   if (kind === 'admin') {
     return (
@@ -56,7 +62,7 @@ const StaffHomeDashboard = React.memo(function StaffHomeDashboard({
         hijriDate={hijriDate}
         currentPrayer={currentPrayer}
         nextPrayer={nextPrayer}
-        formatTime={formatTime}
+        formatTime={formatCityTime}
         onRefresh={onRefresh}
         refreshing={refreshing}
       />
@@ -70,7 +76,7 @@ const StaffHomeDashboard = React.memo(function StaffHomeDashboard({
       hijriDate={hijriDate}
       currentPrayer={currentPrayer}
       nextPrayer={nextPrayer}
-      formatTime={formatTime}
+      formatTime={formatCityTime}
       onRefresh={onRefresh}
       refreshing={refreshing}
     />

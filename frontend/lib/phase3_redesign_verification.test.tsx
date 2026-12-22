@@ -190,6 +190,9 @@ jest.mock('@/lib/emailVerificationAnalytics', () => ({
 jest.mock('@/lib/prayerTimes', () => ({
   calculatePrayerTimes: jest.fn(() => []),
   getPrayerCalculationSettings: jest.fn(() => ({})),
+  resolvePrayerCalculationSettings: jest.fn(() => ({})),
+  resolveCityTimeZone: jest.fn(() => undefined),
+  formatClock: jest.fn(() => ''),
   getPrayerWindow: jest.fn(() => ({ current: null, next: null, progressRatio: 0 })),
 }));
 jest.mock('@/lib/prayerStorage', () => ({

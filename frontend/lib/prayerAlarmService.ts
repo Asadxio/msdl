@@ -2,13 +2,24 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import {
   calculatePrayerTimes,
-  getPrayerCalculationSettings,
-  type PrayerTime,
+  formatClock,
+  getDatePartsInTimeZone,
+  resolvePrayerCalculationSettings,
 } from './prayerTimes';
 import { loadPrayerSettings, type PrayerSettings } from './prayerStorage';
+import { getAzaanPreferences } from './azaanAudioService';
+import type { AzaanPreference } from '@/types/islamic';
 
 export const PRAYER_ALARMS_CONFIG_KEY = '@msdl_prayer_alarms_config';
 export const PRAYER_ALARM_CHANNEL_ID = 'prayer_alarms';
+export const PRAYER_ALARM_SILENT_CHANNEL_ID = 'prayer_alarms_silent';
+export const PRAYER_ALARM_BUFFER_DAYS = 7;
+
+export interface SchedulePrayerAlarmsOptions {
+  /** When false (e.g. cold-start refresh), skips OS permission prompt if not yet granted. */
+  requestPermissionIfMissing?: boolean;
+  customAzaanPrefs?: AzaanPreference;
+}
 
 export interface PrayerAlarmsConfig {
   enabled: boolean;
@@ -75,6 +86,16 @@ async function ensurePrayerAlarmChannel(): Promise<void> {
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       bypassDnd: false,
     });
+    await Notifications.setNotificationChannelAsync(PRAYER_ALARM_SILENT_CHANNEL_ID, {
+      name: 'Silent Prayer Reminders',
+      description: 'Quiet visual reminders for prayers set to Silent in Azaan Audio preferences',
+      importance: Notifications.AndroidImportance.LOW,
+      sound: null,
+      enableVibrate: false,
+      lightColor: '#0FA958',
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: false,
+    });
   } catch (err) {
     console.warn('[PrayerAlarmService] Error creating alarm channel:', err);
   }
@@ -100,25 +121,29 @@ export async function cancelAllPrayerAlarms(): Promise<void> {
 }
 
 /**
- * Schedules offline local notifications on the device for the next 24-48 hours.
+ * Schedules offline local notifications on the device for the next 7 days
+ * (42 max alerts, safely within OS pending-notification limits alongside daily reminders).
  * Works completely OFFLINE without any active internet connection.
  */
 export async function scheduleOfflinePrayerAlarms(
   customSettings?: PrayerSettings,
-  customConfig?: PrayerAlarmsConfig
+  customConfig?: PrayerAlarmsConfig,
+  options?: SchedulePrayerAlarmsOptions
 ): Promise<number> {
   try {
     const Notifications = require('expo-notifications');
     const config = customConfig || (await loadPrayerAlarmsConfig());
+    const azaanPrefs = options?.customAzaanPrefs || (await getAzaanPreferences());
 
-    if (!config.enabled) {
+    if (!config.enabled || azaanPrefs?.enabled === false) {
       await cancelAllPrayerAlarms();
       return 0;
     }
 
+    const requestPermissionIfMissing = options?.requestPermissionIfMissing !== false;
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
-    if (existingStatus !== 'granted') {
+    if (existingStatus !== 'granted' && requestPermissionIfMissing) {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
@@ -131,21 +156,24 @@ export async function scheduleOfflinePrayerAlarms(
     await cancelAllPrayerAlarms();
 
     const settings = customSettings || (await loadPrayerSettings());
-    const baseSettings = getPrayerCalculationSettings(
-      settings.method === 'auto' ? settings.country : settings.method
-    );
-    const calcSettings = {
-      ...baseSettings,
-      ...(settings.asrFactor ? { asrFactor: settings.asrFactor } : {}),
-      ...(settings.shafaqType ? { shafaqType: settings.shafaqType } : {}),
-    };
+    const calcSettings = resolvePrayerCalculationSettings(settings);
+    const activeTimeZone = calcSettings.timeZone;
 
     const now = new Date();
+    const { year: startY, month: startM, day: startD } = getDatePartsInTimeZone(now, activeTimeZone);
+    const effectivePreMinutes =
+      config.reminderMinutesBefore > 0
+        ? config.reminderMinutesBefore
+        : azaanPrefs?.preAzaanReminder
+        ? 10
+        : 0;
     let scheduledCount = 0;
 
-    // Schedule for today and tomorrow (48-hour local buffer)
-    for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
-      const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset);
+    // Schedule for 7 days (safe buffer against OS notification limits)
+    for (let dayOffset = 0; dayOffset < PRAYER_ALARM_BUFFER_DAYS; dayOffset++) {
+      const targetDate = activeTimeZone
+        ? new Date(Date.UTC(startY, startM - 1, startD + dayOffset, 12, 0, 0))
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset);
       const times = calculatePrayerTimes(
         targetDate,
         settings.latitude,
@@ -166,10 +194,17 @@ export async function scheduleOfflinePrayerAlarms(
         if (config[prayerKey] === false) {
           continue;
         }
+        const azaanNotifKey = (prayerKey === 'zuhr' ? 'dhuhr' : prayerKey) as keyof NonNullable<AzaanPreference['prayerNotifications']>;
+        const soundMode =
+          prayerKey === 'tahajjud'
+            ? 'beep'
+            : azaanPrefs?.prayerNotifications?.[azaanNotifKey] || 'full_azaan';
+        const isSilent = soundMode === 'silent';
+        const channelId = isSilent ? PRAYER_ALARM_SILENT_CHANNEL_ID : PRAYER_ALARM_CHANNEL_ID;
 
         const prayerTime = new Date(prayer.time);
         const triggerTime = new Date(
-          prayerTime.getTime() - (config.reminderMinutesBefore || 0) * 60 * 1000
+          prayerTime.getTime() - effectivePreMinutes * 60 * 1000
         );
 
         // Only schedule if in future
@@ -178,17 +213,13 @@ export async function scheduleOfflinePrayerAlarms(
         }
 
         const prayerMeta = PRAYER_URDU_MAP[prayer.name] || { urduName: prayer.name, emoji: '🕌' };
-        const timeFormatted = prayerTime.toLocaleTimeString([], {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        });
+        const timeFormatted = formatClock(prayerTime, activeTimeZone);
 
         const identifier = `msdl_prayer_alarm_${prayer.name}_${triggerTime.getTime()}`;
 
         const title = `${prayerMeta.emoji} وقتِ صلاۃ: ${prayerMeta.urduName} (${prayer.name})`;
-        const body = config.reminderMinutesBefore > 0
-          ? `${prayerMeta.urduName} کا وقت ${config.reminderMinutesBefore} منٹ میں شروع ہونے والا ہے (${timeFormatted})۔ وضو و نماز کی تیاری کریں۔`
+        const body = effectivePreMinutes > 0
+          ? `${prayerMeta.urduName} کا وقت ${effectivePreMinutes} منٹ میں شروع ہونے والا ہے (${timeFormatted})۔ وضو و نماز کی تیاری کریں۔`
           : `${prayerMeta.urduName} کا وقت شروع ہو چکا ہے (${timeFormatted})۔ نماز قائم کریں اور قربِ الٰہی حاصل کریں۔`;
 
         await Notifications.scheduleNotificationAsync({
@@ -196,19 +227,24 @@ export async function scheduleOfflinePrayerAlarms(
           content: {
             title,
             body,
-            sound: 'default',
-            priority: Notifications.AndroidNotificationPriority.MAX,
+            // Custom bundled Azaan audio awaits licensed res/raw assets; never use unverified remote audio for OS alarms.
+            sound: isSilent ? false : 'default',
+            priority: isSilent
+              ? Notifications.AndroidNotificationPriority.LOW
+              : Notifications.AndroidNotificationPriority.MAX,
             categoryIdentifier: 'prayer_alarm',
-            channelId: PRAYER_ALARM_CHANNEL_ID,
             data: {
               type: 'prayer_alarm',
               prayer: prayer.name,
               time: prayerTime.toISOString(),
+              channelId,
+              soundMode,
             },
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: triggerTime,
+            channelId,
           },
         });
 

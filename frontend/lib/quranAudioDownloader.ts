@@ -13,10 +13,17 @@ export const DOWNLOADED_SURAHS_INDEX_KEY = '@msdl_downloaded_surahs_index';
 export interface DownloadedSurahMeta {
   surahNumber: number;
   surahName: string;
+  qariId?: string;
   sizeBytes: number;
   sizeMb: number;
   downloadedAt: number;
   localUri: string;
+}
+
+function sanitizeQariKey(qariId?: string): string {
+  const raw = String(qariId || 'urdu_translation').trim().toLowerCase();
+  if (!raw || raw === 'urdu_translation') return 'urdu_translation';
+  return raw.replace(/[^a-z0-9_-]/g, '_');
 }
 
 /**
@@ -35,20 +42,24 @@ function getQuranAudioDir(): Directory {
 }
 
 /**
- * Get File handle for a specific Surah audio file
+ * Get File handle for a specific Surah audio file.
+ * Preserves legacy `surah_{sss}.mp3` naming for Urdu translation audio while keying
+ * other Qaris separately so downloads never collide.
  */
-function getSurahAudioFile(surahNumber: number): File {
+function getSurahAudioFile(surahNumber: number, qariId?: string): File {
   const sStr = String(surahNumber).padStart(3, '0');
+  const qKey = sanitizeQariKey(qariId);
   const dir = getQuranAudioDir();
-  return new File(dir, `surah_${sStr}.mp3`);
+  const filename = qKey === 'urdu_translation' ? `surah_${sStr}.mp3` : `surah_${sStr}_${qKey}.mp3`;
+  return new File(dir, filename);
 }
 
 /**
  * Checks if a Surah audio is already downloaded and present on disk
  */
-export async function isSurahAudioDownloaded(surahNumber: number): Promise<boolean> {
+export async function isSurahAudioDownloaded(surahNumber: number, qariId?: string): Promise<boolean> {
   try {
-    const file = getSurahAudioFile(surahNumber);
+    const file = getSurahAudioFile(surahNumber, qariId);
     return Boolean(file.exists && file.size && file.size > 1024);
   } catch {
     return false;
@@ -56,23 +67,28 @@ export async function isSurahAudioDownloaded(surahNumber: number): Promise<boole
 }
 
 /**
- * Returns playable audio URI: local file:// URI if downloaded, otherwise remote CDN URL
+ * Returns playable audio URI: local file:// URI if downloaded for the given Qari, otherwise remote CDN URL
  */
-export async function getPlayableSurahAudioUri(surahNumber: number): Promise<{ uri: string; isOffline: boolean }> {
-  const isDownloaded = await isSurahAudioDownloaded(surahNumber);
+export async function getPlayableSurahAudioUri(
+  surahNumber: number,
+  qariId?: string,
+  remoteFallbackUrl?: string | null,
+): Promise<{ uri: string; isOffline: boolean }> {
+  const qKey = sanitizeQariKey(qariId);
+  const isDownloaded = await isSurahAudioDownloaded(surahNumber, qKey);
   if (isDownloaded) {
-    const file = getSurahAudioFile(surahNumber);
+    const file = getSurahAudioFile(surahNumber, qKey);
     return { uri: file.uri, isOffline: true };
   }
-  return { uri: getFullSurahUrduAudioUrl(surahNumber), isOffline: false };
+  return { uri: remoteFallbackUrl || getFullSurahUrduAudioUrl(surahNumber), isOffline: false };
 }
 
 /**
  * Gets the size in Megabytes of a downloaded Surah
  */
-export async function getSurahAudioSizeMb(surahNumber: number): Promise<number> {
+export async function getSurahAudioSizeMb(surahNumber: number, qariId?: string): Promise<number> {
   try {
-    const file = getSurahAudioFile(surahNumber);
+    const file = getSurahAudioFile(surahNumber, qariId);
     if (file.exists && typeof file.size === 'number') {
       return Number((file.size / (1024 * 1024)).toFixed(1));
     }
@@ -88,14 +104,19 @@ export async function getSurahAudioSizeMb(surahNumber: number): Promise<number> 
 export async function downloadSurahAudio(
   surahNumber: number,
   surahName: string,
-  onProgress?: (progressPercent: number) => void
+  onProgress?: (progressPercent: number) => void,
+  options?: { qariId?: string; remoteUrl?: string | null },
 ): Promise<DownloadedSurahMeta> {
   const netCheck = await canDownloadOnCurrentNetwork();
   if (!netCheck.allowed) {
     throw new Error(netCheck.reason || 'Downloads are restricted to Wi-Fi in Settings.');
   }
-  const file = getSurahAudioFile(surahNumber);
-  const remoteUrl = getFullSurahUrduAudioUrl(surahNumber);
+  const qKey = sanitizeQariKey(options?.qariId);
+  const file = getSurahAudioFile(surahNumber, qKey);
+  const remoteUrl =
+    qKey === 'urdu_translation' || !options?.remoteUrl
+      ? getFullSurahUrduAudioUrl(surahNumber)
+      : options.remoteUrl;
 
   try {
     onProgress?.(20);
@@ -103,8 +124,8 @@ export async function downloadSurahAudio(
     try {
       downloadedFile = await File.downloadFileAsync(remoteUrl, file, { idempotent: true });
     } catch (primaryErr) {
-      console.warn(`[QuranDownloader] Urdu translation audio download failed for Surah ${surahNumber}:`, primaryErr);
-      throw new Error(`Urdu translation audio for Surah ${surahNumber} is temporarily unavailable. Please try again later.`);
+      console.warn(`[QuranDownloader] Audio download failed for Surah ${surahNumber} (${qKey}):`, primaryErr);
+      throw new Error(`Audio for Surah ${surahNumber} is temporarily unavailable. Please try again later.`);
     }
     onProgress?.(85);
 
@@ -118,6 +139,7 @@ export async function downloadSurahAudio(
     const meta: DownloadedSurahMeta = {
       surahNumber,
       surahName,
+      qariId: qKey,
       sizeBytes,
       sizeMb,
       downloadedAt: Date.now(),
@@ -142,13 +164,14 @@ export async function downloadSurahAudio(
 /**
  * Deletes a downloaded Surah audio from device to free disk space
  */
-export async function deleteDownloadedSurahAudio(surahNumber: number): Promise<void> {
+export async function deleteDownloadedSurahAudio(surahNumber: number, qariId?: string): Promise<void> {
   try {
-    const file = getSurahAudioFile(surahNumber);
+    const qKey = sanitizeQariKey(qariId);
+    const file = getSurahAudioFile(surahNumber, qKey);
     if (file.exists) {
       file.delete();
     }
-    await removeFromDownloadedIndex(surahNumber);
+    await removeFromDownloadedIndex(surahNumber, qKey);
   } catch (err) {
     console.warn('deleteDownloadedSurahAudio error:', err);
   }
@@ -160,7 +183,10 @@ export async function deleteDownloadedSurahAudio(surahNumber: number): Promise<v
 async function saveToDownloadedIndex(meta: DownloadedSurahMeta): Promise<void> {
   try {
     const existing = await getAllDownloadedSurahs();
-    const filtered = existing.filter((item) => item.surahNumber !== meta.surahNumber);
+    const metaQKey = sanitizeQariKey(meta.qariId);
+    const filtered = existing.filter(
+      (item) => !(item.surahNumber === meta.surahNumber && sanitizeQariKey(item.qariId) === metaQKey)
+    );
     const updated = [meta, ...filtered];
     await AsyncStorage.setItem(DOWNLOADED_SURAHS_INDEX_KEY, JSON.stringify(updated));
   } catch (err) {
@@ -171,10 +197,13 @@ async function saveToDownloadedIndex(meta: DownloadedSurahMeta): Promise<void> {
 /**
  * Helper: Remove metadata entry from downloaded index
  */
-async function removeFromDownloadedIndex(surahNumber: number): Promise<void> {
+async function removeFromDownloadedIndex(surahNumber: number, qariId?: string): Promise<void> {
   try {
     const existing = await getAllDownloadedSurahs();
-    const updated = existing.filter((item) => item.surahNumber !== surahNumber);
+    const qKey = sanitizeQariKey(qariId);
+    const updated = existing.filter(
+      (item) => !(item.surahNumber === surahNumber && sanitizeQariKey(item.qariId) === qKey)
+    );
     await AsyncStorage.setItem(DOWNLOADED_SURAHS_INDEX_KEY, JSON.stringify(updated));
   } catch (err) {
     console.warn('removeFromDownloadedIndex error:', err);

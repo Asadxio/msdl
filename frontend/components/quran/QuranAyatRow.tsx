@@ -198,7 +198,6 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
             lineHeight: fontSize * 2,
             color: palette.arabicColor,
             writingDirection: 'rtl',
-            fontFamily: Platform.select({ ios: 'Geeza Pro', android: 'serif', default: 'serif' }),
           },
         ]}
       >

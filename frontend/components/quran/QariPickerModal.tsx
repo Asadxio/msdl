@@ -17,7 +17,7 @@ import {
   CURATED_QARIS,
   QuranReciter,
   fetchAllQaris,
-  savePreferredQariId,
+  savePreferredQari,
 } from '@/lib/quranExtrasService';
 
 interface QariPickerModalProps {
@@ -130,7 +130,7 @@ export function QariPickerModal({
                     },
                   ]}
                   onPress={() => {
-                    void savePreferredQariId(item.id);
+                    void savePreferredQari(item);
                     onSelectQari(item);
                     onClose();
                   }}

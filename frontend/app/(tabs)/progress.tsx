@@ -23,7 +23,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
-import { calculatePrayerTimes, getPrayerCalculationSettings, getPrayerWindow } from '@/lib/prayerTimes';
+import { calculatePrayerTimes, getPrayerWindow, resolvePrayerCalculationSettings } from '@/lib/prayerTimes';
 import { loadPrayerSettings, subscribeToPrayerSettings } from '@/lib/prayerStorage';
 import { TodaysJourneyCard } from '@/components/dashboard/TodaysJourneyCard';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -144,7 +144,7 @@ export default function ProgressScreen() {
         return;
       }
       const now = new Date();
-      const calc = getPrayerCalculationSettings(st.method === 'auto' ? st.country : st.method);
+      const calc = resolvePrayerCalculationSettings(st);
       const prayers = calculatePrayerTimes(now, st.latitude, st.longitude, calc, st.altitude);
       const win = getPrayerWindow(prayers, now, st.latitude, st.longitude, calc, st.altitude);
       setHasPrayerWindow(Boolean(win.current && win.next));

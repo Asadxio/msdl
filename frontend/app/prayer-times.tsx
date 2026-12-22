@@ -25,7 +25,13 @@ import { RADIUS, SPACING } from '@/constants/theme';
 import {
   PrayerTime as LibPrayerTime,
   calculatePrayerTimes,
+  calculateSunsetTime,
+  formatClock,
+  formatIshaMethodMeta,
+  getLocalDateKey,
   getPrayerCalculationSettings,
+  getPrayerWindow,
+  resolvePrayerCalculationSettings,
   PRAYER_METHODS,
   getSunProgressPercent,
   getMakruhWindows,
@@ -59,6 +65,10 @@ import {
   saveQazaRecord,
   loadQazaLogs,
   addQazaLog,
+  loadQazaTarget,
+  saveQazaTarget,
+  computeQazaChange,
+  formatLocalDateKey,
   QazaRecord,
   QazaLogEntry,
   DEFAULT_QAZA_RECORD,
@@ -183,6 +193,7 @@ export default function PrayerTimesScreen() {
       const st = await loadPrayerSettings();
       const qz = await loadQazaRecord();
       const logs = await loadQazaLogs();
+      const target = await loadQazaTarget();
       const ac = await loadPrayerAlarmsConfig();
       if (!alive) return;
       setSettings(st);
@@ -195,6 +206,7 @@ export default function PrayerTimesScreen() {
       setManualAlt((st.altitude || 0).toString());
       setQaza(qz);
       setQazaLogs(logs);
+      setQazaTarget(target);
       setAlarmConfig(ac);
     })();
     const unsub = subscribeToPrayerSettings((sNext) => {
@@ -257,6 +269,13 @@ export default function PrayerTimesScreen() {
       } catch {
         // Coordinates remain valid offline
       }
+      const deviceTimeZone = (() => {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+        } catch {
+          return undefined;
+        }
+      })();
       await savePrayerSettings({
         ...settings,
         locationMode: 'auto',
@@ -266,6 +285,7 @@ export default function PrayerTimesScreen() {
         city,
         state,
         country,
+        timeZone: deviceTimeZone,
         method: methodOverride as any,
         shafaqType,
         asrFactor,
@@ -310,6 +330,7 @@ export default function PrayerTimesScreen() {
           city,
           state,
           country,
+          timeZone: undefined,
           method: methodOverride as any,
           shafaqType,
           asrFactor,
@@ -347,6 +368,7 @@ export default function PrayerTimesScreen() {
       city: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
       state: alt > 0 ? `Alt: ${alt}m` : 'Manual',
       country: 'Override',
+      timeZone: undefined,
       method: methodOverride as any,
       shafaqType,
       asrFactor,
@@ -389,42 +411,47 @@ export default function PrayerTimesScreen() {
     await scheduleOfflinePrayerAlarms(settings, nextConfig);
   };
 
-  const calcSettings = useMemo(() => {
-    let base = PRAYER_METHODS.muslimWorldLeague;
-    if (settings.method === 'auto') base = getPrayerCalculationSettings(settings.country);
-    else if (PRAYER_METHODS[settings.method]) base = PRAYER_METHODS[settings.method];
-    return {
-      ...base,
-      asrFactor: settings.asrFactor || asrFactor,
-      shafaqType: settings.shafaqType || shafaqType,
-    };
-  }, [settings, asrFactor, shafaqType]);
+  const calcSettings = useMemo(
+    () =>
+      resolvePrayerCalculationSettings({
+        ...settings,
+        asrFactor: settings.asrFactor || asrFactor,
+        shafaqType: settings.shafaqType || shafaqType,
+      }),
+    [settings, asrFactor, shafaqType],
+  );
+
+  const activeTimeZone = calcSettings.timeZone;
+  const fmtCity = useCallback((d: Date) => formatClock(d, activeTimeZone), [activeTimeZone]);
+  const todayKey = useMemo(() => getLocalDateKey(now, activeTimeZone), [now, activeTimeZone]);
 
   useEffect(() => {
     try {
       const t = calculatePrayerTimes(
-        new Date(),
+        now,
         settings.latitude,
         settings.longitude,
         calcSettings,
         settings.altitude,
       );
       setPrayerTimes(t);
-      setMoonInfo(calculateMoonPhase(new Date()));
+      setMoonInfo(calculateMoonPhase(now));
       setStatus('ready');
     } catch (e) {
       console.error(e);
       setStatus('error');
     }
-  }, [settings, calcSettings]);
+    // Recalculate whenever location/method or the active city calendar day rolls over midnight.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings, calcSettings, todayKey]);
 
   useEffect(() => {
     if (activeTab === 'monthly') {
-      const d = new Date();
+      const [yStr, mStr] = todayKey.split('-');
       setMonthlyRows(
         getMonthlyPrayerTimes(
-          d.getFullYear(),
-          d.getMonth(),
+          parseInt(yStr, 10),
+          parseInt(mStr, 10) - 1,
           settings.latitude,
           settings.longitude,
           calcSettings,
@@ -432,19 +459,22 @@ export default function PrayerTimesScreen() {
         ),
       );
     }
-  }, [activeTab, settings, calcSettings]);
+  }, [activeTab, settings, calcSettings, todayKey]);
 
-  const nextPrayer = useMemo(() => {
-    if (!prayerTimes) return null;
-    const f = prayerTimes.filter((p) => p.kind === 'fard');
-    return f.find((p) => p.time.getTime() > now.getTime()) || f[0] || null;
-  }, [prayerTimes, now]);
+  const prayerWindow = useMemo(() => {
+    if (!prayerTimes || prayerTimes.length === 0) return null;
+    return getPrayerWindow(
+      prayerTimes,
+      now,
+      settings.latitude,
+      settings.longitude,
+      calcSettings,
+      settings.altitude,
+    );
+  }, [prayerTimes, now, settings.latitude, settings.longitude, calcSettings, settings.altitude]);
 
-  const prevPrayer = useMemo(() => {
-    if (!prayerTimes) return null;
-    const f = prayerTimes.filter((p) => p.kind === 'fard');
-    return [...f].reverse().find((p) => p.time.getTime() <= now.getTime()) || null;
-  }, [prayerTimes, now]);
+  const nextPrayer = prayerWindow?.next || null;
+  const prevPrayer = prayerWindow?.current || null;
 
   useEffect(() => {
     if (!nextPrayer) return;
@@ -464,13 +494,28 @@ export default function PrayerTimesScreen() {
     return fj && is ? getSunProgressPercent(now, fj, is) : 0;
   }, [prayerTimes, now]);
 
+  const sunriseTime = prayerTimes?.find((p) => p.name === 'Sunrise')?.time;
+  const sunsetTime = useMemo(
+    () =>
+      calculateSunsetTime(
+        now,
+        settings.latitude,
+        settings.longitude,
+        settings.altitude,
+        activeTimeZone,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayKey, settings.latitude, settings.longitude, settings.altitude, activeTimeZone],
+  );
+  const dayLenMin = sunriseTime ? getDayLengthMinutes(sunriseTime, sunsetTime) : 0;
+  const nightLenMin = 1440 - dayLenMin;
+
   const makruhWindows = useMemo(() => {
     if (!prayerTimes) return [];
     const sr = prayerTimes.find((p) => p.name === 'Sunrise')?.time;
-    const ss = prayerTimes.find((p) => p.name === 'Maghrib')?.time;
     const zw = prayerTimes.find((p) => p.name === 'Zawal')?.time;
-    return sr && ss && zw ? getMakruhWindows(sr, ss, zw) : [];
-  }, [prayerTimes]);
+    return sr && sunsetTime && zw ? getMakruhWindows(sr, sunsetTime, zw) : [];
+  }, [prayerTimes, sunsetTime]);
 
   const isCurrentlyMakruh = useMemo(
     () => makruhWindows.some((w) => now >= w.start && now <= w.end),
@@ -495,11 +540,6 @@ export default function PrayerTimesScreen() {
     if (settings.method === 'auto') return getPrayerCalculationSettings(settings.country).method;
     return PRAYER_METHODS[settings.method]?.method || 'Custom';
   }, [settings]);
-
-  const sunriseTime = prayerTimes?.find((p) => p.name === 'Sunrise')?.time;
-  const sunsetTime = prayerTimes?.find((p) => p.name === 'Maghrib')?.time;
-  const dayLenMin = sunriseTime && sunsetTime ? getDayLengthMinutes(sunriseTime, sunsetTime) : 0;
-  const nightLenMin = 1440 - dayLenMin;
 
   const civilTwilight = useMemo(() => {
     try {
@@ -526,14 +566,15 @@ export default function PrayerTimesScreen() {
   });
 
   const handleQazaChange = async (key: keyof QazaRecord, delta: number) => {
-    const u = { ...qaza, [key]: Math.max(0, (qaza[key] || 0) + delta) };
-    setQaza(u);
-    await saveQazaRecord(u);
-    const updatedLogs = await addQazaLog(key, delta);
+    const { next, appliedDelta } = computeQazaChange(qaza, key, delta);
+    if (appliedDelta === 0) return;
+    setQaza(next);
+    await saveQazaRecord(next);
+    const updatedLogs = await addQazaLog(key, appliedDelta);
     setQazaLogs(updatedLogs);
   };
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => formatLocalDateKey(now), [now]);
   const todayQazaCompleted = useMemo(
     () =>
       qazaLogs
@@ -905,7 +946,7 @@ export default function PrayerTimesScreen() {
                                 {nextPrayer.name === 'Zuhr' ? 'Dhuhr' : nextPrayer.name}
                               </Text>
                               <Text style={[s.nextTime, { color: accentText }]}>
-                                {fmt(nextPrayer.time)}
+                                {fmtCity(nextPrayer.time)}
                               </Text>
                             </View>
                             {prevPrayer ? (
@@ -999,7 +1040,7 @@ export default function PrayerTimesScreen() {
                               {m.label}
                             </Text>
                             <Text style={[s.solarMrkTime, { color: theme.textPrimary }]}>
-                              {m.time ? fmt(m.time) : '--'}
+                              {m.time ? fmtCity(m.time) : '--'}
                             </Text>
                           </View>
                         ))}
@@ -1047,7 +1088,7 @@ export default function PrayerTimesScreen() {
                     </Text>
                     <Text style={[s.sectionMeta, { color: theme.textMuted }]}>
                       {(settings.asrFactor || 2) === 2 ? 'Hanafi' : "Shafi'i"} ·{' '}
-                      {(settings.shafaqType || 'abyad') === 'abyad' ? '18°' : '15°'}
+                      {formatIshaMethodMeta(calcSettings)}
                     </Text>
                   </View>
 
@@ -1163,7 +1204,7 @@ export default function PrayerTimesScreen() {
                             {w.label}
                           </Text>
                           <Text style={[s.makruhRowTime, { color: theme.textMuted }]}>
-                            {fmt(w.start)} – {fmt(w.end)}
+                            {fmtCity(w.start)} – {fmtCity(w.end)}
                           </Text>
                         </View>
                         <Text style={[s.durText, { color: mutedWarnText }]}>{dur} min</Text>
@@ -1219,7 +1260,7 @@ export default function PrayerTimesScreen() {
                             ? [
                                 {
                                   lbl: 'Civil Twilight',
-                                  val: `${fmt(civilTwilight.start)} – ${fmt(civilTwilight.end)}`,
+                                  val: `${fmtCity(civilTwilight.start)} – ${fmtCity(civilTwilight.end)}`,
                                 },
                               ]
                             : []),
@@ -1227,7 +1268,7 @@ export default function PrayerTimesScreen() {
                             ? [
                                 {
                                   lbl: 'Golden Hour',
-                                  val: `${fmt(goldenHour.morningEnd)} / ${fmt(goldenHour.eveningStart)}`,
+                                  val: `${fmtCity(goldenHour.morningEnd)} / ${fmtCity(goldenHour.eveningStart)}`,
                                 },
                               ]
                             : []),
@@ -1522,7 +1563,10 @@ export default function PrayerTimesScreen() {
                           borderColor: theme.borderColor,
                         },
                       ]}
-                      onPress={() => setQazaTarget(tg)}
+                      onPress={() => {
+                        setQazaTarget(tg);
+                        void saveQazaTarget(tg);
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel={`Set daily Qaza target to ${tg}`}
                       accessibilityState={{ selected: qazaTarget === tg }}

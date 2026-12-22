@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   calculatePrayerTimes,
-  getPrayerCalculationSettings,
   getPrayerWindow,
+  resolvePrayerCalculationSettings,
   type PrayerTime,
 } from '@/lib/prayerTimes';
 import {
@@ -63,14 +63,7 @@ export function usePrayerSchedule(options?: { liveTick?: boolean }): PrayerSched
     if (!prayerSettings || isLocationUnavailable) {
       return { prayers: [] as PrayerTime[], current: null, next: null, progress: 0 };
     }
-    const baseSettings = getPrayerCalculationSettings(
-      prayerSettings.method === 'auto' ? prayerSettings.country : prayerSettings.method
-    );
-    const calcSettings = {
-      ...baseSettings,
-      ...(prayerSettings.asrFactor ? { asrFactor: prayerSettings.asrFactor } : {}),
-      ...(prayerSettings.shafaqType ? { shafaqType: prayerSettings.shafaqType } : {}),
-    };
+    const calcSettings = resolvePrayerCalculationSettings(prayerSettings);
     const prayers = calculatePrayerTimes(
       now,
       prayerSettings.latitude,

@@ -125,10 +125,11 @@ describe('Phase 2 Core Experience Verification (WS01, WS03, WS04, WS05)', () => 
     it('forwards asrFactor & shafaqType in both usePrayerSchedule and prayerAlarmService', () => {
       const hookSrc = fs.readFileSync(path.resolve(__dirname, '../hooks/usePrayerSchedule.ts'), 'utf8');
       const alarmSrc = fs.readFileSync(path.resolve(__dirname, './prayerAlarmService.ts'), 'utf8');
-      expect(hookSrc).toContain('prayerSettings.asrFactor');
-      expect(hookSrc).toContain('prayerSettings.shafaqType');
-      expect(alarmSrc).toContain('settings.asrFactor');
-      expect(alarmSrc).toContain('settings.shafaqType');
+      const prayerSrc = fs.readFileSync(path.resolve(__dirname, './prayerTimes.ts'), 'utf8');
+      expect(hookSrc).toContain('resolvePrayerCalculationSettings(prayerSettings)');
+      expect(alarmSrc).toContain('resolvePrayerCalculationSettings(settings)');
+      expect(prayerSrc).toContain('settings.asrFactor');
+      expect(prayerSrc).toContain('settings.shafaqType');
     });
 
     it('renders sub-5m seconds countdown accurately without rounding drift', () => {

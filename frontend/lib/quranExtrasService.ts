@@ -265,6 +265,8 @@ export interface QuranReciter {
   mp3QuranReadId?: number;
   /** Special bundled Urdu translation + Arabic tilawat mode */
   isUrduTranslationMode?: boolean;
+  /** False for dynamic full-surah MP3Quran reciters without a matching EveryAyah folder. */
+  supportsPerAyah?: boolean;
 }
 
 export interface AyahTiming {
@@ -357,11 +359,26 @@ export const CURATED_QARIS: QuranReciter[] = [
 ];
 
 const QARI_PREF_KEY = '@suffah_qari_pref_v1';
+const QARI_PREF_OBJ_KEY = '@suffah_qari_pref_obj_v1';
 const MP3QURAN_RECITERS_CACHE_KEY = '@suffah_mp3quran_reciters_v1';
 const AYAT_TIMING_CACHE_PREFIX = '@suffah_ayat_timing_v1_';
 
-export function getReciterById(id: string): QuranReciter {
-  return CURATED_QARIS.find((q) => q.id === id) || CURATED_QARIS[0];
+let cachedDynamicQaris: QuranReciter[] = [];
+
+export function getReciterById(id: string, dynamicPool?: QuranReciter[]): QuranReciter {
+  const curated = CURATED_QARIS.find((q) => q.id === id);
+  if (curated) return curated;
+  const pool = dynamicPool || cachedDynamicQaris;
+  const dynamicMatch = pool.find((q) => q.id === id);
+  if (dynamicMatch) return dynamicMatch;
+  return CURATED_QARIS[0];
+}
+
+export function canQariPlayPerAyah(qari?: QuranReciter | null): boolean {
+  if (!qari) return false;
+  if (qari.isUrduTranslationMode) return false;
+  if (qari.supportsPerAyah === false) return false;
+  return Boolean(qari.everyAyahFolder && qari.everyAyahFolder.trim().length > 0);
 }
 
 export async function getPreferredQariId(): Promise<string> {
@@ -380,6 +397,43 @@ export async function savePreferredQariId(id: string): Promise<void> {
   } catch {
     // ignore
   }
+}
+
+export async function savePreferredQari(qari: QuranReciter): Promise<void> {
+  try {
+    await AsyncStorage.setItem(QARI_PREF_KEY, qari.id);
+    await AsyncStorage.setItem(QARI_PREF_OBJ_KEY, JSON.stringify(qari));
+  } catch {
+    // ignore
+  }
+}
+
+export async function getPreferredQari(): Promise<QuranReciter> {
+  try {
+    const savedObjRaw = await AsyncStorage.getItem(QARI_PREF_OBJ_KEY);
+    if (savedObjRaw) {
+      const parsed = JSON.parse(savedObjRaw) as QuranReciter;
+      if (parsed && typeof parsed.id === 'string' && parsed.id.trim().length > 0) {
+        const curated = CURATED_QARIS.find((q) => q.id === parsed.id);
+        return curated || parsed;
+      }
+    }
+    const savedId = await getPreferredQariId();
+    const curated = CURATED_QARIS.find((q) => q.id === savedId);
+    if (curated) return curated;
+    const cachedRaw = await AsyncStorage.getItem(MP3QURAN_RECITERS_CACHE_KEY);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw) as { items?: QuranReciter[] };
+      if (Array.isArray(parsed.items)) {
+        cachedDynamicQaris = parsed.items;
+        const found = parsed.items.find((q) => q.id === savedId);
+        if (found) return found;
+      }
+    }
+  } catch {
+    // ignore and fall back cleanly
+  }
+  return CURATED_QARIS[0];
 }
 
 export function getQariAyatAudioUrl(qari: QuranReciter, surahNumber: number, ayatNumber: number): string {
@@ -405,7 +459,13 @@ export async function fetchAllQaris(): Promise<QuranReciter[]> {
     if (cachedRaw) {
       const parsed = JSON.parse(cachedRaw) as { fetchedAt: number; items: QuranReciter[] };
       if (Date.now() - parsed.fetchedAt < 7 * 24 * 60 * 60 * 1000 && Array.isArray(parsed.items)) {
-        return [...CURATED_QARIS, ...parsed.items];
+        const sanitized = parsed.items.map((item) =>
+          item.id.startsWith('mp3q_') && item.supportsPerAyah === undefined
+            ? { ...item, supportsPerAyah: false, everyAyahFolder: undefined }
+            : item
+        );
+        cachedDynamicQaris = sanitized;
+        return [...CURATED_QARIS, ...sanitized];
       }
     }
   } catch {
@@ -429,15 +489,16 @@ export async function fetchAllQaris(): Promise<QuranReciter[]> {
           id: `mp3q_${rec.id}`,
           nameEn: String(rec.name),
           nameAr: String(moshaf.name || 'حفص عن عاصم'),
-          style: 'MP3Quran Stream',
+          style: 'MP3Quran • Full Surah',
           mp3QuranServer: String(moshaf.server),
-          everyAyahFolder: 'Alafasy_128kbps',
+          supportsPerAyah: false,
         });
 
         if (extras.length >= 30) break;
       }
 
       if (extras.length > 0) {
+        cachedDynamicQaris = extras;
         AsyncStorage.setItem(
           MP3QURAN_RECITERS_CACHE_KEY,
           JSON.stringify({ fetchedAt: Date.now(), items: extras })

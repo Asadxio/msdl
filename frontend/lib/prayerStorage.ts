@@ -224,44 +224,45 @@ export interface PresetPrayerCity {
   latitude: number;
   longitude: number;
   altitude?: number;
+  timeZone: string;
 }
 
 /**
  * Curated offline-ready cities for instant 1-tap selection (zero GPS/network wait).
  */
 export const POPULAR_PRAYER_CITIES: readonly PresetPrayerCity[] = [
-  { id: "kalyan", city: "Kalyan", state: "Maharashtra", country: "India", region: "india", latitude: 19.2403, longitude: 73.1305 },
-  { id: "mumbai", city: "Mumbai", state: "Maharashtra", country: "India", region: "india", latitude: 19.076, longitude: 72.8777 },
-  { id: "thane", city: "Thane", state: "Maharashtra", country: "India", region: "india", latitude: 19.2183, longitude: 72.9781 },
-  { id: "navi-mumbai", city: "Navi Mumbai", state: "Maharashtra", country: "India", region: "india", latitude: 19.033, longitude: 73.0297 },
-  { id: "bhiwandi", city: "Bhiwandi", state: "Maharashtra", country: "India", region: "india", latitude: 19.2967, longitude: 73.0631 },
-  { id: "pune", city: "Pune", state: "Maharashtra", country: "India", region: "india", latitude: 18.5204, longitude: 73.8567 },
-  { id: "aurangabad", city: "Chhatrapati Sambhajinagar", state: "Maharashtra", country: "India", region: "india", latitude: 19.8762, longitude: 75.3433 },
-  { id: "delhi", city: "New Delhi", state: "Delhi", country: "India", region: "india", latitude: 28.6139, longitude: 77.209 },
-  { id: "hyderabad", city: "Hyderabad", state: "Telangana", country: "India", region: "india", latitude: 17.385, longitude: 78.4867 },
-  { id: "bengaluru", city: "Bengaluru", state: "Karnataka", country: "India", region: "india", latitude: 12.9716, longitude: 77.5946 },
-  { id: "lucknow", city: "Lucknow", state: "Uttar Pradesh", country: "India", region: "india", latitude: 26.8467, longitude: 80.9462 },
-  { id: "deoband", city: "Deoband", state: "Uttar Pradesh", country: "India", region: "india", latitude: 29.6946, longitude: 77.678 },
-  { id: "kolkata", city: "Kolkata", state: "West Bengal", country: "India", region: "india", latitude: 22.5726, longitude: 88.3639 },
-  { id: "chennai", city: "Chennai", state: "Tamil Nadu", country: "India", region: "india", latitude: 13.0827, longitude: 80.2707 },
-  { id: "ahmedabad", city: "Ahmedabad", state: "Gujarat", country: "India", region: "india", latitude: 23.0225, longitude: 72.5714 },
-  { id: "surat", city: "Surat", state: "Gujarat", country: "India", region: "india", latitude: 21.1702, longitude: 72.8311 },
-  { id: "jaipur", city: "Jaipur", state: "Rajasthan", country: "India", region: "india", latitude: 26.9124, longitude: 75.7873 },
-  { id: "bhopal", city: "Bhopal", state: "Madhya Pradesh", country: "India", region: "india", latitude: 23.2599, longitude: 77.4126 },
-  { id: "patna", city: "Patna", state: "Bihar", country: "India", region: "india", latitude: 25.5941, longitude: 85.1376 },
-  { id: "srinagar", city: "Srinagar", state: "Jammu & Kashmir", country: "India", region: "india", latitude: 34.0837, longitude: 74.7973 },
-  { id: "kozhikode", city: "Kozhikode", state: "Kerala", country: "India", region: "india", latitude: 11.2588, longitude: 75.7804 },
-  { id: "makkah", city: "Makkah", state: "Makkah Region", country: "Saudi Arabia", region: "global", latitude: 21.4225, longitude: 39.8262 },
-  { id: "madinah", city: "Madinah", state: "Madinah Region", country: "Saudi Arabia", region: "global", latitude: 24.4672, longitude: 39.6111 },
-  { id: "dubai", city: "Dubai", state: "Dubai", country: "UAE", region: "global", latitude: 25.2048, longitude: 55.2708 },
-  { id: "riyadh", city: "Riyadh", state: "Riyadh", country: "Saudi Arabia", region: "global", latitude: 24.7136, longitude: 46.6753 },
-  { id: "karachi", city: "Karachi", state: "Sindh", country: "Pakistan", region: "global", latitude: 24.8607, longitude: 67.0011 },
-  { id: "dhaka", city: "Dhaka", state: "Dhaka", country: "Bangladesh", region: "global", latitude: 23.8103, longitude: 90.4125 },
-  { id: "kuala-lumpur", city: "Kuala Lumpur", state: "Federal Territory", country: "Malaysia", region: "global", latitude: 3.139, longitude: 101.6869 },
-  { id: "istanbul", city: "Istanbul", state: "Istanbul", country: "Turkey", region: "global", latitude: 41.0082, longitude: 28.9784 },
-  { id: "cairo", city: "Cairo", state: "Cairo", country: "Egypt", region: "global", latitude: 30.0444, longitude: 31.2357 },
-  { id: "london", city: "London", state: "England", country: "United Kingdom", region: "global", latitude: 51.5072, longitude: -0.1276 },
-  { id: "toronto", city: "Toronto", state: "Ontario", country: "Canada", region: "global", latitude: 43.6532, longitude: -79.3832 },
+  { id: "kalyan", city: "Kalyan", state: "Maharashtra", country: "India", region: "india", latitude: 19.2403, longitude: 73.1305, timeZone: "Asia/Kolkata" },
+  { id: "mumbai", city: "Mumbai", state: "Maharashtra", country: "India", region: "india", latitude: 19.076, longitude: 72.8777, timeZone: "Asia/Kolkata" },
+  { id: "thane", city: "Thane", state: "Maharashtra", country: "India", region: "india", latitude: 19.2183, longitude: 72.9781, timeZone: "Asia/Kolkata" },
+  { id: "navi-mumbai", city: "Navi Mumbai", state: "Maharashtra", country: "India", region: "india", latitude: 19.033, longitude: 73.0297, timeZone: "Asia/Kolkata" },
+  { id: "bhiwandi", city: "Bhiwandi", state: "Maharashtra", country: "India", region: "india", latitude: 19.2967, longitude: 73.0631, timeZone: "Asia/Kolkata" },
+  { id: "pune", city: "Pune", state: "Maharashtra", country: "India", region: "india", latitude: 18.5204, longitude: 73.8567, timeZone: "Asia/Kolkata" },
+  { id: "aurangabad", city: "Chhatrapati Sambhajinagar", state: "Maharashtra", country: "India", region: "india", latitude: 19.8762, longitude: 75.3433, timeZone: "Asia/Kolkata" },
+  { id: "delhi", city: "New Delhi", state: "Delhi", country: "India", region: "india", latitude: 28.6139, longitude: 77.209, timeZone: "Asia/Kolkata" },
+  { id: "hyderabad", city: "Hyderabad", state: "Telangana", country: "India", region: "india", latitude: 17.385, longitude: 78.4867, timeZone: "Asia/Kolkata" },
+  { id: "bengaluru", city: "Bengaluru", state: "Karnataka", country: "India", region: "india", latitude: 12.9716, longitude: 77.5946, timeZone: "Asia/Kolkata" },
+  { id: "lucknow", city: "Lucknow", state: "Uttar Pradesh", country: "India", region: "india", latitude: 26.8467, longitude: 80.9462, timeZone: "Asia/Kolkata" },
+  { id: "deoband", city: "Deoband", state: "Uttar Pradesh", country: "India", region: "india", latitude: 29.6946, longitude: 77.678, timeZone: "Asia/Kolkata" },
+  { id: "kolkata", city: "Kolkata", state: "West Bengal", country: "India", region: "india", latitude: 22.5726, longitude: 88.3639, timeZone: "Asia/Kolkata" },
+  { id: "chennai", city: "Chennai", state: "Tamil Nadu", country: "India", region: "india", latitude: 13.0827, longitude: 80.2707, timeZone: "Asia/Kolkata" },
+  { id: "ahmedabad", city: "Ahmedabad", state: "Gujarat", country: "India", region: "india", latitude: 23.0225, longitude: 72.5714, timeZone: "Asia/Kolkata" },
+  { id: "surat", city: "Surat", state: "Gujarat", country: "India", region: "india", latitude: 21.1702, longitude: 72.8311, timeZone: "Asia/Kolkata" },
+  { id: "jaipur", city: "Jaipur", state: "Rajasthan", country: "India", region: "india", latitude: 26.9124, longitude: 75.7873, timeZone: "Asia/Kolkata" },
+  { id: "bhopal", city: "Bhopal", state: "Madhya Pradesh", country: "India", region: "india", latitude: 23.2599, longitude: 77.4126, timeZone: "Asia/Kolkata" },
+  { id: "patna", city: "Patna", state: "Bihar", country: "India", region: "india", latitude: 25.5941, longitude: 85.1376, timeZone: "Asia/Kolkata" },
+  { id: "srinagar", city: "Srinagar", state: "Jammu & Kashmir", country: "India", region: "india", latitude: 34.0837, longitude: 74.7973, timeZone: "Asia/Kolkata" },
+  { id: "kozhikode", city: "Kozhikode", state: "Kerala", country: "India", region: "india", latitude: 11.2588, longitude: 75.7804, timeZone: "Asia/Kolkata" },
+  { id: "makkah", city: "Makkah", state: "Makkah Region", country: "Saudi Arabia", region: "global", latitude: 21.4225, longitude: 39.8262, timeZone: "Asia/Riyadh" },
+  { id: "madinah", city: "Madinah", state: "Madinah Region", country: "Saudi Arabia", region: "global", latitude: 24.4672, longitude: 39.6111, timeZone: "Asia/Riyadh" },
+  { id: "dubai", city: "Dubai", state: "Dubai", country: "UAE", region: "global", latitude: 25.2048, longitude: 55.2708, timeZone: "Asia/Dubai" },
+  { id: "riyadh", city: "Riyadh", state: "Riyadh", country: "Saudi Arabia", region: "global", latitude: 24.7136, longitude: 46.6753, timeZone: "Asia/Riyadh" },
+  { id: "karachi", city: "Karachi", state: "Sindh", country: "Pakistan", region: "global", latitude: 24.8607, longitude: 67.0011, timeZone: "Asia/Karachi" },
+  { id: "dhaka", city: "Dhaka", state: "Dhaka", country: "Bangladesh", region: "global", latitude: 23.8103, longitude: 90.4125, timeZone: "Asia/Dhaka" },
+  { id: "kuala-lumpur", city: "Kuala Lumpur", state: "Federal Territory", country: "Malaysia", region: "global", latitude: 3.139, longitude: 101.6869, timeZone: "Asia/Kuala_Lumpur" },
+  { id: "istanbul", city: "Istanbul", state: "Istanbul", country: "Turkey", region: "global", latitude: 41.0082, longitude: 28.9784, timeZone: "Europe/Istanbul" },
+  { id: "cairo", city: "Cairo", state: "Cairo", country: "Egypt", region: "global", latitude: 30.0444, longitude: 31.2357, timeZone: "Africa/Cairo" },
+  { id: "london", city: "London", state: "England", country: "United Kingdom", region: "global", latitude: 51.5072, longitude: -0.1276, timeZone: "Europe/London" },
+  { id: "toronto", city: "Toronto", state: "Ontario", country: "Canada", region: "global", latitude: 43.6532, longitude: -79.3832, timeZone: "America/Toronto" },
 ];
 
 export interface PrayerSettings {
@@ -272,6 +273,7 @@ export interface PrayerSettings {
   city: string;
   state: string;
   country: string;
+  timeZone?: string;
   method: "auto" | "muslimWorldLeague" | "egyptian" | "karachi" | "ummAlQura" | "northAmerica";
   shafaqType?: "ahmar" | "abyad";
   asrFactor?: 1 | 2;
@@ -314,6 +316,7 @@ export function buildPresetCitySettings(
     city: preset.city,
     state: preset.state,
     country: preset.country,
+    timeZone: preset.timeZone,
   };
 }
 
@@ -336,6 +339,7 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   city: "Location unavailable",
   state: "Permission needed",
   country: "Saudi Arabia",
+  timeZone: "Asia/Riyadh",
   method: "auto",
   shafaqType: "abyad",
   asrFactor: 2,
@@ -412,12 +416,55 @@ export async function saveQazaRecord(record: QazaRecord): Promise<void> {
 }
 
 export const QAZA_LOGS_STORAGE_KEY = "@msdl_qaza_history_logs";
+export const QAZA_TARGET_STORAGE_KEY = "@msdl_qaza_daily_target";
+
+export function formatLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function computeQazaChange(
+  current: QazaRecord,
+  key: keyof QazaRecord,
+  delta: number,
+): { next: QazaRecord; appliedDelta: number } {
+  const prevVal = Math.max(0, Number(current[key] || 0));
+  const nextVal = Math.max(0, prevVal + delta);
+  const appliedDelta = nextVal - prevVal;
+  return {
+    next: { ...current, [key]: nextVal },
+    appliedDelta,
+  };
+}
+
+export async function loadQazaTarget(): Promise<number> {
+  try {
+    const raw = await AsyncStorage.getItem(QAZA_TARGET_STORAGE_KEY);
+    const parsed = raw ? parseInt(raw, 10) : NaN;
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 20) return parsed;
+  } catch (e) {
+    console.warn("Failed to load Qaza target:", e);
+  }
+  return 2;
+}
+
+export async function saveQazaTarget(target: number): Promise<number> {
+  const clamped = Math.max(1, Math.min(20, Math.round(target) || 2));
+  try {
+    await AsyncStorage.setItem(QAZA_TARGET_STORAGE_KEY, String(clamped));
+  } catch (e) {
+    console.warn("Failed to save Qaza target:", e);
+  }
+  return clamped;
+}
 
 export interface QazaLogEntry {
   id: string;
   prayer: keyof QazaRecord;
   change: number; // -1 for completed (ada ki), +1 for missed added
-  dateStr: string; // YYYY-MM-DD
+  dateStr: string; // YYYY-MM-DD (device-local)
   timestamp: number;
 }
 
@@ -433,8 +480,9 @@ export async function loadQazaLogs(): Promise<QazaLogEntry[]> {
 
 export async function addQazaLog(prayer: keyof QazaRecord, change: number): Promise<QazaLogEntry[]> {
   const logs = await loadQazaLogs();
+  if (!change) return logs;
   const now = new Date();
-  const dateStr = now.toISOString().split("T")[0];
+  const dateStr = formatLocalDateKey(now);
   const entry: QazaLogEntry = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     prayer,

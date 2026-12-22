@@ -53,6 +53,7 @@ export interface PrayerCalculationSettings {
   ishaAngle: number;
   asrFactor: 1 | 2;
   shafaqType?: 'ahmar' | 'abyad';
+  timeZone?: string;
 }
 
 export interface DailyPrayerRow {
@@ -112,12 +113,134 @@ export function toDegrees(value: number) { return (value * 180) / Math.PI; }
 export function normalizeHour(value: number) { return ((value % 24) + 24) % 24; }
 export function normalizeDeg(value: number) { return ((value % 360) + 360) % 360; }
 
-export function dayOfYear(date: Date) {
-  const start = new Date(date.getFullYear(), 0, 0);
-  return Math.floor((date.getTime() - start.getTime()) / 86400000);
+const METHOD_KEY_ALIASES: Record<string, keyof typeof PRAYER_METHODS> = {
+  muslimworldleague: 'muslimWorldLeague',
+  mwl: 'muslimWorldLeague',
+  egyptian: 'egyptian',
+  karachi: 'karachi',
+  ummalqura: 'ummAlQura',
+  northamerica: 'northAmerica',
+  isna: 'northAmerica',
+};
+
+const SINGLE_TIMEZONE_COUNTRIES: Array<{ pattern: RegExp; timeZone: string }> = [
+  { pattern: /\bindia\b/i, timeZone: 'Asia/Kolkata' },
+  { pattern: /\b(saudi|arabia|makkah|mecca|madinah|riyadh)\b/i, timeZone: 'Asia/Riyadh' },
+  { pattern: /\b(uae|united arab emirates|dubai|abu dhabi)\b/i, timeZone: 'Asia/Dubai' },
+  { pattern: /\bpakistan\b/i, timeZone: 'Asia/Karachi' },
+  { pattern: /\bbangladesh\b/i, timeZone: 'Asia/Dhaka' },
+  { pattern: /\bmalaysia\b/i, timeZone: 'Asia/Kuala_Lumpur' },
+  { pattern: /\bturkey|türkiye\b/i, timeZone: 'Europe/Istanbul' },
+  { pattern: /\begypt\b/i, timeZone: 'Africa/Cairo' },
+  { pattern: /\b(united kingdom|england|uk|great britain)\b/i, timeZone: 'Europe/London' },
+];
+
+export function isValidIanaTimeZone(timeZone?: string): timeZone is string {
+  if (!timeZone || typeof timeZone !== 'string') return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function decimalToDate(base: Date, decimalHour: number): Date {
+export function resolveCityTimeZone(settings?: { timeZone?: string; country?: string; city?: string }): string | undefined {
+  if (settings?.timeZone && isValidIanaTimeZone(settings.timeZone)) {
+    return settings.timeZone;
+  }
+  const country = (settings?.country || '').trim();
+  if (country) {
+    for (const entry of SINGLE_TIMEZONE_COUNTRIES) {
+      if (entry.pattern.test(country)) return entry.timeZone;
+    }
+  }
+  return undefined;
+}
+
+export function getDatePartsInTimeZone(
+  date: Date,
+  timeZone?: string,
+): { year: number; month: number; day: number; hour: number; minute: number; second: number } {
+  if (timeZone && isValidIanaTimeZone(timeZone)) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(date);
+      const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || '0');
+      const hour = get('hour');
+      return {
+        year: get('year'),
+        month: get('month'),
+        day: get('day'),
+        hour: hour === 24 ? 0 : hour,
+        minute: get('minute'),
+        second: get('second'),
+      };
+    } catch {
+      // fall through to local device parts
+    }
+  }
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+    hour: date.getHours(),
+    minute: date.getMinutes(),
+    second: date.getSeconds(),
+  };
+}
+
+export function getLocalDateKey(date: Date = new Date(), timeZone?: string): string {
+  const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function getTimeZoneOffsetHours(date: Date, timeZone?: string): number {
+  if (timeZone && isValidIanaTimeZone(timeZone)) {
+    try {
+      const parts = getDatePartsInTimeZone(date, timeZone);
+      const asUtcMs = Date.UTC(
+        parts.year,
+        parts.month - 1,
+        parts.day,
+        parts.hour,
+        parts.minute,
+        parts.second,
+      );
+      const baseMs = Math.floor(date.getTime() / 1000) * 1000;
+      return (asUtcMs - baseMs) / 3600000;
+    } catch {
+      // fall through to device timezone offset
+    }
+  }
+  return -date.getTimezoneOffset() / 60;
+}
+
+export function dayOfYear(date: Date, timeZone?: string) {
+  const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
+  const start = Date.UTC(year, 0, 0);
+  const current = Date.UTC(year, month - 1, day);
+  return Math.floor((current - start) / 86400000);
+}
+
+export function decimalToDate(base: Date, decimalHour: number, timeZone?: string): Date {
+  if (timeZone && isValidIanaTimeZone(timeZone)) {
+    const { year, month, day } = getDatePartsInTimeZone(base, timeZone);
+    const midDayProbe = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+    const tzOffHours = getTimeZoneOffsetHours(midDayProbe, timeZone);
+    const normalizedLocalHour = normalizeHour(decimalHour);
+    const roundedLocalMinutes = Math.round(normalizedLocalHour * 60);
+    const utcMs = Date.UTC(year, month - 1, day, 0, 0, 0) + roundedLocalMinutes * 60000 - Math.round(tzOffHours * 3600000);
+    return new Date(utcMs);
+  }
   const date = new Date(base);
   date.setHours(0, 0, 0, 0);
   date.setMinutes(Math.round(normalizeHour(decimalHour) * 60));
@@ -128,16 +251,38 @@ export function addMinutes(date: Date, minutes: number): Date {
   return new Date(date.getTime() + minutes * 60000);
 }
 
-export function formatClock(date: Date): string {
-  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+export function formatClock(date: Date, timeZone?: string): string {
+  const opts: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: true };
+  if (timeZone && isValidIanaTimeZone(timeZone)) opts.timeZone = timeZone;
+  return date.toLocaleTimeString([], opts);
 }
 
-export function formatClockShort(date: Date): string {
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+export function formatClockShort(date: Date, timeZone?: string): string {
+  const opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false };
+  if (timeZone && isValidIanaTimeZone(timeZone)) opts.timeZone = timeZone;
+  return date.toLocaleTimeString([], opts);
 }
 
-export function getPrayerCalculationSettings(country?: string): PrayerCalculationSettings {
-  const c = (country || '').toLowerCase();
+export function formatIshaMethodMeta(settings: PrayerCalculationSettings): string {
+  if (settings.method === PRAYER_METHODS.ummAlQura.method) {
+    return `${Math.round(settings.ishaAngle * 60)}m`;
+  }
+  const effectiveAngle =
+    settings.shafaqType === 'ahmar' && settings.method !== PRAYER_METHODS.egyptian.method
+      ? 15
+      : settings.ishaAngle;
+  return `${effectiveAngle}°`;
+}
+
+export function getPrayerCalculationSettings(countryOrMethod?: string): PrayerCalculationSettings {
+  const raw = (countryOrMethod || '').trim();
+  if (raw && Object.prototype.hasOwnProperty.call(PRAYER_METHODS, raw)) {
+    return PRAYER_METHODS[raw];
+  }
+  const aliasKey = METHOD_KEY_ALIASES[raw.toLowerCase()];
+  if (aliasKey) return PRAYER_METHODS[aliasKey];
+
+  const c = raw.toLowerCase();
   if (/(pakistan|india|bangladesh|afghanistan)/.test(c)) return PRAYER_METHODS.karachi;
   if (/(saudi|arabia|makkah|mecca)/.test(c)) return PRAYER_METHODS.ummAlQura;
   if (/(egypt|sudan)/.test(c)) return PRAYER_METHODS.egyptian;
@@ -145,8 +290,29 @@ export function getPrayerCalculationSettings(country?: string): PrayerCalculatio
   return PRAYER_METHODS.muslimWorldLeague;
 }
 
-export function solarDeclination(date: Date): number {
-  return 23.45 * Math.sin(toRadians((360 / 365) * (284 + dayOfYear(date))));
+export function resolvePrayerCalculationSettings(settings: {
+  method?: string;
+  country?: string;
+  city?: string;
+  asrFactor?: 1 | 2;
+  shafaqType?: 'ahmar' | 'abyad';
+  timeZone?: string;
+}): PrayerCalculationSettings {
+  const base =
+    !settings.method || settings.method === 'auto'
+      ? getPrayerCalculationSettings(settings.country)
+      : getPrayerCalculationSettings(settings.method);
+  const resolvedTimeZone = resolveCityTimeZone(settings);
+  return {
+    ...base,
+    ...(settings.asrFactor ? { asrFactor: settings.asrFactor } : {}),
+    ...(settings.shafaqType ? { shafaqType: settings.shafaqType } : {}),
+    ...(resolvedTimeZone ? { timeZone: resolvedTimeZone } : {}),
+  };
+}
+
+export function solarDeclination(date: Date, timeZone?: string): number {
+  return 23.45 * Math.sin(toRadians((360 / 365) * (284 + dayOfYear(date, timeZone))));
 }
 
 export function solarTime(
@@ -155,8 +321,9 @@ export function solarTime(
   longitude: number,
   zenith: number,
   afterNoon: boolean,
+  timeZone?: string,
 ): number {
-  const n = dayOfYear(date);
+  const n = dayOfYear(date, timeZone);
   const lngHour = longitude / 15;
   const t = n + ((afterNoon ? 18 : 6) - lngHour) / 24;
   const m = 0.9856 * t - 3.289;
@@ -177,11 +344,17 @@ export function solarTime(
     (afterNoon ? toDegrees(Math.acos(cosH)) : 360 - toDegrees(Math.acos(cosH))) / 15;
   const localMean = h + ra - 0.06571 * t - 6.622;
   const utc = localMean - lngHour;
-  return normalizeHour(utc + -date.getTimezoneOffset() / 60);
+  let tzOffHours = -date.getTimezoneOffset() / 60;
+  if (timeZone && isValidIanaTimeZone(timeZone)) {
+    const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
+    const probe = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+    tzOffHours = getTimeZoneOffsetHours(probe, timeZone);
+  }
+  return normalizeHour(utc + tzOffHours);
 }
 
-export function asrZenith(date: Date, latitude: number, asrFactor: 1 | 2): number {
-  const declination = solarDeclination(date);
+export function asrZenith(date: Date, latitude: number, asrFactor: 1 | 2, timeZone?: string): number {
+  const declination = solarDeclination(date, timeZone);
   const angle = toDegrees(
     Math.atan(1 / (asrFactor + Math.tan(toRadians(Math.abs(latitude - declination)))))
   );
@@ -273,6 +446,26 @@ export function getHijriDayNumber(date: Date, maghribTime?: Date): number {
   }
 }
 
+function getNextDayAnchor(date: Date, timeZone?: string): Date {
+  if (timeZone && isValidIanaTimeZone(timeZone)) {
+    const { year, month, day } = getDatePartsInTimeZone(date, timeZone);
+    return new Date(Date.UTC(year, month - 1, day + 1, 12, 0, 0));
+  }
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12, 0, 0);
+}
+
+export function calculateSunsetTime(
+  date: Date,
+  latitude: number,
+  longitude: number,
+  altitude?: number,
+  timeZone?: string,
+): Date {
+  const dip = altitude && altitude > 0 ? 0.0347 * Math.sqrt(altitude) : 0;
+  const sunsetDecimal = solarTime(date, latitude, longitude, 90.833 + dip, true, timeZone);
+  return decimalToDate(date, sunsetDecimal, timeZone);
+}
+
 export function calculatePrayerTimes(
   date: Date,
   latitude: number,
@@ -281,10 +474,11 @@ export function calculatePrayerTimes(
   altitude?: number,
 ): PrayerTime[] {
   const dip = altitude && altitude > 0 ? 0.0347 * Math.sqrt(altitude) : 0;
+  const tz = settings.timeZone && isValidIanaTimeZone(settings.timeZone) ? settings.timeZone : undefined;
 
-  const fajrDecimal = solarTime(date, latitude, longitude, 90 + settings.fajrAngle + dip, false);
-  const sunriseDecimal = solarTime(date, latitude, longitude, 90.833 + dip, false);
-  const sunsetDecimal = solarTime(date, latitude, longitude, 90.833 + dip, true);
+  const fajrDecimal = solarTime(date, latitude, longitude, 90 + settings.fajrAngle + dip, false, tz);
+  const sunriseDecimal = solarTime(date, latitude, longitude, 90.833 + dip, false, tz);
+  const sunsetDecimal = solarTime(date, latitude, longitude, 90.833 + dip, true, tz);
   const solarNoonDecimal = (sunriseDecimal + sunsetDecimal) / 2;
   const zuhrDecimal = normalizeHour(solarNoonDecimal + 0.05);
 
@@ -299,19 +493,20 @@ export function calculatePrayerTimes(
   if (settings.method === PRAYER_METHODS.ummAlQura.method) {
     ishaDecimal = normalizeHour(sunsetDecimal + settings.ishaAngle);
   } else {
-    ishaDecimal = solarTime(date, latitude, longitude, 90 + ishaAngle + dip, true);
+    ishaDecimal = solarTime(date, latitude, longitude, 90 + ishaAngle + dip, true, tz);
   }
 
-  const fajr = decimalToDate(date, fajrDecimal);
-  const sunrise = decimalToDate(date, sunriseDecimal);
-  const zawal = decimalToDate(date, solarNoonDecimal);
-  const zuhr = decimalToDate(date, zuhrDecimal);
-  const sunset = decimalToDate(date, sunsetDecimal);
-  const isha = decimalToDate(date, ishaDecimal);
+  const fajr = decimalToDate(date, fajrDecimal, tz);
+  const sunrise = decimalToDate(date, sunriseDecimal, tz);
+  const zawal = decimalToDate(date, solarNoonDecimal, tz);
+  const zuhr = decimalToDate(date, zuhrDecimal, tz);
+  const sunset = decimalToDate(date, sunsetDecimal, tz);
+  const isha = decimalToDate(date, ishaDecimal, tz);
 
   const asr = decimalToDate(
     date,
-    solarTime(date, latitude, longitude, asrZenith(date, latitude, settings.asrFactor), true)
+    solarTime(date, latitude, longitude, asrZenith(date, latitude, settings.asrFactor, tz), true, tz),
+    tz,
   );
 
   const ishraq = addMinutes(sunrise, 20);
@@ -319,12 +514,11 @@ export function calculatePrayerTimes(
   const dahwa = new Date(fajr.getTime() + (sunset.getTime() - fajr.getTime()) / 2);
   const maghrib = addMinutes(sunset, 3);
 
+  const tomorrowAnchor = getNextDayAnchor(date, tz);
   const tomorrowFajr = decimalToDate(
-    new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1),
-    solarTime(
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1),
-      latitude, longitude, 90 + settings.fajrAngle + dip, false,
-    ),
+    tomorrowAnchor,
+    solarTime(tomorrowAnchor, latitude, longitude, 90 + settings.fajrAngle + dip, false, tz),
+    tz,
   );
   const nightMs = Math.max(1, tomorrowFajr.getTime() - isha.getTime());
   const tahajjud = new Date(isha.getTime() + (nightMs * 2) / 3);
@@ -345,7 +539,7 @@ export function calculatePrayerTimes(
 
   return times
     .sort((a, b) => a.time.getTime() - b.time.getTime())
-    .map((item) => ({ ...item, label: formatClock(item.time) }));
+    .map((item) => ({ ...item, label: formatClock(item.time, tz) }));
 }
 
 export function getMonthlyPrayerTimes(
@@ -356,24 +550,27 @@ export function getMonthlyPrayerTimes(
   settings: PrayerCalculationSettings,
   altitude?: number,
 ): DailyPrayerRow[] {
+  const tz = settings.timeZone && isValidIanaTimeZone(settings.timeZone) ? settings.timeZone : undefined;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const rows: DailyPrayerRow[] = [];
   for (let day = 1; day <= daysInMonth; day++) {
-    const date = new Date(year, month, day);
+    const date = tz ? new Date(Date.UTC(year, month, day, 12, 0, 0)) : new Date(year, month, day);
     const times = calculatePrayerTimes(date, latitude, longitude, settings, altitude);
     const get = (name: string) => {
       const t = times.find((p) => p.name === name);
-      return t ? formatClockShort(t.time) : '--:--';
+      return t ? formatClockShort(t.time, tz) : '--:--';
     };
     const maghribTime = times.find((p) => p.name === 'Maghrib')?.time;
     const sunriseT = times.find((p) => p.name === 'Sunrise')?.time;
-    const sunsetDecT = times.find((p) => p.name === 'Maghrib')?.time;
-    const dayLenMin = sunriseT && sunsetDecT
-      ? Math.round((sunsetDecT.getTime() - sunriseT.getTime()) / 60000)
+    const rawSunsetT = calculateSunsetTime(date, latitude, longitude, altitude, tz);
+    const dayLenMin = sunriseT
+      ? Math.round((rawSunsetT.getTime() - sunriseT.getTime()) / 60000)
       : 0;
+    const dateOpts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' };
+    if (tz) dateOpts.timeZone = tz;
     rows.push({
       date,
-      dateStr: date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
+      dateStr: date.toLocaleDateString('en-GB', dateOpts),
       hijriDay: getHijriDayNumber(date, maghribTime),
       fajr: get('Fajr'),
       sunrise: get('Sunrise'),
@@ -381,7 +578,7 @@ export function getMonthlyPrayerTimes(
       asr: get('Asr'),
       maghrib: get('Maghrib'),
       isha: get('Isha'),
-      sunsetStr: get('Maghrib'),
+      sunsetStr: formatClockShort(rawSunsetT, tz),
       dayLengthMin: dayLenMin,
     });
   }
@@ -396,26 +593,37 @@ export function getPrayerWindow(
   settings: PrayerCalculationSettings,
   altitude?: number,
 ) {
+  const tz = settings.timeZone && isValidIanaTimeZone(settings.timeZone) ? settings.timeZone : undefined;
   const fardPrayers = prayers.filter((p) => p.kind === 'fard');
+  const tomorrowAnchor = getNextDayAnchor(now, tz);
   const tomorrow = calculatePrayerTimes(
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
-    latitude, longitude, settings, altitude,
+    tomorrowAnchor,
+    latitude,
+    longitude,
+    settings,
+    altitude,
   ).filter((p) => p.kind === 'fard');
 
-  const previous =
-    [...fardPrayers].reverse().find((item) => item.time <= now) ||
-    fardPrayers[fardPrayers.length - 1];
-  const next = fardPrayers.find((item) => item.time > now) || tomorrow[0];
+  const rawPrevious = [...fardPrayers].reverse().find((item) => item.time.getTime() <= now.getTime());
+  const isPreFajr = !rawPrevious;
+  const previous = rawPrevious || fardPrayers[fardPrayers.length - 1];
+  const rawNext = fardPrayers.find((item) => item.time.getTime() > now.getTime());
+  const isNextTomorrow = !rawNext;
+  const next = rawNext || tomorrow[0];
 
-  const prevTime =
-    previous.time <= now
-      ? previous.time
-      : new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1,
-          previous.time.getHours(), previous.time.getMinutes());
+  const prevTime = isPreFajr
+    ? new Date(previous.time.getTime() - 24 * 60 * 60 * 1000)
+    : previous.time;
 
   const duration = Math.max(1, next.time.getTime() - prevTime.getTime());
   const elapsed = Math.max(0, now.getTime() - prevTime.getTime());
-  return { current: previous, next, progress: Math.min(1, elapsed / duration) };
+  return {
+    current: previous,
+    next,
+    progress: Math.min(1, elapsed / duration),
+    isNextTomorrow,
+    isPreFajr,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
