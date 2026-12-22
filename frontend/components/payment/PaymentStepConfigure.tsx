@@ -402,9 +402,9 @@ export const PaymentStepConfigure = React.memo(function PaymentStepConfigure({
           />
 
           <View style={styles.donationNoticeBox}>
-            <Ionicons name="shield-checkmark" size={20} color="#005F46" />
+            <Ionicons name="shield-checkmark" size={20} color="#075B49" />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.donationNoticeText, { fontWeight: '700', color: '#005F46', marginBottom: 2 }]}>
+              <Text style={[styles.donationNoticeText, { fontWeight: '700', color: '#075B49', marginBottom: 2 }]}>
                 100% Confidential Donation • صدقہ خفیہ
               </Text>
               <Text style={styles.donationNoticeText}>

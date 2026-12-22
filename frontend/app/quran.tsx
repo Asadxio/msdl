@@ -148,7 +148,7 @@ export default function QuranScreen() {
           </View>
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={16} color="#CBD5E1" />
+      <Ionicons name="chevron-forward" size={16} color="#E7E4DA" />
     </TouchableOpacity>
   );
 
@@ -209,7 +209,7 @@ export default function QuranScreen() {
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={`${tab.label} tab`}
               >
-                <Ionicons name={tab.icon as any} size={15} color={isSelected ? '#002E23' : '#94A3B8'} />
+                <Ionicons name={tab.icon as any} size={15} color={isSelected ? '#032F28' : '#94A3B8'} />
                 <Text style={[styles.tabBtnText, isSelected && styles.tabBtnTextSelected]} numberOfLines={1}>{tab.label}</Text>
               </TouchableOpacity>
             );
@@ -230,7 +230,7 @@ export default function QuranScreen() {
               onPress={() => router.push(('/quran-reader?surah=' + lastRead.surahNumber + '&ayat=' + lastRead.ayatNumber) as any)}
             >
               <View style={styles.surahLastReadIconWrap}>
-                <Ionicons name="bookmark" size={18} color="#C8A84E" />
+                <Ionicons name="bookmark" size={18} color="#C6A15B" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.surahLastReadLabel}>جہاں چھوڑا تھا وہیں سے جاری رکھیں</Text>
@@ -245,7 +245,7 @@ export default function QuranScreen() {
           )}
 
           <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color="#64748B" />
+            <Ionicons name="search" size={18} color="#71817B" />
             <TextInput
               style={styles.searchInput}
               placeholder="Search Surah (e.g. Yaseen, Baqarah, بقرہ, 36)..."
@@ -280,7 +280,7 @@ export default function QuranScreen() {
                 accessibilityLabel="Open Live Islamic Radio"
               >
                 <View style={styles.surahLastReadIconWrap}>
-                  <Ionicons name="radio" size={18} color="#C8A84E" />
+                  <Ionicons name="radio" size={18} color="#C6A15B" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.surahLastReadLabel}>إذاعة القرآن الكريم • 24/7 LIVE</Text>
@@ -295,7 +295,7 @@ export default function QuranScreen() {
 
               <View style={styles.offlinePackBanner}>
               <View style={styles.offlinePackIconBox}>
-                <Ionicons name="cloud-download-outline" size={18} color="#005F46" />
+                <Ionicons name="cloud-download-outline" size={18} color="#075B49" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.offlinePackTitle}>Juz Amma Offline Pack (پارہ 30 مکمل)</Text>
@@ -343,7 +343,7 @@ export default function QuranScreen() {
         <ScrollView contentContainerStyle={[styles.tabContent, { paddingBottom: insets.bottom + 20 }]}>
           {lastRead ? (
             <View style={styles.lastReadCard}>
-              <View style={styles.lastReadIcon}><Ionicons name="bookmark" size={24} color="#C8A84E" /></View>
+              <View style={styles.lastReadIcon}><Ionicons name="bookmark" size={24} color="#C6A15B" /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.lastReadLabel}>Last Read Position:</Text>
                 <Text style={styles.lastReadSurah}>{lastRead.surahName}</Text>
@@ -360,7 +360,7 @@ export default function QuranScreen() {
             </View>
           ) : (
             <View style={styles.noLastReadCard}>
-              <Ionicons name="book-outline" size={48} color="#C8A84E" />
+              <Ionicons name="book-outline" size={48} color="#C6A15B" />
               <Text style={styles.noLastReadTitle}>Start Reciting Quran</Text>
               <Text style={styles.noLastReadSubtitle}>Select a Surah from the Surahs tab to start reading</Text>
             </View>
@@ -384,7 +384,7 @@ export default function QuranScreen() {
                   onPress={() => router.push(('/quran-reader?surah=' + bm.surahNumber + '&ayat=' + bm.ayatNumber) as any)}
                 >
                   <View style={styles.bookmarkBadge}>
-                    <Ionicons name="bookmark" size={16} color="#C8A84E" />
+                    <Ionicons name="bookmark" size={16} color="#C6A15B" />
                     <Text style={styles.bookmarkAyatNum}>#{bm.ayatNumber}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
@@ -395,7 +395,7 @@ export default function QuranScreen() {
                       </Text>
                     ) : null}
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color="#C8A84E" />
+                  <Ionicons name="chevron-forward" size={16} color="#C6A15B" />
                 </TouchableOpacity>
               ))}
             </View>
@@ -446,12 +446,12 @@ export default function QuranScreen() {
               <Text style={styles.khatamInfoLabel}>Days Active</Text>
             </View>
             <View style={styles.khatamInfoCard}>
-              <Ionicons name="trophy-outline" size={20} color="#C8A84E" />
+              <Ionicons name="trophy-outline" size={20} color="#C6A15B" />
               <Text style={styles.khatamInfoNum}>{khatam.completions}</Text>
               <Text style={styles.khatamInfoLabel}>Khatams</Text>
             </View>
             <View style={styles.khatamInfoCard}>
-              <Ionicons name="book-outline" size={20} color="#005F46" />
+              <Ionicons name="book-outline" size={20} color="#075B49" />
               <Text style={styles.khatamInfoNum}>{khatam.ayatsRead}</Text>
               <Text style={styles.khatamInfoLabel}>Total Verses</Text>
             </View>
@@ -484,13 +484,13 @@ export default function QuranScreen() {
                 <View style={[styles.paraNumCircle, done && styles.paraNumCircleDone]}>
                   <Text style={[styles.paraNumText, done && { color: '#FFFFFF' }]}>{paraNum}</Text>
                 </View>
-                <Text style={[styles.paraLabel, done && { color: '#005F46', fontWeight: '800' }]}>
+                <Text style={[styles.paraLabel, done && { color: '#075B49', fontWeight: '800' }]}>
                   Para {paraNum} (پارہ {paraNum})
                 </Text>
                 <Ionicons
                   name={done ? 'checkmark-circle' : 'ellipse-outline'}
                   size={22}
-                  color={done ? '#005F46' : '#CBD5E1'}
+                  color={done ? '#075B49' : '#E7E4DA'}
                 />
               </TouchableOpacity>
             );
@@ -502,13 +502,13 @@ export default function QuranScreen() {
         <ScrollView contentContainerStyle={[styles.tabContent, { paddingBottom: insets.bottom + 20 }]}>
           {loadingDailyAyat ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color="#C8A84E" />
+              <ActivityIndicator size="large" color="#C6A15B" />
               <Text style={styles.loadingText}>Loading Daily Ayat...</Text>
             </View>
           ) : dailyAyat ? (
             <>
               <View style={styles.dailyBadge}>
-                <Ionicons name="sunny" size={16} color="#C8A84E" />
+                <Ionicons name="sunny" size={16} color="#C6A15B" />
                 <Text style={styles.dailyBadgeText}>Daily Ayat — {new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
               </View>
               <View style={styles.dailyAyatCard}>
@@ -534,7 +534,7 @@ export default function QuranScreen() {
                 style={styles.readFullBtn}
                 onPress={() => router.push(('/quran-reader?surah=' + dailyAyat.surahNumber + '&ayat=' + dailyAyat.ayatNumber) as any)}
               >
-                <Ionicons name="book-outline" size={18} color="#005F46" />
+                <Ionicons name="book-outline" size={18} color="#075B49" />
                 <Text style={styles.readFullBtnText}>Read Full Surah</Text>
               </TouchableOpacity>
             </>
@@ -556,11 +556,11 @@ export default function QuranScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#002E23' },
+  screen: { flex: 1, backgroundColor: '#032F28' },
   headerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingBottom: 10, gap: 12 },
   headerBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   headerCenter: { flex: 1, alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '900', color: '#C8A84E' },
+  headerTitle: { fontSize: 18, fontWeight: '900', color: '#C6A15B' },
   headerSubtitle: { fontSize: 11, color: '#FFFFFF', fontWeight: '500', marginTop: 2 },
   tabBarWrapper: {
     marginHorizontal: SPACING.md,
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     minWidth: 100,
   },
   tabBtnSelected: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     ...SHADOWS.card,
   },
   tabBtnText: {
@@ -603,22 +603,22 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   tabBtnTextSelected: {
-    color: '#002E23',
+    color: '#032F28',
     fontWeight: '900',
   },
   tabContent: { padding: SPACING.md, gap: 14 },
   searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', marginHorizontal: SPACING.md, marginBottom: 12, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 10 },
-  searchInput: { flex: 1, fontSize: 14, color: '#0F172A' },
+  searchInput: { flex: 1, fontSize: 14, color: '#17332C' },
   searchClearBtn: { padding: 4, alignItems: 'center', justifyContent: 'center' },
-  surahRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 14, borderRadius: 16, marginBottom: 10, gap: 14, borderWidth: 1, borderColor: '#F1F5F9' },
+  surahRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', paddingHorizontal: 16, paddingVertical: 14, borderRadius: 16, marginBottom: 10, gap: 14, borderWidth: 1, borderColor: '#F0ECE1' },
   surahNumCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#E8F5EE', alignItems: 'center', justifyContent: 'center' },
-  surahNumText: { fontSize: 14, fontWeight: '900', color: '#005F46' },
+  surahNumText: { fontSize: 14, fontWeight: '900', color: '#075B49' },
   surahDetailsCol: { flex: 1, gap: 4 },
   surahTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  surahEnglishName: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  surahArabicName: { fontSize: 18, fontWeight: '800', color: '#005F46', writingDirection: 'rtl' },
+  surahEnglishName: { fontSize: 15, fontWeight: '800', color: '#17332C' },
+  surahArabicName: { fontSize: 18, fontWeight: '800', color: '#075B49', writingDirection: 'rtl' },
   surahMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  surahAyatCount: { fontSize: 12, color: '#64748B', fontWeight: '500' },
+  surahAyatCount: { fontSize: 12, color: '#71817B', fontWeight: '500' },
   typeBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   makkiBadge: { backgroundColor: '#FEF3C7' },
   madaniBadge: { backgroundColor: '#EEF2FF' },
@@ -627,69 +627,69 @@ const styles = StyleSheet.create({
   madaniBadgeText: { color: '#4338CA' },
   emptyBox: { alignItems: 'center', paddingVertical: 60, gap: 12 },
   emptyText: { color: '#94A3B8', fontSize: 14 },
-  lastReadCard: { backgroundColor: '#003D2E', borderRadius: RADIUS.xl, padding: SPACING.md, flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1.5, borderColor: '#C8A84E' },
+  lastReadCard: { backgroundColor: '#043C32', borderRadius: RADIUS.xl, padding: SPACING.md, flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1.5, borderColor: '#C6A15B' },
   lastReadIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(200,168,78,0.15)', alignItems: 'center', justifyContent: 'center' },
   lastReadLabel: { fontSize: 11, color: '#94A3B8', fontWeight: '600' },
   lastReadSurah: { fontSize: 18, fontWeight: '900', color: '#FFFFFF' },
-  lastReadAyat: { fontSize: 12, color: '#C8A84E', fontWeight: '700' },
-  resumeBtn: { backgroundColor: '#C8A84E', borderRadius: RADIUS.lg, paddingHorizontal: 14, paddingVertical: 10 },
-  resumeBtnText: { fontSize: 12, fontWeight: '800', color: '#002E23' },
-  noLastReadCard: { backgroundColor: '#003D2E', borderRadius: RADIUS.xl, padding: SPACING.xl, alignItems: 'center', gap: 12 },
+  lastReadAyat: { fontSize: 12, color: '#C6A15B', fontWeight: '700' },
+  resumeBtn: { backgroundColor: '#C6A15B', borderRadius: RADIUS.lg, paddingHorizontal: 14, paddingVertical: 10 },
+  resumeBtnText: { fontSize: 12, fontWeight: '800', color: '#032F28' },
+  noLastReadCard: { backgroundColor: '#043C32', borderRadius: RADIUS.xl, padding: SPACING.xl, alignItems: 'center', gap: 12 },
   noLastReadTitle: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   noLastReadSubtitle: { fontSize: 12, color: '#94A3B8', textAlign: 'center' },
-  sectionLabel: { fontSize: 12, fontWeight: '900', color: '#C8A84E', textTransform: 'uppercase', letterSpacing: 0.5 },
+  sectionLabel: { fontSize: 12, fontWeight: '900', color: '#C6A15B', textTransform: 'uppercase', letterSpacing: 0.5 },
   quickSurahRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: RADIUS.lg, padding: SPACING.md, gap: 12 },
-  quickSurahNum: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#003D2E', textAlign: 'center', lineHeight: 32, color: '#C8A84E', fontWeight: '900', fontSize: 12 },
-  quickSurahArabic: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
-  quickSurahEn: { fontSize: 11, color: '#64748B', marginTop: 2 },
-  khatamHeroCard: { backgroundColor: '#003D2E', borderRadius: RADIUS.xl, padding: SPACING.lg, flexDirection: 'row', alignItems: 'center', gap: 20, borderWidth: 1.5, borderColor: '#C8A84E' },
-  progressRingOuter: { width: 80, height: 80, borderRadius: 40, borderWidth: 6, borderColor: '#C8A84E', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(200,168,78,0.1)' },
+  quickSurahNum: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#043C32', textAlign: 'center', lineHeight: 32, color: '#C6A15B', fontWeight: '900', fontSize: 12 },
+  quickSurahArabic: { fontSize: 14, fontWeight: '800', color: '#17332C' },
+  quickSurahEn: { fontSize: 11, color: '#71817B', marginTop: 2 },
+  khatamHeroCard: { backgroundColor: '#043C32', borderRadius: RADIUS.xl, padding: SPACING.lg, flexDirection: 'row', alignItems: 'center', gap: 20, borderWidth: 1.5, borderColor: '#C6A15B' },
+  progressRingOuter: { width: 80, height: 80, borderRadius: 40, borderWidth: 6, borderColor: '#C6A15B', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(200,168,78,0.1)' },
   progressRingInner: { alignItems: 'center' },
-  progressPercent: { fontSize: 18, fontWeight: '900', color: '#C8A84E' },
+  progressPercent: { fontSize: 18, fontWeight: '900', color: '#C6A15B' },
   progressLabel: { fontSize: 10, color: '#FFFFFF', fontWeight: '700' },
   khatamTitle: { fontSize: 18, fontWeight: '900', color: '#FFFFFF' },
-  khatamStat: { fontSize: 12, color: '#C8A84E', fontWeight: '700', marginTop: 4 },
+  khatamStat: { fontSize: 12, color: '#C6A15B', fontWeight: '700', marginTop: 4 },
   khatamInfoRow: { flexDirection: 'row', gap: 10 },
   khatamInfoCard: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: RADIUS.lg, padding: 12, alignItems: 'center', gap: 4 },
-  khatamInfoNum: { fontSize: 22, fontWeight: '900', color: '#005F46' },
-  khatamInfoLabel: { fontSize: 10, color: '#64748B', fontWeight: '700', textAlign: 'center' },
-  khatamTip: { backgroundColor: 'rgba(200,168,78,0.1)', borderRadius: RADIUS.lg, padding: SPACING.md, fontSize: 11, color: '#C8A84E', borderWidth: 1, borderColor: 'rgba(200,168,78,0.3)' },
-  hifzHeader: { backgroundColor: '#003D2E', borderRadius: RADIUS.xl, padding: SPACING.md, gap: 8, borderWidth: 1, borderColor: '#C8A84E', alignItems: 'center' },
+  khatamInfoNum: { fontSize: 22, fontWeight: '900', color: '#075B49' },
+  khatamInfoLabel: { fontSize: 10, color: '#71817B', fontWeight: '700', textAlign: 'center' },
+  khatamTip: { backgroundColor: 'rgba(200,168,78,0.1)', borderRadius: RADIUS.lg, padding: SPACING.md, fontSize: 11, color: '#C6A15B', borderWidth: 1, borderColor: 'rgba(200,168,78,0.3)' },
+  hifzHeader: { backgroundColor: '#043C32', borderRadius: RADIUS.xl, padding: SPACING.md, gap: 8, borderWidth: 1, borderColor: '#C6A15B', alignItems: 'center' },
   hifzTitle: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
   hifzProgressBar: { width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 4, overflow: 'hidden' },
-  hifzProgressFill: { height: '100%', backgroundColor: '#C8A84E', borderRadius: 4 },
-  hifzPercent: { fontSize: 12, color: '#C8A84E', fontWeight: '700' },
+  hifzProgressFill: { height: '100%', backgroundColor: '#C6A15B', borderRadius: 4 },
+  hifzPercent: { fontSize: 12, color: '#C6A15B', fontWeight: '700' },
   paraRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: RADIUS.lg, paddingHorizontal: SPACING.md, paddingVertical: 12, gap: 14 },
   paraRowDone: { backgroundColor: '#E8F5EE' },
-  paraNumCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
-  paraNumCircleDone: { backgroundColor: '#005F46' },
-  paraNumText: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
+  paraNumCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F0ECE1', alignItems: 'center', justifyContent: 'center' },
+  paraNumCircleDone: { backgroundColor: '#075B49' },
+  paraNumText: { fontSize: 13, fontWeight: '800', color: '#17332C' },
   paraLabel: { flex: 1, fontSize: 14, fontWeight: '700', color: '#334155' },
   dailyBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(200,168,78,0.15)', borderRadius: RADIUS.full, paddingHorizontal: 14, paddingVertical: 6, alignSelf: 'center', borderWidth: 1, borderColor: 'rgba(200,168,78,0.3)' },
-  dailyBadgeText: { fontSize: 12, fontWeight: '700', color: '#C8A84E' },
+  dailyBadgeText: { fontSize: 12, fontWeight: '700', color: '#C6A15B' },
   dailyAyatCard: { backgroundColor: '#FFFFFF', borderRadius: RADIUS.xl, padding: SPACING.lg, gap: 12 },
-  dailyArabic: { fontSize: 26, fontWeight: '700', color: '#0F172A', textAlign: 'right', lineHeight: 44, writingDirection: 'rtl' },
-  divider: { height: 1, backgroundColor: '#F1F5F9' },
+  dailyArabic: { fontSize: 26, fontWeight: '700', color: '#17332C', textAlign: 'right', lineHeight: 44, writingDirection: 'rtl' },
+  divider: { height: 1, backgroundColor: '#F0ECE1' },
   dailyRoman: { fontSize: 15, fontStyle: 'italic', color: '#4F46E5', lineHeight: 24 },
   dailyUrdu: { fontSize: 16, color: '#334155', textAlign: 'right', lineHeight: 28, writingDirection: 'rtl' },
-  dailySurahRef: { fontSize: 12, color: '#64748B', fontWeight: '600', textAlign: 'right' },
+  dailySurahRef: { fontSize: 12, color: '#71817B', fontWeight: '600', textAlign: 'right' },
   shareBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#25D366', borderRadius: RADIUS.lg, padding: 14, gap: 8 },
   shareBtnText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
-  readFullBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8F5EE', borderRadius: RADIUS.lg, padding: 14, gap: 8, borderWidth: 1, borderColor: '#005F46' },
-  readFullBtnText: { fontSize: 14, fontWeight: '800', color: '#005F46' },
+  readFullBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8F5EE', borderRadius: RADIUS.lg, padding: 14, gap: 8, borderWidth: 1, borderColor: '#075B49' },
+  readFullBtnText: { fontSize: 14, fontWeight: '800', color: '#075B49' },
   loadingBox: { alignItems: 'center', paddingVertical: 60, gap: 14 },
   loadingText: { color: '#94A3B8', fontSize: 14, fontWeight: '600' },
   surahLastReadBanner: {
     marginHorizontal: SPACING.md,
     marginBottom: 10,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderRadius: 14,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderWidth: 1.5,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
   },
   surahLastReadIconWrap: {
     width: 36,
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   surahLastReadBtn: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: RADIUS.md,
@@ -720,10 +720,10 @@ const styles = StyleSheet.create({
   surahLastReadBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
   },
   bookmarkCountBadge: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: RADIUS.full,
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   bookmarkCountText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
   },
   bookmarkCard: {
     flexDirection: 'row',
@@ -741,13 +741,13 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 12,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#F0ECE1',
   },
   bookmarkBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: RADIUS.md,
@@ -755,16 +755,16 @@ const styles = StyleSheet.create({
   bookmarkAyatNum: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   bookmarkSurahName: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   bookmarkArabicSnippet: {
     fontSize: 13,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '600',
     marginTop: 2,
   },
@@ -791,15 +791,15 @@ const styles = StyleSheet.create({
   offlinePackTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#075B49',
   },
   offlinePackSub: {
     fontSize: 10.5,
-    color: '#047857',
+    color: '#075B49',
     marginTop: 1,
   },
   offlinePackBtn: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 44,

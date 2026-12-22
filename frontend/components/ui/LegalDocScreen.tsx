@@ -25,7 +25,7 @@ export function LegalDocScreen({
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#003D2E')} />
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#043C32')} />
 
       {/* ─── Islamic Hero Header ─── */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
@@ -36,12 +36,12 @@ export function LegalDocScreen({
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <Ionicons name="chevron-back" size={20} color="#C8A84E" />
+            <Ionicons name="chevron-back" size={20} color="#C6A15B" />
             <Text style={styles.backText}>Back</Text>
           </TouchableOpacity>
 
           <View style={styles.sealBadge}>
-            <Ionicons name="ribbon" size={14} color="#C8A84E" />
+            <Ionicons name="ribbon" size={14} color="#C6A15B" />
             <Text style={styles.sealBadgeText}>OFFICIAL REGULATION</Text>
           </View>
         </View>
@@ -62,7 +62,7 @@ export function LegalDocScreen({
 
           {/* Institutional Compliance Footer */}
           <View style={styles.complianceFooter}>
-            <Ionicons name={iconName} size={24} color="#005F46" />
+            <Ionicons name={iconName} size={24} color="#075B49" />
             <View style={styles.footerTextWrap}>
               <Text style={styles.footerHeading}>Suffah Digital Madrasa Platform</Text>
               <Text style={styles.footerSub}>Academic Directorate & Islamic Ethics Governance Council</Text>
@@ -82,9 +82,9 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.md,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderBottomWidth: 2,
-    borderBottomColor: '#C8A84E',
+    borderBottomColor: '#C6A15B',
   },
   topNavRow: {
     flexDirection: 'row',
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: 'rgba(200,168,78,0.15)',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   sealBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
     letterSpacing: 0.8,
   },
   headerTitleBlock: {
@@ -128,21 +128,21 @@ const styles = StyleSheet.create({
   },
   bismillah: {
     fontSize: 14,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
     textAlign: 'center',
     marginBottom: 2,
   },
   madrasaName: {
     fontSize: 11,
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     fontWeight: '800',
     letterSpacing: 0.8,
     textAlign: 'center',
   },
   arabicTitle: {
     fontSize: 16,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
     textAlign: 'center',
     marginTop: 2,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     ...SHADOWS.card,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 12,
   },
   complianceFooter: {
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.lg,
     paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E7E4DA',
     backgroundColor: '#F0FDF4',
     padding: 12,
     borderRadius: RADIUS.md,
@@ -191,11 +191,11 @@ const styles = StyleSheet.create({
   footerHeading: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   footerSub: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
 });

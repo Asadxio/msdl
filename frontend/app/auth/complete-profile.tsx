@@ -187,7 +187,7 @@ export default function CompleteProfileScreen() {
   };
 
   const inputSurface = isDarkMode ? '#132C23' : '#FAFCFB';
-  const inputBorder = isDarkMode ? '#2E5043' : '#CBD5E1';
+  const inputBorder = isDarkMode ? '#2E5043' : '#E7E4DA';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'right', 'bottom', 'left']}>
@@ -213,7 +213,7 @@ export default function CompleteProfileScreen() {
                 accessibilityLabel="SUFFAH emblem"
               />
             </View>
-            <Text style={[styles.bismillahHeader, { color: isDarkMode ? '#34D399' : '#005F46' }]}>
+            <Text style={[styles.bismillahHeader, { color: isDarkMode ? '#34D399' : '#075B49' }]}>
               بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْم
             </Text>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
@@ -283,7 +283,7 @@ export default function CompleteProfileScreen() {
                   value={name}
                   onChangeText={setName}
                   placeholder="Enter your full name"
-                  placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                  placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
                   autoCapitalize="words"
                   editable={!loading}
                   accessibilityLabel="Full Name"
@@ -299,8 +299,8 @@ export default function CompleteProfileScreen() {
                   style={[
                     styles.toggleBtn,
                     {
-                      borderColor: gender === 'male' ? '#005F46' : inputBorder,
-                      backgroundColor: gender === 'male' ? '#005F46' : inputSurface,
+                      borderColor: gender === 'male' ? '#075B49' : inputBorder,
+                      backgroundColor: gender === 'male' ? '#075B49' : inputSurface,
                     },
                   ]}
                   onPress={() => {
@@ -320,8 +320,8 @@ export default function CompleteProfileScreen() {
                   style={[
                     styles.toggleBtn,
                     {
-                      borderColor: gender === 'female' ? '#005F46' : inputBorder,
-                      backgroundColor: gender === 'female' ? '#005F46' : inputSurface,
+                      borderColor: gender === 'female' ? '#075B49' : inputBorder,
+                      backgroundColor: gender === 'female' ? '#075B49' : inputSurface,
                     },
                   ]}
                   onPress={() => {
@@ -360,7 +360,7 @@ export default function CompleteProfileScreen() {
                   value={mobile}
                   onChangeText={setMobile}
                   placeholder={selectedCountry.code === '+91' ? '00000 00000' : 'Mobile number'}
-                  placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                  placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
                   keyboardType="numeric"
                   editable={!loading}
                   accessibilityLabel="Mobile Number"
@@ -376,8 +376,8 @@ export default function CompleteProfileScreen() {
                   style={[
                     styles.toggleBtn,
                     {
-                      borderColor: ageCategory === 'adult' ? '#005F46' : inputBorder,
-                      backgroundColor: ageCategory === 'adult' ? '#005F46' : inputSurface,
+                      borderColor: ageCategory === 'adult' ? '#075B49' : inputBorder,
+                      backgroundColor: ageCategory === 'adult' ? '#075B49' : inputSurface,
                     },
                   ]}
                   onPress={() => setAgeCategory('adult')}
@@ -394,8 +394,8 @@ export default function CompleteProfileScreen() {
                   style={[
                     styles.toggleBtn,
                     {
-                      borderColor: ageCategory === 'minor' ? '#005F46' : inputBorder,
-                      backgroundColor: ageCategory === 'minor' ? '#005F46' : inputSurface,
+                      borderColor: ageCategory === 'minor' ? '#075B49' : inputBorder,
+                      backgroundColor: ageCategory === 'minor' ? '#075B49' : inputSurface,
                     },
                   ]}
                   onPress={() => setAgeCategory('minor')}
@@ -420,7 +420,7 @@ export default function CompleteProfileScreen() {
                       value={guardianName}
                       onChangeText={setGuardianName}
                       placeholder="Parent / Guardian full name"
-                      placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                      placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
                       autoCapitalize="words"
                       editable={!loading}
                       accessibilityLabel="Parent or Guardian Full Name"
@@ -434,7 +434,7 @@ export default function CompleteProfileScreen() {
                       value={guardianPhone}
                       onChangeText={setGuardianPhone}
                       placeholder="Parent / Guardian mobile number"
-                      placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                      placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
                       keyboardType="numeric"
                       editable={!loading}
                       accessibilityLabel="Parent or Guardian Mobile Number"
@@ -492,7 +492,7 @@ export default function CompleteProfileScreen() {
                   value={teacherCode}
                   onChangeText={setTeacherCode}
                   placeholder="e.g. TCH-0001"
-                  placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                  placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
                   autoCapitalize="characters"
                   editable={!loading}
                   accessibilityLabel="Teacher Access Code"
@@ -552,7 +552,7 @@ export default function CompleteProfileScreen() {
 
             <TouchableOpacity
               activeOpacity={0.85}
-              style={[styles.primaryBtn, { backgroundColor: '#005F46', opacity: loading ? 0.72 : 1 }]}
+              style={[styles.primaryBtn, { backgroundColor: '#075B49', opacity: loading ? 0.72 : 1 }]}
               onPress={handleComplete}
               disabled={loading}
               accessibilityRole="button"
@@ -621,7 +621,7 @@ export default function CompleteProfileScreen() {
               })}
             </ScrollView>
             <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: '#64748B', marginTop: 10 }]}
+              style={[styles.primaryBtn, { backgroundColor: '#71817B', marginTop: 10 }]}
               onPress={() => setCountryModalVisible(false)}
             >
               <Text style={styles.primaryBtnText}>Close</Text>

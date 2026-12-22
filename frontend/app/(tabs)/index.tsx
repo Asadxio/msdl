@@ -1234,7 +1234,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 14,
     ...SHADOWS.card,
   },

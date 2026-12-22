@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   versionBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: RADIUS.md,
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   },
   bulletList: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     gap: 10,
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   sheetHandle: {
     width: 44,
     height: 5,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#E7E4DA',
     borderRadius: 3,
     marginBottom: SPACING.md,
   },
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 14,
     borderRadius: RADIUS.lg,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
   secondaryButtonText: {
     fontSize: 15,

@@ -149,7 +149,7 @@ const PremiumInput = React.forwardRef<TextInput, PremiumInputProps>(function Pre
           collapsable={false}
           style={[styles.textInput, { color: colors.text }]}
           placeholder={placeholder}
-          placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+          placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={secureTextEntry}
@@ -747,7 +747,7 @@ export default function SignupScreen() {
                           styles.ageToggleBtn,
                           gender === 'male' && styles.ageToggleBtnActive,
                           {
-                            borderColor: gender === 'male' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                            borderColor: gender === 'male' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#E7E4DA'),
                             backgroundColor: gender === 'male' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
                           },
                         ]}
@@ -776,7 +776,7 @@ export default function SignupScreen() {
                           styles.ageToggleBtn,
                           gender === 'female' && styles.ageToggleBtnActive,
                           {
-                            borderColor: gender === 'female' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                            borderColor: gender === 'female' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#E7E4DA'),
                             backgroundColor: gender === 'female' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
                           },
                         ]}
@@ -878,7 +878,7 @@ export default function SignupScreen() {
 
                     {/* Password Strength Checklist */}
                     {password.length > 0 && (
-                      <View style={[styles.strengthContainer, { backgroundColor: isDarkMode ? '#132C23' : '#F8FAFC' }]}>
+                      <View style={[styles.strengthContainer, { backgroundColor: isDarkMode ? '#132C23' : '#F7F5EF' }]}>
                         <Text style={[styles.strengthTitle, { color: colors.text }]}>Password Requirements:</Text>
                         <View style={styles.requirementRow}>
                           <Ionicons name={passwordValidation.hasMinLen ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={passwordValidation.hasMinLen ? '#10B981' : colors.textMuted} />
@@ -974,13 +974,13 @@ export default function SignupScreen() {
                     accessibilityLabel="Continue to Age Group and Consent"
                   >
                     <View style={styles.primaryBtnInnerRow}>
-                      <Text style={[styles.primaryBtnText, { color: step1IsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B') }]}>
+                      <Text style={[styles.primaryBtnText, { color: step1IsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#17332C') }]}>
                         Continue
                       </Text>
                       <Ionicons
                         name="arrow-forward"
                         size={18}
-                        color={step1IsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B')}
+                        color={step1IsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#17332C')}
                         style={{ marginLeft: 8 }}
                       />
                     </View>
@@ -1000,8 +1000,8 @@ export default function SignupScreen() {
                       style={[
                         styles.backStepBtn,
                         {
-                          backgroundColor: isDarkMode ? '#132C23' : '#F1F5F9',
-                          borderColor: isDarkMode ? '#2E5043' : '#CBD5E1',
+                          backgroundColor: isDarkMode ? '#132C23' : '#F0ECE1',
+                          borderColor: isDarkMode ? '#2E5043' : '#E7E4DA',
                         },
                       ]}
                       testID="signup-prev-step-btn"
@@ -1032,7 +1032,7 @@ export default function SignupScreen() {
                             styles.ageToggleBtn,
                             ageCategory === 'adult' && styles.ageToggleBtnActive,
                             { 
-                              borderColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                              borderColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#E7E4DA'),
                               backgroundColor: ageCategory === 'adult' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
                             }
                           ]}
@@ -1069,7 +1069,7 @@ export default function SignupScreen() {
                             styles.ageToggleBtn,
                             ageCategory === 'minor' && styles.ageToggleBtnActive,
                             { 
-                              borderColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#CBD5E1'),
+                              borderColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#2E3D5C' : '#E7E4DA'),
                               backgroundColor: ageCategory === 'minor' ? '#005F46' : (isDarkMode ? '#132C23' : '#FFFFFF'),
                             }
                           ]}
@@ -1289,8 +1289,8 @@ export default function SignupScreen() {
                       </View>
                     ) : (
                       <View style={styles.primaryBtnInnerRow}>
-                        <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B') }]}>Create Account</Text>
-                        <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B')} style={{ marginLeft: 8 }} />
+                        <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#17332C') }]}>Create Account</Text>
+                        <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#17332C')} style={{ marginLeft: 8 }} />
                       </View>
                     )}
                   </TouchableOpacity>
@@ -1397,7 +1397,7 @@ export default function SignupScreen() {
               Your account has been created successfully.
             </Text>
             
-            <View style={[styles.modalBulletBox, { backgroundColor: isDarkMode ? '#132C23' : '#F8FAFC', borderColor: colors.border }]}>
+            <View style={[styles.modalBulletBox, { backgroundColor: isDarkMode ? '#132C23' : '#F7F5EF', borderColor: colors.border }]}>
               <Text style={[styles.modalBulletText, { color: colors.text }]}>• Please verify your email using the link sent to your inbox.</Text>
               <Text style={[styles.modalBulletText, { color: colors.text }]}>• Once verified, your Madrasa account activates automatically.</Text>
             </View>
@@ -1445,7 +1445,7 @@ export default function SignupScreen() {
               })}
             </ScrollView>
             <TouchableOpacity
-              style={[styles.modalButton, { backgroundColor: '#64748B', marginTop: 10 }]}
+              style={[styles.modalButton, { backgroundColor: '#71817B', marginTop: 10 }]}
               onPress={() => setCountryModalVisible(false)}
               accessibilityRole="button"
               accessibilityLabel="Close country picker"

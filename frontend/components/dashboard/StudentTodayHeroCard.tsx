@@ -292,7 +292,7 @@ export function StudentTodayHeroCard() {
                 <Text
                   style={[
                     styles.teacherNoteText,
-                    { color: isDark ? colors.textMain : '#065F46' },
+                    { color: isDark ? colors.textMain : '#075B49' },
                   ]}
                   numberOfLines={2}
                 >

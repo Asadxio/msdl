@@ -279,7 +279,7 @@ export default function TaharatTrackerScreen() {
   const getStateTheme = () => {
     switch (purityStatus.state) {
       case 'pure':
-        return { bg: '#E8F5EE', border: '#10B981', text: '#005F46', icon: 'checkmark-circle' };
+        return { bg: '#E8F5EE', border: '#10B981', text: '#075B49', icon: 'checkmark-circle' };
       case 'haiz':
         return { bg: '#FEE2E2', border: '#EF4444', text: '#B91C1C', icon: 'water' };
       case 'nifas':
@@ -330,7 +330,7 @@ export default function TaharatTrackerScreen() {
 
       {/* Privacy Notice Banner */}
       <View style={styles.privacyBanner}>
-        <Ionicons name="shield-checkmark" size={14} color="#C8A84E" />
+        <Ionicons name="shield-checkmark" size={14} color="#C6A15B" />
         <Text style={styles.privacyBannerText}>
           100% Private & Stored only on your device (Phone).
         </Text>
@@ -357,7 +357,7 @@ export default function TaharatTrackerScreen() {
               <Ionicons
                 name={tab.icon as any}
                 size={14}
-                color={isSelected ? '#002E23' : '#94A3B8'}
+                color={isSelected ? '#032F28' : '#94A3B8'}
               />
               <Text style={[styles.tabBtnText, isSelected && styles.tabBtnTextSelected]}>
                 {tab.label}
@@ -394,7 +394,7 @@ export default function TaharatTrackerScreen() {
               {/* Ghusl Forecast */}
               {purityStatus.expectedGhuslDate && (
                 <View style={styles.ghuslBox}>
-                  <Ionicons name="water-outline" size={16} color="#005F46" />
+                  <Ionicons name="water-outline" size={16} color="#075B49" />
                   <Text style={styles.ghuslText}>
                     Expected Ghusl Date: <Text style={{ fontWeight: '800' }}>{purityStatus.expectedGhuslDate}</Text>
                   </Text>
@@ -405,7 +405,7 @@ export default function TaharatTrackerScreen() {
               <View style={styles.statusActionsRow}>
                 {activeCycle ? (
                   <TouchableOpacity
-                    style={[styles.primaryActionBtn, { backgroundColor: '#005F46' }]}
+                    style={[styles.primaryActionBtn, { backgroundColor: '#075B49' }]}
                     accessibilityRole="button"
                     accessibilityLabel="Mark bleeding stopped and record Ghusl"
                     onPress={handleEndCycle}
@@ -433,7 +433,7 @@ export default function TaharatTrackerScreen() {
             <View style={styles.reminderCard}>
               <View style={styles.reminderCardLeft}>
                 <View style={styles.reminderIconWrap}>
-                  <Ionicons name="alarm-outline" size={22} color="#005F46" />
+                  <Ionicons name="alarm-outline" size={22} color="#075B49" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.reminderTitle}>Ghusl / Paaki Morning Alert</Text>
@@ -448,7 +448,7 @@ export default function TaharatTrackerScreen() {
                 value={ghuslReminderEnabled}
                 onValueChange={handleToggleGhuslReminder}
                 accessibilityLabel="Ghusl morning reminder alert"
-                trackColor={{ false: '#CBD5E1', true: '#10B981' }}
+                trackColor={{ false: '#E7E4DA', true: '#10B981' }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -458,7 +458,7 @@ export default function TaharatTrackerScreen() {
               <View style={styles.namazCard}>
                 <View style={styles.namazCardHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="sparkles" size={18} color="#005F46" />
+                    <Ionicons name="sparkles" size={18} color="#075B49" />
                     <Text style={styles.namazCardTitle}>Daily Prayer Checklist</Text>
                   </View>
                   <View style={styles.namazBadge}>
@@ -588,7 +588,7 @@ export default function TaharatTrackerScreen() {
                   <Text style={styles.qadhaStatLabel}>Total Missed Fasts</Text>
                 </View>
                 <View style={[styles.qadhaStatBox, { borderColor: '#10B981', backgroundColor: '#E8F5EE' }]}>
-                  <Text style={[styles.qadhaStatNum, { color: '#005F46' }]}>{qadhaDone}</Text>
+                  <Text style={[styles.qadhaStatNum, { color: '#075B49' }]}>{qadhaDone}</Text>
                   <Text style={styles.qadhaStatLabel}>Completed Fasts</Text>
                 </View>
                 <View style={[styles.qadhaStatBox, { borderColor: '#EF4444', backgroundColor: '#FEE2E2' }]}>
@@ -672,14 +672,14 @@ export default function TaharatTrackerScreen() {
               onPress={() => router.push('/fatawa' as any)}
               activeOpacity={0.88}
             >
-              <Ionicons name="ribbon" size={24} color="#C8A84E" />
+              <Ionicons name="ribbon" size={24} color="#C6A15B" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.askMuftiahTitle}>Complex Question? Ask Dar-ul-Iftaa</Text>
                 <Text style={styles.askMuftiahSub}>
                   Consult our certified female scholars in complete privacy.
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color="#C8A84E" />
+              <Ionicons name="chevron-forward" size={18} color="#C6A15B" />
             </TouchableOpacity>
           </View>
         )}
@@ -699,7 +699,7 @@ export default function TaharatTrackerScreen() {
                   accessibilityLabel="Close log cycle entry modal"
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="close" size={22} color="#64748B" />
+                  <Ionicons name="close" size={22} color="#71817B" />
                 </TouchableOpacity>
               </View>
 
@@ -812,7 +812,7 @@ export default function TaharatTrackerScreen() {
                   accessibilityLabel="Close habit and privacy settings"
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="close" size={22} color="#64748B" />
+                  <Ionicons name="close" size={22} color="#71817B" />
                 </TouchableOpacity>
               </View>
               <Text style={styles.fieldLabel}>Usual Hayd Habit Days (3–10):</Text>
@@ -963,7 +963,7 @@ export default function TaharatTrackerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 13,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '800',
     fontFamily: Platform.select({ ios: 'Geeza Pro', default: 'sans-serif' }),
   },
@@ -1027,7 +1027,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   tabBtnSelected: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   tabBtnText: {
     fontSize: 11,
@@ -1035,7 +1035,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   tabBtnTextSelected: {
-    color: '#002E23',
+    color: '#032F28',
     fontWeight: '800',
   },
   scrollContent: {
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
   },
   ghuslText: {
     fontSize: 11,
-    color: '#005F46',
+    color: '#075B49',
   },
   statusActionsRow: {
     marginTop: 4,
@@ -1128,7 +1128,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   historyCard: {
@@ -1139,7 +1139,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   historyLeft: {
     flexDirection: 'row',
@@ -1155,11 +1155,11 @@ const styles = StyleSheet.create({
   historyType: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   historyDates: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   deleteBtn: {
@@ -1178,11 +1178,11 @@ const styles = StyleSheet.create({
   qadhaTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   qadhaSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
   },
   qadhaStatsGrid: {
     flexDirection: 'row',
@@ -1190,9 +1190,9 @@ const styles = StyleSheet.create({
   },
   qadhaStatBox: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     padding: 10,
     alignItems: 'center',
@@ -1201,12 +1201,12 @@ const styles = StyleSheet.create({
   qadhaStatNum: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#17332C',
   },
   qadhaStatLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
   },
   markQadhaBtn: {
@@ -1225,7 +1225,7 @@ const styles = StyleSheet.create({
   },
   addQadhaRow: {
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 10,
     gap: 8,
   },
@@ -1239,17 +1239,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   addChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   addChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   masailSection: {
     gap: 10,
@@ -1263,7 +1263,7 @@ const styles = StyleSheet.create({
   masailQ: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   masailA: {
     fontSize: 12,
@@ -1278,9 +1278,9 @@ const styles = StyleSheet.create({
   askMuftiahCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderWidth: 1.5,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     gap: 12,
@@ -1293,7 +1293,7 @@ const styles = StyleSheet.create({
   },
   askMuftiahSub: {
     fontSize: 10,
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginTop: 2,
   },
   modalOverlay: {
@@ -1314,13 +1314,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: 10,
   },
   modalTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   closeBtn: {
     padding: 4,
@@ -1336,36 +1336,36 @@ const styles = StyleSheet.create({
   },
   typeChip: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingVertical: 8,
     alignItems: 'center',
   },
   typeChipSelected: {
     backgroundColor: '#E8F5EE',
-    borderColor: '#005F46',
+    borderColor: '#075B49',
   },
   typeChipText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   typeChipTextSelected: {
-    color: '#005F46',
+    color: '#075B49',
   },
   notesInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     padding: 10,
     fontSize: 12,
-    color: '#0F172A',
+    color: '#17332C',
   },
   submitBtn: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: RADIUS.lg,
     paddingVertical: 14,
     alignItems: 'center',
@@ -1384,7 +1384,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 12,
     ...SHADOWS.card,
   },
@@ -1405,11 +1405,11 @@ const styles = StyleSheet.create({
   reminderTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   reminderSubtitle: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
     lineHeight: 14,
   },
@@ -1430,7 +1430,7 @@ const styles = StyleSheet.create({
   namazCardTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   namazBadge: {
     backgroundColor: '#E8F5EE',
@@ -1443,11 +1443,11 @@ const styles = StyleSheet.create({
   namazBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   namazCardSubtitle: {
     fontSize: 11,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 16,
   },
   namazRowGrid: {
@@ -1459,9 +1459,9 @@ const styles = StyleSheet.create({
   namazItemBtn: {
     flex: 1,
     minWidth: 56,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.lg,
     paddingVertical: 10,
     paddingHorizontal: 6,
@@ -1470,13 +1470,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   namazItemBtnDone: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   namazItemNameUrdu: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#1E293B',
+    color: '#17332C',
   },
   namazItemNameUrduDone: {
     color: '#FFFFFF',
@@ -1484,7 +1484,7 @@ const styles = StyleSheet.create({
   namazItemNameEn: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   namazItemNameEnDone: {
     color: '#A7F3D0',

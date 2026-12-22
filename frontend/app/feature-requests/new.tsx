@@ -216,7 +216,7 @@ export default function NewFeatureRequestScreen() {
         >
           {/* Org Identification Badge */}
           <View style={styles.orgBadgeRow}>
-            <Ionicons name="school" size={14} color="#005F46" />
+            <Ionicons name="school" size={14} color="#075B49" />
             <Text style={styles.orgBadgeText}>
               Submitting for: <Text style={{ fontWeight: '700' }}>{targetOrgName}</Text>
             </Text>
@@ -334,7 +334,7 @@ export default function NewFeatureRequestScreen() {
                 const active = priority === p;
                 const colors: Record<FeatureRequestPriority, string> = {
                   low: '#6B7280',
-                  normal: '#005F46',
+                  normal: '#075B49',
                   high: '#D97706',
                   critical: '#DC2626',
                 };
@@ -415,7 +415,7 @@ export default function NewFeatureRequestScreen() {
                   accessibilityLabel="Add supporting screenshot image"
                   accessibilityState={{ disabled: submitting }}
                 >
-                  <Ionicons name="camera-outline" size={24} color="#005F46" />
+                  <Ionicons name="camera-outline" size={24} color="#075B49" />
                   <Text style={styles.addImgText}>Add Image</Text>
                 </TouchableOpacity>
               )}
@@ -425,7 +425,7 @@ export default function NewFeatureRequestScreen() {
           {/* Upload Progress Indicator */}
           {submitting && (
             <View style={styles.progressBox}>
-              <ActivityIndicator size="small" color="#005F46" style={{ marginRight: 8 }} />
+              <ActivityIndicator size="small" color="#075B49" style={{ marginRight: 8 }} />
               <Text style={styles.progressText}>{uploadProgress}</Text>
             </View>
           )}
@@ -460,7 +460,7 @@ export default function NewFeatureRequestScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   header: {
     flexDirection: 'row',
@@ -469,13 +469,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
@@ -565,11 +565,11 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   catPillActive: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   catPillText: {
     fontSize: 12,
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   priorityBtnText: {
     fontSize: 11,
@@ -604,10 +604,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     overflow: 'hidden',
     marginRight: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     position: 'relative',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   previewImage: {
     width: '100%',
@@ -629,7 +629,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     borderStyle: 'dashed',
     backgroundColor: '#F0FDF4',
     justifyContent: 'center',
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
   addImgText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
     marginTop: 4,
   },
   progressBox: {
@@ -654,14 +654,14 @@ const styles = StyleSheet.create({
   },
   progressText: {
     fontSize: 12,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '600',
   },
   submitButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: 12,
     paddingVertical: 14,
     marginTop: 8,

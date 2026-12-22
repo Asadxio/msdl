@@ -207,7 +207,7 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 <View style={styles.badgeContainer}>
                   {certificate.totalQuestions > 0 && (
                     <View style={styles.scorePill}>
-                      <Ionicons name="trophy" size={15} color="#065F46" />
+                      <Ionicons name="trophy" size={15} color="#075B49" />
                       <Text style={styles.scoreText}>
                         Score: {certificate.score}/{certificate.totalQuestions} ({certificate.percentage}%)
                       </Text>
@@ -319,7 +319,7 @@ export const IslamicCertificateModal: React.FC<IslamicCertificateModalProps> = (
                 accessibilityRole="button"
                 accessibilityLabel="Verify Sanad certificate online"
               >
-                <Ionicons name="shield-checkmark" size={18} color="#005F46" />
+                <Ionicons name="shield-checkmark" size={18} color="#075B49" />
                 <Text style={styles.verifyOnlineBtnText}>Verify Sanad Online (لائیو تصدیق)</Text>
               </TouchableOpacity>
             </View>
@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
   },
   presentedTo: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontStyle: 'italic',
   },
   studentName: {
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   scoreText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   gradePill: {
     backgroundColor: '#FEF3C7',
@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
   metaLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     textTransform: 'uppercase',
   },
   metaValue: {
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
   signLine: {
     width: 80,
     borderBottomWidth: 1,
-    borderBottomColor: '#64748B',
+    borderBottomColor: '#71817B',
     marginBottom: 2,
   },
   signTitle: {
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
   },
   signSub: {
     fontSize: 8,
-    color: '#64748B',
+    color: '#71817B',
   },
   actionsContainer: {
     marginTop: SPACING.md,
@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
   qrLabel: {
     fontSize: 7,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   verifyOnlineBtn: {
@@ -695,7 +695,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#E8F5EE',
     borderWidth: 1.5,
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     borderRadius: RADIUS.full,
     paddingVertical: 12,
     gap: 8,
@@ -704,6 +704,6 @@ const styles = StyleSheet.create({
   verifyOnlineBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
 });

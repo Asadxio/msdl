@@ -136,7 +136,7 @@ export default function PrayerTimesScreen() {
   const mutedWarnBg = isLight ? 'rgba(180, 83, 9, 0.08)' : 'rgba(217, 119, 6, 0.12)';
   const mutedWarnBorder = isLight ? 'rgba(180, 83, 9, 0.25)' : 'rgba(245, 158, 11, 0.26)';
   const mutedWarnText = isLight ? '#92400E' : '#FCD34D';
-  const okColor = isLight ? '#047857' : '#34D399';
+  const okColor = isLight ? '#075B49' : '#34D399';
   const isDefaultFallback =
     settings.city === 'Location unavailable' || settings.state === 'Permission needed';
 

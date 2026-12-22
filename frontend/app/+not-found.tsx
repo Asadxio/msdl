@@ -34,11 +34,11 @@ export default function NotFoundScreen() {
           styles.card,
           {
             backgroundColor: colors.surface,
-            borderColor: isDark ? colors.border : '#E2E8F0',
+            borderColor: isDark ? colors.border : '#E7E4DA',
           },
         ]}
       >
-        <View style={[styles.iconBadge, { backgroundColor: isDark ? '#1E293B' : '#ECFDF5' }]}>
+        <View style={[styles.iconBadge, { backgroundColor: isDark ? '#17332C' : '#ECFDF5' }]}>
           <Ionicons name="compass-outline" size={44} color={COLORS.primary} />
         </View>
 
@@ -62,7 +62,7 @@ export default function NotFoundScreen() {
         <TouchableOpacity
           style={[
             styles.secondaryBtn,
-            { borderColor: isDark ? colors.border : '#CBD5E1' },
+            { borderColor: isDark ? colors.border : '#E7E4DA' },
           ]}
           onPress={() => goBackOrReplace(router, '/(tabs)')}
           activeOpacity={0.8}

@@ -94,6 +94,7 @@ export function buildScaledTypography(fontScale = 1, language: Language = 'en'):
   const s = (n: number) => Math.round(n * fontScale);
   const isRtlLang = language === 'ar' || language === 'ur';
   const defaultDirection: TextStyle['writingDirection'] = isRtlLang ? 'rtl' : 'ltr';
+  const isLatinScript = language !== 'ar' && language !== 'ur' && language !== 'kn';
   const activeScriptFont =
     language === 'ar'
       ? getScriptFontFamily('arabic')
@@ -101,67 +102,73 @@ export function buildScaledTypography(fontScale = 1, language: Language = 'en'):
         ? getScriptFontFamily('urdu')
         : language === 'kn'
           ? getScriptFontFamily('kannada')
-          : undefined;
+          : SUFFAH_FONT_FAMILIES.sansRegular;
+  const activeMediumFont = isLatinScript ? SUFFAH_FONT_FAMILIES.sansMedium : activeScriptFont;
+  const activeSemiBoldFont = isLatinScript ? SUFFAH_FONT_FAMILIES.sansSemiBold : activeScriptFont;
+  const activeBoldFont = isLatinScript ? SUFFAH_FONT_FAMILIES.sansBold : activeScriptFont;
+  const activeDisplayFont = isLatinScript ? SUFFAH_FONT_FAMILIES.serifBold : activeScriptFont;
 
   return {
     display: {
       fontSize: s(TYPOGRAPHY.title.fontSize),
       lineHeight: s(34),
-      fontWeight: '800',
-      letterSpacing: -0.4,
+      fontWeight: isLatinScript ? '700' : '800',
+      letterSpacing: -0.3,
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeDisplayFont,
     },
     h1: {
       fontSize: s(TYPOGRAPHY.heading.fontSize),
       lineHeight: s(30),
-      fontWeight: '800',
-      letterSpacing: -0.3,
+      fontWeight: isLatinScript ? '700' : '800',
+      letterSpacing: -0.25,
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeDisplayFont,
     },
     h2: {
       fontSize: s(TYPOGRAPHY.section.fontSize),
       lineHeight: s(26),
       fontWeight: '700',
+      letterSpacing: -0.2,
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeBoldFont,
     },
     h3: {
       fontSize: s(16),
       lineHeight: s(22),
-      fontWeight: '700',
+      fontWeight: isLatinScript ? '600' : '700',
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeSemiBoldFont,
     },
     body: {
       fontSize: s(TYPOGRAPHY.body.fontSize),
       lineHeight: s(language === 'ur' ? 26 : 22),
       fontWeight: '400',
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeScriptFont,
     },
     bodyMedium: {
       fontSize: s(TYPOGRAPHY.body.fontSize),
       lineHeight: s(language === 'ur' ? 26 : 22),
       fontWeight: '600',
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeMediumFont,
     },
     caption: {
       fontSize: s(TYPOGRAPHY.caption.fontSize),
       lineHeight: s(18),
       fontWeight: '500',
       writingDirection: defaultDirection,
-      ...(activeScriptFont ? { fontFamily: activeScriptFont } : {}),
+      fontFamily: activeMediumFont,
     },
     overline: {
       fontSize: s(11),
       lineHeight: s(16),
-      fontWeight: '800',
-      letterSpacing: 0.7,
+      fontWeight: '700',
+      letterSpacing: 0.9,
       textTransform: 'uppercase',
       writingDirection: 'ltr',
+      fontFamily: SUFFAH_FONT_FAMILIES.sansBold,
     },
     quranArabic: {
       fontSize: s(24),

@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { useTheme } from '@/context/ThemeContext';
 import { useGlobalAudio } from '@/context/GlobalAudioContext';
 import { goBackOrReplace } from '@/lib/navigation';
@@ -84,33 +85,24 @@ export default function IslamicRadioScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      {/* Emerald Header */}
-      <View style={[styles.header, { backgroundColor: colors.primaryDeep }]}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerAr}>إذاعة القرآن الكريم</Text>
-          <Text style={styles.headerTitle}>Live Islamic Radio</Text>
-        </View>
-        {currentTrack?.id?.includes('radio') ? (
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => void stopTrack()}
-            accessibilityLabel="Stop live radio"
-          >
-            <Ionicons name="stop" size={18} color="#FDE047" />
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 42 }} />
-        )}
-      </View>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        tone="emerald"
+        title="Live Islamic Radio"
+        subtitle="إذاعة القرآن الكريم"
+        onBack={() => goBackOrReplace(router, '/more')}
+        rightElement={
+          currentTrack?.id?.includes('radio') ? (
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => void stopTrack()}
+              accessibilityLabel="Stop live radio"
+            >
+              <Ionicons name="stop" size={18} color="#E5C378" />
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
       {/* Search */}
       <View style={styles.searchWrap}>

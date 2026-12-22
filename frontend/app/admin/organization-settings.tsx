@@ -59,8 +59,8 @@ export default function OrganizationSettingsScreen() {
   const [stateName, setStateName] = useState('');
   const [country, setCountry] = useState('India');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
-  const [primaryColor, setPrimaryColor] = useState('#005F46');
-  const [secondaryColor, setSecondaryColor] = useState('#C8A84E');
+  const [primaryColor, setPrimaryColor] = useState('#075B49');
+  const [secondaryColor, setSecondaryColor] = useState('#C6A15B');
   const [upiId, setUpiId] = useState('');
   const [upiName, setUpiName] = useState('');
   const [bankName, setBankName] = useState('');
@@ -101,8 +101,8 @@ export default function OrganizationSettingsScreen() {
       setStateName(activeOrg.state || '');
       setCountry(activeOrg.country || 'India');
       setTimezone(activeOrg.timezone || 'Asia/Kolkata');
-      setPrimaryColor(activeOrg.primary_color || '#005F46');
-      setSecondaryColor(activeOrg.secondary_color || '#C8A84E');
+      setPrimaryColor(activeOrg.primary_color || '#075B49');
+      setSecondaryColor(activeOrg.secondary_color || '#C6A15B');
       setUpiId(activeOrg.upi_id || '');
       setUpiName(activeOrg.upi_name || '');
       setBankName(activeOrg.bank_name || '');
@@ -141,8 +141,8 @@ export default function OrganizationSettingsScreen() {
     setStateName(org.state || '');
     setCountry(org.country || 'India');
     setTimezone(org.timezone || 'Asia/Kolkata');
-    setPrimaryColor(org.primary_color || '#005F46');
-    setSecondaryColor(org.secondary_color || '#C8A84E');
+    setPrimaryColor(org.primary_color || '#075B49');
+    setSecondaryColor(org.secondary_color || '#C6A15B');
     setUpiId(org.upi_id || '');
     setUpiName(org.upi_name || '');
     setBankName(org.bank_name || '');
@@ -181,8 +181,8 @@ export default function OrganizationSettingsScreen() {
       stateName !== (activeOrg.state || '') ||
       country !== (activeOrg.country || 'India') ||
       timezone !== (activeOrg.timezone || 'Asia/Kolkata') ||
-      primaryColor !== (activeOrg.primary_color || '#005F46') ||
-      secondaryColor !== (activeOrg.secondary_color || '#C8A84E') ||
+      primaryColor !== (activeOrg.primary_color || '#075B49') ||
+      secondaryColor !== (activeOrg.secondary_color || '#C6A15B') ||
       upiId !== (activeOrg.upi_id || '') ||
       upiName !== (activeOrg.upi_name || '') ||
       bankName !== (activeOrg.bank_name || '') ||
@@ -408,8 +408,8 @@ export default function OrganizationSettingsScreen() {
   const themedInputStyle = [
     styles.textInput,
     {
-      backgroundColor: isDark ? '#132C23' : '#F8FAFC',
-      borderColor: isDark ? '#2E5043' : '#CBD5E1',
+      backgroundColor: isDark ? '#132C23' : '#F7F5EF',
+      borderColor: isDark ? '#2E5043' : '#E7E4DA',
       color: colors.text,
     },
   ];
@@ -454,7 +454,7 @@ export default function OrganizationSettingsScreen() {
             </View>
           </View>
 
-          <View style={[styles.quotasGrid, { backgroundColor: isDark ? '#132C23' : '#F8FAFC' }]}>
+          <View style={[styles.quotasGrid, { backgroundColor: isDark ? '#132C23' : '#F7F5EF' }]}>
             <View style={styles.quotaItem}>
               <Text style={[styles.quotaLabel, { color: colors.textMuted }]}>Plan</Text>
               <Text style={[styles.quotaValue, { color: colors.text }]}>{(activeOrg?.plan_id || 'FULL').toUpperCase()}</Text>
@@ -517,12 +517,12 @@ export default function OrganizationSettingsScreen() {
             {logoUrl.trim() ? (
               <Image
                 source={{ uri: logoUrl.trim() }}
-                style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: isDark ? '#132C23' : '#F1F5F9', borderWidth: 1, borderColor: colors.border }}
+                style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: isDark ? '#132C23' : '#F0ECE1', borderWidth: 1, borderColor: colors.border }}
                 contentFit="cover"
                 accessibilityLabel="Current madrasa logo preview"
               />
             ) : (
-              <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: isDark ? '#132C23' : '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
+              <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: isDark ? '#132C23' : '#F0ECE1', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
                 <Ionicons name="image-outline" size={22} color={colors.textMuted} />
               </View>
             )}
@@ -648,7 +648,7 @@ export default function OrganizationSettingsScreen() {
           <View style={styles.swatchGroup}>
             <Text style={themedLabelStyle}>Primary Theme Color</Text>
             <View style={styles.swatchRow}>
-              {['#005F46', '#047857', '#0F766E', '#1E3A8A', '#7C2D12', '#4C1D95'].map((hex) => (
+              {['#075B49', '#075B49', '#0F766E', '#1E3A8A', '#7C2D12', '#4C1D95'].map((hex) => (
                 <TouchableOpacity
                   key={hex}
                   style={[
@@ -668,7 +668,7 @@ export default function OrganizationSettingsScreen() {
           <View style={styles.swatchGroup}>
             <Text style={themedLabelStyle}>Secondary Accent Color</Text>
             <View style={styles.swatchRow}>
-              {['#C8A84E', '#D97706', '#10B981', '#2563EB', '#B45309', '#64748B'].map((hex) => (
+              {['#C6A15B', '#D97706', '#10B981', '#2563EB', '#B45309', '#71817B'].map((hex) => (
                 <TouchableOpacity
                   key={hex}
                   style={[
@@ -693,7 +693,7 @@ export default function OrganizationSettingsScreen() {
                 placeholderTextColor={colors.textMuted}
                 value={primaryColor}
                 onChangeText={setPrimaryColor}
-                placeholder="#005F46"
+                placeholder="#075B49"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -703,7 +703,7 @@ export default function OrganizationSettingsScreen() {
                 placeholderTextColor={colors.textMuted}
                 value={secondaryColor}
                 onChangeText={setSecondaryColor}
-                placeholder="#C8A84E"
+                placeholder="#C6A15B"
               />
             </View>
           </View>
@@ -1012,7 +1012,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   statusHeader: {
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
   },
   quotasGrid: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     justifyContent: 'space-around',
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   sectionTitle: {
@@ -1111,9 +1111,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
@@ -1143,7 +1143,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   swatchCircleSelected: {
-    borderColor: '#0F172A',
+    borderColor: '#17332C',
     transform: [{ scale: 1.08 }],
   },
   saveBtn: {

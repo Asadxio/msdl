@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { ScalePressable } from '@/components/ui';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
@@ -185,7 +186,7 @@ export default function IslamicCalendarScreen() {
   const pillBg = isDark ? 'rgba(16, 185, 129, 0.14)' : '#E8F5EE';
   const pillDayColor = isDark ? '#34D399' : '#056049';
   const pillMonthColor = isDark ? '#6EE7B7' : '#0A7D65';
-  const heroBg = isDark ? '#064E3B' : '#045E44';
+  const heroBg = isDark ? '#064E3B' : '#075B49';
 
   const renderEventRow = (item: IslamicCalendarEvent, keyPrefix: string) => (
     <ScalePressable
@@ -219,41 +220,27 @@ export default function IslamicCalendarScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: screenBg }]} testID="islamic-calendar-screen">
-      {/* Sticky Top Header */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            paddingTop: insets.top + SPACING.xs,
-            backgroundColor: screenBg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={styles.headerBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-
-        <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-          Islamic Calendar
-        </Text>
-
-        <TouchableOpacity
-          style={styles.headerBtn}
-          onPress={() => {
-            if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-            setShowTodayModal(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="View today's Hijri and Gregorian date"
-        >
-          <Ionicons name="today-outline" size={20} color={isDark ? '#34D399' : '#045E44'} />
-        </TouchableOpacity>
-      </View>
+      {/* Canonical Top Header */}
+      <AppHeader
+        tone="surface"
+        title="Islamic Calendar"
+        subtitle="التقويم الهجري"
+        onBack={() => goBackOrReplace(router, '/more')}
+        style={{ backgroundColor: screenBg, borderBottomColor: cardBorder }}
+        rightElement={
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={() => {
+              if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+              setShowTodayModal(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View today's Hijri and Gregorian date"
+          >
+            <Ionicons name="today-outline" size={20} color={isDark ? '#10B981' : '#075B49'} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -786,7 +773,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     minHeight: 72,
-    shadowColor: '#0F172A',
+    shadowColor: '#17332C',
     shadowOpacity: 0.04,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },

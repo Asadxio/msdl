@@ -147,7 +147,7 @@ export const CourseOverviewTab = React.memo(function CourseOverviewTab({
         </View>
         <View style={styles.scheduleDetailRow}>
           <View style={styles.scheduleBadge}>
-            <Ionicons name="time-outline" size={14} color="#005F46" />
+            <Ionicons name="time-outline" size={14} color="#075B49" />
             <Text style={styles.scheduleBadgeText}>
               {classTimeLabel || 'Schedule to be announced'}
             </Text>
@@ -334,17 +334,17 @@ export const CourseOverviewTab = React.memo(function CourseOverviewTab({
           <View
             style={[
               styles.enrollPromptCard,
-              { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' },
+              { backgroundColor: '#F7F5EF', borderColor: '#E7E4DA' },
             ]}
           >
-            <View style={[styles.enrollPromptIconCircle, { backgroundColor: '#E2E8F0' }]}>
-              <Ionicons name="pause-circle" size={24} color="#64748B" />
+            <View style={[styles.enrollPromptIconCircle, { backgroundColor: '#E7E4DA' }]}>
+              <Ionicons name="pause-circle" size={24} color="#71817B" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.enrollPromptTitle, { color: '#334155' }]}>
                 Admissions Currently Paused
               </Text>
-              <Text style={[styles.enrollPromptSub, { color: '#64748B' }]}>
+              <Text style={[styles.enrollPromptSub, { color: '#71817B' }]}>
                 This course is currently marked inactive by administration. New student enrollments are temporarily closed.
               </Text>
             </View>

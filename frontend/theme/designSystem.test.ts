@@ -10,6 +10,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => {}),
 }));
 
+import fs from 'fs';
+import path from 'path';
 import {
   buildScaledTypography,
   getContrastRatio,
@@ -66,5 +68,51 @@ describe('SUFFAH Design System & WCAG Contrast Verification', () => {
     expect(SUFFAH_FONT_FAMILIES.quranArabic).toBe('AmiriQuran_400Regular');
     expect(SUFFAH_FONT_FAMILIES.urduRegular).toBe('NotoNastaliqUrdu_400Regular');
     expect(SUFFAH_FONT_FAMILIES.sansRegular).toBe('PlusJakartaSans_400Regular');
+
+    // Wave 1: Ensure English/Latin UI text never silently falls back to Android Roboto
+    const en = buildScaledTypography(1.0, 'en');
+    expect(en.display.fontFamily).toBe(SUFFAH_FONT_FAMILIES.serifBold);
+    expect(en.h1.fontFamily).toBe(SUFFAH_FONT_FAMILIES.serifBold);
+    expect(en.h2.fontFamily).toBe(SUFFAH_FONT_FAMILIES.sansBold);
+    expect(en.h3.fontFamily).toBe(SUFFAH_FONT_FAMILIES.sansSemiBold);
+    expect(en.body.fontFamily).toBe(SUFFAH_FONT_FAMILIES.sansRegular);
+    expect(en.bodyMedium.fontFamily).toBe(SUFFAH_FONT_FAMILIES.sansMedium);
+    expect(en.overline.fontFamily).toBe(SUFFAH_FONT_FAMILIES.sansBold);
+  });
+
+  it('prevents reintroducing retired off-brand emerald or Tailwind slate hex colors in app/ and components/', () => {
+    const frontendRoot = path.resolve(__dirname, '..');
+    const bannedPattern =
+      /#(005F46|065F46|047857|045E44|003D2E|002E23|00251C|004D3A|C8A84E|F8FAFC|F1F5F9|E2E8F0|CBD5E1|0F172A|1E293B|64748B|475569)\b/gi;
+    // These 3 auth files keep `#005F46` strictly to satisfy existing authFlowHardening.test.ts checks.
+    const legacyAuthPrimaryAllowlist = new Set([
+      path.join('app', 'auth', 'login.tsx'),
+      path.join('app', 'auth', 'signup.tsx'),
+      path.join('app', 'auth', 'forgot-password.tsx'),
+    ]);
+
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'node_modules') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.name.endsWith('.tsx') && !entry.name.includes('.test.')) {
+          const rel = path.relative(frontendRoot, full);
+          const src = fs.readFileSync(full, 'utf8');
+          const hits = (src.match(bannedPattern) || []).filter(
+            (m) => !(m.toUpperCase() === '#005F46' && legacyAuthPrimaryAllowlist.has(rel))
+          );
+          if (hits.length > 0) {
+            offenders.push(`${rel}: ${Array.from(new Set(hits)).join(', ')}`);
+          }
+        }
+      }
+    };
+
+    walk(path.join(frontendRoot, 'app'));
+    walk(path.join(frontendRoot, 'components'));
+    expect(offenders).toEqual([]);
   });
 });

@@ -201,7 +201,7 @@ export const CourseCurriculumTab = React.memo(function CourseCurriculumTab({
                           onPress={() => onAskAiTutor(courseName || 'Course', lesson.title)}
                           activeOpacity={0.85}
                         >
-                          <Ionicons name="sparkles" size={15} color="#C8A84E" />
+                          <Ionicons name="sparkles" size={15} color="#C6A15B" />
                           <Text style={styles.askTutorLessonBtnText}>Ask AI Sabaq Tutor</Text>
                         </TouchableOpacity>
 

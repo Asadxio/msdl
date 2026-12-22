@@ -94,7 +94,7 @@ export const CourseLiveRecTab = React.memo(function CourseLiveRecTab({
             </Text>
             <View style={styles.classroomBadgeRow}>
               <View style={styles.purdahSafeBadge}>
-                <Ionicons name="shield-checkmark" size={11} color="#065F46" />
+                <Ionicons name="shield-checkmark" size={11} color="#075B49" />
                 <Text style={styles.purdahSafeBadgeText}>Purdah Protected (Audio-Only)</Text>
               </View>
               {activeLiveClass ? (

@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SPACING } from '@/constants/theme';
 import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_ID } from '@/lib/tenantContext';
@@ -235,8 +236,10 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   tabLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 11,
+    fontFamily: SUFFAH_FONT_FAMILIES.sansSemiBold,
+    fontWeight: '600',
+    letterSpacing: 0.1,
     marginTop: 2,
   },
   tabIconContainer: {

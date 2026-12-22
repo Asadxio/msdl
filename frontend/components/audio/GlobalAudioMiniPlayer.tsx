@@ -257,7 +257,7 @@ export function GlobalAudioMiniPlayer() {
             <View style={styles.timelineSection}>
               <TouchableOpacity
                 activeOpacity={0.8}
-                style={[styles.scrubberTrack, { backgroundColor: isDark ? '#1C4A3E' : '#E2E8F0' }]}
+                style={[styles.scrubberTrack, { backgroundColor: isDark ? '#1C4A3E' : '#E7E4DA' }]}
                 onPress={(e) => {
                   const clickX = e.nativeEvent.locationX;
                   const trackW = width - SPACING.lg * 2;

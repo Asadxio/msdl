@@ -448,7 +448,7 @@ export default function LibraryScreen() {
         gap: 6,
       }}>
         <Ionicons name="library" size={14} color="#059669" />
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46', flex: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#075B49', flex: 1 }} numberOfLines={1}>
           Kutub-Khana: {activeOrg?.name || 'Madrasa Library'}
         </Text>
       </View>
@@ -772,7 +772,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF08A',
   },
   rank2Badge: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
   },
   rank3Badge: {
     backgroundColor: '#FED7AA',
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
   rankBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#1E293B',
+    color: '#17332C',
   },
   recommendedBadge: {
     position: 'absolute',
@@ -808,13 +808,13 @@ const styles = StyleSheet.create({
   cardProgressBarTrack: {
     width: '100%',
     height: 4,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     borderRadius: RADIUS.full,
     overflow: 'hidden',
   },
   cardProgressBarFill: {
     height: '100%',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: RADIUS.full,
   },
   cardProgressStatsRow: {
@@ -829,7 +829,7 @@ const styles = StyleSheet.create({
   cardProgressPercentText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
 
   // Recommended showcase banner

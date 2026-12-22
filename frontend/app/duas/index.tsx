@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
 import type { ShareStudioPayload } from '@/lib/shareStudioRenderer';
@@ -139,30 +140,24 @@ export default function DuasIndexScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={COLORS.emerald} />
-        </TouchableOpacity>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitleEn}>Duas & Azkar</Text>
-          <Text style={styles.headerTitleUr}>حصن المسلم • مسنون دعائیں</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.headerAction}
-          onPress={() => router.push('/tasbeeh' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Open Tasbeeh Counter"
-        >
-          <Ionicons name="finger-print-outline" size={24} color={COLORS.gold} />
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      {/* Canonical Header */}
+      <AppHeader
+        tone="surface"
+        title="Duas & Azkar"
+        subtitle="حصن المسلم"
+        onBack={() => goBackOrReplace(router, '/more')}
+        rightElement={
+          <TouchableOpacity
+            style={styles.headerAction}
+            onPress={() => router.push('/tasbeeh' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Tasbeeh Counter"
+          >
+            <Ionicons name="finger-print-outline" size={22} color={COLORS.goldText} />
+          </TouchableOpacity>
+        }
+      />
 
       {/* Search Bar */}
       <View style={styles.searchSection}>
@@ -523,7 +518,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
     marginBottom: SPACING.md,
   },
   gridContainer: {
@@ -536,7 +531,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
     ...SHADOWS.sm,
   },
@@ -570,7 +565,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   catBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: SPACING.sm,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
@@ -599,7 +594,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
     marginTop: SPACING.md,
   },
   emptySubtitle: {
@@ -614,7 +609,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   duaCardHeader: {
@@ -667,7 +662,7 @@ const styles = StyleSheet.create({
   transliterationText: {
     fontSize: 13,
     fontStyle: 'italic',
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 20,
     marginBottom: SPACING.sm,
   },
@@ -682,7 +677,7 @@ const styles = StyleSheet.create({
   },
   transEn: {
     fontSize: 14,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 22,
     marginBottom: 6,
   },
@@ -699,7 +694,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: SPACING.sm,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
   referenceBadge: {
     flexDirection: 'row',
@@ -740,7 +735,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: RADIUS.md,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
   bookmarkItem: {
     flexDirection: 'row',
@@ -750,7 +745,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.sm,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     minHeight: 64,
   },
   bmIconCircle: {

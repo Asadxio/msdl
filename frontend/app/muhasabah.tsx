@@ -16,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
 import { useToast } from '@/components/ui/ToastProvider';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   DailyMuhasabahLog,
@@ -127,25 +128,19 @@ export default function MuhasabahScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={[styles.header, { backgroundColor: colors.primaryDeep }]}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerAr}>المُحَاسَبَةُ وَالصَّدَقَة</Text>
-          <Text style={styles.headerTitle}>Muhasabah & Sadaqah</Text>
-        </View>
-        <View style={styles.streakBadge}>
-          <Ionicons name="flame" size={14} color="#FDE047" />
-          <Text style={styles.streakTxt}>{streak}d</Text>
-        </View>
-      </View>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        tone="emerald"
+        title="Muhasabah & Sadaqah"
+        subtitle="المُحَاسَبَةُ وَالصَّدَقَة"
+        onBack={() => goBackOrReplace(router, '/more')}
+        rightElement={
+          <View style={styles.streakBadge}>
+            <Ionicons name="flame" size={14} color="#E5C378" />
+            <Text style={styles.streakTxt}>{streak}d</Text>
+          </View>
+        }
+      />
 
       <View style={[styles.tabRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity
@@ -178,7 +173,7 @@ export default function MuhasabahScreen() {
       >
         {activeTab === 'muhasabah' ? (
           <>
-            <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}>
+            <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#075B49' }]}>
               <Text style={styles.heroEyebrow}>TODAY’S ACCOUNTABILITY • {todayKey}</Text>
               <Text style={styles.heroScore}>
                 {todayLog.completedHabitIds.length} / {MUHASABAH_HABITS.length} Deeds Completed
@@ -249,7 +244,7 @@ export default function MuhasabahScreen() {
           </>
         ) : (
           <>
-            <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}>
+            <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#075B49' }]}>
               <Text style={styles.heroEyebrow}>CHARITY NEVER DECREASES WEALTH</Text>
               <Text style={styles.heroScore}>
                 {sadCurrency} {totalSadaqah.toLocaleString()}

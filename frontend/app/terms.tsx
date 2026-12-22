@@ -17,7 +17,7 @@ export default function TermsScreen() {
     >
       {/* ─── Mission Banner ─── */}
       <View style={styles.highlightBanner}>
-        <Ionicons name="book" size={20} color="#005F46" />
+        <Ionicons name="book" size={20} color="#075B49" />
         <Text style={styles.highlightText}>
           By enrolling on Suffah, students, parents, and teachers pledge to uphold Islamic values, academic integrity, and mutual respect.
         </Text>
@@ -83,19 +83,19 @@ const styles = StyleSheet.create({
   highlightText: {
     flex: 1,
     fontSize: 12,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
     lineHeight: 18,
   },
   sectionHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginTop: 8,
   },
   bodyText: {
     fontSize: 13,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 20,
   },
 });

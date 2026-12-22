@@ -17,7 +17,7 @@ interface TajweedBoardProps {
 
 const MAKHARIJ_REGIONS = [
   { id: 'halq', name: 'Al-Halq (الحلق)', desc: 'Throat letters: ء, ه, ع, ح, غ, خ', color: '#B45309' },
-  { id: 'lisan', name: 'Al-Lisan (اللسان)', desc: 'Tongue letters: ق, ك, ج, ش, ي, ض, ل, ن, ر, ط, د, ت, ص, ز, س, ظ, ذ, ث', color: '#047857' },
+  { id: 'lisan', name: 'Al-Lisan (اللسان)', desc: 'Tongue letters: ق, ك, ج, ش, ي, ض, ل, ن, ر, ط, د, ت, ص, ز, س, ظ, ذ, ث', color: '#075B49' },
   { id: 'shafatain', name: 'Ash-Shafatain (الشفتان)', desc: 'Lips letters: ف, و, ب, م', color: '#1D4ED8' },
   { id: 'jawf', name: 'Al-Jawf (الجوف)', desc: 'Empty space (Madd letters): ا, و, ي', color: '#7C3AED' },
   { id: 'khayshoom', name: 'Al-Khayshoom (الخيشوم)', desc: 'Nasal cavity (Ghunnah): نّ, مّ', color: '#C026D3' },
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   arabicTextHighlighted: {
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: 'bold',
   },
   legendRow: {
@@ -404,11 +404,11 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   whiteboardBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   whiteboardHeader: {
     flexDirection: 'row',
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   whiteboardTitle: {
     fontSize: 13,

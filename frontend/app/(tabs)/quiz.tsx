@@ -747,14 +747,14 @@ export default function QuizScreen() {
                 >
                   <View style={styles.aiQuizMakerLeft}>
                     <View style={styles.aiQuizMakerIcon}>
-                      <Ionicons name="sparkles" size={20} color="#C8A84E" />
+                      <Ionicons name="sparkles" size={20} color="#C6A15B" />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.aiQuizMakerTitle}>AI Auto-Quiz & Exam Maker</Text>
                       <Text style={styles.aiQuizMakerSubtitle}>Generate & publish new questions in 5 seconds</Text>
                     </View>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color="#C8A84E" />
+                  <Ionicons name="chevron-forward" size={18} color="#C6A15B" />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -765,7 +765,7 @@ export default function QuizScreen() {
                   activeOpacity={0.88}
                 >
                   <View style={styles.aiQuizMakerLeft}>
-                    <View style={[styles.aiQuizMakerIcon, { backgroundColor: '#00251C' }]}>
+                    <View style={[styles.aiQuizMakerIcon, { backgroundColor: '#032F28' }]}>
                       <Ionicons name="list" size={20} color="#34D399" />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -783,7 +783,7 @@ export default function QuizScreen() {
               <View style={styles.trendCard}>
                 <View style={styles.trendHeaderRow}>
                   <View style={styles.trendTitleRow}>
-                    <Ionicons name="analytics" size={18} color="#C8A84E" />
+                    <Ionicons name="analytics" size={18} color="#C6A15B" />
                     <Text style={styles.trendTitleText}>حالیہ امتحانات کا ریکارڈ و کارکردگی</Text>
                   </View>
                   <Text style={styles.trendSubText}>Recent Quiz Score Trend</Text>
@@ -1032,7 +1032,7 @@ export default function QuizScreen() {
           <View style={styles.revisionHeaderBlock}>
             <View style={styles.revisionHeaderTop}>
               <View style={styles.revisionTitleRow}>
-                <Ionicons name="book" size={18} color="#C8A84E" />
+                <Ionicons name="book" size={18} color="#C6A15B" />
                 <Text style={styles.revisionTitleUrdu}>غلط جوابات کا جائزہ و اصلاح</Text>
               </View>
               <Text style={styles.revisionSub}>Islamic Revision Mode & Explanations</Text>
@@ -1100,7 +1100,7 @@ export default function QuizScreen() {
                 {item.explanation ? (
                   <View style={styles.explanationBox}>
                     <View style={styles.explanationHeader}>
-                      <Ionicons name="information-circle" size={16} color="#005F46" />
+                      <Ionicons name="information-circle" size={16} color="#075B49" />
                       <Text style={styles.explanationHeaderUrdu}>شرعی و فقہی وضاحت / دلیل:</Text>
                     </View>
                     <Text style={styles.explanationText}>{item.explanation}</Text>
@@ -1157,7 +1157,7 @@ export default function QuizScreen() {
               <Ionicons
                 name="timer-outline"
                 size={16}
-                color={timeLeft <= 5 ? '#DC2626' : timeLeft <= 10 ? '#D97706' : '#047857'}
+                color={timeLeft <= 5 ? '#DC2626' : timeLeft <= 10 ? '#D97706' : '#075B49'}
               />
               <Text style={[
                 styles.timerText,
@@ -1404,12 +1404,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     marginBottom: 6,
     borderWidth: 1.5,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     ...SHADOWS.card,
   },
   aiQuizMakerLeft: {
@@ -1433,19 +1433,19 @@ const styles = StyleSheet.create({
   },
   aiQuizMakerSubtitle: {
     fontSize: 10,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
     marginTop: 2,
   },
   // Islamic Revision Mode Styles
   revisionHeaderBlock: {
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     marginTop: 6,
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     ...SHADOWS.card,
   },
   revisionHeaderTop: {
@@ -1463,7 +1463,7 @@ const styles = StyleSheet.create({
   },
   revisionSub: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginTop: 2,
     fontWeight: '600',
   },
@@ -1483,20 +1483,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(200, 168, 78, 0.4)',
   },
   revisionFilterBtnActive: {
-    backgroundColor: '#C8A84E',
-    borderColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
+    borderColor: '#C6A15B',
   },
   revisionFilterBtnActiveMistakes: {
     backgroundColor: '#DC2626',
     borderColor: '#EF4444',
   },
   revisionFilterBtnText: {
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     fontSize: 12,
     fontWeight: '700',
   },
   revisionFilterBtnTextActive: {
-    color: '#003D2E',
+    color: '#043C32',
     fontWeight: '900',
   },
   revisionFilterBtnTextActiveMistakes: {
@@ -1592,7 +1592,7 @@ const styles = StyleSheet.create({
   explanationHeaderUrdu: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   explanationText: {
     fontSize: 13,
@@ -1638,7 +1638,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   timerTextNormal: {
-    color: '#047857',
+    color: '#075B49',
   },
   timerTextWarning: {
     color: '#D97706',
@@ -1648,7 +1648,7 @@ const styles = StyleSheet.create({
   },
   timerTrack: {
     height: 4,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 4,
@@ -1700,12 +1700,12 @@ const styles = StyleSheet.create({
 
   // 3.3 Score Trend Card Styles
   trendCard: {
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     marginBottom: 6,
     borderWidth: 1.5,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     ...SHADOWS.card,
   },
   trendHeaderRow: {
@@ -1723,7 +1723,7 @@ const styles = StyleSheet.create({
   },
   trendSubText: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
     marginTop: 2,
   },
@@ -1742,7 +1742,7 @@ const styles = StyleSheet.create({
   },
   trendAxisLabel: {
     fontSize: 9,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
   },
   trendBarsRow: {
@@ -1775,7 +1775,7 @@ const styles = StyleSheet.create({
   },
   trendBarLabel: {
     fontSize: 9,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
     marginTop: 6,
     textAlign: 'center',

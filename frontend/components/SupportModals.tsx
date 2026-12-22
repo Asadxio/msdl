@@ -330,8 +330,8 @@ export const FeatureSuggestModal: React.FC<ModalProps> = ({ visible, onClose }) 
                 router.push('/feature-requests' as any);
               }}
             >
-              <Ionicons name="list" size={16} color="#005F46" />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#005F46' }}>
+              <Ionicons name="list" size={16} color="#075B49" />
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#075B49' }}>
                 View All My Requests / میری تجاویز دیکھیں
               </Text>
             </TouchableOpacity>
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   },
   faqContainer: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     padding: SPACING.lg,
   },
   header: {
@@ -508,8 +508,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#E7E4DA',
+    backgroundColor: '#F7F5EF',
   },
   catChipActive: {
     borderColor: '#EF4444',
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -552,8 +552,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F1F5F9',
+    borderColor: '#E7E4DA',
+    backgroundColor: '#F0ECE1',
   },
   emailAltText: {
     fontSize: 13,
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.sm,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   faqCardOpen: {
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   },
   faqAnswer: {
     fontSize: 13,
-    color: '#475569',
+    color: '#71817B',
     marginTop: 10,
     lineHeight: 19,
     borderTopWidth: 1,
@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   contactTitle: {

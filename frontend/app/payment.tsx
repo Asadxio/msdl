@@ -836,9 +836,9 @@ export default function PaymentFlowScreen() {
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <style>
-      body, html { margin: 0; padding: 0; height: 100%; width: 100%; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; }
-      .loader { text-align: center; color: #475569; }
-      .spinner { width: 36px; height: 36px; border: 3px solid #e2e8f0; border-top: 3px solid #005F46; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+      body, html { margin: 0; padding: 0; height: 100%; width: 100%; background-color: #F7F5EF; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; }
+      .loader { text-align: center; color: #71817B; }
+      .spinner { width: 36px; height: 36px; border: 3px solid #E7E4DA; border-top: 3px solid #075B49; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
       @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -863,7 +863,7 @@ export default function PaymentFlowScreen() {
             "contact": "${studentPhone.replace(/"/g, "")}"
           },
           "theme": {
-            "color": "#005F46"
+            "color": "#075B49"
           },
           "handler": function (response) {
             if (window.ReactNativeWebView) {
@@ -1499,7 +1499,7 @@ export default function PaymentFlowScreen() {
                         directUpiPurposeOverride || (activeDomain === "academic_fee" ? `Fee: ${selectedCourse?.name || "Course"}` : "Donation")
                       )}`,
                       250,
-                      '#005F46',
+                      '#075B49',
                       '#FFFFFF',
                     ),
                   }}
@@ -1690,7 +1690,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.xxl, padding: SPACING.lg, ...SHADOWS.card, gap: SPACING.sm },
   sectionHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
   cardTitle: { ...TYPOGRAPHY.heading, fontSize: 17, color: COLORS.text },
-  islamicBismillah: { textAlign: "center", color: "#C8A84E", fontSize: 16, fontWeight: "700", marginVertical: 4 },
+  islamicBismillah: { textAlign: "center", color: "#C6A15B", fontSize: 16, fontWeight: "700", marginVertical: 4 },
   label: { ...TYPOGRAPHY.label, color: COLORS.text, marginTop: SPACING.xs, fontWeight: "700" },
   courseChipsScroll: { flexDirection: "row", gap: SPACING.sm, paddingVertical: 4 },
   courseCardChip: {
@@ -1732,8 +1732,8 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: SPACING.xs,
   },
-  freeCourseTitle: { ...TYPOGRAPHY.heading, fontSize: 15, color: "#065F46" },
-  freeCourseSubtitle: { ...TYPOGRAPHY.body, fontSize: 12, color: "#047857", marginTop: 2 },
+  freeCourseTitle: { ...TYPOGRAPHY.heading, fontSize: 15, color: "#075B49" },
+  freeCourseSubtitle: { ...TYPOGRAPHY.body, fontSize: 12, color: "#075B49", marginTop: 2 },
   freeEnrollBtn: {
     backgroundColor: "#10B981",
     paddingHorizontal: SPACING.md,
@@ -1868,7 +1868,7 @@ const styles = StyleSheet.create({
   statusDescription: { ...TYPOGRAPHY.body, textAlign: "center", color: COLORS.textMuted, paddingHorizontal: SPACING.md, fontSize: 13 },
   successBadge: { marginBottom: SPACING.xs },
   successTitle: { ...TYPOGRAPHY.title, color: "#10B981", fontSize: 20, textAlign: "center" },
-  islamicDuaText: { color: "#C8A84E", fontSize: 17, fontWeight: "700", textAlign: "center" },
+  islamicDuaText: { color: "#C6A15B", fontSize: 17, fontWeight: "700", textAlign: "center" },
   successSubtitle: { ...TYPOGRAPHY.body, textAlign: "center", color: COLORS.textMuted, paddingHorizontal: SPACING.md, marginBottom: SPACING.md, fontSize: 13 },
   timeoutNotice: { backgroundColor: "#FEF3C7", borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.xs, marginTop: SPACING.md, width: "100%", alignItems: "center" },
   timeoutText: { ...TYPOGRAPHY.body, fontSize: 12, color: "#92400E", textAlign: "center" },
@@ -1912,7 +1912,7 @@ const styles = StyleSheet.create({
   badgeSuccess: { backgroundColor: "#D1FAE5" },
   badgePending: { backgroundColor: "#FEF3C7" },
   badgeText: { fontSize: 10, fontWeight: "700" },
-  badgeTextSuccess: { color: "#065F46" },
+  badgeTextSuccess: { color: "#075B49" },
   badgeTextPending: { color: "#92400E" },
   historyAmount: { ...TYPOGRAPHY.heading, fontSize: 16, color: COLORS.primary },
   historyCourse: { fontSize: 12, color: COLORS.textMuted },
@@ -1952,12 +1952,12 @@ const styles = StyleSheet.create({
   directUpiCardTitle: {
     ...TYPOGRAPHY.heading,
     fontSize: 16,
-    color: "#065F46",
+    color: "#075B49",
   },
   directUpiCardSubtitle: {
     ...TYPOGRAPHY.body,
     fontSize: 11,
-    color: "#047857",
+    color: "#075B49",
     fontWeight: "600",
     marginTop: 1,
   },
@@ -2047,7 +2047,7 @@ const styles = StyleSheet.create({
   directUpiSheetSubtitle: {
     ...TYPOGRAPHY.body,
     fontSize: 12,
-    color: "#C8A84E",
+    color: "#C6A15B",
     fontWeight: "700",
   },
   directUpiCloseBtn: {
@@ -2280,11 +2280,11 @@ const styles = StyleSheet.create({
   proofReadyTitle: {
     fontSize: 12,
     fontWeight: "800",
-    color: "#065F46",
+    color: "#075B49",
   },
   proofReadySub: {
     fontSize: 10,
-    color: "#64748B",
+    color: "#71817B",
   },
   removeProofBtn: {
     padding: 4,
@@ -2297,7 +2297,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
     fontSize: 15,
-    color: "#1E293B",
+    color: "#17332C",
     fontWeight: "700",
     letterSpacing: 1,
   },
@@ -2385,11 +2385,11 @@ const styles = StyleSheet.create({
   quickFeeTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#075B49',
   },
   quickFeeSub: {
     fontSize: 11,
-    color: '#047857',
+    color: '#075B49',
     marginTop: 1,
   },
   quickFeeAmountBadge: {
@@ -2405,7 +2405,7 @@ const styles = StyleSheet.create({
   },
   quickFeeNotice: {
     fontSize: 11,
-    color: '#065F46',
+    color: '#075B49',
     lineHeight: 16,
     marginBottom: SPACING.sm,
   },

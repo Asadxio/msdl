@@ -595,7 +595,7 @@ export default function SixKalmasScreen() {
                       style={[
                         styles.modalNavBtn,
                         {
-                          backgroundColor: isDark ? colors.primaryDeep : '#045E44',
+                          backgroundColor: isDark ? colors.primaryDeep : '#075B49',
                           opacity: selectedIndex >= kalmas.length - 1 ? 0.45 : 1,
                         },
                       ]}
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 16,
     paddingHorizontal: 16,
-    shadowColor: '#0F172A',
+    shadowColor: '#17332C',
     shadowOpacity: 0.04,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },

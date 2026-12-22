@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
   },
   headerTitleWrap: {
     flexDirection: 'row',
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   },
   codeInput: {
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     textAlign: 'center',
     color: COLORS.textMain,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
   clearBtn: {
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: SPACING.md,
     padding: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.sm,
   },
   helpText: {
@@ -395,11 +395,11 @@ const styles = StyleSheet.create({
   },
   coursesCard: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: SPACING.lg,
   },
   coursesCardTitle: {

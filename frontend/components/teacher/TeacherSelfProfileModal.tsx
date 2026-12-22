@@ -399,7 +399,7 @@ export function TeacherSelfProfileModal({
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   topHeader: {
     flexDirection: 'row',
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   closeBtn: {
     padding: 6,
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -519,11 +519,11 @@ const styles = StyleSheet.create({
     minHeight: 90,
   },
   academicInfoBox: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginTop: SPACING.sm,
     marginBottom: SPACING.lg,
   },

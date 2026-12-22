@@ -58,7 +58,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   { label: 'Calendar', icon: 'calendar-number-outline', route: '/islamic-calendar', bg: '#F5F3FF', fg: '#7C3AED' },
   { label: 'Tasbeeh', icon: 'finger-print-outline', route: '/tasbeeh', bg: '#EEF2FF', fg: '#4F46E5' },
   { label: 'Taharat', icon: 'water-outline', route: '/taharat-tracker', bg: '#FDF2F8', fg: '#DB2777' },
-  { label: 'Sabaq Diary', icon: 'journal-outline', route: '/sabaq-diary', bg: '#ECFDF5', fg: '#047857' },
+  { label: 'Sabaq Diary', icon: 'journal-outline', route: '/sabaq-diary', bg: '#ECFDF5', fg: '#075B49' },
   { label: 'Dar-ul-Iftaa', icon: 'ribbon-outline', route: '/fatawa', bg: '#FEF3C7', fg: '#D97706' },
   { label: 'Library', icon: 'library-outline', route: '/(tabs)/library', bg: '#F0FDF4', fg: '#16A34A' },
 ];
@@ -73,7 +73,7 @@ const MENU_SECTIONS: MenuSection[] = [
     colorIcon: '#4F46E5',
     items: [
       { label: 'My Courses', subtitle: 'Your enrolled courses & syllabus', icon: 'school-outline', route: '/(tabs)/courses', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Timetable & Holidays', subtitle: 'Weekly class timings & campus holidays', icon: 'calendar-clear-outline', route: '/timetable', colorBg: '#ECFDF5', colorIcon: '#047857' },
+      { label: 'Timetable & Holidays', subtitle: 'Weekly class timings & campus holidays', icon: 'calendar-clear-outline', route: '/timetable', colorBg: '#ECFDF5', colorIcon: '#075B49' },
       { label: 'Live Classes', subtitle: 'Join live & upcoming Dars', icon: 'videocam-outline', route: '/live-class', colorBg: '#FEF2F2', colorIcon: '#DC2626' },
       { label: 'Quiz', subtitle: 'Test & revise interactive quizzes', icon: 'help-circle-outline', route: '/(tabs)/quiz', colorBg: '#FEF3C7', colorIcon: '#D97706' },
       { label: 'Library', subtitle: 'Islamic books & digital kutubkhana', icon: 'library-outline', route: '/(tabs)/library', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
@@ -82,10 +82,10 @@ const MENU_SECTIONS: MenuSection[] = [
       { label: 'Certificates & Sanad', subtitle: 'View your earned sanads & certificates', icon: 'ribbon-outline', route: '/(tabs)/certificate', colorBg: '#F5F3FF', colorIcon: '#7C3AED' },
       { label: 'Verify Sanad Online', subtitle: 'Verify official certificate online', icon: 'shield-checkmark-outline', route: '/verify-sanad', colorBg: '#ECFDF5', colorIcon: '#059669' },
       { label: 'Islamic Flashcards', subtitle: 'Memorize Duas, Hadiths & Fiqh rules', icon: 'layers-outline', route: '/flashcards', colorBg: '#ECFDF5', colorIcon: '#059669' },
-      { label: 'Sabaq, Sabqi & Manzil Diary', subtitle: 'Daily Hifz & Dars evaluations with WhatsApp reports', icon: 'journal-outline', route: '/sabaq-diary', colorBg: '#ECFDF5', colorIcon: '#047857' },
+      { label: 'Sabaq, Sabqi & Manzil Diary', subtitle: 'Daily Hifz & Dars evaluations with WhatsApp reports', icon: 'journal-outline', route: '/sabaq-diary', colorBg: '#ECFDF5', colorIcon: '#075B49' },
       { label: 'AI Sabaq Assistant', subtitle: '24/7 Islamic study & vocabulary assistant', icon: 'sparkles-outline', route: '/ai-assistant', colorBg: '#F0FDF4', colorIcon: '#16A34A' },
       { label: 'Attendance', subtitle: 'Track your attendance', icon: 'calendar-outline', route: '/(tabs)/attendance', colorBg: '#ECFDF5', colorIcon: '#10B981' },
-      { label: 'Teachers', subtitle: 'Meet your teachers', icon: 'people-outline', route: '/(tabs)/teachers', colorBg: '#F8FAFC', colorIcon: '#475569' },
+      { label: 'Teachers', subtitle: 'Meet your teachers', icon: 'people-outline', route: '/(tabs)/teachers', colorBg: '#F7F5EF', colorIcon: '#71817B' },
     ]
   },
   {
@@ -94,7 +94,7 @@ const MENU_SECTIONS: MenuSection[] = [
     colorBg: '#ECFDF5',
     colorIcon: '#059669',
     items: [
-      { label: 'The Holy Quran (Roman Urdu)', subtitle: 'Read, Khatam & Hifz tracker — exclusive Roman Urdu!', icon: 'book-outline', route: '/quran', colorBg: '#FFF7ED', colorIcon: '#C8A84E' },
+      { label: 'The Holy Quran (Roman Urdu)', subtitle: 'Read, Khatam & Hifz tracker — exclusive Roman Urdu!', icon: 'book-outline', route: '/quran', colorBg: '#FFF7ED', colorIcon: '#C6A15B' },
       { label: 'Duas & Azkar (Hisn al-Muslim)', subtitle: 'Masnoon supplications with repeat counter & authentic citations', icon: 'heart-outline', route: '/duas', colorBg: '#FEF3C7', colorIcon: '#D97706' },
       { label: 'Hadith Library (Kutub as-Sittah)', subtitle: 'Bukhari, Muslim, Abu Dawud, Tirmidhi & more with Urdu/Eng', icon: 'library-outline', route: '/hadith', colorBg: '#ECFDF5', colorIcon: '#059669' },
       { label: 'Qibla Finder', subtitle: 'Accurate Kaaba direction compass', icon: 'compass-outline', route: '/qibla', colorBg: '#FEF3C7', colorIcon: '#D97706' },
@@ -123,12 +123,12 @@ const MENU_SECTIONS: MenuSection[] = [
   {
     title: 'Aur',
     emoji: '✨',
-    colorBg: '#F8FAFC',
-    colorIcon: '#64748B',
+    colorBg: '#F7F5EF',
+    colorIcon: '#71817B',
     items: [
       { label: 'Live Islamic Radio (24/7)', subtitle: 'Stream Haramain, Urdu Translation & Famous Reciters live', icon: 'radio-outline', route: '/islamic-radio', colorBg: '#ECFDF5', colorIcon: '#059669' },
       { label: 'Nearby Masjids & Halal Compass', subtitle: 'GPS mosque & halal food locator with map directions', icon: 'location-outline', route: '/nearby-masjids', colorBg: '#CCFBF1', colorIcon: '#0F766E' },
-      { label: 'Muhasabah & Sadaqah Journal', subtitle: 'Daily deeds accountability & private charity log', icon: 'heart-circle-outline', route: '/muhasabah', colorBg: '#ECFDF5', colorIcon: '#047857' },
+      { label: 'Muhasabah & Sadaqah Journal', subtitle: 'Daily deeds accountability & private charity log', icon: 'heart-circle-outline', route: '/muhasabah', colorBg: '#ECFDF5', colorIcon: '#075B49' },
       { label: 'Taharat & Purity Tracker', subtitle: '100% Private Islamic purity & habit tracker', icon: 'water-outline', route: '/taharat-tracker', colorBg: '#FDF2F8', colorIcon: '#DB2777' },
       { label: 'Pay Fees & Payments', subtitle: 'Course fees, receipts and platform support', icon: 'card-outline', route: '/payment', colorBg: '#FEF3C7', colorIcon: '#D97706' },
       { label: 'Applications', subtitle: 'Islamic tools and features', icon: 'apps-outline', route: '/more/applications' },
@@ -238,7 +238,7 @@ export default function MoreLandingScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#F8FAFC')} />
+      <StatusBar barStyle="dark-content" backgroundColor={androidStatusBarBg('#F7F5EF')} />
       <ScrollView 
         style={styles.container} 
         contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 40 }]} 
@@ -430,13 +430,13 @@ const CARD_BORDER = 'rgba(15, 23, 42, 0.06)';
 const CARD_SHADOW_OPACITY = 0.05;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: '#F7F5EF' },
   content: { paddingHorizontal: 16 },
 
   /* Header */
   header: { marginBottom: 24 },
-  title: { ...TYPOGRAPHY.title, fontSize: 24, color: '#0F172A', letterSpacing: -0.4, fontWeight: '800', marginBottom: 4 },
-  subtitle: { ...TYPOGRAPHY.body, fontSize: 14, color: '#64748B', lineHeight: 20 },
+  title: { ...TYPOGRAPHY.title, fontSize: 24, color: '#17332C', letterSpacing: -0.4, fontWeight: '800', marginBottom: 4 },
+  subtitle: { ...TYPOGRAPHY.body, fontSize: 14, color: '#71817B', lineHeight: 20 },
   
   /* Faculty Quick Card */
   facultyQuickCard: {
@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 6,
     letterSpacing: -0.3,
   },
@@ -531,25 +531,25 @@ const styles = StyleSheet.create({
   roleText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#047857',
+    color: '#075B49',
     textTransform: 'uppercase',
   },
   profileEmail: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#475569',
+    color: '#71817B',
     marginBottom: 4,
   },
   profileMeta: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '400',
   },
   profileChevron: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
@@ -585,12 +585,12 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     lineHeight: 24,
   },
   statLabel: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
     lineHeight: 16,
   },
@@ -635,7 +635,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     marginBottom: 12,
     marginLeft: 4,
     letterSpacing: 1.0,
@@ -673,19 +673,19 @@ const styles = StyleSheet.create({
   rowLabel: { 
     fontSize: 14, 
     fontWeight: '700', 
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 4,
   },
   rowSubtitle: { 
     fontSize: 12, 
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '400',
   },
   rowChevronContainer: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
   footerHeart: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
     marginBottom: 8,
   },
   footerTitle: {
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
   },
   footerVersion: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
   },
 });
 

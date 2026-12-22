@@ -54,14 +54,14 @@ export function GoogleSignInButton({
           styles.button,
           {
             backgroundColor: isDarkMode ? '#FFFFFF' : '#FFFFFF',
-            borderColor: isDarkMode ? '#E2E8F0' : '#CBD5E1',
+            borderColor: isDarkMode ? '#E7E4DA' : '#E7E4DA',
             opacity: disabled || loading ? 0.72 : 1,
           },
         ]}
       >
         {loading ? (
           <View style={styles.innerRow}>
-            <ActivityIndicator size="small" color="#0F172A" />
+            <ActivityIndicator size="small" color="#17332C" />
             <Text style={styles.buttonText}>Connecting to Google…</Text>
           </View>
         ) : (
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: 0.2,
   },
   dividerRow: {

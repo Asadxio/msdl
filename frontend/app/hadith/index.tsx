@@ -13,6 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppHeader } from '@/components/ui/AppHeader';
+import { useDesignTokens } from '@/theme/designSystem';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '@/constants/theme';
 import {
   EXTENDED_HADITH_BOOKS,
@@ -32,6 +34,7 @@ export default function HadithLibraryIndexScreen() {
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
+  const { colors } = useDesignTokens();
   const [activeTab, setActiveTab] = useState<TabMode>('collections');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<HadithEntry[]>([]);
@@ -75,24 +78,14 @@ export default function HadithLibraryIndexScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* ─── Header ─── */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerSubtitle}>مكتبة الحديث الشريف</Text>
-          <Text style={styles.headerTitle}>Hadith Library</Text>
-        </View>
-        <View style={styles.headerRight} />
-      </View>
+    <View style={[styles.container, { backgroundColor: colors.emeraldDeep }]}>
+      {/* ─── Canonical Header ─── */}
+      <AppHeader
+        tone="emerald"
+        title="Hadith Library"
+        subtitle="مكتبة الحديث الشريف"
+        onBack={() => goBackOrReplace(router, '/more')}
+      />
 
       {/* ─── Search Bar ─── */}
       <View style={styles.searchContainer}>
@@ -424,7 +417,7 @@ export default function HadithLibraryIndexScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23', // Emerald green sanctuary theme
+    backgroundColor: '#043C32', // Canonical deep emerald
   },
   header: {
     flexDirection: 'row',
@@ -446,7 +439,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
     writingDirection: 'rtl',
   },
@@ -694,7 +687,7 @@ const styles = StyleSheet.create({
   },
   cardArabicSnippet: {
     fontSize: 14,
-    color: '#0F172A',
+    color: '#17332C',
     writingDirection: 'rtl',
     lineHeight: 22,
   },

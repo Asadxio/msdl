@@ -173,14 +173,14 @@ export default function GuestPracticeQuizScreen() {
                 const isSelected = selectedOption === opt;
                 const isCorrect = opt === currentQuestion.correctAnswer;
 
-                let borderColor = '#E2E8F0';
-                let bgColor = '#F8FAFC';
+                let borderColor = '#E7E4DA';
+                let bgColor = '#F7F5EF';
                 let textColor = COLORS.textMain;
                 if (answered) {
                   if (isCorrect) {
                     borderColor = '#10B981';
                     bgColor = '#ECFDF5';
-                    textColor = '#065F46';
+                    textColor = '#075B49';
                   } else if (isSelected) {
                     borderColor = '#EF4444';
                     bgColor = '#FEF2F2';
@@ -259,17 +259,17 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   catChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  catChipText: { fontSize: 12.5, fontWeight: '700', color: '#475569' },
+  catChipText: { fontSize: 12.5, fontWeight: '700', color: '#71817B' },
   catChipTextActive: { color: '#FFFFFF' },
   questionCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   progressRow: {
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   categoryBadge: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#075B49',
     backgroundColor: '#ECFDF5',
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     height: 6,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     borderRadius: 3,
     overflow: 'hidden',
     marginBottom: 16,
@@ -321,8 +321,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
-  explanationTitle: { fontSize: 12.5, fontWeight: '800', color: '#065F46', marginBottom: 4 },
-  explanationText: { fontSize: 13, color: '#065F46', lineHeight: 19, marginBottom: 12 },
+  explanationTitle: { fontSize: 12.5, fontWeight: '800', color: '#075B49', marginBottom: 4 },
+  explanationText: { fontSize: 13, color: '#075B49', lineHeight: 19, marginBottom: 12 },
   nextBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   resultTitle: { fontSize: 20, fontWeight: '800', color: COLORS.textMain, marginTop: 12 },

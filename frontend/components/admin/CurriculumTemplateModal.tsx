@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   tmplArabicTitle: {
     fontFamily: 'Amiri',
     fontSize: 20,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
     direction: 'rtl',
     marginBottom: 4,
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   coursesCountText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   coursePillsWrap: {
     gap: 6,
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     color: '#059669',
   },
   importBtn: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 18,

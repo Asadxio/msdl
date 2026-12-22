@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#C8A84E50',
+    borderColor: '#C6A15B50',
     ...SHADOWS.md,
   },
   heroTopRow: {
@@ -536,7 +536,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.xl,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   reflectionHeader: {
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     paddingBottom: SPACING.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
   },
   reflectionTitle: {
     fontSize: 15,
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 4,
   },
   navBtnDisabled: {

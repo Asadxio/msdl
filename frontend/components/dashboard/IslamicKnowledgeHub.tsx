@@ -98,7 +98,7 @@ export function IslamicKnowledgeHub() {
       badge: 'Live Stream',
       icon: 'radio-outline' as const,
       route: '/islamic-radio',
-      accent: '#047857',
+      accent: '#075B49',
       bgLight: '#ECFDF5',
       bgDark: '#0D2721',
     },
@@ -134,7 +134,7 @@ export function IslamicKnowledgeHub() {
       badge: 'Daily Journal',
       icon: 'heart-circle-outline' as const,
       route: '/muhasabah',
-      accent: '#047857',
+      accent: '#075B49',
       bgLight: '#ECFDF5',
       bgDark: '#0D2721',
     },
@@ -226,7 +226,7 @@ export function IslamicKnowledgeHub() {
               >
                 <Ionicons name={item.icon} size={20} color={item.accent} />
               </View>
-              <View style={[styles.badge, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#F1F5F9' }]}>
+              <View style={[styles.badge, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#F0ECE1' }]}>
                 <Text style={[styles.badgeText, { color: colors.textSecondary }]}>{item.badge}</Text>
               </View>
             </View>

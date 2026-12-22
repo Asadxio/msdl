@@ -30,7 +30,7 @@ export default function LegalGateScreen() {
     <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.card}>
         <View style={styles.headerIconWrap}>
-          <Ionicons name="ribbon" size={28} color="#C8A84E" />
+          <Ionicons name="ribbon" size={28} color="#C6A15B" />
         </View>
 
         <Text style={styles.bismillah}>بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</Text>
@@ -57,7 +57,7 @@ export default function LegalGateScreen() {
                 <Ionicons
                   name={d.key === 'terms' ? 'document-text' : d.key === 'privacy' ? 'lock-closed' : 'people'}
                   size={18}
-                  color="#005F46"
+                  color="#075B49"
                 />
                 <View>
                   <Text style={styles.docTitle}>{d.title}</Text>
@@ -83,7 +83,7 @@ export default function LegalGateScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
     justifyContent: 'center',
     padding: SPACING.lg,
   },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     ...SHADOWS.card,
     borderWidth: 2,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     alignItems: 'center',
     gap: 8,
   },
@@ -101,19 +101,19 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   bismillah: {
     fontSize: 14,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
   },
   madrasaTitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '800',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -121,13 +121,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#17332C',
     textAlign: 'center',
     marginTop: 2,
   },
   subtitle: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 18,
     marginVertical: 6,
@@ -141,9 +141,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: RADIUS.md,
@@ -157,11 +157,11 @@ const styles = StyleSheet.create({
   docTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   docVersion: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
 });

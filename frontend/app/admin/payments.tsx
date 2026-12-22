@@ -526,7 +526,7 @@ export default function AdminPaymentsScreen() {
 
       {/* CONFIDENTIAL ADMINISTRATIVE BADGE */}
       <View style={styles.confidentialBanner}>
-        <Ionicons name="shield-checkmark" size={15} color="#065F46" />
+        <Ionicons name="shield-checkmark" size={15} color="#075B49" />
         <Text style={styles.confidentialBannerText}>
           Institutional Financial Ledger • Confidential & restricted exclusively to authorized administrators of {activeOrg?.name || DEFAULT_ORGANIZATION_NAME}.
         </Text>
@@ -560,7 +560,7 @@ export default function AdminPaymentsScreen() {
       <View style={styles.accountingContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.metricsRow}>
           {/* Card 1: Combined */}
-          <View style={[styles.metricCard, { borderColor: '#E2E8F0' }]}>
+          <View style={[styles.metricCard, { borderColor: '#E7E4DA' }]}>
             <Text style={styles.metricLabel}>Total Collection</Text>
             <Text style={styles.metricValue}>₹{accounting.combinedTotal.toLocaleString()}</Text>
             <Text style={styles.metricSub}>
@@ -575,11 +575,11 @@ export default function AdminPaymentsScreen() {
           {/* Card 2: Academic Fees */}
           <View style={[styles.metricCard, { borderColor: '#BBF7D0', backgroundColor: '#F0FDF4' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Ionicons name="school" size={14} color="#047857" />
-              <Text style={[styles.metricLabel, { color: '#047857' }]}>Academic Fees</Text>
+              <Ionicons name="school" size={14} color="#075B49" />
+              <Text style={[styles.metricLabel, { color: '#075B49' }]}>Academic Fees</Text>
             </View>
-            <Text style={[styles.metricValue, { color: '#047857' }]}>₹{accounting.academicFees.toLocaleString()}</Text>
-            <Text style={[styles.metricSub, { color: '#065F46' }]}>
+            <Text style={[styles.metricValue, { color: '#075B49' }]}>₹{accounting.academicFees.toLocaleString()}</Text>
+            <Text style={[styles.metricSub, { color: '#075B49' }]}>
               Tuition: ₹{accounting.tuitionFees} | Adm: ₹{accounting.admissionFees}
             </Text>
           </View>
@@ -731,9 +731,9 @@ export default function AdminPaymentsScreen() {
                         <Ionicons
                           name={isDonation ? 'heart' : 'school'}
                           size={14}
-                          color={isDonation ? '#B45309' : '#047857'}
+                          color={isDonation ? '#B45309' : '#075B49'}
                         />
-                        <Text style={[styles.domainBadgeText, isDonation ? { color: '#B45309' } : { color: '#047857' }]}>
+                        <Text style={[styles.domainBadgeText, isDonation ? { color: '#B45309' } : { color: '#075B49' }]}>
                           {isDonation ? 'DONATION' : 'ACADEMIC FEE'}
                         </Text>
                       </View>
@@ -774,7 +774,7 @@ export default function AdminPaymentsScreen() {
                           showToast({ type: 'success', message: `Copied UTR ${item.transaction_ref}` });
                         }}
                       >
-                        <Ionicons name="copy-outline" size={14} color="#065F46" />
+                        <Ionicons name="copy-outline" size={14} color="#075B49" />
                         <Text style={styles.utrCopyMiniText}>Copy</Text>
                       </TouchableOpacity>
                     </View>
@@ -1060,7 +1060,7 @@ const styles = StyleSheet.create({
   },
   confidentialBannerText: {
     fontSize: 11,
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '600',
     flex: 1,
     lineHeight: 15,
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.full,
     backgroundColor: COLORS.surfaceAlt, borderWidth: 1, borderColor: COLORS.border,
   },
-  statusFilterChipActive: { backgroundColor: '#E2E8F0', borderColor: '#94A3B8' },
+  statusFilterChipActive: { backgroundColor: '#E7E4DA', borderColor: '#94A3B8' },
   statusFilterText: { fontSize: 10, fontWeight: '600', color: COLORS.textMuted },
   statusFilterTextActive: { color: COLORS.textMain, fontWeight: '700' },
   errorText: { color: COLORS.error, fontSize: 12, paddingHorizontal: SPACING.md, paddingTop: 8 },
@@ -1116,7 +1116,7 @@ const styles = StyleSheet.create({
   badgePending: { backgroundColor: '#FEF3C7' },
   badgeRefunded: { backgroundColor: '#FEE2E2' },
   badgeText: { fontSize: 10, fontWeight: '700' },
-  badgeTextSuccess: { color: '#065F46' },
+  badgeTextSuccess: { color: '#075B49' },
   badgeTextPending: { color: '#92400E' },
   badgeTextRefunded: { color: '#991B1B' },
   actions: { flexDirection: 'row', gap: 6, marginTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 8 },
@@ -1161,8 +1161,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5', marginHorizontal: 16, marginBottom: 8, padding: 10,
     borderRadius: RADIUS.lg, borderWidth: 1, borderColor: '#A7F3D0', gap: 8,
   },
-  bulkReminderTitle: { fontSize: 12, fontWeight: '700', color: '#065F46' },
-  bulkReminderSub: { fontSize: 10, color: '#047857', marginTop: 1 },
+  bulkReminderTitle: { fontSize: 12, fontWeight: '700', color: '#075B49' },
+  bulkReminderSub: { fontSize: 10, color: '#075B49', marginTop: 1 },
   bulkReminderBtn: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#059669',
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.full, gap: 4,
@@ -1198,17 +1198,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0',
     borderRadius: RADIUS.md, paddingHorizontal: 10, paddingVertical: 6, marginTop: 6, gap: 8,
   },
-  utrChipLabel: { fontSize: 9, fontWeight: '800', color: '#047857', textTransform: 'uppercase' },
+  utrChipLabel: { fontSize: 9, fontWeight: '800', color: '#075B49', textTransform: 'uppercase' },
   utrChipValue: { fontSize: 13, fontWeight: '800', color: '#064E3B', marginTop: 1 },
   utrCopyMiniBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: '#FFFFFF', borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 4,
     borderWidth: 1, borderColor: '#A7F3D0',
   },
-  utrCopyMiniText: { fontSize: 11, fontWeight: '700', color: '#065F46' },
+  utrCopyMiniText: { fontSize: 11, fontWeight: '700', color: '#075B49' },
   proofThumbBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: COLORS.border,
+    backgroundColor: '#F7F5EF', borderWidth: 1, borderColor: COLORS.border,
     borderRadius: RADIUS.md, padding: 8, marginTop: 6,
   },
   proofThumbImg: { width: 42, height: 42, borderRadius: 8 },
@@ -1218,7 +1218,7 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.md,
   },
   proofModalCard: {
-    backgroundColor: '#0F172A', borderRadius: RADIUS.lg, overflow: 'hidden', maxHeight: '85%',
+    backgroundColor: '#17332C', borderRadius: RADIUS.lg, overflow: 'hidden', maxHeight: '85%',
   },
   proofModalHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

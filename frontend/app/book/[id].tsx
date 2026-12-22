@@ -1200,13 +1200,13 @@ const styles = StyleSheet.create({
   progressBarTrack: {
     width: '100%',
     height: 8,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     borderRadius: RADIUS.full,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: RADIUS.full,
   },
   detailsProgressStatsRow: {
@@ -1221,7 +1221,7 @@ const styles = StyleSheet.create({
   detailsProgressPercentText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   detailsNotesCard: {
     width: '100%',
@@ -1248,7 +1248,7 @@ const styles = StyleSheet.create({
   },
   readerProgressBarFill: {
     height: '100%',
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
 
   // Notes Modal / Drawer
@@ -1345,7 +1345,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: RADIUS.full,
     paddingVertical: 10,
   },

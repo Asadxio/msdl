@@ -17,7 +17,7 @@ export default function CommunityGuidelinesScreen() {
     >
       {/* ─── Adab Banner ─── */}
       <View style={styles.highlightBanner}>
-        <Ionicons name="heart-circle" size={22} color="#005F46" />
+        <Ionicons name="heart-circle" size={22} color="#075B49" />
         <Text style={styles.highlightText}>
           &quot;The most complete of believers in faith are those with the best character.&quot; (Tirmidhi) — Let us maintain supreme Adab, humility, and kindness in all interactions.
         </Text>
@@ -77,19 +77,19 @@ const styles = StyleSheet.create({
   highlightText: {
     flex: 1,
     fontSize: 12,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
     lineHeight: 18,
   },
   sectionHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginTop: 8,
   },
   bodyText: {
     fontSize: 13,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 20,
   },
 });

@@ -1383,12 +1383,12 @@ const styles = StyleSheet.create({
 
   tabBarContainer: {
     flexDirection: "row",
-    backgroundColor: "#003D2E",
+    backgroundColor: "#043C32",
     paddingHorizontal: SPACING.md,
     paddingVertical: 10,
     gap: 8,
     borderBottomWidth: 2,
-    borderBottomColor: "#C8A84E",
+    borderBottomColor: "#C6A15B",
   },
   tabItem: {
     flex: 1,
@@ -1402,14 +1402,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.08)",
   },
   tabItemActive: {
-    backgroundColor: "#005F46",
+    backgroundColor: "#075B49",
     borderWidth: 1,
-    borderColor: "#C8A84E",
+    borderColor: "#C6A15B",
   },
   tabItemText: {
     fontSize: 11,
     fontWeight: "700",
-    color: "#C8A84E",
+    color: "#C6A15B",
   },
   tabItemTextActive: {
     color: "#FFFFFF",
@@ -1436,7 +1436,7 @@ const styles = StyleSheet.create({
   scheduleBadgeText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#005F46",
+    color: "#075B49",
   },
 
   launchMeetBtn: {
@@ -1483,7 +1483,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#005F46",
+    backgroundColor: "#075B49",
     paddingVertical: 12,
     borderRadius: RADIUS.lg,
     ...SHADOWS.card,
@@ -1678,7 +1678,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   liveNowBtn: { backgroundColor: "#16A34A" },
-  offlineClassBtn: { backgroundColor: "#64748B" },
+  offlineClassBtn: { backgroundColor: "#71817B" },
   lockedClassBtn: { backgroundColor: "#D97706" },
   meetBackupLinkBtn: {
     flexDirection: "row",
@@ -1717,7 +1717,7 @@ const styles = StyleSheet.create({
   purdahSafeBadgeText: {
     fontSize: 10,
     fontWeight: "800",
-    color: "#065F46",
+    color: "#075B49",
   },
   liveNowPill: {
     backgroundColor: "#DC2626",
@@ -2145,9 +2145,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#002E23",
+    backgroundColor: "#032F28",
     borderWidth: 1,
-    borderColor: "#C8A84E",
+    borderColor: "#C6A15B",
     borderRadius: RADIUS.md,
     paddingVertical: 9,
     paddingHorizontal: 12,

@@ -808,7 +808,7 @@ export default function QuranReaderScreen() {
         <View style={styles.resumeBanner}>
           <View style={styles.resumeInfo}>
             <View style={styles.resumeIconWrap}>
-              <Ionicons name="play" size={14} color="#002E23" />
+              <Ionicons name="play" size={14} color="#032F28" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.resumeTitle}>جہاں سے چھوڑا تھا وہیں سے سنیں</Text>
@@ -857,7 +857,7 @@ export default function QuranReaderScreen() {
           accessibilityLabel="Previous Surah"
           accessibilityState={{ disabled: surahNum <= 1 }}
         >
-          <Ionicons name="chevron-back" size={18} color={surahNum > 1 ? '#C8A84E' : '#334155'} />
+          <Ionicons name="chevron-back" size={18} color={surahNum > 1 ? '#C6A15B' : '#334155'} />
         </TouchableOpacity>
 
         {/* Quick Font Size Controls (2.3) */}
@@ -893,7 +893,7 @@ export default function QuranReaderScreen() {
           {audioLoading && isFullSurahPlaying ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Ionicons name={isFullSurahPlaying ? 'pause' : 'play'} size={14} color={isFullSurahPlaying ? '#FFFFFF' : '#002E23'} />
+            <Ionicons name={isFullSurahPlaying ? 'pause' : 'play'} size={14} color={isFullSurahPlaying ? '#FFFFFF' : '#032F28'} />
           )}
           <Text style={[styles.audioPillText, isFullSurahPlaying && styles.audioPillTextActive]}>
             {isFullSurahPlaying ? 'Playing' : 'Audio'}
@@ -913,7 +913,7 @@ export default function QuranReaderScreen() {
         >
           {downloadProgress !== null ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <ActivityIndicator size="small" color="#C8A84E" />
+              <ActivityIndicator size="small" color="#C6A15B" />
               <Text style={styles.downloadPillText}>{downloadProgress}%</Text>
             </View>
           ) : isAudioDownloaded ? (
@@ -923,14 +923,14 @@ export default function QuranReaderScreen() {
             </View>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Ionicons name="arrow-down-circle-outline" size={14} color="#C8A84E" />
+              <Ionicons name="arrow-down-circle-outline" size={14} color="#C6A15B" />
               <Text style={styles.downloadPillText}>Offline</Text>
             </View>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => navigateSurah(1)} disabled={surahNum >= 114} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Next surah" accessibilityState={{ disabled: surahNum >= 114 }}>
-          <Ionicons name="chevron-forward" size={18} color={surahNum < 114 ? '#C8A84E' : '#334155'} />
+          <Ionicons name="chevron-forward" size={18} color={surahNum < 114 ? '#C6A15B' : '#334155'} />
         </TouchableOpacity>
       </View>
 
@@ -942,7 +942,7 @@ export default function QuranReaderScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Current reciter ${selectedQari.nameEn}. Tap to switch Qari`}
         >
-          <Ionicons name="mic-outline" size={14} color="#C8A84E" />
+          <Ionicons name="mic-outline" size={14} color="#C6A15B" />
           <Text style={styles.qariStripText} numberOfLines={1}>
             Qari: {selectedQari.nameEn}
           </Text>
@@ -951,7 +951,7 @@ export default function QuranReaderScreen() {
               <Text style={styles.syncChipText}>SYNC</Text>
             </View>
           )}
-          <Ionicons name="chevron-down" size={13} color="#C8A84E" />
+          <Ionicons name="chevron-down" size={13} color="#C6A15B" />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -972,7 +972,7 @@ export default function QuranReaderScreen() {
       {toastMessage && (
         <View style={styles.toastWrap}>
           <View style={styles.toastCard}>
-            <Ionicons name="information-circle" size={16} color="#C8A84E" />
+            <Ionicons name="information-circle" size={16} color="#C6A15B" />
             <Text style={styles.toastText}>{toastMessage}</Text>
           </View>
         </View>
@@ -981,7 +981,7 @@ export default function QuranReaderScreen() {
       {/* Content */}
       {status === 'loading' ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#C8A84E" />
+          <ActivityIndicator size="large" color="#C6A15B" />
           <Text style={styles.loadingText}>Loading Surah...</Text>
         </View>
       ) : status === 'error' ? (
@@ -992,7 +992,7 @@ export default function QuranReaderScreen() {
             Please check internet connection & tap Try Again
           </Text>
           <TouchableOpacity style={styles.retryBtn} onPress={loadSurah} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Retry loading surah">
-            <Ionicons name="reload" size={16} color="#002E23" style={{ marginRight: 6 }} />
+            <Ionicons name="reload" size={16} color="#032F28" style={{ marginRight: 6 }} />
             <Text style={styles.retryBtnText}>Try Again</Text>
           </TouchableOpacity>
         </View>
@@ -1059,12 +1059,12 @@ export default function QuranReaderScreen() {
           <View style={styles.floatingTopRow}>
             <View style={styles.playingIndicatorDot}>
               {audioLoading ? (
-                <ActivityIndicator size="small" color="#C8A84E" />
+                <ActivityIndicator size="small" color="#C6A15B" />
               ) : (
                 <Ionicons
                   name={isPlayingAudio ? 'volume-medium' : 'pause-circle'}
                   size={15}
-                  color="#C8A84E"
+                  color="#C6A15B"
                 />
               )}
             </View>
@@ -1094,7 +1094,7 @@ export default function QuranReaderScreen() {
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Dismiss Player"
             >
-              <Ionicons name="close" size={16} color="#CBD5E1" />
+              <Ionicons name="close" size={16} color="#E7E4DA" />
             </TouchableOpacity>
           </View>
 
@@ -1129,7 +1129,7 @@ export default function QuranReaderScreen() {
               <Ionicons
                 name="play-skip-back"
                 size={15}
-                color={playingAyatNum !== null && playingAyatNum <= 1 ? '#64748B' : '#FFFFFF'}
+                color={playingAyatNum !== null && playingAyatNum <= 1 ? '#71817B' : '#FFFFFF'}
               />
             </TouchableOpacity>
 
@@ -1140,7 +1140,7 @@ export default function QuranReaderScreen() {
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityLabel={isPlayingAudio ? 'Pause Audio' : 'Play Audio'}
             >
-              <Ionicons name={isPlayingAudio ? 'pause' : 'play'} size={18} color="#002E23" />
+              <Ionicons name={isPlayingAudio ? 'pause' : 'play'} size={18} color="#032F28" />
             </TouchableOpacity>
 
             {/* Next Verse or +10s */}
@@ -1185,7 +1185,7 @@ export default function QuranReaderScreen() {
                 color={
                   playingAyatNum !== null &&
                   playingAyatNum >= (surahData?.totalAyat || surahMeta?.totalAyat || 999)
-                    ? '#64748B'
+                    ? '#71817B'
                     : '#FFFFFF'
                 }
               />
@@ -1195,7 +1195,7 @@ export default function QuranReaderScreen() {
             <TouchableOpacity
               style={[
                 styles.floatingSpeedBtn,
-                hifzLoopCount !== 1 && { backgroundColor: '#C8A84E' },
+                hifzLoopCount !== 1 && { backgroundColor: '#C6A15B' },
               ]}
               onPress={handleCycleHifzLoop}
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -1204,7 +1204,7 @@ export default function QuranReaderScreen() {
               <Text
                 style={[
                   styles.floatingSpeedText,
-                  hifzLoopCount !== 1 && { color: '#002E23' },
+                  hifzLoopCount !== 1 && { color: '#032F28' },
                 ]}
               >
                 {hifzLoopCount === 0 ? '∞' : `${hifzLoopCount}x↺`}
@@ -1240,7 +1240,7 @@ export default function QuranReaderScreen() {
                 <Ionicons
                   name={bookmarkedAyats.has(playingAyatNum) ? 'bookmark' : 'bookmark-outline'}
                   size={14}
-                  color={bookmarkedAyats.has(playingAyatNum) ? '#002E23' : '#FFFFFF'}
+                  color={bookmarkedAyats.has(playingAyatNum) ? '#032F28' : '#FFFFFF'}
                 />
               </TouchableOpacity>
             )}
@@ -1252,7 +1252,7 @@ export default function QuranReaderScreen() {
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityLabel="Toggle Continuous Auto-Play"
             >
-              <Ionicons name="repeat" size={14} color={autoAdvance ? '#002E23' : '#94A3B8'} />
+              <Ionicons name="repeat" size={14} color={autoAdvance ? '#032F28' : '#94A3B8'} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1343,41 +1343,41 @@ export default function QuranReaderScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#002E23' },
+  screen: { flex: 1, backgroundColor: '#032F28' },
   headerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingBottom: 6, gap: 12 },
   headerBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   headerCenter: { flex: 1, alignItems: 'center' },
-  headerArabic: { fontSize: 18, fontWeight: '900', color: '#C8A84E' },
+  headerArabic: { fontSize: 18, fontWeight: '900', color: '#C6A15B' },
   headerEn: { fontSize: 11, color: '#FFFFFF', fontWeight: '600' },
   statusBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, paddingBottom: 8, gap: 8 },
-  audioPillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#C8A84E', paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.full, gap: 6 },
-  audioPillBtnActive: { backgroundColor: '#005F46', borderWidth: 1, borderColor: '#C8A84E' },
-  audioPillText: { fontSize: 11, fontWeight: '800', color: '#002E23' },
+  audioPillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#C6A15B', paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.full, gap: 6 },
+  audioPillBtnActive: { backgroundColor: '#075B49', borderWidth: 1, borderColor: '#C6A15B' },
+  audioPillText: { fontSize: 11, fontWeight: '800', color: '#032F28' },
   audioPillTextActive: { color: '#FFFFFF' },
   downloadPillBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(200,168,78,0.4)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.full, gap: 4 },
   downloadPillBtnDownloaded: { backgroundColor: 'rgba(5, 150, 105, 0.15)', borderColor: '#059669' },
-  downloadPillBtnDownloading: { backgroundColor: 'rgba(200, 168, 78, 0.15)', borderColor: '#C8A84E' },
-  downloadPillText: { fontSize: 11, fontWeight: '700', color: '#C8A84E' },
+  downloadPillBtnDownloading: { backgroundColor: 'rgba(200, 168, 78, 0.15)', borderColor: '#C6A15B' },
+  downloadPillText: { fontSize: 11, fontWeight: '700', color: '#C6A15B' },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  loadingText: { color: '#C8A84E', fontSize: 15, fontWeight: '700' },
+  loadingText: { color: '#C6A15B', fontSize: 15, fontWeight: '700' },
   errorText: { color: '#EF4444', fontSize: 14, fontWeight: '700' },
-  retryBtn: { backgroundColor: '#005F46', paddingHorizontal: 24, paddingVertical: 12, borderRadius: RADIUS.lg },
+  retryBtn: { backgroundColor: '#075B49', paddingHorizontal: 24, paddingVertical: 12, borderRadius: RADIUS.lg },
   retryBtnText: { color: '#FFFFFF', fontWeight: '700' },
   scrollContent: { paddingHorizontal: SPACING.md, gap: 12, paddingTop: 4 },
-  bismillahCard: { backgroundColor: '#003D2E', borderRadius: RADIUS.xl, padding: SPACING.lg, alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(200,168,78,0.4)' },
-  bismillahText: { fontSize: 22, fontWeight: '700', color: '#C8A84E', textAlign: 'center' },
+  bismillahCard: { backgroundColor: '#043C32', borderRadius: RADIUS.xl, padding: SPACING.lg, alignItems: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(200,168,78,0.4)' },
+  bismillahText: { fontSize: 22, fontWeight: '700', color: '#C6A15B', textAlign: 'center' },
   bismillahRoman: { fontSize: 13, fontStyle: 'italic', color: '#94A3B8', textAlign: 'center' },
-  ayatCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, gap: 14, borderWidth: 1, borderColor: '#F1F5F9', ...SHADOWS.card, shadowOpacity: 0.05 },
-  ayatCardPlaying: { borderColor: '#C8A84E', backgroundColor: '#FFFDF5', borderWidth: 1.5 },
-  ayatHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#F8FAFC', paddingBottom: 10 },
+  ayatCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, gap: 14, borderWidth: 1, borderColor: '#F0ECE1', ...SHADOWS.card, shadowOpacity: 0.05 },
+  ayatCardPlaying: { borderColor: '#C6A15B', backgroundColor: '#FFFDF5', borderWidth: 1.5 },
+  ayatHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#F7F5EF', paddingBottom: 10 },
   ayatNumBadge: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#E8F5EE', alignItems: 'center', justifyContent: 'center' },
-  ayatNumText: { fontSize: 13, fontWeight: '900', color: '#005F46' },
+  ayatNumText: { fontSize: 13, fontWeight: '900', color: '#075B49' },
   ayatActions: { flexDirection: 'row', gap: 8 },
-  actionBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: '#F1F5F9' },
-  actionBtnActive: { backgroundColor: '#C8A84E' },
-  arabicText: { color: '#0F172A', textAlign: 'right', fontWeight: '700', paddingVertical: 4 },
-  romanContainer: { backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderLeftWidth: 3, borderLeftColor: '#4F46E5', gap: 6 },
-  urduContainer: { backgroundColor: '#F0FDF4', borderRadius: 12, padding: 12, borderRightWidth: 3, borderRightColor: '#005F46', gap: 6 },
+  actionBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: '#F0ECE1' },
+  actionBtnActive: { backgroundColor: '#C6A15B' },
+  arabicText: { color: '#17332C', textAlign: 'right', fontWeight: '700', paddingVertical: 4 },
+  romanContainer: { backgroundColor: '#F7F5EF', borderRadius: 12, padding: 12, borderLeftWidth: 3, borderLeftColor: '#4F46E5', gap: 6 },
+  urduContainer: { backgroundColor: '#F0FDF4', borderRadius: 12, padding: 12, borderRightWidth: 3, borderRightColor: '#075B49', gap: 6 },
   sectionHeaderBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sectionBadgeLabel: { fontSize: 11, fontWeight: '800', color: '#4F46E5', textTransform: 'uppercase' },
   romanText: { fontSize: 14, color: '#334155', lineHeight: 22, fontWeight: '500' },
@@ -1385,17 +1385,17 @@ const styles = StyleSheet.create({
   settingsOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 100 },
   settingsDismiss: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   settingsPanel: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.lg, gap: 16 },
-  settingsHandle: { width: 40, height: 4, backgroundColor: '#E2E8F0', borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
-  settingsTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  settingsHandle: { width: 40, height: 4, backgroundColor: '#E7E4DA', borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
+  settingsTitle: { fontSize: 16, fontWeight: '800', color: '#17332C' },
   settingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   settingsLabel: { fontSize: 14, color: '#334155', fontWeight: '600' },
-  toggle: { width: 48, height: 26, borderRadius: 13, backgroundColor: '#E2E8F0', padding: 2 },
-  toggleOn: { backgroundColor: '#005F46' },
+  toggle: { width: 48, height: 26, borderRadius: 13, backgroundColor: '#E7E4DA', padding: 2 },
+  toggleOn: { backgroundColor: '#075B49' },
   toggleThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF' },
   toggleThumbOn: { transform: [{ translateX: 22 }] },
   fontSizeRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  fontBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADIUS.md, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0' },
-  fontBtnActive: { backgroundColor: '#005F46', borderColor: '#005F46' },
+  fontBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADIUS.md, backgroundColor: '#F0ECE1', borderWidth: 1, borderColor: '#E7E4DA' },
+  fontBtnActive: { backgroundColor: '#075B49', borderColor: '#075B49' },
   fontBtnText: { fontSize: 12, fontWeight: '700', color: '#334155' },
   floatingPlayer: {
     position: 'absolute',
@@ -1403,13 +1403,13 @@ const styles = StyleSheet.create({
     right: SPACING.md,
     maxWidth: 520,
     alignSelf: 'center',
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.28,
@@ -1441,12 +1441,12 @@ const styles = StyleSheet.create({
   floatingTitle: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   floatingSubtitle: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#CBD5E1',
+    color: '#E7E4DA',
   },
   floatingControls: {
     flexDirection: 'row',
@@ -1469,7 +1469,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1482,7 +1482,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   floatingAutoBtnActive: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   floatingSpeedBtn: {
     minWidth: 34,
@@ -1491,19 +1491,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(200, 168, 78, 0.22)',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     alignItems: 'center',
     justifyContent: 'center',
   },
   floatingSpeedText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   resumeBanner: {
     marginHorizontal: SPACING.md,
     marginBottom: 8,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     borderRadius: RADIUS.lg,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1511,7 +1511,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     gap: 8,
   },
   resumeInfo: {
@@ -1524,14 +1524,14 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     alignItems: 'center',
     justifyContent: 'center',
   },
   resumeTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   resumeSubtitle: {
     fontSize: 10,
@@ -1545,12 +1545,12 @@ const styles = StyleSheet.create({
   resumeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     gap: 4,
   },
   resumeBtnText: {
@@ -1575,12 +1575,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   quickFontBtnText: {
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontSize: 13,
     fontWeight: '800',
   },
   quickFontBtnTextDisabled: {
-    color: '#64748B',
+    color: '#71817B',
   },
   quickFontSizeDisplay: {
     color: '#FFFFFF',
@@ -1599,12 +1599,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -1697,6 +1697,6 @@ const styles = StyleSheet.create({
   tafsirPillText: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
 });

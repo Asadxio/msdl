@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
     marginBottom: SPACING.md,
   },
   metricCard: {
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
     gap: SPACING.md,
   },
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     color: COLORS.emerald,
   },
   countPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: SPACING.sm,
     paddingVertical: 2,
     borderRadius: RADIUS.sm,
@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: SPACING.lg,
   },
   auditCardText: {
@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   cacheHeader: {
     flexDirection: 'row',
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#F0ECE1',
     marginBottom: SPACING.md,
   },
   cacheStatLabel: {

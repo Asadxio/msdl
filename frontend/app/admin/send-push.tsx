@@ -495,7 +495,7 @@ export default function AdminSendPushScreen() {
             <Ionicons
               name={statusMessage.isError ? 'alert-circle' : 'checkmark-circle'}
               size={20}
-              color={statusMessage.isError ? '#991B1B' : '#065F46'}
+              color={statusMessage.isError ? '#991B1B' : '#075B49'}
             />
             <Text style={[styles.statusText, statusMessage.isError ? styles.statusErrorText : styles.statusSuccessText]}>
               {statusMessage.text}
@@ -523,7 +523,7 @@ export default function AdminSendPushScreen() {
             <Text style={styles.sectionTitle}>1. Target Audience</Text>
             {totalUsersCount !== null && (
               <View style={styles.statsBadge}>
-                <Ionicons name="people" size={12} color="#065F46" />
+                <Ionicons name="people" size={12} color="#075B49" />
                 <Text style={styles.statsBadgeText}>{totalUsersCount} Total Users</Text>
               </View>
             )}
@@ -584,7 +584,7 @@ export default function AdminSendPushScreen() {
           </View>
 
           <View style={styles.targetInfoBox}>
-            <Ionicons name="information-circle" size={18} color="#047857" />
+            <Ionicons name="information-circle" size={18} color="#075B49" />
             <Text style={styles.targetInfoText}>{targetDescription}</Text>
           </View>
 
@@ -677,7 +677,7 @@ export default function AdminSendPushScreen() {
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         onPress={() => setSelectedIds((prev) => prev.filter((p) => p !== u.id))}
                       >
-                        <Ionicons name="close-circle" size={16} color="#065F46" />
+                        <Ionicons name="close-circle" size={16} color="#075B49" />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -1226,7 +1226,7 @@ const styles = StyleSheet.create({
   statsBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   chipsRow: {
     flexDirection: 'row',
@@ -1270,7 +1270,7 @@ const styles = StyleSheet.create({
   targetInfoText: {
     flex: 1,
     fontSize: 12,
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '500',
   },
   subSection: {
@@ -1412,7 +1412,7 @@ const styles = StyleSheet.create({
   userChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#065F46',
+    color: '#075B49',
   },
   templateScroll: {
     flexDirection: 'row',
@@ -1470,7 +1470,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statusSuccessText: {
-    color: '#065F46',
+    color: '#075B49',
   },
   statusErrorText: {
     color: '#991B1B',
@@ -1599,7 +1599,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   pushBannerCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     marginBottom: SPACING.lg,
@@ -1631,7 +1631,7 @@ const styles = StyleSheet.create({
   },
   pushAppTime: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
   },
   pushBannerTitle: {
     fontSize: 15,
@@ -1641,7 +1641,7 @@ const styles = StyleSheet.create({
   },
   pushBannerBody: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     lineHeight: 18,
   },
   modalCloseBtn: {
@@ -1850,7 +1850,7 @@ const styles = StyleSheet.create({
   institutionBannerLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#065F46',
+    color: '#075B49',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

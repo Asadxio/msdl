@@ -1821,7 +1821,7 @@ export default function ManageAcademicsScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.populateBannerTitle, { color: '#064E3B' }]}>1-Click Curriculum Template Importer (نصاب کے سانچے)</Text>
-                <Text style={[styles.populateBannerSubtitle, { color: '#047857' }]}>
+                <Text style={[styles.populateBannerSubtitle, { color: '#075B49' }]}>
                   Dars-e-Nizami (5 Years), Hifz & Tajweed, or Maktab Essentials with structured syllabus & fees.
                 </Text>
               </View>
@@ -1946,7 +1946,7 @@ export default function ManageAcademicsScreen() {
                     onPress={() => setSyllabusCourse(course)}
                     style={[styles.smallBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
                   >
-                    <Text style={[styles.smallBtnText, { color: '#065F46' }]}>Syllabus</Text>
+                    <Text style={[styles.smallBtnText, { color: '#075B49' }]}>Syllabus</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -2474,7 +2474,7 @@ const styles = StyleSheet.create({
   },
   populateBannerSubtitle: {
     fontSize: 11,
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     marginTop: 2,
     lineHeight: 15,
   },

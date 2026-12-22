@@ -450,7 +450,7 @@ export default function CertificateScreen() {
                     <Ionicons name="help-circle" size={22} color="#4F46E5" />
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: quizAttempts > 0 ? '#ECFDF5' : '#FEF3C7' }]}>
-                    <Text style={[styles.statusBadgeText, { color: quizAttempts > 0 ? '#047857' : '#B45309' }]}>
+                    <Text style={[styles.statusBadgeText, { color: quizAttempts > 0 ? '#075B49' : '#B45309' }]}>
                       {quizAttempts > 0 ? '✓ Done' : 'Required'}
                     </Text>
                   </View>
@@ -466,7 +466,7 @@ export default function CertificateScreen() {
                     <Ionicons name="calendar" size={22} color="#10B981" />
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: attendancePct >= 75 ? '#ECFDF5' : '#FEF3C7' }]}>
-                    <Text style={[styles.statusBadgeText, { color: attendancePct >= 75 ? '#047857' : '#B45309' }]}>
+                    <Text style={[styles.statusBadgeText, { color: attendancePct >= 75 ? '#075B49' : '#B45309' }]}>
                       {attendancePct >= 75 ? '✓ On Track' : '>= 75% Needed'}
                     </Text>
                   </View>
@@ -493,7 +493,7 @@ export default function CertificateScreen() {
                   </Text>
                 </View>
                 <View style={[styles.statusBadge, { backgroundColor: eligible ? '#ECFDF5' : '#FEE2E2' }]}>
-                  <Text style={[styles.statusBadgeText, { color: eligible ? '#047857' : '#B91C1C' }]}>
+                  <Text style={[styles.statusBadgeText, { color: eligible ? '#075B49' : '#B91C1C' }]}>
                     {eligible ? 'ELIGIBLE' : 'LOCKED'}
                   </Text>
                 </View>
@@ -520,8 +520,8 @@ export default function CertificateScreen() {
                         accessibilityState={{ checked: isSelected }}
                         accessibilityLabel={course.name}
                       >
-                        <View style={[styles.courseIconBadge, { backgroundColor: isSelected ? '#D1FAE5' : '#F1F5F9' }]}>
-                          <Ionicons name="book" size={20} color={isSelected ? '#047857' : '#64748B'} />
+                        <View style={[styles.courseIconBadge, { backgroundColor: isSelected ? '#D1FAE5' : '#F0ECE1' }]}>
+                          <Ionicons name="book" size={20} color={isSelected ? '#075B49' : '#71817B'} />
                         </View>
                         <Text style={[styles.courseChipText, isSelected && styles.courseChipTextActive]} numberOfLines={2}>
                           {course.name}
@@ -567,7 +567,7 @@ export default function CertificateScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Verify any Sanad certificate online"
               >
-                <Ionicons name="shield-checkmark-outline" size={18} color="#005F46" />
+                <Ionicons name="shield-checkmark-outline" size={18} color="#075B49" />
                 <Text style={styles.verifySanadBtnText}>🔍 Verify Any Sanad Online</Text>
               </TouchableOpacity>
             </View>
@@ -685,9 +685,9 @@ const CARD_RADIUS = 20;
 const CARD_BORDER = 'rgba(15, 23, 42, 0.06)';
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: '#F7F5EF' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  loadingText: { marginTop: 12, fontSize: 14, color: '#64748B', fontWeight: '500' },
+  loadingText: { marginTop: 12, fontSize: 14, color: '#71817B', fontWeight: '500' },
 
   /* Hero Header */
   annualResultBanner: {
@@ -727,16 +727,16 @@ const styles = StyleSheet.create({
   annualResultUrdu: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   annualResultTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#1E293B',
+    color: '#17332C',
   },
   annualResultSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
     lineHeight: 15,
   },
@@ -772,13 +772,13 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: -0.5,
     marginBottom: 4,
   },
   heroSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     lineHeight: 18,
   },
 
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     marginLeft: 4,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -829,13 +829,13 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: -0.5,
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   statusBadge: {
@@ -867,12 +867,12 @@ const styles = StyleSheet.create({
   statValueText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 4,
   },
   statSubText: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     lineHeight: 18,
   },
 
@@ -896,7 +896,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     backgroundColor: '#FFFFFF',
     minHeight: 56,
   },
@@ -919,7 +919,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   courseChipTextActive: {
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '700',
   },
   radioCircle: {
@@ -927,7 +927,7 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
@@ -953,7 +953,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
   },
   btnDisabled: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     shadowOpacity: 0,
   },
   btnText: {
@@ -967,7 +967,7 @@ const styles = StyleSheet.create({
   },
   ctaHelperText: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     marginTop: 4,
     lineHeight: 18,
@@ -1002,13 +1002,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   certCourseName: {
-    color: '#0F172A',
+    color: '#17332C',
     fontSize: 16,
     fontWeight: '700',
     marginBottom: 4,
   },
   certUserName: {
-    color: '#475569',
+    color: '#71817B',
     fontSize: 13,
     fontWeight: '500',
     marginBottom: 4,
@@ -1082,12 +1082,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 8,
   },
   emptyDesc: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#E8F5EE',
     borderWidth: 1.5,
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     borderRadius: RADIUS.lg,
     paddingVertical: 12,
     gap: 8,
@@ -1132,6 +1132,6 @@ const styles = StyleSheet.create({
   verifySanadBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
 });

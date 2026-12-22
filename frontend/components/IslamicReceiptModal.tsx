@@ -237,10 +237,10 @@ export const IslamicReceiptModal: React.FC<IslamicReceiptModalProps> = ({
               accessibilityState={{ disabled: exporting, busy: exporting }}
             >
               {exporting ? (
-                <ActivityIndicator size="small" color="#005F46" />
+                <ActivityIndicator size="small" color="#075B49" />
               ) : (
                 <>
-                  <Ionicons name="download-outline" size={18} color="#005F46" />
+                  <Ionicons name="download-outline" size={18} color="#075B49" />
                   <Text style={styles.shareBtnText}>HTML Receipt</Text>
                 </>
               )}
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -311,9 +311,9 @@ const styles = StyleSheet.create({
     width: '86%',
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
   },
   printerMask: {
     overflow: 'hidden',
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FDFBF7',
     borderRadius: RADIUS.lg,
     borderWidth: 1.5,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     padding: SPACING.lg,
     ...SHADOWS.card,
   },
@@ -336,20 +336,20 @@ const styles = StyleSheet.create({
   },
   bismillahText: {
     fontSize: 16,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
   },
   madrasaNameText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginTop: 2,
   },
   voucherBadgeText: {
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1.2,
-    color: '#005F46',
+    color: '#075B49',
     marginTop: 6,
     backgroundColor: '#E8F5EE',
     paddingHorizontal: 8,
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   metaSerial: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
     marginTop: 2,
   },
   metaVal: {
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   },
   metaHijri: {
     fontSize: 10,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
   },
   studentCard: {
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   methodVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   txId: {
     fontSize: 10,
@@ -455,12 +455,12 @@ const styles = StyleSheet.create({
   amountLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#075B49',
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#047857',
+    backgroundColor: '#075B49',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: RADIUS.full,
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   amountTotal: {
     fontSize: 24,
     fontWeight: '900',
-    color: '#065F46',
+    color: '#075B49',
   },
   paperFooter: {
     flexDirection: 'row',
@@ -499,14 +499,14 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sealText: {
     fontSize: 8,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
     textAlign: 'center',
     lineHeight: 10,
   },
@@ -548,6 +548,6 @@ const styles = StyleSheet.create({
   shareBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
 });

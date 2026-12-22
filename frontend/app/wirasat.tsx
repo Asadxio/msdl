@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
 import { EducationalNoticeBanner } from '@/components/deen/EducationalNoticeBanner';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   DEFAULT_WIRASAT_INPUTS,
@@ -72,22 +73,13 @@ export default function WirasatScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={[styles.header, { backgroundColor: colors.primaryDeep }]}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerAr}>عِلْمُ الْفَرَائِضِ وَالْمِيرَاث</Text>
-          <Text style={styles.headerTitle}>Wirasat (Mirath) Guide</Text>
-        </View>
-        <View style={{ width: 42 }} />
-      </View>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        tone="emerald"
+        title="Wirasat (Mirath) Guide"
+        subtitle="عِلْمُ الْفَرَائِضِ وَالْمِيرَاث"
+        onBack={() => goBackOrReplace(router, '/more')}
+      />
 
       <View style={[styles.tabRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity
@@ -121,7 +113,7 @@ export default function WirasatScreen() {
         <EducationalNoticeBanner topic="Mirath / Islamic inheritance" compact />
         {activeTab === 'calculator' ? (
           <>
-            <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}>
+            <View style={[styles.heroCard, { backgroundColor: isDark ? '#064E3B' : '#075B49' }]}>
               <Text style={styles.heroLabel}>NET DISTRIBUTABLE ESTATE</Text>
               <Text style={styles.heroValue}>{computed.netEstate.toLocaleString()}</Text>
               {(computed.wasiyyahCapped || computed.awlApplied || computed.raddApplied) && (

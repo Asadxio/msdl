@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RADIUS, SPACING } from '@/constants/theme';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { useDesignTokens } from '@/theme/designSystem';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
@@ -60,22 +61,13 @@ export default function HalalCheckerScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={[styles.header, { backgroundColor: colors.primaryDeep }]}>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={styles.headerSub}>حلال اور مشتبہ اجزاء</Text>
-          <Text style={styles.headerTitle}>Halal E-Number &amp; Barcode</Text>
-        </View>
-        <View style={{ width: 42 }} />
-      </View>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        tone="emerald"
+        title="Halal Checker"
+        subtitle="حلال اور مشتبہ اجزاء"
+        onBack={() => goBackOrReplace(router, '/more')}
+      />
 
       {/* Mode Switcher */}
       <View style={styles.modeRow}>

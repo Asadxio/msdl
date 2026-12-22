@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   header: {
     padding: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     backgroundColor: '#FFFFFF',
   },
   headerTitleRow: {
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.heading,
     fontSize: 18,
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '700',
   },
   arabicSubtitle: {
@@ -572,13 +572,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
     marginTop: SPACING.sm,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   studentInfo: {
     flex: 1,
@@ -586,11 +586,11 @@ const styles = StyleSheet.create({
   studentName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
   },
   studentEmail: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   enrolledBadge: {
@@ -604,7 +604,7 @@ const styles = StyleSheet.create({
   enrolledBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   searchRow: {
     flexDirection: 'row',
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: SPACING.sm,
     height: 36,
     borderRadius: RADIUS.md,
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#1E293B',
+    color: '#17332C',
     padding: 0,
   },
   quickActionBtn: {
@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: SPACING.xs,
@@ -689,7 +689,7 @@ const styles = StyleSheet.create({
     padding: SPACING.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     backgroundColor: '#FFFFFF',
     marginBottom: SPACING.xs,
   },
@@ -737,13 +737,13 @@ const styles = StyleSheet.create({
   courseName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
   },
   courseNameEnrolled: {
-    color: '#065F46',
+    color: '#075B49',
   },
   categoryPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: RADIUS.full,
@@ -751,21 +751,21 @@ const styles = StyleSheet.create({
   categoryText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
   },
   courseDesc: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   feeLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 3,
   },
   feeVal: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   freeHighlight: {
     color: '#059669',
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   statusPillAvailable: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
   statusPillSelected: {
     backgroundColor: '#DBEAFE',
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   statusPillTextSelected: {
     color: '#1D4ED8',
@@ -813,8 +813,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     padding: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    backgroundColor: '#F8FAFC',
+    borderTopColor: '#F0ECE1',
+    backgroundColor: '#F7F5EF',
   },
   closeFooterBtn: {
     paddingHorizontal: SPACING.md,
@@ -822,12 +822,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   closeFooterText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#71817B',
   },
   enrollSubmitBtn: {
     flexDirection: 'row',

@@ -522,12 +522,12 @@ export default function ProgressScreen() {
             >
               <View style={styles.goalCardTop}>
                 <View style={styles.goalIconBadge}>
-                  <Ionicons name="flag" size={18} color="#047857" />
+                  <Ionicons name="flag" size={18} color="#075B49" />
                 </View>
                 <View style={styles.goalInfoCol}>
                   <View style={styles.goalHeaderRow}>
                     <Text style={styles.goalTitle}>Weekly Goal</Text>
-                    <Ionicons name="pencil" size={12} color="#64748B" />
+                    <Ionicons name="pencil" size={12} color="#71817B" />
                   </View>
                   <Text style={styles.goalFraction}>
                     {quizzesCompletedThisWeek} / {weeklyGoal} <Text style={styles.goalUnit}>quizzes</Text>
@@ -538,7 +538,7 @@ export default function ProgressScreen() {
               <ProgressIndicator
                 value={goalProgressPct}
                 height={7}
-                color={goalProgressPct >= 100 ? '#059669' : '#047857'}
+                color={goalProgressPct >= 100 ? '#059669' : '#075B49'}
                 accessibilityLabel={`Weekly quiz goal progress: ${quizzesCompletedThisWeek} of ${weeklyGoal} quizzes completed`}
               />
               <Text style={styles.goalStatusSub}>
@@ -555,7 +555,7 @@ export default function ProgressScreen() {
             <View style={styles.attHeaderRow}>
               <View style={styles.attIconTitleWrap}>
                 <View style={[styles.attBadgeIcon, { backgroundColor: '#ECFDF5' }]}>
-                  <Ionicons name="calendar" size={20} color="#047857" />
+                  <Ionicons name="calendar" size={20} color="#075B49" />
                 </View>
                 <View>
                   <Text style={styles.attTitle}>Class Attendance</Text>
@@ -582,7 +582,7 @@ export default function ProgressScreen() {
                     {
                       color:
                         attendanceSummary.status === 'optimal'
-                          ? '#047857'
+                          ? '#075B49'
                           : attendanceSummary.status === 'warning'
                           ? '#B45309'
                           : '#B91C1C',
@@ -607,7 +607,7 @@ export default function ProgressScreen() {
               </View>
               <View style={styles.attGridDivider} />
               <View style={styles.attGridCell}>
-                <Text style={[styles.attMetricValue, { color: '#047857' }]}>
+                <Text style={[styles.attMetricValue, { color: '#075B49' }]}>
                   {attendanceSummary.presentSessions}
                 </Text>
                 <Text style={styles.attMetricLabel}>Present (حاضر)</Text>
@@ -656,7 +656,7 @@ export default function ProgressScreen() {
                 <View style={styles.heroSummaryValueRow}>
                   <Text style={styles.heroSummaryBigValue}>{overallAccuracy}%</Text>
                   <View style={[styles.accuracyBadge, { backgroundColor: overallAccuracy >= 75 ? '#ECFDF5' : '#FEF3C7' }]}>
-                    <Text style={[styles.accuracyBadgeText, { color: overallAccuracy >= 75 ? '#047857' : '#B45309' }]}>
+                    <Text style={[styles.accuracyBadgeText, { color: overallAccuracy >= 75 ? '#075B49' : '#B45309' }]}>
                       {overallAccuracy >= 75 ? 'Optimal' : 'Review'}
                     </Text>
                   </View>
@@ -726,7 +726,7 @@ export default function ProgressScreen() {
               <View style={[styles.overviewIconBox, { backgroundColor: '#ECFDF5' }]}>
                 <Ionicons name="checkmark-circle" size={20} color="#10B981" />
               </View>
-              <Text style={[styles.overviewValue, { color: '#047857' }]}>{correctAnswers}</Text>
+              <Text style={[styles.overviewValue, { color: '#075B49' }]}>{correctAnswers}</Text>
               <Text style={styles.overviewLabel}>Correct Answers</Text>
               <Text style={styles.overviewSub}>Successfully solved</Text>
             </View>
@@ -766,7 +766,7 @@ export default function ProgressScreen() {
                 <Text style={styles.highlightCategoryName} numberOfLines={2}>{bestCategory?.category || 'General'}</Text>
                 <View style={styles.highlightFooter}>
                   <View style={[styles.accuracyBadge, { backgroundColor: '#ECFDF5' }]}>
-                    <Text style={[styles.accuracyBadgeText, { color: '#047857' }]}>{bestCategory?.accuracy || 0}% Accuracy</Text>
+                    <Text style={[styles.accuracyBadgeText, { color: '#075B49' }]}>{bestCategory?.accuracy || 0}% Accuracy</Text>
                   </View>
                   <Text style={styles.highlightAttemptsText}>{bestCategory?.attempts || 0} quizzes</Text>
                 </View>
@@ -882,15 +882,15 @@ export default function ProgressScreen() {
             
             {/* Achievement 1: 90%+ Accuracy */}
             <View style={[styles.achievementCard, hasHighAccuracy && styles.achievementCardUnlocked]}>
-              <View style={[styles.badgeEmojiBadge, { backgroundColor: hasHighAccuracy ? '#FEF3C7' : '#F1F5F9' }]}>
+              <View style={[styles.badgeEmojiBadge, { backgroundColor: hasHighAccuracy ? '#FEF3C7' : '#F0ECE1' }]}>
                 <Text style={styles.badgeEmoji}>{hasHighAccuracy ? '🥇' : '🔒'}</Text>
               </View>
               <View style={styles.achievementContent}>
                 <Text style={[styles.badgeTitle, !hasHighAccuracy && styles.badgeTitleLocked]}>90%+ Accuracy</Text>
                 <Text style={styles.badgeDesc}>{hasHighAccuracy ? 'Achieved 90% or higher overall quiz accuracy' : 'Reach 90%+ overall quiz accuracy'}</Text>
               </View>
-              <View style={[styles.statusChip, { backgroundColor: hasHighAccuracy ? '#ECFDF5' : '#F1F5F9' }]}>
-                <Text style={[styles.statusChipText, { color: hasHighAccuracy ? '#047857' : '#64748B' }]}>
+              <View style={[styles.statusChip, { backgroundColor: hasHighAccuracy ? '#ECFDF5' : '#F0ECE1' }]}>
+                <Text style={[styles.statusChipText, { color: hasHighAccuracy ? '#075B49' : '#71817B' }]}>
                   {hasHighAccuracy ? '✓ Unlocked' : 'Locked'}
                 </Text>
               </View>
@@ -898,15 +898,15 @@ export default function ProgressScreen() {
 
             {/* Achievement 2: 10 Quiz Streak */}
             <View style={[styles.achievementCard, has10Attempts && styles.achievementCardUnlocked]}>
-              <View style={[styles.badgeEmojiBadge, { backgroundColor: has10Attempts ? '#FFEDD5' : '#F1F5F9' }]}>
+              <View style={[styles.badgeEmojiBadge, { backgroundColor: has10Attempts ? '#FFEDD5' : '#F0ECE1' }]}>
                 <Text style={styles.badgeEmoji}>{has10Attempts ? '🔥' : '🔒'}</Text>
               </View>
               <View style={styles.achievementContent}>
                 <Text style={[styles.badgeTitle, !has10Attempts && styles.badgeTitleLocked]}>10 Quiz Streak</Text>
                 <Text style={styles.badgeDesc}>{has10Attempts ? 'Dedicated learner with 10+ quizzes completed' : 'Complete at least 10 course quizzes'}</Text>
               </View>
-              <View style={[styles.statusChip, { backgroundColor: has10Attempts ? '#ECFDF5' : '#F1F5F9' }]}>
-                <Text style={[styles.statusChipText, { color: has10Attempts ? '#047857' : '#64748B' }]}>
+              <View style={[styles.statusChip, { backgroundColor: has10Attempts ? '#ECFDF5' : '#F0ECE1' }]}>
+                <Text style={[styles.statusChipText, { color: has10Attempts ? '#075B49' : '#71817B' }]}>
                   {has10Attempts ? '✓ Unlocked' : `${totalAttempts}/10`}
                 </Text>
               </View>
@@ -914,15 +914,15 @@ export default function ProgressScreen() {
 
             {/* Achievement 3: 100 Questions */}
             <View style={[styles.achievementCard, has100Questions && styles.achievementCardUnlocked]}>
-              <View style={[styles.badgeEmojiBadge, { backgroundColor: has100Questions ? '#E0F2FE' : '#F1F5F9' }]}>
+              <View style={[styles.badgeEmojiBadge, { backgroundColor: has100Questions ? '#E0F2FE' : '#F0ECE1' }]}>
                 <Text style={styles.badgeEmoji}>{has100Questions ? '📚' : '🔒'}</Text>
               </View>
               <View style={styles.achievementContent}>
                 <Text style={[styles.badgeTitle, !has100Questions && styles.badgeTitleLocked]}>100 Questions</Text>
                 <Text style={styles.badgeDesc}>{has100Questions ? 'Answered over 100 academic questions' : 'Answer a total of 100 quiz questions'}</Text>
               </View>
-              <View style={[styles.statusChip, { backgroundColor: has100Questions ? '#ECFDF5' : '#F1F5F9' }]}>
-                <Text style={[styles.statusChipText, { color: has100Questions ? '#047857' : '#64748B' }]}>
+              <View style={[styles.statusChip, { backgroundColor: has100Questions ? '#ECFDF5' : '#F0ECE1' }]}>
+                <Text style={[styles.statusChipText, { color: has100Questions ? '#075B49' : '#71817B' }]}>
                   {has100Questions ? '✓ Unlocked' : `${totalQuestions}/100`}
                 </Text>
               </View>
@@ -930,15 +930,15 @@ export default function ProgressScreen() {
 
             {/* Achievement 4: Perfect Score */}
             <View style={[styles.achievementCard, hasPerfectScore && styles.achievementCardUnlocked]}>
-              <View style={[styles.badgeEmojiBadge, { backgroundColor: hasPerfectScore ? '#F3E8FF' : '#F1F5F9' }]}>
+              <View style={[styles.badgeEmojiBadge, { backgroundColor: hasPerfectScore ? '#F3E8FF' : '#F0ECE1' }]}>
                 <Text style={styles.badgeEmoji}>{hasPerfectScore ? '🎯' : '🔒'}</Text>
               </View>
               <View style={styles.achievementContent}>
                 <Text style={[styles.badgeTitle, !hasPerfectScore && styles.badgeTitleLocked]}>Perfect Score</Text>
                 <Text style={styles.badgeDesc}>{hasPerfectScore ? 'Scored 100% on a course quiz attempt' : 'Achieve a 100% score on any quiz'}</Text>
               </View>
-              <View style={[styles.statusChip, { backgroundColor: hasPerfectScore ? '#ECFDF5' : '#F1F5F9' }]}>
-                <Text style={[styles.statusChipText, { color: hasPerfectScore ? '#047857' : '#64748B' }]}>
+              <View style={[styles.statusChip, { backgroundColor: hasPerfectScore ? '#ECFDF5' : '#F0ECE1' }]}>
+                <Text style={[styles.statusChipText, { color: hasPerfectScore ? '#075B49' : '#71817B' }]}>
                   {hasPerfectScore ? '✓ Unlocked' : 'Locked'}
                 </Text>
               </View>
@@ -959,7 +959,7 @@ export default function ProgressScreen() {
                   </View>
                   <View style={styles.insightTextCol}>
                     <Text style={styles.insightTitleText}>Strong Performance</Text>
-                    <Text style={styles.insightDescText}>You are performing exceptionally well in <Text style={{ fontWeight: '700', color: '#0F172A' }}>{bestCategory.category}</Text> with {bestCategory.accuracy}% accuracy.</Text>
+                    <Text style={styles.insightDescText}>You are performing exceptionally well in <Text style={{ fontWeight: '700', color: '#17332C' }}>{bestCategory.category}</Text> with {bestCategory.accuracy}% accuracy.</Text>
                   </View>
                 </View>
               )}
@@ -971,7 +971,7 @@ export default function ProgressScreen() {
                   </View>
                   <View style={styles.insightTextCol}>
                     <Text style={styles.insightTitleText}>Revision Recommended</Text>
-                    <Text style={styles.insightDescText}>Consider dedicating more practice time to <Text style={{ fontWeight: '700', color: '#0F172A' }}>{weakestCategory.category}</Text> ({weakestCategory.accuracy}% accuracy).</Text>
+                    <Text style={styles.insightDescText}>Consider dedicating more practice time to <Text style={{ fontWeight: '700', color: '#17332C' }}>{weakestCategory.category}</Text> ({weakestCategory.accuracy}% accuracy).</Text>
                   </View>
                 </View>
               )}
@@ -1036,16 +1036,16 @@ export default function ProgressScreen() {
                   <View style={styles.attemptMainCol}>
                     <Text style={styles.attemptCategory} numberOfLines={1}>{catName}</Text>
                     <View style={styles.attemptSubRow}>
-                      <Ionicons name="calendar-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
+                      <Ionicons name="calendar-outline" size={12} color="#71817B" style={{ marginRight: 4 }} />
                       <Text style={styles.attemptDate}>{dateStr}</Text>
                       <Text style={styles.attemptDot}>•</Text>
                       <Text style={styles.attemptScoreText}>{r.score}/{r.total_questions} correct</Text>
                     </View>
                   </View>
                   <View style={styles.attemptRightCol}>
-                    <Text style={[styles.attemptPctText, { color: passed ? '#047857' : '#B45309' }]}>{pct}%</Text>
+                    <Text style={[styles.attemptPctText, { color: passed ? '#075B49' : '#B45309' }]}>{pct}%</Text>
                     <View style={[styles.attemptStatusChip, { backgroundColor: passed ? '#D1FAE5' : '#FEF3C7' }]}>
-                      <Text style={[styles.attemptStatusText, { color: passed ? '#047857' : '#B45309' }]}>
+                      <Text style={[styles.attemptStatusText, { color: passed ? '#075B49' : '#B45309' }]}>
                         {passed ? 'Passed' : 'Review'}
                       </Text>
                     </View>
@@ -1066,7 +1066,7 @@ export default function ProgressScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeaderRow}>
               <View style={styles.modalIconBadge}>
-                <Ionicons name="flag" size={22} color="#047857" />
+                <Ionicons name="flag" size={22} color="#075B49" />
               </View>
               <Text style={styles.modalTitle}>Set Weekly Quiz Goal</Text>
             </View>
@@ -1137,9 +1137,9 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: '#F7F5EF' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  loadingText: { marginTop: 12, fontSize: 14, color: '#64748B', fontWeight: '500' },
+  loadingText: { marginTop: 12, fontSize: 14, color: '#71817B', fontWeight: '500' },
 
   /* Hero Header */
   heroHeader: {
@@ -1166,7 +1166,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#004D3A',
+    backgroundColor: '#043C32',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: RADIUS.md,
@@ -1193,13 +1193,13 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: -0.5,
     marginBottom: 2,
   },
   heroSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     lineHeight: 16,
   },
 
@@ -1209,7 +1209,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     marginLeft: 4,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -1237,7 +1237,7 @@ const styles = StyleSheet.create({
   heroSummaryLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
     marginBottom: 6,
   },
   heroSummaryValueRow: {
@@ -1248,7 +1248,7 @@ const styles = StyleSheet.create({
   heroSummaryBigValue: {
     fontSize: 36,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: -1,
   },
   accuracyBadge: {
@@ -1264,7 +1264,7 @@ const styles = StyleSheet.create({
   heroSummaryDivider: {
     width: 1,
     height: 56,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     marginHorizontal: 16,
   },
   heroSummarySideItem: {
@@ -1287,7 +1287,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 16,
   },
   heroSummaryStatCell: {
@@ -1297,12 +1297,12 @@ const styles = StyleSheet.create({
   cellStatValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 2,
   },
   cellStatLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
 
@@ -1336,7 +1336,7 @@ const styles = StyleSheet.create({
   overviewValue: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: -0.5,
     marginBottom: 2,
   },
@@ -1392,7 +1392,7 @@ const styles = StyleSheet.create({
   highlightCategoryName: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 12,
   },
   highlightFooter: {
@@ -1402,7 +1402,7 @@ const styles = StyleSheet.create({
   },
   highlightAttemptsText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
 
@@ -1425,7 +1425,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingRight: 12,
     borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
+    borderRightColor: '#E7E4DA',
     paddingBottom: 20,
   },
   chartAxisLabel: {
@@ -1446,13 +1446,13 @@ const styles = StyleSheet.create({
   chartBarValueText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     marginBottom: 4,
   },
   chartBarBg: {
     height: 110,
     width: 32,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: 8,
     justifyContent: 'flex-end',
     overflow: 'hidden',
@@ -1463,7 +1463,7 @@ const styles = StyleSheet.create({
   },
   chartBarIndexText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
     marginTop: 6,
   },
@@ -1482,11 +1482,11 @@ const styles = StyleSheet.create({
   trendEmptyTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   trendEmptyDesc: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 20,
     maxWidth: 280,
@@ -1519,7 +1519,7 @@ const styles = StyleSheet.create({
   distSubjectLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     flex: 1,
   },
   distRightInfo: {
@@ -1529,7 +1529,7 @@ const styles = StyleSheet.create({
   },
   distAttemptsLabel: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '500',
   },
   distValueText: {
@@ -1540,7 +1540,7 @@ const styles = StyleSheet.create({
   },
   distBarBg: {
     height: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: 5,
     overflow: 'hidden',
   },
@@ -1588,15 +1588,15 @@ const styles = StyleSheet.create({
   badgeTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 4,
   },
   badgeTitleLocked: {
-    color: '#64748B',
+    color: '#71817B',
   },
   badgeDesc: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     lineHeight: 18,
   },
   statusChip: {
@@ -1632,12 +1632,12 @@ const styles = StyleSheet.create({
   insightTitleText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 4,
   },
   insightDescText: {
     fontSize: 13,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 20,
   },
 
@@ -1672,7 +1672,7 @@ const styles = StyleSheet.create({
   attemptCategory: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 4,
   },
   attemptSubRow: {
@@ -1681,17 +1681,17 @@ const styles = StyleSheet.create({
   },
   attemptDate: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '500',
   },
   attemptDot: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     marginHorizontal: 6,
   },
   attemptScoreText: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   attemptRightCol: {
@@ -1735,13 +1735,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 10,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 24,
@@ -1809,7 +1809,7 @@ const styles = StyleSheet.create({
   streakLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   streakFootnote: {
@@ -1857,23 +1857,23 @@ const styles = StyleSheet.create({
   goalTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   goalFraction: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#17332C',
     marginTop: 1,
   },
   goalUnit: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
   },
   goalProgressTrack: {
     width: '100%',
     height: 6,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: 3,
     overflow: 'hidden',
     marginTop: 8,
@@ -1885,7 +1885,7 @@ const styles = StyleSheet.create({
   },
   goalStatusSub: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
     marginTop: 6,
   },
@@ -1921,11 +1921,11 @@ const styles = StyleSheet.create({
   attTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   attSubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   attStatusPill: {
@@ -1939,7 +1939,7 @@ const styles = StyleSheet.create({
   },
   attGrid: {
     flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: 'center',
@@ -1951,18 +1951,18 @@ const styles = StyleSheet.create({
   attMetricValue: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#17332C',
   },
   attMetricLabel: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   attGridDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
   },
   attBarContainer: {
     marginTop: 12,
@@ -1970,7 +1970,7 @@ const styles = StyleSheet.create({
   attBarBg: {
     width: '100%',
     height: 8,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -2019,11 +2019,11 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   modalSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     lineHeight: 18,
     marginBottom: 16,
   },
@@ -2036,9 +2036,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
   },
   presetGoalBtnActive: {
@@ -2048,29 +2048,29 @@ const styles = StyleSheet.create({
   presetGoalText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   presetGoalTextActive: {
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '800',
   },
   inputFieldLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#475569',
+    color: '#71817B',
     letterSpacing: 0.5,
     marginBottom: 6,
   },
   goalNumberInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -2082,19 +2082,19 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
   },
   modalCancelText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   modalConfirmBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: '#047857',
+    backgroundColor: '#075B49',
     alignItems: 'center',
   },
   modalConfirmText: {
@@ -2119,12 +2119,12 @@ const styles = StyleSheet.create({
   dashboardStatValue: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   dashboardStatLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
     textAlign: 'center',
   },

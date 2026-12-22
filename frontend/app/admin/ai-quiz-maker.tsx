@@ -295,10 +295,10 @@ export default function AiQuizMakerScreen() {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator size="small" color="#002E23" />
+              <ActivityIndicator size="small" color="#032F28" />
             ) : (
               <>
-                <Ionicons name="sparkles" size={18} color="#002E23" />
+                <Ionicons name="sparkles" size={18} color="#032F28" />
                 <Text style={styles.generateBtnText}>Generate Questions with AI</Text>
               </>
             )}
@@ -320,7 +320,7 @@ export default function AiQuizMakerScreen() {
                 onPress={handleCopyExamPaper}
                 activeOpacity={0.8}
               >
-                <Ionicons name="copy-outline" size={14} color="#005F46" />
+                <Ionicons name="copy-outline" size={14} color="#075B49" />
                 <Text style={styles.copyPaperBtnText}>Copy Exam Paper</Text>
               </TouchableOpacity>
             </View>
@@ -413,7 +413,7 @@ export default function AiQuizMakerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -441,7 +441,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
     marginTop: 1,
   },
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   fieldLabel: {
     fontSize: 12,
@@ -492,16 +492,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   chip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   chipSelected: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   chipText: {
     fontSize: 11,
@@ -518,9 +518,9 @@ const styles = StyleSheet.create({
   },
   countChip: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingVertical: 8,
     alignItems: 'center',
@@ -533,10 +533,10 @@ const styles = StyleSheet.create({
   countChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#475569',
+    color: '#71817B',
   },
   countChipTextSelected: {
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '800',
   },
   generateBtn: {
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingVertical: 12,
     borderRadius: RADIUS.lg,
     marginTop: 8,
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
   generateBtnText: {
     fontSize: 13.5,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
   },
   reviewSection: {
     gap: 12,
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   copyPaperBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   questionCard: {
     backgroundColor: '#FFFFFF',
@@ -603,7 +603,7 @@ const styles = StyleSheet.create({
   questionIndexBadge: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
     backgroundColor: '#ECFDF5',
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -615,30 +615,30 @@ const styles = StyleSheet.create({
   questionInput: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#17332C',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     padding: 8,
     minHeight: 48,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   optionsLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     marginTop: 4,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   optionRowCorrect: {
     backgroundColor: '#F0FDF4',
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   },
   optionInputCorrect: {
     fontWeight: '700',
-    color: '#047857',
+    color: '#075B49',
   },
   explanationBox: {
     flexDirection: 'row',

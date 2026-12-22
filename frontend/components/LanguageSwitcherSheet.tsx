@@ -36,7 +36,7 @@ export const LanguageSwitcherSheet: React.FC<LanguageSwitcherSheetProps> = ({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.iconCircle}>
-                <Ionicons name="globe-outline" size={20} color="#005F46" />
+                <Ionicons name="globe-outline" size={20} color="#075B49" />
               </View>
               <View>
                 <Text style={styles.title}>ایپ کی زبان منتخب فرمائیں</Text>
@@ -51,7 +51,7 @@ export const LanguageSwitcherSheet: React.FC<LanguageSwitcherSheetProps> = ({
               accessibilityLabel="Close language picker"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="close" size={22} color="#64748B" />
+              <Ionicons name="close" size={22} color="#71817B" />
             </TouchableOpacity>
           </View>
 
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -144,11 +144,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   subTitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   closeBtn: {
@@ -162,15 +162,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.lg,
     paddingVertical: 16,
     paddingHorizontal: 16,
   },
   langCardSelected: {
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     backgroundColor: '#E8F5EE',
   },
   nameContainer: {
@@ -182,35 +182,35 @@ const styles = StyleSheet.create({
   primaryName: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   primaryNameSelected: {
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '800',
   },
   secondaryName: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '500',
   },
   secondaryNameSelected: {
-    color: '#005F46',
+    color: '#075B49',
   },
   radio: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioSelected: {
-    borderColor: '#005F46',
-    backgroundColor: '#005F46',
+    borderColor: '#075B49',
+    backgroundColor: '#075B49',
   },
   dismissBtn: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: RADIUS.lg,
     paddingVertical: 12,
     alignItems: 'center',

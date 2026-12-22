@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import { Ionicons } from '@expo/vector-icons';
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
@@ -132,7 +133,7 @@ function PaymentCard({ item, onOpenReceipt }: { item: PaymentRecord; onOpenRecei
           <Ionicons
             name={isDonation ? 'heart' : 'school'}
             size={12}
-            color={isDonation ? '#B45309' : '#047857'}
+            color={isDonation ? '#B45309' : '#075B49'}
           />
           <Text style={[styles.domainBadgeText, isDonation ? styles.domainBadgeTextDonation : styles.domainBadgeTextAcademic]}>
             {isDonation ? 'ISLAMIC FUND / DONATION' : 'ACADEMIC FEE'}
@@ -213,7 +214,7 @@ function FinancialSummaryBar({ payments }: { payments: PaymentRecord[] }) {
       <View style={styles.summaryDivider} />
       <View style={styles.summaryItem}>
         <Text style={styles.summaryLabel}>Academic Fees</Text>
-        <Text style={[styles.summaryValue, { color: '#047857' }]}>₹{stats.totalFees.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
+        <Text style={[styles.summaryValue, { color: '#075B49' }]}>₹{stats.totalFees.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
       </View>
       <View style={styles.summaryDivider} />
       <View style={styles.summaryItem}>
@@ -320,22 +321,20 @@ export default function PaymentHistoryScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => goBackOrReplace(router, '/more')} testID="payment-history-back" accessibilityRole="button" accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={20} color={COLORS.textMain} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.topBarTitle}>My Payment Receipts</Text>
-          {!loading && (
-            <Text style={styles.topBarSub}>{filtered.length} private receipts</Text>
-          )}
-        </View>
-        <TouchableOpacity onPress={() => { void fetchPayments(); }} disabled={loading} style={styles.refreshIconBtn} accessibilityRole="button" accessibilityLabel="Refresh payment history" accessibilityState={{ disabled: loading, busy: loading }}>
-          {loading
-            ? <ActivityIndicator size="small" color={COLORS.primary} />
-            : <Ionicons name="refresh" size={20} color={COLORS.primary} />}
-        </TouchableOpacity>
-      </View>
+      <AppHeader
+        tone="surface"
+        title="My Payment Receipts"
+        subtitle={!loading ? `${filtered.length} private receipts` : undefined}
+        onBack={() => goBackOrReplace(router, '/more')}
+        testID="payment-history-back"
+        rightElement={
+          <TouchableOpacity onPress={() => { void fetchPayments(); }} disabled={loading} style={styles.refreshIconBtn} accessibilityRole="button" accessibilityLabel="Refresh payment history" accessibilityState={{ disabled: loading, busy: loading }}>
+            {loading
+              ? <ActivityIndicator size="small" color={COLORS.primary} />
+              : <Ionicons name="refresh" size={20} color={COLORS.primary} />}
+          </TouchableOpacity>
+        }
+      />
 
       {/* Admin Quick Switch Notice */}
       {isAdmin ? (
@@ -347,12 +346,12 @@ export default function PaymentHistoryScreen() {
           accessibilityLabel="Open Admin Payments Console"
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-            <Ionicons name="shield-checkmark" size={16} color="#005F46" />
+            <Ionicons name="shield-checkmark" size={16} color="#075B49" />
             <Text style={styles.adminSwitchText}>
               Madrasa Admin: To audit all incoming student fees & charitable donations, open the Admin Payments Console.
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#005F46" />
+          <Ionicons name="chevron-forward" size={16} color="#075B49" />
         </TouchableOpacity>
       ) : null}
 
@@ -529,7 +528,7 @@ const styles = StyleSheet.create({
   domainBadgeAcademic: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0' },
   domainBadgeDonation: { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FDE68A' },
   domainBadgeText: { fontSize: 10, fontWeight: '800' },
-  domainBadgeTextAcademic: { color: '#047857' },
+  domainBadgeTextAcademic: { color: '#075B49' },
   domainBadgeTextDonation: { color: '#B45309' },
   statusBadge: {
     paddingHorizontal: 8,
@@ -565,7 +564,7 @@ const styles = StyleSheet.create({
   },
   adminSwitchText: {
     fontSize: 12,
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '600',
     flex: 1,
     lineHeight: 16,
@@ -574,9 +573,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     marginHorizontal: SPACING.md,
@@ -585,7 +584,7 @@ const styles = StyleSheet.create({
   },
   privacyBadgeText: {
     fontSize: 11,
-    color: '#475569',
+    color: '#71817B',
     fontWeight: '500',
     flex: 1,
   },

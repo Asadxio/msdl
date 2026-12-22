@@ -393,7 +393,7 @@ export default function SabaqDiaryScreen() {
           <View style={styles.halqaCard}>
             <View style={styles.halqaHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="people" size={15} color="#005F46" />
+                <Ionicons name="people" size={15} color="#075B49" />
                 <Text style={styles.halqaTitle}>Madrasa Halqa Talibat ({rosterStudents.length})</Text>
               </View>
               <Text style={styles.halqaSub}>1-Tap switch student</Text>
@@ -430,7 +430,7 @@ export default function SabaqDiaryScreen() {
 
         {/* Islamic Purpose Banner */}
         <View style={styles.purposeCard}>
-          <Ionicons name="ribbon-outline" size={24} color="#C8A84E" />
+          <Ionicons name="ribbon-outline" size={24} color="#C6A15B" />
           <View style={{ flex: 1 }}>
             <Text style={styles.purposeTitle}>The Sacred Daily Routine</Text>
             <Text style={styles.purposeDesc}>
@@ -912,7 +912,7 @@ export default function SabaqDiaryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   header: {
     flexDirection: 'row',
@@ -943,7 +943,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 11,
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     fontWeight: '600',
   },
   recordBtn: {
@@ -973,7 +973,7 @@ const styles = StyleSheet.create({
   institutionBannerText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
     flex: 1,
   },
   purposeCard: {
@@ -1008,7 +1008,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     marginTop: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   emptyTitle: {
     ...TYPOGRAPHY.heading,
@@ -1044,7 +1044,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xl,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
     marginBottom: SPACING.lg,
   },
@@ -1053,7 +1053,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: SPACING.sm,
     marginBottom: SPACING.sm,
   },
@@ -1093,12 +1093,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.lg,
     padding: 10,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#F0ECE1',
   },
   sectionIconBox: {
     width: 34,
@@ -1108,7 +1108,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   sectionIconText: {
     fontSize: 16,
@@ -1157,14 +1157,14 @@ const styles = StyleSheet.create({
   },
   teacherNotesText: {
     fontSize: 12,
-    color: '#065F46',
+    color: '#075B49',
     flex: 1,
     lineHeight: 18,
   },
   todayCardFooter: {
     marginTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 8,
   },
   footerTeacherName: {
@@ -1184,7 +1184,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 8,
   },
   historyCardHeader: {
@@ -1192,7 +1192,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: 6,
   },
   historyDate: {
@@ -1248,7 +1248,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   modalTitle: {
     ...TYPOGRAPHY.heading,
@@ -1265,7 +1265,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1277,10 +1277,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 13,
@@ -1290,9 +1290,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: RADIUS.sm,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   statusChipActive: {
     backgroundColor: '#DCFCE7',
@@ -1304,16 +1304,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statusChipTextActive: {
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '800',
   },
   formSection: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.lg,
     padding: 10,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   formSectionTitle: {
     fontSize: 13,
@@ -1339,7 +1339,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   gradeChipActive: {
     backgroundColor: '#059669',
@@ -1413,8 +1413,8 @@ const styles = StyleSheet.create({
     borderColor: '#BBF7D0',
   },
   halqaChipSelected: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   halqaAvatar: {
     width: 22,
@@ -1430,7 +1430,7 @@ const styles = StyleSheet.create({
   halqaAvatarText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   halqaAvatarTextSelected: {
     color: '#FFFFFF',
@@ -1483,7 +1483,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   pickerStudentChipSelected: {
     backgroundColor: '#ECFDF5',
@@ -1493,7 +1493,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1503,7 +1503,7 @@ const styles = StyleSheet.create({
   pickerStudentAvatarText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#71817B',
   },
   pickerStudentAvatarTextSelected: {
     color: '#FFFFFF',
@@ -1514,7 +1514,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   pickerStudentChipNameSelected: {
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '800',
   },
   selectedStudentDisplayPill: {
@@ -1531,6 +1531,6 @@ const styles = StyleSheet.create({
   },
   selectedStudentDisplayText: {
     fontSize: 12,
-    color: '#065F46',
+    color: '#075B49',
   },
 });

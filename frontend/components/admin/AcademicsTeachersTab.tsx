@@ -191,7 +191,7 @@ export function AcademicsTeachersTab({
                     </View>
                   ) : null}
                   <View style={{ backgroundColor: teacher.user_uid ? '#D1FAE5' : '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: teacher.user_uid ? '#065F46' : '#92400E' }}>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: teacher.user_uid ? '#075B49' : '#92400E' }}>
                       {teacher.user_uid ? 'Login Active' : 'Profile Only'}
                     </Text>
                   </View>

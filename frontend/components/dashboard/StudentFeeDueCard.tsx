@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
 
   dueContainer: {

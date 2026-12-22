@@ -123,7 +123,7 @@ const PremiumInput = React.forwardRef<TextInput, PremiumInputProps>(function Pre
           collapsable={false}
           style={[styles.textInput, { color: colors.text }]}
           placeholder={placeholder}
-          placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+          placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={secureTextEntry}
@@ -441,8 +441,8 @@ export default function LoginScreen() {
                   </View>
                 ) : (
                   <View style={styles.primaryBtnInnerRow}>
-                    <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B') }]}>Sign In</Text>
-                    <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#1E293B')} style={{ marginLeft: 8 }} />
+                    <Text style={[styles.primaryBtnText, { color: formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#17332C') }]}>Sign In</Text>
+                    <Ionicons name="arrow-forward" size={18} color={formIsValid ? '#FFFFFF' : (isDarkMode ? '#A7F3D0' : '#17332C')} style={{ marginLeft: 8 }} />
                   </View>
                 )}
               </TouchableOpacity>

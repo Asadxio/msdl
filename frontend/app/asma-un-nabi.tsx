@@ -192,7 +192,7 @@ export default function AsmaUnNabiScreen() {
           {/* Daily Salawat & Name Spotlight */}
           {!searchQuery.trim() && nameFilter === 'all' && (
             <TouchableOpacity
-              style={[styles.dailyHero, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}
+              style={[styles.dailyHero, { backgroundColor: isDark ? '#064E3B' : '#075B49' }]}
               accessibilityRole="button"
               accessibilityLabel={`Daily blessed name ${dailyName.transliteration}, ${dailyName.englishMeaning}`}
               onPress={() => setSelectedName(dailyName)}

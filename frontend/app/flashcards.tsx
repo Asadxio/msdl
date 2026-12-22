@@ -306,11 +306,11 @@ export default function FlashcardsScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {/* 10.2 AI Generator Button */}
           <TouchableOpacity
-            style={[styles.headerBtn, { backgroundColor: '#C8A84E' }]}
+            style={[styles.headerBtn, { backgroundColor: '#C6A15B' }]}
             onPress={() => setAiModalVisible(true)}
             accessibilityLabel="Generate AI Flashcards"
           >
-            <Ionicons name="sparkles" size={18} color="#002E23" />
+            <Ionicons name="sparkles" size={18} color="#032F28" />
           </TouchableOpacity>
 
           {/* 10.1 SRS Smart Mode Toggle */}
@@ -347,7 +347,7 @@ export default function FlashcardsScreen() {
               <Ionicons
                 name="sparkles"
                 size={14}
-                color={activeCategory === 'custom_ai' ? '#002E23' : '#C8A84E'}
+                color={activeCategory === 'custom_ai' ? '#032F28' : '#C6A15B'}
               />
               <Text style={[styles.categoryTabText, activeCategory === 'custom_ai' && styles.categoryTabTextSelected]}>
                 AI Cards ({customAiCards.length})
@@ -370,7 +370,7 @@ export default function FlashcardsScreen() {
                 <Ionicons
                   name={cat.icon as any}
                   size={14}
-                  color={isSelected ? '#002E23' : '#64748B'}
+                  color={isSelected ? '#032F28' : '#71817B'}
                 />
                 <Text style={[styles.categoryTabText, isSelected && styles.categoryTabTextSelected]}>
                   {cat.label}
@@ -484,7 +484,7 @@ export default function FlashcardsScreen() {
                     <Text style={styles.gestureHintText}>Swipe Right: یاد ہے 👉</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                    <Ionicons name="sync-outline" size={14} color="#005F46" />
+                    <Ionicons name="sync-outline" size={14} color="#075B49" />
                     <Text style={styles.flipHintText}>Tap Card to Flip & View Meaning</Text>
                   </View>
                 </View>
@@ -536,21 +536,21 @@ export default function FlashcardsScreen() {
 
                   {currentCard.backExplanation && (
                     <View style={styles.explanationBox}>
-                      <Ionicons name="bulb-outline" size={14} color="#005F46" />
+                      <Ionicons name="bulb-outline" size={14} color="#075B49" />
                       <Text style={styles.explanationText}>{currentCard.backExplanation}</Text>
                     </View>
                   )}
 
                   {currentCard.reference && (
                     <View style={styles.refBox}>
-                      <Ionicons name="book" size={14} color="#C8A84E" />
+                      <Ionicons name="book" size={14} color="#C6A15B" />
                       <Text style={styles.refText}>{currentCard.reference}</Text>
                     </View>
                   )}
                 </ScrollView>
 
                 <View style={styles.cardBottomBar}>
-                  <Ionicons name="sync-outline" size={16} color="#005F46" />
+                  <Ionicons name="sync-outline" size={16} color="#075B49" />
                   <Text style={styles.flipHintText}>Tap to Return to Arabic Word</Text>
                 </View>
               </Animated.View>
@@ -582,7 +582,7 @@ export default function FlashcardsScreen() {
           disabled={currentIndex === 0}
           accessibilityLabel="Previous card"
         >
-          <Ionicons name="arrow-back" size={20} color={currentIndex === 0 ? '#94A3B8' : '#002E23'} />
+          <Ionicons name="arrow-back" size={20} color={currentIndex === 0 ? '#94A3B8' : '#032F28'} />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -596,7 +596,7 @@ export default function FlashcardsScreen() {
           <Ionicons
             name={isCurrentMastered ? 'checkmark-circle' : 'checkmark-circle-outline'}
             size={18}
-            color={isCurrentMastered ? '#FFFFFF' : '#005F46'}
+            color={isCurrentMastered ? '#FFFFFF' : '#075B49'}
           />
           <Text style={[styles.masteryBtnText, isCurrentMastered && styles.masteryBtnTextActive]}>
             {isCurrentMastered ? 'Mastered ✓' : 'Mark as Mastered'}
@@ -612,7 +612,7 @@ export default function FlashcardsScreen() {
           <Ionicons
             name="arrow-forward"
             size={20}
-            color={currentIndex === cards.length - 1 ? '#94A3B8' : '#002E23'}
+            color={currentIndex === cards.length - 1 ? '#94A3B8' : '#032F28'}
           />
         </TouchableOpacity>
       </View>
@@ -628,11 +628,11 @@ export default function FlashcardsScreen() {
           <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="sparkles" size={20} color="#C8A84E" />
+                <Ionicons name="sparkles" size={20} color="#C6A15B" />
                 <Text style={styles.modalTitle}>AI Flashcard Deck Maker</Text>
               </View>
               <TouchableOpacity onPress={() => setAiModalVisible(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Close AI flashcard generator">
-                <Ionicons name="close" size={24} color="#64748B" />
+                <Ionicons name="close" size={24} color="#71817B" />
               </TouchableOpacity>
             </View>
 
@@ -664,7 +664,7 @@ export default function FlashcardsScreen() {
                     <Ionicons
                       name={isSelected ? 'radio-button-on' : 'radio-button-off'}
                       size={18}
-                      color={isSelected ? '#005F46' : '#94A3B8'}
+                      color={isSelected ? '#075B49' : '#94A3B8'}
                     />
                     <Text style={[styles.topicOptionText, isSelected && styles.topicOptionTextSelected]}>
                       {topic}
@@ -685,12 +685,12 @@ export default function FlashcardsScreen() {
             >
               {generatingAi ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <ActivityIndicator size="small" color="#002E23" />
+                  <ActivityIndicator size="small" color="#032F28" />
                   <Text style={styles.generateAiSubmitBtnText}>Generating Authentic Cards...</Text>
                 </View>
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name="sparkles" size={18} color="#002E23" />
+                  <Ionicons name="sparkles" size={18} color="#032F28" />
                   <Text style={styles.generateAiSubmitBtnText}>Generate 4 Cards (کارڈز بنائیں)</Text>
                 </View>
               )}
@@ -705,7 +705,7 @@ export default function FlashcardsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 14,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '800',
     fontFamily: Platform.select({ ios: 'Geeza Pro', default: 'sans-serif' }),
   },
@@ -754,7 +754,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   categoryTabSelected: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   categoryTabText: {
     fontSize: 12,
@@ -762,7 +762,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   categoryTabTextSelected: {
-    color: '#002E23',
+    color: '#032F28',
   },
   progressBanner: {
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -777,15 +777,15 @@ const styles = StyleSheet.create({
   },
   progressText: {
     fontSize: 11,
-    color: '#E2E8F0',
+    color: '#E7E4DA',
   },
   progressBold: {
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   progressPercent: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
   },
   progressTrack: {
@@ -824,21 +824,21 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     borderWidth: 2,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
   },
   backCard: {
     position: 'absolute',
     top: 0,
     borderWidth: 2,
-    borderColor: '#005F46',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#075B49',
+    backgroundColor: '#F7F5EF',
   },
   cardTopBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: 8,
   },
   topicBadge: {
@@ -850,10 +850,10 @@ const styles = StyleSheet.create({
   topicBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   cardCounter: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
@@ -861,10 +861,10 @@ const styles = StyleSheet.create({
   cardCounterText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   refBadge: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
   refBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
   },
   cardBody: {
     flex: 1,
@@ -883,13 +883,13 @@ const styles = StyleSheet.create({
   },
   bismillahTiny: {
     fontSize: 13,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
   },
   arabicTextLarge: {
     fontSize: 21,
     fontWeight: '800',
-    color: '#003D2E',
+    color: '#043C32',
     textAlign: 'center',
     lineHeight: 36,
     writingDirection: 'rtl',
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
   },
   frontSubtitleText: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     fontWeight: '600',
   },
@@ -906,7 +906,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 8,
     gap: 6,
   },
@@ -915,7 +915,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 8,
     gap: 6,
   },
@@ -945,14 +945,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '700',
     textAlign: 'center',
   },
   flipHintText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   backScroll: {
     flex: 1,
@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 6,
   },
   meaningBoxEnglish: {
@@ -981,7 +981,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   langIndicatorBadgeUrdu: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
@@ -990,7 +990,7 @@ const styles = StyleSheet.create({
   langIndicatorTextUrdu: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#475569',
+    color: '#71817B',
   },
   langIndicatorBadgeEn: {
     flexDirection: 'row',
@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
   backTranslationText: {
     fontSize: 14,
     lineHeight: 26,
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '700',
     textAlign: 'right',
     writingDirection: 'rtl',
@@ -1018,11 +1018,11 @@ const styles = StyleSheet.create({
   backEnglishText: {
     fontSize: 13,
     lineHeight: 20,
-    color: '#1E293B',
+    color: '#17332C',
     fontWeight: '600',
   },
   romanBox: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: RADIUS.md,
     padding: 10,
     marginTop: 10,
@@ -1031,7 +1031,7 @@ const styles = StyleSheet.create({
   romanLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#71817B',
     textTransform: 'uppercase',
   },
   romanText: {
@@ -1050,7 +1050,7 @@ const styles = StyleSheet.create({
   explanationText: {
     flex: 1,
     fontSize: 11,
-    color: '#005F46',
+    color: '#075B49',
     lineHeight: 17,
   },
   controlsRow: {
@@ -1083,7 +1083,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 8,
     borderWidth: 1.5,
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     ...SHADOWS.card,
   },
   masteryBtnActive: {
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
   masteryBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   masteryBtnTextActive: {
     color: '#FFFFFF',
@@ -1171,7 +1171,7 @@ const styles = StyleSheet.create({
   srsLevelText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
 
   // Gesture Hint
@@ -1184,13 +1184,13 @@ const styles = StyleSheet.create({
   gestureHintText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   footerDot: {
     width: 3,
     height: 3,
     borderRadius: 1.5,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#E7E4DA',
   },
 
   // 10.2 AI Flashcard Maker Modal Styles
@@ -1215,17 +1215,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
     paddingBottom: 10,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
   },
   modalDesc: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 18,
   },
   topicOptionsList: {
@@ -1239,11 +1239,11 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: RADIUS.lg,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#E7E4DA',
+    backgroundColor: '#F7F5EF',
   },
   topicOptionBtnSelected: {
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     backgroundColor: '#E8F5EE',
   },
   topicOptionText: {
@@ -1252,11 +1252,11 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   topicOptionTextSelected: {
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '800',
   },
   generateAiSubmitBtn: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     borderRadius: RADIUS.full,
     paddingVertical: 14,
     alignItems: 'center',
@@ -1265,7 +1265,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   generateAiSubmitBtnText: {
-    color: '#002E23',
+    color: '#032F28',
     fontSize: 14,
     fontWeight: '800',
   },

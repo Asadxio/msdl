@@ -92,7 +92,7 @@ export default function SecurityDashboard() {
           accessibilityRole="button"
           accessibilityLabel="Go back"
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          style={[styles.backBtn, { backgroundColor: isDark ? '#1E293B' : COLORS.surfaceAlt }]}
+          style={[styles.backBtn, { backgroundColor: isDark ? '#17332C' : COLORS.surfaceAlt }]}
           onPress={() => goBackOrReplace(router, '/more')}
         >
           <Ionicons name="chevron-back" size={22} color={isDark ? '#34D399' : COLORS.primary} />
@@ -106,7 +106,7 @@ export default function SecurityDashboard() {
           accessibilityLabel="Refresh security logs"
           accessibilityState={{ disabled: loading, busy: loading }}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          style={[styles.refreshBtn, { backgroundColor: isDark ? '#1E293B' : COLORS.surfaceAlt }]}
+          style={[styles.refreshBtn, { backgroundColor: isDark ? '#17332C' : COLORS.surfaceAlt }]}
           onPress={() => { void load(); }}
           disabled={loading}
         >
@@ -145,7 +145,7 @@ export default function SecurityDashboard() {
                 accessibilityRole="tab"
                 accessibilityLabel={`Filter severity ${s}`}
                 accessibilityState={{ selected: severity === s }}
-                style={[styles.tabChip, { backgroundColor: isDark ? '#1E293B' : COLORS.surfaceAlt, borderColor: colors.border }, severity === s && styles.tabChipActive]}
+                style={[styles.tabChip, { backgroundColor: isDark ? '#17332C' : COLORS.surfaceAlt, borderColor: colors.border }, severity === s && styles.tabChipActive]}
                 onPress={() => setSeverity(s)}
               >
                 <Text style={[styles.tabChipText, { color: colors.textMuted }, severity === s && styles.tabChipTextActive]}>

@@ -246,7 +246,7 @@ export default function DarUlIftaaScreen() {
             onPress={() => router.push('/fatawa/manage' as any)}
             accessibilityLabel="Teacher Console"
           >
-            <Ionicons name="shield-checkmark" size={18} color="#C8A84E" />
+            <Ionicons name="shield-checkmark" size={18} color="#C6A15B" />
             <Text style={styles.teacherBtnText}>Portal</Text>
           </TouchableOpacity>
         ) : (
@@ -266,14 +266,14 @@ export default function DarUlIftaaScreen() {
         gap: 6,
       }}>
         <Ionicons name="business" size={14} color="#059669" />
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46', flex: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#075B49', flex: 1 }} numberOfLines={1}>
           Dar-ul-Iftaa: {activeOrg?.name || 'Madrasa Dar-ul-Iftaa'}
         </Text>
       </View>
 
       {/* Purdah Banner */}
       <View style={styles.purdahBanner}>
-        <Ionicons name="lock-closed" size={16} color="#005F46" />
+        <Ionicons name="lock-closed" size={16} color="#075B49" />
         <Text style={styles.purdahBannerText}>
           100% Confidential & Private — Your questions are reviewed only by authorized scholars.
         </Text>
@@ -281,7 +281,7 @@ export default function DarUlIftaaScreen() {
 
       {/* Search Input Bar */}
       <View style={styles.searchBarWrap}>
-        <Ionicons name="search-outline" size={18} color="#64748B" />
+        <Ionicons name="search-outline" size={18} color="#71817B" />
         <TextInput
           style={styles.searchInput}
           placeholder="Search Masail (e.g. Wudu, Namaz, Roza)..."
@@ -314,7 +314,7 @@ export default function DarUlIftaaScreen() {
           <Ionicons
             name="chatbubble-ellipses-outline"
             size={18}
-            color={activeTab === 'my_questions' ? COLORS.primary : '#64748B'}
+            color={activeTab === 'my_questions' ? COLORS.primary : '#71817B'}
           />
           <Text
             style={[styles.tabText, activeTab === 'my_questions' && styles.tabTextActive]}
@@ -333,7 +333,7 @@ export default function DarUlIftaaScreen() {
           <Ionicons
             name="library-outline"
             size={18}
-            color={activeTab === 'public_library' ? COLORS.primary : '#64748B'}
+            color={activeTab === 'public_library' ? COLORS.primary : '#71817B'}
           />
           <Text
             style={[styles.tabText, activeTab === 'public_library' && styles.tabTextActive]}
@@ -557,7 +557,7 @@ export default function DarUlIftaaScreen() {
                   onPress={() => setModalVisible(false)}
                   accessibilityLabel="Close dialog"
                 >
-                  <Ionicons name="close" size={22} color="#64748B" />
+                  <Ionicons name="close" size={22} color="#71817B" />
                 </TouchableOpacity>
               </View>
 
@@ -621,7 +621,7 @@ export default function DarUlIftaaScreen() {
 
                 {/* Privacy Notice */}
                 <View style={styles.modalPurdahNotice}>
-                  <Ionicons name="shield-checkmark" size={16} color="#005F46" />
+                  <Ionicons name="shield-checkmark" size={16} color="#075B49" />
                   <Text style={styles.modalPurdahText}>
                     Your inquiry is delivered directly to certified scholars. Your details are kept strictly confidential.
                   </Text>
@@ -657,7 +657,7 @@ export default function DarUlIftaaScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 16,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '800',
     fontFamily: Platform.select({ ios: 'Geeza Pro', default: 'sans-serif' }),
   },
@@ -695,13 +695,13 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: 'rgba(200, 168, 78, 0.18)',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
   },
   teacherBtnText: {
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
   },
   purdahBannerText: {
     fontSize: 11,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '600',
     flex: 1,
   },
@@ -732,13 +732,13 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   searchInput: {
     flex: 1,
     paddingVertical: 8,
     fontSize: 12,
-    color: '#0F172A',
+    color: '#17332C',
   },
   tabContainer: {
     flexDirection: 'row',
@@ -763,7 +763,7 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
   },
   tabTextActive: {
     color: COLORS.primary,
@@ -782,16 +782,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   categoryChipActive: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   chipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#475569',
+    color: '#71817B',
   },
   chipTextActive: {
     color: '#FFFFFF',
@@ -824,12 +824,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     textAlign: 'center',
   },
   emptySubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -900,7 +900,7 @@ const styles = StyleSheet.create({
   },
   referenceBadge: {
     fontSize: 10,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
     backgroundColor: '#FFFBEB',
     paddingHorizontal: 6,
@@ -910,26 +910,26 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   cardSnippet: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 18,
   },
   answerPreviewBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: 10,
     borderLeftWidth: 3,
-    borderLeftColor: '#005F46',
+    borderLeftColor: '#075B49',
     gap: 2,
     marginTop: 4,
   },
   answerLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   answerSnippet: {
     fontSize: 11,
@@ -942,7 +942,7 @@ const styles = StyleSheet.create({
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderRadius: RADIUS.full,
@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
   },
   floatingAskText: {
-    color: '#002E23',
+    color: '#032F28',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -983,18 +983,18 @@ const styles = StyleSheet.create({
   modalArabicTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1015,17 +1015,17 @@ const styles = StyleSheet.create({
   catGridItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: RADIUS.md,
     gap: 6,
   },
   catGridItemSelected: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   catGridText: {
     fontSize: 11,
@@ -1037,24 +1037,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   titleInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
   },
   textAreaInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     minHeight: 110,
   },
   modalPurdahNotice: {
@@ -1067,7 +1067,7 @@ const styles = StyleSheet.create({
   },
   modalPurdahText: {
     fontSize: 11,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '600',
     flex: 1,
     lineHeight: 16,

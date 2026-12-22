@@ -2113,7 +2113,7 @@ const styles = StyleSheet.create({
   speakingBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   queueItemActions: {
     flexDirection: 'row',
@@ -2579,7 +2579,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   attTextPresent: {
-    color: '#065F46',
+    color: '#075B49',
   },
   attTextAbsent: {
     color: '#991B1B',

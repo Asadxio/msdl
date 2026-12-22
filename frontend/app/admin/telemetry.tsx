@@ -139,7 +139,7 @@ export default function AdminTelemetryScreen() {
       case 'medium':
         return { bg: '#FEF3C7', fg: '#D97706', icon: 'warning', label: 'MEDIUM' };
       default:
-        return { bg: '#F1F5F9', fg: '#64748B', icon: 'information-circle', label: 'LOW' };
+        return { bg: '#F0ECE1', fg: '#71817B', icon: 'information-circle', label: 'LOW' };
     }
   };
 
@@ -202,7 +202,7 @@ export default function AdminTelemetryScreen() {
 
       {/* Search Bar */}
       <View style={styles.searchBarWrap}>
-        <Ionicons name="search-outline" size={18} color="#64748B" />
+        <Ionicons name="search-outline" size={18} color="#71817B" />
         <TextInput
           style={styles.searchInput}
           placeholder="Search by student email, route, or error message..."
@@ -301,13 +301,13 @@ export default function AdminTelemetryScreen() {
 
                 <View style={styles.cardFooter}>
                   <View style={styles.userInfoRow}>
-                    <Ionicons name="person-outline" size={12} color="#64748B" />
+                    <Ionicons name="person-outline" size={12} color="#71817B" />
                     <Text style={styles.userEmailText} numberOfLines={1}>
                       {err.user_email || ('User: ' + err.user_id.slice(0, 10) + '...')}
                     </Text>
                   </View>
                   <View style={styles.deviceInfoRow}>
-                    <Ionicons name="phone-portrait-outline" size={12} color="#64748B" />
+                    <Ionicons name="phone-portrait-outline" size={12} color="#71817B" />
                     <Text style={styles.deviceText}>
                       {err.device_os} • v{err.app_version}
                     </Text>
@@ -349,7 +349,7 @@ export default function AdminTelemetryScreen() {
                     style={styles.closeBtn}
                     onPress={() => setSelectedError(null)}
                   >
-                    <Ionicons name="close" size={22} color="#64748B" />
+                    <Ionicons name="close" size={22} color="#71817B" />
                   </TouchableOpacity>
                 </View>
 
@@ -447,7 +447,7 @@ export default function AdminTelemetryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#17332C',
   },
   header: {
     flexDirection: 'row',
@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     flex: 1,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     padding: 10,
     borderRadius: RADIUS.md,
     alignItems: 'center',
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
   metricVal: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#F7F5EF',
   },
   metricLabel: {
     fontSize: 10,
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   searchBarWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     marginHorizontal: SPACING.md,
     marginTop: 8,
     paddingHorizontal: 12,
@@ -550,11 +550,11 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     fontSize: 12,
-    color: '#F8FAFC',
+    color: '#F7F5EF',
   },
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     marginHorizontal: SPACING.md,
     marginTop: 8,
     borderRadius: RADIUS.lg,
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   tabTextActive: {
-    color: '#F8FAFC',
+    color: '#F7F5EF',
     fontWeight: '700',
   },
   scrollContent: {
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   emptyCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     borderRadius: RADIUS.xl,
     padding: 24,
     alignItems: 'center',
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#F7F5EF',
   },
   emptySubtitle: {
     fontSize: 12,
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   errorCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     borderRadius: RADIUS.lg,
     padding: 12,
     gap: 6,
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
   errorMsg: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: '#F7F5EF',
     lineHeight: 18,
   },
   cardFooter: {
@@ -695,7 +695,7 @@ const styles = StyleSheet.create({
   },
   deviceText: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
   },
   investigatingBanner: {
     flexDirection: 'row',
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#17332C',
     borderTopLeftRadius: RADIUS.xl,
     borderTopRightRadius: RADIUS.xl,
     padding: SPACING.lg,
@@ -735,17 +735,17 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#F7F5EF',
   },
   modalSub: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -754,7 +754,7 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   diagBox: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     borderRadius: RADIUS.md,
     padding: 10,
     borderLeftWidth: 3,
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
   },
   diagValue: {
     fontSize: 13,
-    color: '#F8FAFC',
+    color: '#F7F5EF',
     fontWeight: '600',
   },
   metaGrid: {
@@ -778,18 +778,18 @@ const styles = StyleSheet.create({
   },
   metaGridCol: {
     width: '48%',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     padding: 8,
     borderRadius: RADIUS.sm,
   },
   metaLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   metaVal: {
     fontSize: 11,
-    color: '#F8FAFC',
+    color: '#F7F5EF',
     fontWeight: '700',
     marginTop: 2,
   },
@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#17332C',
   },
   stackText: {
     fontSize: 10,
@@ -807,14 +807,14 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   noteInput: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#17332C',
     borderWidth: 1,
     borderColor: '#334155',
     borderRadius: RADIUS.md,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 12,
-    color: '#F8FAFC',
+    color: '#F7F5EF',
     minHeight: 60,
   },
   modalActionRow: {

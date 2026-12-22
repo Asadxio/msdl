@@ -340,16 +340,16 @@ export default function SuperAdminOrganizationsScreen() {
       {/* Owner KPI Strip */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
         <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E5E7EB' }}>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>{summaryCounts.total}</Text>
-          <Text style={{ fontSize: 10.5, color: '#64748B', fontWeight: '600' }}>Total</Text>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#17332C' }}>{summaryCounts.total}</Text>
+          <Text style={{ fontSize: 10.5, color: '#71817B', fontWeight: '600' }}>Total</Text>
         </View>
         <View style={{ flex: 1, backgroundColor: '#FEF3C7', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: '#92400E' }}>{summaryCounts.pendingFee}</Text>
           <Text style={{ fontSize: 10.5, color: '#92400E', fontWeight: '700' }}>Fee Pending</Text>
         </View>
         <View style={{ flex: 1, backgroundColor: '#ECFDF5', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#A7F3D0' }}>
-          <Text style={{ fontSize: 16, fontWeight: '800', color: '#065F46' }}>{summaryCounts.paid}</Text>
-          <Text style={{ fontSize: 10.5, color: '#065F46', fontWeight: '700' }}>Activated</Text>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#075B49' }}>{summaryCounts.paid}</Text>
+          <Text style={{ fontSize: 10.5, color: '#075B49', fontWeight: '700' }}>Activated</Text>
         </View>
         <View style={{ flex: 1, backgroundColor: '#FEE2E2', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FECACA' }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: '#991B1B' }}>{summaryCounts.suspended}</Text>
@@ -704,7 +704,7 @@ export default function SuperAdminOrganizationsScreen() {
                     alignItems: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: paymentStatusChoice === choice ? '#065F46' : '#475569' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: paymentStatusChoice === choice ? '#075B49' : '#71817B' }}>
                     {choice === 'received' ? 'Fee Paid' : choice === 'waived' ? 'Waive Fee' : 'Set Pending'}
                   </Text>
                 </TouchableOpacity>

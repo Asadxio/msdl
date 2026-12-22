@@ -231,7 +231,7 @@ export default function TeacherFatawaManageScreen() {
         gap: 6,
       }}>
         <Ionicons name="business" size={14} color="#059669" />
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46', flex: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#075B49', flex: 1 }} numberOfLines={1}>
           Dar-ul-Iftaa Campus: {activeOrg?.name || 'Madrasa Dar-ul-Iftaa'}
         </Text>
       </View>
@@ -316,7 +316,7 @@ export default function TeacherFatawaManageScreen() {
         <TextInput
           style={styles.searchInput}
           placeholder="Search by title, question, or student name..."
-          placeholderTextColor="#64748B"
+          placeholderTextColor="#71817B"
           value={searchQuery}
           onChangeText={setSearchQuery}
           clearButtonMode="while-editing"
@@ -363,7 +363,7 @@ export default function TeacherFatawaManageScreen() {
                 <Ionicons
                   name={item.icon as any}
                   size={12}
-                  color={isSelected ? '#FFFFFF' : '#CBD5E1'}
+                  color={isSelected ? '#FFFFFF' : '#E7E4DA'}
                 />
                 <Text style={[styles.catChipText, isSelected && styles.activeCatChipText]}>
                   {item.title}
@@ -390,7 +390,7 @@ export default function TeacherFatawaManageScreen() {
             <Ionicons
               name={statusFilter === 'pending' ? 'checkmark-done-circle-outline' : 'search-outline'}
               size={54}
-              color={statusFilter === 'pending' ? '#007A58' : '#64748B'}
+              color={statusFilter === 'pending' ? '#007A58' : '#71817B'}
             />
             <Text style={styles.emptyTitle}>
               {statusFilter === 'pending'
@@ -426,7 +426,7 @@ export default function TeacherFatawaManageScreen() {
                       <Ionicons
                         name={isAnswered ? 'checkmark-circle' : 'hourglass'}
                         size={11}
-                        color={isAnswered ? '#007A58' : '#C8A84E'}
+                        color={isAnswered ? '#007A58' : '#C6A15B'}
                       />
                       <Text
                         style={[
@@ -441,7 +441,7 @@ export default function TeacherFatawaManageScreen() {
                 </View>
 
                 <View style={styles.studentInfoRow}>
-                  <Ionicons name="person-outline" size={13} color="#64748B" />
+                  <Ionicons name="person-outline" size={13} color="#71817B" />
                   <Text style={styles.studentBadge}>Taliba: {q.student_name}</Text>
                 </View>
 
@@ -452,7 +452,7 @@ export default function TeacherFatawaManageScreen() {
                 {isAnswered && q.answer && (
                   <View style={styles.answeredBox}>
                     <View style={styles.answeredHeader}>
-                      <Ionicons name="shield-checkmark" size={14} color="#005F46" />
+                      <Ionicons name="shield-checkmark" size={14} color="#075B49" />
                       <Text style={styles.answeredByText}>
                         Answered by: {q.answered_by_name || 'Muftiah'}
                       </Text>
@@ -514,7 +514,7 @@ export default function TeacherFatawaManageScreen() {
                   onPress={() => setSelectedQ(null)}
                   accessibilityLabel="Close dialog"
                 >
-                  <Ionicons name="close" size={22} color="#64748B" />
+                  <Ionicons name="close" size={22} color="#71817B" />
                 </TouchableOpacity>
               </View>
 
@@ -565,8 +565,8 @@ export default function TeacherFatawaManageScreen() {
                       accessibilityLabel="Publish to public library with masked identity"
                       value={isPublic}
                       onValueChange={setIsPublic}
-                      trackColor={{ false: '#CBD5E1', true: '#005F46' }}
-                      thumbColor={isPublic ? '#C8A84E' : '#F1F5F9'}
+                      trackColor={{ false: '#E7E4DA', true: '#075B49' }}
+                      thumbColor={isPublic ? '#C6A15B' : '#F0ECE1'}
                     />
                   </View>
 
@@ -601,7 +601,7 @@ export default function TeacherFatawaManageScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   center: {
     alignItems: 'center',
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 14,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
   },
   headerTitle: {
@@ -673,9 +673,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   activeTabButton: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
   },
   tabText: {
     fontSize: 12,
@@ -693,15 +693,15 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   activeTabBadge: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   tabBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#E2E8F0',
+    color: '#E7E4DA',
   },
   activeTabBadgeText: {
-    color: '#002E23',
+    color: '#032F28',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -742,12 +742,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   activeCatChip: {
-    backgroundColor: '#005F46',
-    borderColor: '#C8A84E',
+    backgroundColor: '#075B49',
+    borderColor: '#C6A15B',
   },
   catChipText: {
     fontSize: 11,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     fontWeight: '600',
   },
   activeCatChipText: {
@@ -781,11 +781,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   emptySubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
   },
   questionCard: {
@@ -851,12 +851,12 @@ const styles = StyleSheet.create({
   studentBadge: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
   },
   cardTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   cardBody: {
     fontSize: 12,
@@ -880,16 +880,16 @@ const styles = StyleSheet.create({
   answeredByText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   answeredContent: {
     fontSize: 12,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 17,
   },
   answeredReference: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     fontStyle: 'italic',
     marginTop: 2,
   },
@@ -897,14 +897,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingVertical: 10,
     borderRadius: RADIUS.md,
     gap: 6,
     marginTop: 4,
   },
   editAnswerBtn: {
-    backgroundColor: '#047857',
+    backgroundColor: '#075B49',
   },
   answerBtnText: {
     color: '#FFFFFF',
@@ -936,18 +936,18 @@ const styles = StyleSheet.create({
   modalArabicTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -956,21 +956,21 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   qSnapshot: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: 10,
     borderLeftWidth: 3,
-    borderLeftColor: '#C8A84E',
+    borderLeftColor: '#C6A15B',
     gap: 4,
   },
   qSnapshotTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   qSnapshotBody: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 18,
   },
   inputLabel: {
@@ -979,51 +979,51 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   titleInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
   },
   textAreaInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     minHeight: 130,
   },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     padding: 12,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   toggleTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   toggleSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   submitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingVertical: 14,
     borderRadius: RADIUS.lg,
     gap: 8,

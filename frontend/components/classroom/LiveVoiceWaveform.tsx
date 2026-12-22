@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 12,
     ...SHADOWS.card,
   },
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   },
   avatarCircleSpeaking: {
     backgroundColor: '#059669',
-    borderColor: '#047857',
+    borderColor: '#075B49',
   },
   infoCol: {
     flex: 1,
@@ -271,16 +271,16 @@ const styles = StyleSheet.create({
   speakerName: {
     fontSize: 14.5,
     fontWeight: '800',
-    color: '#1E293B',
+    color: '#17332C',
   },
   speakerSubtext: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   urduSubtext: {
     fontSize: 11,
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '600',
   },
   waveformContainer: {
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   waveformBar: {
     width: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#E7E4DA',
   },
   waveformBarActive: {
     backgroundColor: '#059669',

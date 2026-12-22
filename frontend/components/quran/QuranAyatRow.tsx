@@ -31,12 +31,12 @@ export const QURAN_READING_THEMES: Record<QuranReadingThemeId, QuranReadingPalet
     cardBg: '#FFFFFF',
     playingBg: '#FFFDF5',
     border: '#E7E4DA',
-    arabicColor: '#0F172A',
-    romanBg: '#F8FAFC',
+    arabicColor: '#17332C',
+    romanBg: '#F7F5EF',
     romanColor: '#334155',
     urduBg: '#F0FDF4',
     urduColor: '#064E3B',
-    mutedColor: '#64748B',
+    mutedColor: '#71817B',
     accentColor: '#075B49',
   },
   white: {
@@ -45,14 +45,14 @@ export const QURAN_READING_THEMES: Record<QuranReadingThemeId, QuranReadingPalet
     screenBg: '#FFFFFF',
     cardBg: '#FFFFFF',
     playingBg: '#F0FDF4',
-    border: '#E2E8F0',
-    arabicColor: '#0F172A',
-    romanBg: '#F8FAFC',
+    border: '#E7E4DA',
+    arabicColor: '#17332C',
+    romanBg: '#F7F5EF',
     romanColor: '#334155',
     urduBg: '#ECFDF5',
     urduColor: '#064E3B',
-    mutedColor: '#64748B',
-    accentColor: '#005F46',
+    mutedColor: '#71817B',
+    accentColor: '#075B49',
   },
   sepia: {
     id: 'sepia',
@@ -78,11 +78,11 @@ export const QURAN_READING_THEMES: Record<QuranReadingThemeId, QuranReadingPalet
     border: '#13473A',
     arabicColor: '#F3F7F5',
     romanBg: '#0A3027',
-    romanColor: '#CBD5E1',
+    romanColor: '#E7E4DA',
     urduBg: '#092D24',
     urduColor: '#D1FAE5',
     mutedColor: '#94A3B8',
-    accentColor: '#C8A84E',
+    accentColor: '#C6A15B',
   },
 };
 
@@ -123,7 +123,7 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
         styles.ayatCard,
         {
           backgroundColor: isPlaying ? palette.playingBg : palette.cardBg,
-          borderColor: isPlaying ? '#C8A84E' : palette.border,
+          borderColor: isPlaying ? '#C6A15B' : palette.border,
           borderWidth: isPlaying ? 1.5 : 1,
         },
       ]}
@@ -149,7 +149,7 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
             onPress={() => onPlayAyat(ayat.number)}
             style={[
               styles.actionBtn,
-              { backgroundColor: isPlaying ? '#C8A84E' : palette.romanBg },
+              { backgroundColor: isPlaying ? '#C6A15B' : palette.romanBg },
             ]}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="button"
@@ -174,7 +174,7 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
             <Ionicons
               name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
               size={16}
-              color={isBookmarked ? '#C8A84E' : palette.mutedColor}
+              color={isBookmarked ? '#C6A15B' : palette.mutedColor}
             />
           </TouchableOpacity>
 
@@ -212,7 +212,7 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
             {
               backgroundColor: palette.romanBg,
               alignItems: 'center',
-              borderLeftColor: '#C8A84E',
+              borderLeftColor: '#C6A15B',
             },
           ]}
           onPress={() => onRevealTranslation(ayat.number)}

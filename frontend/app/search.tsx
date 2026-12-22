@@ -744,7 +744,7 @@ export default function GlobalSearchScreen() {
         <TouchableOpacity
           style={[
             styles.backBtn,
-            { backgroundColor: isDark ? colors.surfaceAlt : '#F1F5F9' },
+            { backgroundColor: isDark ? colors.surfaceAlt : '#F0ECE1' },
           ]}
           onPress={() => goBackOrReplace(router, '/(tabs)')}
           accessibilityLabel="Go back"
@@ -756,7 +756,7 @@ export default function GlobalSearchScreen() {
         <View
           style={[
             styles.inputWrapper,
-            { backgroundColor: isDark ? colors.surfaceAlt : '#F1F5F9' },
+            { backgroundColor: isDark ? colors.surfaceAlt : '#F0ECE1' },
           ]}
         >
           <Ionicons
@@ -820,7 +820,7 @@ export default function GlobalSearchScreen() {
                       ? colors.primary
                       : isDark
                       ? colors.surfaceAlt
-                      : '#F1F5F9',
+                      : '#F0ECE1',
                     borderColor: isSelected ? colors.primary : colors.border,
                   },
                 ]}
@@ -962,7 +962,7 @@ export default function GlobalSearchScreen() {
               <View
                 style={[
                   styles.surahNumBadge,
-                  { backgroundColor: isDark ? colors.surfaceAlt : '#F1F5F9' },
+                  { backgroundColor: isDark ? colors.surfaceAlt : '#F0ECE1' },
                 ]}
               >
                 <Text style={[styles.surahNumBadgeText, { color: colors.primary }]}>

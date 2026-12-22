@@ -106,7 +106,7 @@ export const LiveClassAttendanceModal = React.memo(function LiveClassAttendanceM
                         <Ionicons
                           name={st.status === 'present' ? 'checkmark-circle' : 'close-circle'}
                           size={14}
-                          color={st.status === 'present' ? '#065F46' : '#991B1B'}
+                          color={st.status === 'present' ? '#075B49' : '#991B1B'}
                         />
                         <Text
                           style={[

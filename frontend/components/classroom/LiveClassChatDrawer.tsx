@@ -335,7 +335,7 @@ export function LiveClassChatDrawer({
                   <Ionicons
                     name={chatEnabled ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'}
                     size={14}
-                    color={chatEnabled ? '#065F46' : '#991B1B'}
+                    color={chatEnabled ? '#075B49' : '#991B1B'}
                   />
                   <Text
                     style={[
@@ -695,7 +695,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   teacherToggleTextActive: {
-    color: '#065F46',
+    color: '#075B49',
   },
   teacherToggleTextOff: {
     color: '#991B1B',
@@ -858,7 +858,7 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   senderNameTeacher: {
-    color: '#065F46',
+    color: '#075B49',
   },
   roleBadgeTeacher: {
     backgroundColor: '#DCFCE7',

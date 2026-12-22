@@ -146,7 +146,7 @@ export default function ForgotPasswordScreen() {
                     collapsable={false}
                     style={[styles.textInput, { color: colors.text }]}
                     placeholder="Enter your registered email"
-                    placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                    placeholderTextColor={isDarkMode ? '#71817B' : '#94A3B8'}
                     value={email}
                     onChangeText={handleEmailChange}
                     autoCapitalize="none"
@@ -198,14 +198,14 @@ export default function ForgotPasswordScreen() {
                   <View style={styles.primaryBtnInnerRow}>
                     <Text style={[
                       styles.primaryBtnText,
-                      { color: isFormValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B') }
+                      { color: isFormValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#71817B') }
                     ]}>
                       Send Reset Link
                     </Text>
                     <Ionicons 
                       name="arrow-forward" 
                       size={18} 
-                      color={isFormValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#64748B')} 
+                      color={isFormValid ? '#FFFFFF' : (isDarkMode ? '#6B8E82' : '#71817B')} 
                       style={{ marginLeft: 8 }} 
                     />
                   </View>

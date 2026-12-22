@@ -105,7 +105,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
     items: [
       {
         id: 'prayer',
-        title: 'Prayer Times & Alarms (اوقاتِ نماز)',
+        title: 'Prayer Times & Alarms',
         sub: 'Accurate local Salah schedule, Sehri/Iftar & Makruh times',
         icon: 'time-outline',
         color: '#0284C7',
@@ -113,7 +113,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
       },
       {
         id: 'qibla',
-        title: 'Qibla Compass (سمتِ قبلہ)',
+        title: 'Qibla Compass',
         sub: 'Live Kaaba direction & distance finder',
         icon: 'compass-outline',
         color: '#B45309',
@@ -121,15 +121,15 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
       },
       {
         id: 'quran-reader',
-        title: 'Quran Karim (القرآن الكريم)',
+        title: 'Quran Karim',
         sub: 'Arabic, Roman Urdu & Urdu translation with offline Surahs',
         icon: 'book-outline',
-        color: '#065F46',
+        color: '#075B49',
         route: '/quran-reader',
       },
       {
         id: 'tasbeeh',
-        title: 'Digital Tasbeeh (تسبیح کاؤنٹر)',
+        title: 'Digital Tasbeeh',
         sub: 'SubhanAllah, Alhamdulillah, Allahu Akbar & custom Dhikr',
         icon: 'finger-print-outline',
         color: '#059669',
@@ -148,12 +148,12 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         title: 'Quran Khatam & Tracker',
         sub: 'Track daily Para/Surah reading & Khatam progress',
         icon: 'bookmark-outline',
-        color: '#047857',
+        color: '#075B49',
         route: '/quran',
       },
       {
         id: 'hadith',
-        title: 'Hadith Library (احادیثِ مبارکہ)',
+        title: 'Hadith Library',
         sub: 'Sahih Bukhari, Muslim, Abu Dawud, Tirmidhi & more',
         icon: 'library-outline',
         color: '#7C3AED',
@@ -161,7 +161,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
       },
       {
         id: 'guest-quiz',
-        title: 'Islamic Practice Quiz (کوئز)',
+        title: 'Islamic Practice Quiz',
         sub: 'Self-test Wudu, Salah, Zakat & Seerah offline anytime',
         icon: 'help-circle-outline',
         color: '#D97706',
@@ -177,7 +177,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
       },
       {
         id: 'kalmas',
-        title: 'Six Kalmas (چھ کلمے)',
+        title: 'Six Kalmas',
         sub: 'Arabic text, transliteration, Urdu & English meanings',
         icon: 'star-outline',
         color: '#B45309',
@@ -185,7 +185,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
       },
       {
         id: 'asma',
-        title: 'Asma-ul-Husna (اسماء الحسنیٰ)',
+        title: 'Asma-ul-Husna',
         sub: '99 Beautiful Names of Allah with meanings & audio',
         icon: 'sparkles-outline',
         color: '#059669',
@@ -204,7 +204,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         title: 'HadeethEnc Sharh & Verification',
         sub: 'Authentic Hadith grades & explanations in Ur/Hi/Kn/En/Ar',
         icon: 'shield-checkmark-outline',
-        color: '#065F46',
+        color: '#075B49',
         route: '/hadeeth-enc',
       },
       {
@@ -225,7 +225,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
     items: [
       {
         id: 'duas',
-        title: 'Hisn al-Muslim Duas (مسنون دعائیں)',
+        title: 'Hisn al-Muslim Duas',
         sub: 'Authentic daily Masnoon supplications with repeat counter',
         icon: 'heart-outline',
         color: '#DB2777',
@@ -233,7 +233,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
       },
       {
         id: 'salah-guide',
-        title: 'Salah Step Guide (طریقۂ نماز)',
+        title: 'Salah Step Guide',
         sub: "Step-by-step visual & audio prayer guide (Hanafi & Shafi'i)",
         icon: 'body-outline',
         color: '#4F46E5',
@@ -268,7 +268,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         title: 'Muhasabah & Sadaqah Journal',
         sub: 'Private daily self-accountability & charity log',
         icon: 'heart-circle-outline',
-        color: '#047857',
+        color: '#075B49',
         route: '/muhasabah',
       },
       {
@@ -300,7 +300,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         title: 'Daily Ibadat Dashboard',
         sub: 'All daily Sunnah & reflection habits in one place',
         icon: 'apps-outline',
-        color: '#065F46',
+        color: '#075B49',
         route: '/islamic-dashboard',
       },
       {
@@ -332,7 +332,7 @@ export const DEEN_HUB_SECTIONS: HubSection[] = [
         title: 'Halal E-Number & Barcode Checker',
         sub: 'Check E-numbers offline or Open Food Facts barcode (no camera)',
         icon: 'nutrition-outline',
-        color: '#047857',
+        color: '#075B49',
         route: '/halal-checker',
       },
     ],
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     fontFamily: SUFFAH_FONT_FAMILIES.quranArabic,
   },
   heroText: {
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,

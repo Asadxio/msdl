@@ -991,7 +991,7 @@ export default function RecordingsScreen() {
                         </View>
                       ) : item.is_published ? (
                         <View style={styles.pubBadge}>
-                          <Ionicons name="checkmark-circle" size={12} color="#065F46" />
+                          <Ionicons name="checkmark-circle" size={12} color="#075B49" />
                           <Text style={styles.pubBadgeText}>Published (شائع شدہ)</Text>
                         </View>
                       ) : (
@@ -1068,7 +1068,7 @@ export default function RecordingsScreen() {
                         <Ionicons
                           name={item.is_published ? 'eye-off-outline' : 'share-outline'}
                           size={14}
-                          color={item.is_published ? '#991B1B' : '#065F46'}
+                          color={item.is_published ? '#991B1B' : '#075B49'}
                         />
                         <Text style={[styles.publishToggleText, item.is_published && styles.unpublishText]}>
                           {item.is_published ? 'Unpublish' : 'Publish'}
@@ -1687,7 +1687,7 @@ const styles = StyleSheet.create({
   offlineNoticeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#065F46',
+    color: '#075B49',
   },
   cardActionsRow: {
     flexDirection: 'row',
@@ -1855,7 +1855,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     gap: 2,
   },
-  miniPlayerOfflineText: { fontSize: 9, fontWeight: '700', color: '#065F46' },
+  miniPlayerOfflineText: { fontSize: 9, fontWeight: '700', color: '#075B49' },
   miniPlayerControls: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1957,7 +1957,7 @@ const styles = StyleSheet.create({
   modalOfflineText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#065F46',
+    color: '#075B49',
   },
   modalScrubberSection: {
     gap: 6,
@@ -2196,12 +2196,12 @@ const styles = StyleSheet.create({
   purdahTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
     marginBottom: 4,
   },
   purdahNotice: {
     fontSize: 12,
-    color: '#047857',
+    color: '#075B49',
     lineHeight: 17,
   },
   purdahWarning: {
@@ -2224,7 +2224,7 @@ const styles = StyleSheet.create({
   localPurdahBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#065F46',
+    color: '#075B49',
   },
   subFilterBar: {
     flexDirection: 'row',
@@ -2319,7 +2319,7 @@ const styles = StyleSheet.create({
   pubBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   draftBadge: {
     flexDirection: 'row',
@@ -2383,7 +2383,7 @@ const styles = StyleSheet.create({
   publishToggleText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   unpublishText: {
     color: '#991B1B',

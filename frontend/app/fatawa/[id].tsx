@@ -147,7 +147,7 @@ export default function FatawaDetailScreen() {
             <Ionicons
               name={bookmarked ? 'bookmark' : 'bookmark-outline'}
               size={20}
-              color={bookmarked ? '#C8A84E' : '#FFFFFF'}
+              color={bookmarked ? '#C6A15B' : '#FFFFFF'}
             />
           </TouchableOpacity>
           {isAnswered && (
@@ -194,7 +194,7 @@ export default function FatawaDetailScreen() {
         {/* Question Card */}
         <View style={styles.card}>
           <View style={styles.cardHeaderStrip}>
-            <Ionicons name="help-circle" size={18} color="#005F46" />
+            <Ionicons name="help-circle" size={18} color="#075B49" />
             <Text style={styles.cardHeaderLabel}>The Question:</Text>
           </View>
           <Text style={styles.questionTitle}>{question.title}</Text>
@@ -206,7 +206,7 @@ export default function FatawaDetailScreen() {
           <View style={styles.fatwaCard}>
             <View style={styles.fatwaHeader}>
               <View style={styles.sealIcon}>
-                <Ionicons name="ribbon" size={22} color="#C8A84E" />
+                <Ionicons name="ribbon" size={22} color="#C6A15B" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.fatwaArabicHeading}>The Shariah Ruling & Verdict</Text>
@@ -223,7 +223,7 @@ export default function FatawaDetailScreen() {
             {/* Reference */}
             {question.reference_kitab && (
               <View style={styles.referenceRow}>
-                <Ionicons name="bookmarks-outline" size={16} color="#C8A84E" />
+                <Ionicons name="bookmarks-outline" size={16} color="#C6A15B" />
                 <Text style={styles.referenceLabel}>Juristic Reference:</Text>
                 <Text style={styles.referenceValue}>{question.reference_kitab}</Text>
               </View>
@@ -289,7 +289,7 @@ export default function FatawaDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   center: {
     alignItems: 'center',
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 14,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
   },
   headerTitle: {
@@ -417,18 +417,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: 6,
   },
   cardHeaderLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   questionTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   questionBody: {
     fontSize: 13,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     borderWidth: 2,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     gap: 10,
     ...SHADOWS.card,
   },
@@ -449,37 +449,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: 8,
   },
   sealIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     alignItems: 'center',
     justifyContent: 'center',
   },
   fatwaArabicHeading: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   fatwaSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   fatwaBodyBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: 12,
     borderLeftWidth: 3,
-    borderLeftColor: '#C8A84E',
+    borderLeftColor: '#C6A15B',
   },
   fatwaText: {
     fontSize: 14,
-    color: '#0F172A',
+    color: '#17332C',
     lineHeight: 22,
   },
   referenceRow: {
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionBtnShare: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
   },
   actionBtnText: {
     fontSize: 12,
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   },
   wallahuAlam: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '700',
     fontStyle: 'italic',
   },

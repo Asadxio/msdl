@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     backgroundColor: 'rgba(255, 255, 255, 0.8)',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   fiqhPillActive: {
     backgroundColor: COLORS.emerald,
@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
   fiqhPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#475569',
+    color: '#71817B',
   },
   fiqhPillTextActive: {
     color: COLORS.white,
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
     borderRadius: RADIUS.full,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     gap: 6,
   },
   stepChipSelected: {
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   stepHeaderRow: {
@@ -786,9 +786,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   completeBadgeDone: {
     backgroundColor: '#E8F5E9',
@@ -835,7 +835,7 @@ const styles = StyleSheet.create({
   translitLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     marginBottom: 2,
   },
   translitText: {
@@ -845,7 +845,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   transCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     marginBottom: SPACING.md,
@@ -861,12 +861,12 @@ const styles = StyleSheet.create({
   },
   transBodyEn: {
     fontSize: 13,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 20,
   },
   transDivider: {
     height: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     marginVertical: SPACING.sm,
   },
   transLabelUr: {
@@ -878,7 +878,7 @@ const styles = StyleSheet.create({
   },
   transBodyUr: {
     fontSize: 14,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 24,
     textAlign: 'right',
     writingDirection: 'rtl',
@@ -961,7 +961,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     paddingVertical: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
   playBtn: {
     flex: 1,
@@ -987,7 +987,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     minHeight: 48,
     borderRadius: RADIUS.md,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     gap: 6,
   },
   autoAdvanceBtnActive: {
@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     gap: SPACING.md,
   },
   stepNavBtn: {
@@ -1016,9 +1016,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 48,
     borderRadius: RADIUS.md,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 6,
   },
   stepNavBtnDisabled: {
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   rakahCardHeader: {
@@ -1089,7 +1089,7 @@ const styles = StyleSheet.create({
   },
   breakdownSummary: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     marginBottom: SPACING.sm,
   },
   chipsRow: {

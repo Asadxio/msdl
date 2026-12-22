@@ -54,7 +54,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <SafeAreaView style={styles.container}>
           <View style={styles.card}>
             <View style={styles.iconWrap}>
-              <Ionicons name="refresh-circle-outline" size={48} color="#C8A84E" />
+              <Ionicons name="refresh-circle-outline" size={48} color="#C6A15B" />
             </View>
 
             <Text style={styles.arabicHeading}>بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</Text>
@@ -79,7 +79,7 @@ export class ErrorBoundary extends Component<Props, State> {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.lg,
@@ -93,29 +93,29 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     borderWidth: 2,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
   },
   iconWrap: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     alignItems: 'center',
     justifyContent: 'center',
   },
   arabicHeading: {
     fontSize: 14,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
   },
   title: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   subtitle: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 18,
     marginVertical: 4,
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: RADIUS.lg,

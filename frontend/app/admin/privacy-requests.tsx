@@ -398,14 +398,14 @@ export default function AdminPrivacyRequestsScreen() {
                 {/* Public Verification State Badges */}
                 {item.source === 'web_password_auth' ? (
                   <View style={styles.verificationBadgeBox}>
-                    <Text style={[styles.metaText, { color: '#065F46', fontWeight: '700' }]}>
+                    <Text style={[styles.metaText, { color: '#075B49', fontWeight: '700' }]}>
                       ✓ Password Sign-In Verified (Linked UID: {item.target_uid || item.user_id})
                     </Text>
                   </View>
                 ) : item.source === 'public_web' ? (
                   <View style={styles.verificationBadgeBox}>
                     {item.verification_status === 'verified' ? (
-                      <Text style={[styles.metaText, { color: '#065F46', fontWeight: '700' }]}>
+                      <Text style={[styles.metaText, { color: '#075B49', fontWeight: '700' }]}>
                         ✓ Email Proof Verified (Linked UID: {item.target_uid})
                       </Text>
                     ) : item.verification_status === 'verified_no_account' ? (

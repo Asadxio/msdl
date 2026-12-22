@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.15)',
   },
   audioTextCardContent: {
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,

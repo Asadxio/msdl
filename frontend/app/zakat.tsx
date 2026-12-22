@@ -175,7 +175,7 @@ export default function ZakatCalculatorScreen() {
   const cardBg = isDark ? colors.surface : '#FFFFFF';
   const cardBorder = isDark ? colors.border : 'rgba(15, 23, 42, 0.05)';
   const inputBg = isDark ? colors.surfaceAlt : '#F2F3F2';
-  const heroBg = isDark ? '#064E3B' : '#045E44';
+  const heroBg = isDark ? '#064E3B' : '#075B49';
   const accentColor = isDark ? '#34D399' : '#056049';
   const selectedSegBg = isDark ? 'rgba(198, 161, 91, 0.22)' : '#FBF2DC';
   const selectedSegText = isDark ? '#FDE047' : '#9A7328';
@@ -1017,7 +1017,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
     marginBottom: SPACING.md,
-    shadowColor: '#0F172A',
+    shadowColor: '#17332C',
     shadowOpacity: 0.04,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },

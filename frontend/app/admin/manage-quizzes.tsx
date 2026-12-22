@@ -333,7 +333,7 @@ export default function AdminManageQuizzesScreen() {
             onPress={() => openEditModal(item)}
             accessibilityLabel="Edit question"
           >
-            <Ionicons name="pencil" size={15} color="#005F46" />
+            <Ionicons name="pencil" size={15} color="#075B49" />
             <Text style={styles.editBtnText}>Edit</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -429,14 +429,14 @@ export default function AdminManageQuizzesScreen() {
           onPress={() => router.push('/admin/ai-quiz-maker' as any)}
           accessibilityLabel="AI Quiz Maker"
         >
-          <Ionicons name="sparkles" size={16} color="#002E23" />
+          <Ionicons name="sparkles" size={16} color="#032F28" />
         </TouchableOpacity>
       </View>
 
       {/* Institution Context Banner */}
       <View style={styles.institutionBanner}>
         <View style={styles.institutionIconCircle}>
-          <Ionicons name="school" size={18} color="#005F46" />
+          <Ionicons name="school" size={18} color="#075B49" />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.institutionName} numberOfLines={1}>
@@ -453,7 +453,7 @@ export default function AdminManageQuizzesScreen() {
 
       {/* Search Input */}
       <View style={styles.searchWrapper}>
-        <Ionicons name="search" size={18} color="#64748B" />
+        <Ionicons name="search" size={18} color="#71817B" />
         <TextInput
           style={styles.searchInput}
           placeholder="Search questions by text or options..."
@@ -528,12 +528,12 @@ export default function AdminManageQuizzesScreen() {
       {/* Question List */}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#002E23" />
+          <ActivityIndicator size="large" color="#032F28" />
           <Text style={styles.loadingText}>Fetching Questions from Firestore...</Text>
         </View>
       ) : filteredQuestions.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="document-text-outline" size={56} color="#CBD5E1" />
+          <Ionicons name="document-text-outline" size={56} color="#E7E4DA" />
           <Text style={styles.emptyTitle}>No Questions Found</Text>
           <Text style={styles.emptySubtitle}>
             {selectedCategory === 'all'
@@ -544,7 +544,7 @@ export default function AdminManageQuizzesScreen() {
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Add question manually"
-              style={[styles.createNowBtn, { backgroundColor: '#005F46' }]}
+              style={[styles.createNowBtn, { backgroundColor: '#075B49' }]}
               onPress={openCreateModal}
             >
               <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
@@ -556,7 +556,7 @@ export default function AdminManageQuizzesScreen() {
               style={styles.createNowBtn}
               onPress={() => router.push('/admin/ai-quiz-maker' as any)}
             >
-              <Ionicons name="sparkles" size={16} color="#002E23" />
+              <Ionicons name="sparkles" size={16} color="#032F28" />
               <Text style={styles.createNowBtnText}>Generate with AI</Text>
             </TouchableOpacity>
           </View>
@@ -584,7 +584,7 @@ export default function AdminManageQuizzesScreen() {
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 onPress={closeQuestionModal}
               >
-                <Ionicons name="close" size={22} color="#0F172A" />
+                <Ionicons name="close" size={22} color="#17332C" />
               </TouchableOpacity>
             </View>
 
@@ -690,7 +690,7 @@ export default function AdminManageQuizzesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   topBar: {
     flexDirection: 'row',
@@ -699,25 +699,25 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
     gap: 10,
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: RADIUS.full,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   topBarTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   topBarSubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   addManualBtn: {
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
   },
   addManualBtnText: {
     fontSize: 12,
@@ -753,19 +753,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     height: 42,
     gap: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '500',
   },
   chipsSection: {
     paddingVertical: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   chipsScroll: {
     paddingHorizontal: SPACING.md,
@@ -777,16 +777,16 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   chipActive: {
-    backgroundColor: '#002E23',
-    borderColor: '#002E23',
+    backgroundColor: '#032F28',
+    borderColor: '#032F28',
   },
   chipText: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#475569',
+    color: '#71817B',
   },
   chipTextActive: {
     color: '#FFFFFF',
@@ -832,7 +832,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 8,
     ...SHADOWS.card,
   },
@@ -849,8 +849,8 @@ const styles = StyleSheet.create({
   numBadge: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#002E23',
-    backgroundColor: '#F1F5F9',
+    color: '#032F28',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: RADIUS.sm,
@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
   editBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   delBtn: {
     flexDirection: 'row',
@@ -902,7 +902,7 @@ const styles = StyleSheet.create({
   questionText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     lineHeight: 20,
   },
   optionsContainer: {
@@ -922,7 +922,7 @@ const styles = StyleSheet.create({
   },
   optText: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
   },
   optTextCorrect: {
     fontWeight: '700',
@@ -952,7 +952,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '500',
   },
   emptyContainer: {
@@ -965,13 +965,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#1E293B',
+    color: '#17332C',
     marginTop: 12,
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 12.5,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 16,
@@ -980,7 +980,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: RADIUS.full,
@@ -988,7 +988,7 @@ const styles = StyleSheet.create({
   createNowBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
   },
   modalOverlay: {
     flex: 1,
@@ -1008,12 +1008,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   modalLabel: {
     fontSize: 12,
@@ -1022,31 +1022,31 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   modalInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     padding: 8,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
   },
   modalInputArea: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     padding: 8,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     minHeight: 56,
   },
   modalOptRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 8,
   },
@@ -1070,11 +1070,11 @@ const styles = StyleSheet.create({
   modalOptInput: {
     flex: 1,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     paddingVertical: 6,
   },
   saveModalBtn: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingVertical: 12,
     borderRadius: RADIUS.lg,
     alignItems: 'center',
@@ -1106,15 +1106,15 @@ const styles = StyleSheet.create({
   institutionName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   institutionSub: {
     fontSize: 11,
-    color: '#047857',
+    color: '#075B49',
     marginTop: 1,
   },
   institutionBadge: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.full,

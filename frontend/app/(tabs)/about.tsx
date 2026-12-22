@@ -1342,7 +1342,7 @@ export default function AboutScreen() {
                       accessibilityLabel="Sabaq Diary, Daily evaluations"
                     >
                       <View style={[styles.quickActionIconWrapper, { backgroundColor: '#ECFDF5' }]}>
-                        <Ionicons name="journal-outline" size={20} color="#047857" />
+                        <Ionicons name="journal-outline" size={20} color="#075B49" />
                       </View>
                       <View style={styles.quickActionContent}>
                         <Text style={styles.quickActionText} numberOfLines={2}>Sabaq & Manzil</Text>
@@ -1574,7 +1574,7 @@ export default function AboutScreen() {
                 <Text style={styles.scoreStatText}>{positivePercent} Positive Feedback</Text>
               </View>
               <View style={styles.scoreStatRow}>
-                <Ionicons name="checkmark-circle-outline" size={15} color="#005F46" />
+                <Ionicons name="checkmark-circle-outline" size={15} color="#075B49" />
                 <Text style={styles.scoreStatText}>Verified Student Reviews</Text>
               </View>
               <View style={styles.scoreStatRow}>
@@ -1611,7 +1611,7 @@ export default function AboutScreen() {
                 </View>
                 <Text style={styles.submittedNote}>جزاك الله خيرا — Active Submission</Text>
               </View>
-              <View style={{ flexDirection: 'row', gap: 14, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+              <View style={{ flexDirection: 'row', gap: 14, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#E7E4DA' }}>
                 <TouchableOpacity
                   onPress={() => startEditingFeedback(mySubmittedFeedback[0])}
                   accessibilityRole="button"
@@ -1650,7 +1650,7 @@ export default function AboutScreen() {
                       <Ionicons
                         name={isSelected ? 'star' : 'star-outline'}
                         size={28}
-                        color={isSelected ? '#F59E0B' : '#CBD5E1'}
+                        color={isSelected ? '#F59E0B' : '#E7E4DA'}
                       />
                     </TouchableOpacity>
                   );
@@ -2176,8 +2176,8 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.surface,
   },
   modalNameInputDisabled: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
+    backgroundColor: '#F0ECE1',
+    borderColor: '#E7E4DA',
   },
   textInputField: {
     flex: 1,
@@ -2216,14 +2216,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelModalBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
   },
   saveModalBtn: {
     flex: 1.4,
@@ -2479,11 +2479,11 @@ const styles = StyleSheet.create({
   testimonialScorecard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 14,
   },
   scorecardMainCol: {
@@ -2493,7 +2493,7 @@ const styles = StyleSheet.create({
   scorecardBigNum: {
     fontSize: 28,
     fontWeight: '900',
-    color: '#002E23',
+    color: '#032F28',
     lineHeight: 32,
   },
   scorecardStarsRow: {
@@ -2504,13 +2504,13 @@ const styles = StyleSheet.create({
   scorecardTotalText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     textTransform: 'uppercase',
   },
   scorecardDivider: {
     width: 1,
     height: 48,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#E7E4DA',
     marginRight: 14,
   },
   scorecardStatsCol: {
@@ -2532,18 +2532,18 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 14,
     ...SHADOWS.card,
   },
   feedbackFormHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   feedbackFormSub: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
     marginBottom: 10,
     lineHeight: 20,
@@ -2565,7 +2565,7 @@ const styles = StyleSheet.create({
   starLabelText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
     marginLeft: 6,
   },
   aspectPillsRow: {
@@ -2575,14 +2575,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   aspectPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 12,
     paddingVertical: 8,
     minHeight: 48,
     justifyContent: 'center',
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   aspectPillActive: {
     backgroundColor: '#ECFDF5',
@@ -2590,11 +2590,11 @@ const styles = StyleSheet.create({
   },
   aspectPillText: {
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
     fontWeight: '600',
   },
   aspectPillTextActive: {
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '700',
   },
   starRowCompact: {
@@ -3077,17 +3077,17 @@ const styles = StyleSheet.create({
   },
   submittedDate: {
     fontSize: 11,
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '500',
   },
   submittedMsgText: {
     fontSize: 13.5,
-    color: '#047857',
+    color: '#075B49',
     lineHeight: 19,
   },
   submittedNote: {
     fontSize: 11.5,
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '500',
   },
 

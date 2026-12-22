@@ -181,9 +181,9 @@ const styles = StyleSheet.create({
   emailBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingTop: SPACING.xs,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
   footerText: {
     fontSize: 12,

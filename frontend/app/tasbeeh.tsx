@@ -441,7 +441,7 @@ export default function DigitalTasbeehScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#003D2E')} />
+      <StatusBar barStyle="light-content" backgroundColor={androidStatusBarBg('#043C32')} />
 
       {/* ─── Top Header Bar ─── */}
       <View style={styles.headerBar}>
@@ -452,7 +452,7 @@ export default function DigitalTasbeehScreen() {
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <Ionicons name="chevron-back" size={24} color="#C8A84E" />
+          <Ionicons name="chevron-back" size={24} color="#C6A15B" />
         </TouchableOpacity>
 
         <View style={styles.headerTitleWrap}>
@@ -471,7 +471,7 @@ export default function DigitalTasbeehScreen() {
           <Ionicons
             name={fullScreenMode ? 'scan' : 'expand'}
             size={20}
-            color={fullScreenMode ? '#003D2E' : '#C8A84E'}
+            color={fullScreenMode ? '#043C32' : '#C6A15B'}
           />
         </TouchableOpacity>
       </View>
@@ -534,12 +534,12 @@ export default function DigitalTasbeehScreen() {
               accessibilityRole="button"
               accessibilityLabel="Undo one count"
             >
-              <Ionicons name="remove" size={20} color="#C8A84E" />
+              <Ionicons name="remove" size={20} color="#C6A15B" />
               <Text style={styles.controlBtnText}>-1 Undo</Text>
             </TouchableOpacity>
 
             <View style={styles.lapBadge}>
-              <Ionicons name="sync" size={14} color="#C8A84E" />
+              <Ionicons name="sync" size={14} color="#C6A15B" />
               <Text style={styles.lapText}>Rounds: {laps}</Text>
             </View>
 
@@ -574,7 +574,7 @@ export default function DigitalTasbeehScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Add custom dhikr"
               >
-                <Ionicons name="add-circle" size={14} color="#C8A84E" />
+                <Ionicons name="add-circle" size={14} color="#C6A15B" />
                 <Text style={styles.addCustomDhikrText}>+ Apna Dhikr Jodein</Text>
               </TouchableOpacity>
             </View>
@@ -631,7 +631,7 @@ export default function DigitalTasbeehScreen() {
 
             {activePreset.virtue ? (
               <View style={styles.virtuePill}>
-                <Ionicons name="sparkles" size={13} color="#C8A84E" />
+                <Ionicons name="sparkles" size={13} color="#C6A15B" />
                 <Text style={styles.virtueText}>{activePreset.virtue}</Text>
               </View>
             ) : null}
@@ -689,12 +689,12 @@ export default function DigitalTasbeehScreen() {
             {/* Counter Helper Controls */}
             <View style={styles.counterControls}>
               <TouchableOpacity style={styles.controlBtn} onPress={handleDecrement} accessibilityRole="button" accessibilityLabel="Undo one dhikr count">
-                <Ionicons name="remove" size={20} color="#C8A84E" />
+                <Ionicons name="remove" size={20} color="#C6A15B" />
                 <Text style={styles.controlBtnText}>-1 Undo</Text>
               </TouchableOpacity>
 
               <View style={styles.lapBadge}>
-                <Ionicons name="sync" size={14} color="#C8A84E" />
+                <Ionicons name="sync" size={14} color="#C6A15B" />
                 <Text style={styles.lapText}>Rounds: {laps}</Text>
               </View>
 
@@ -748,7 +748,7 @@ export default function DigitalTasbeehScreen() {
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statCol}>
-                <Text style={[styles.statNumber, { color: '#C8A84E' }]}>
+                <Text style={[styles.statNumber, { color: '#C6A15B' }]}>
                   {stats.streakDays} Days
                 </Text>
                 <Text style={styles.statLabel}>Daily Streak 🔥</Text>
@@ -876,7 +876,7 @@ export default function DigitalTasbeehScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   scrollArea: {
     flex: 1,
@@ -903,7 +903,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerBtnActive: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   headerTitleWrap: {
     alignItems: 'center',
@@ -915,7 +915,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
     writingDirection: 'rtl',
   },
@@ -926,7 +926,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
     letterSpacing: 0.8,
     paddingHorizontal: SPACING.md,
     marginBottom: 6,
@@ -945,18 +945,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   presetCardActive: {
-    backgroundColor: '#004D3A',
-    borderColor: '#C8A84E',
+    backgroundColor: '#043C32',
+    borderColor: '#C6A15B',
   },
   presetArabic: {
     fontSize: 14,
     lineHeight: 22,
     fontWeight: '700',
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     writingDirection: 'rtl',
   },
   presetArabicActive: {
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   presetTitle: {
     fontSize: 10,
@@ -988,13 +988,13 @@ const styles = StyleSheet.create({
   bannerTransliteration: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginTop: 4,
   },
   bannerMeaning: {
     fontSize: 11,
     fontStyle: 'italic',
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     textAlign: 'center',
     marginTop: 2,
   },
@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
   },
   virtueText: {
     fontSize: 10,
-    color: '#F1F5F9',
+    color: '#F0ECE1',
     fontWeight: '600',
   },
   counterZone: {
@@ -1035,7 +1035,7 @@ const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     borderRadius: 3,
   },
   pressableArena: {
@@ -1049,7 +1049,7 @@ const styles = StyleSheet.create({
     height: 240,
     borderRadius: 120,
     borderWidth: 6,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     backgroundColor: '#004735',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1074,7 +1074,7 @@ const styles = StyleSheet.create({
   counterTargetLabel: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginTop: 4,
     letterSpacing: 1,
   },
@@ -1108,15 +1108,15 @@ const styles = StyleSheet.create({
   controlBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   lapBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#004D3A',
+    backgroundColor: '#043C32',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: RADIUS.full,
@@ -1167,7 +1167,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#003A2B',
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     padding: SPACING.lg,
   },
   modalTitle: {
@@ -1177,14 +1177,14 @@ const styles = StyleSheet.create({
   },
   modalSub: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     marginTop: 4,
     marginBottom: 16,
   },
   targetInput: {
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     borderRadius: RADIUS.md,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -1213,9 +1213,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: RADIUS.md,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderWidth: 1,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     alignItems: 'center',
   },
   modalSaveText: {
@@ -1243,7 +1243,7 @@ const styles = StyleSheet.create({
   addCustomDhikrText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   presetInnerTop: {
     flexDirection: 'row',
@@ -1306,7 +1306,7 @@ const styles = StyleSheet.create({
   barCountText: {
     fontSize: 8,
     fontWeight: '700',
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginBottom: 2,
   },
   barTrack: {
@@ -1323,7 +1323,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   barFillToday: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   barLabel: {
     fontSize: 9,
@@ -1331,13 +1331,13 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   barLabelToday: {
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '800',
   },
   inputLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#C8A84E',
+    color: '#C6A15B',
     marginBottom: 4,
     marginTop: 8,
     letterSpacing: 0.5,

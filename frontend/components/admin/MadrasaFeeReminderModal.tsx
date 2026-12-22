@@ -88,7 +88,7 @@ export function MadrasaFeeReminderModal({
               accessibilityRole="button"
               accessibilityLabel="Close reminder for now"
             >
-              <Ionicons name="close" size={20} color="#64748B" />
+              <Ionicons name="close" size={20} color="#71817B" />
             </TouchableOpacity>
           </View>
 
@@ -104,7 +104,7 @@ export function MadrasaFeeReminderModal({
           </Text>
 
           <View style={styles.infoBox}>
-            <Ionicons name="information-circle" size={18} color="#065F46" style={{ marginTop: 1 }} />
+            <Ionicons name="information-circle" size={18} color="#075B49" style={{ marginTop: 1 }} />
             <Text style={styles.infoBoxText}>
               Admissions, live classes, aur direct UPI fee collection bina kisi rukawat ke chalte rahenge. Activation confirm hone ke baad ye reminder hat jayega — details ke liye WhatsApp par baat karein.
             </Text>
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   closeIconBtn: {
     padding: 6,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
   badge: {
     alignSelf: 'flex-start',
@@ -202,12 +202,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 4,
   },
   urduSubtitle: {
     fontSize: 14,
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '600',
     marginBottom: 12,
   },
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   },
   boldText: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   pendingHighlight: {
     fontWeight: '800',
@@ -238,17 +238,17 @@ const styles = StyleSheet.create({
   infoBoxText: {
     flex: 1,
     fontSize: 12.5,
-    color: '#065F46',
+    color: '#075B49',
     lineHeight: 18,
   },
   metaLine: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     marginBottom: 16,
   },
   metaCode: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   primaryBtn: {
     flexDirection: 'row',
@@ -269,12 +269,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 11,
     borderRadius: RADIUS.lg,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   secondaryBtnText: {
-    color: '#475569',
+    color: '#71817B',
     fontSize: 13.5,
     fontWeight: '600',
   },

@@ -15,7 +15,7 @@ import {
 
 const THEMES = [
   { accent: "#D4AF37", secondary: "#34D399", bg: "#0f3d35" },
-  { accent: "#F8D77A", secondary: "#93C5FD", bg: "#1e293b" },
+  { accent: "#F8D77A", secondary: "#93C5FD", bg: "#17332C" },
   { accent: "#FDE68A", secondary: "#FED7AA", bg: "#7c2d12" },
 ];
 

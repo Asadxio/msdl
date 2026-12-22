@@ -121,7 +121,7 @@ export function AnnualResultSheetModal({
             accessibilityRole="button"
             accessibilityLabel="Close Marksheet"
           >
-            <Ionicons name="close" size={22} color="#1E293B" />
+            <Ionicons name="close" size={22} color="#17332C" />
           </TouchableOpacity>
 
           <Text style={styles.topBarTitle}>کارکردگی رپورٹ (Annual Result)</Text>
@@ -192,7 +192,7 @@ export function AnnualResultSheetModal({
 
               {resultData.subjects.length === 0 ? (
                 <View style={{ paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: '#64748B', textAlign: 'center' }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: '#71817B', textAlign: 'center' }}>
                     No official assessment results recorded yet. Complete assessments to populate your academic transcript.
                   </Text>
                 </View>
@@ -235,7 +235,7 @@ export function AnnualResultSheetModal({
                 <Text
                   style={[
                     styles.totalValue,
-                    { flex: 1, textAlign: 'center', color: '#065F46', fontWeight: '900' },
+                    { flex: 1, textAlign: 'center', color: '#075B49', fontWeight: '900' },
                   ]}
                 >
                   {obtainedMarksSum}
@@ -261,8 +261,8 @@ export function AnnualResultSheetModal({
               </View>
 
               <View style={[styles.perfCard, { backgroundColor: isPassedResult && resultData.subjects.length > 0 ? '#ECFDF5' : '#FEF3C7', borderColor: isPassedResult && resultData.subjects.length > 0 ? '#A7F3D0' : '#FDE68A' }]}>
-                <Text style={[styles.perfLabel, { color: isPassedResult && resultData.subjects.length > 0 ? '#065F46' : '#92400E' }]}>FINAL RESULT</Text>
-                <Text style={[styles.perfValue, { color: isPassedResult && resultData.subjects.length > 0 ? '#047857' : '#B45309' }]}>{resultLabelEn}</Text>
+                <Text style={[styles.perfLabel, { color: isPassedResult && resultData.subjects.length > 0 ? '#075B49' : '#92400E' }]}>FINAL RESULT</Text>
+                <Text style={[styles.perfValue, { color: isPassedResult && resultData.subjects.length > 0 ? '#075B49' : '#B45309' }]}>{resultLabelEn}</Text>
                 <Text style={[styles.perfUrdu, { color: isPassedResult && resultData.subjects.length > 0 ? '#059669' : '#B45309' }]}>{resultLabelUr}</Text>
               </View>
             </View>
@@ -300,7 +300,7 @@ export function AnnualResultSheetModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   topBar: {
     flexDirection: 'row',
@@ -310,20 +310,20 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   topBarTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   shareTopBtn: {
     flexDirection: 'row',
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   institutionEnglish: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
     marginTop: 2,
   },
   goldDivider: {
@@ -380,26 +380,26 @@ const styles = StyleSheet.create({
   sheetMainTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     letterSpacing: 0.5,
   },
   sheetUrduTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
     marginTop: 2,
   },
   sessionText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 3,
   },
   infoCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: SPACING.md,
   },
   infoRow: {
@@ -412,19 +412,19 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     letterSpacing: 0.4,
   },
   infoValue: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginTop: 2,
   },
   tableCard: {
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     overflow: 'hidden',
     marginBottom: SPACING.md,
   },
@@ -446,16 +446,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     backgroundColor: '#FFFFFF',
   },
   tableRowAlt: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   tdSubjectName: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
   },
   tdSubjectUrdu: {
     fontSize: 11,
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
   gradePillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#075B49',
   },
   tableTotalRow: {
     flexDirection: 'row',
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
   totalPercentText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#065F46',
+    color: '#075B49',
   },
   performanceRow: {
     flexDirection: 'row',
@@ -512,17 +512,17 @@ const styles = StyleSheet.create({
   },
   perfCard: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
   },
   perfLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#71817B',
     letterSpacing: 0.4,
   },
   perfValue: {
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
   },
   perfUrdu: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   sealSection: {
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E7E4DA',
     marginTop: 6,
   },
   sealCol: {
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   sealSubtext: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   sigCol: {
     flex: 1,
@@ -589,12 +589,12 @@ const styles = StyleSheet.create({
   },
   sigSubtitle: {
     fontSize: 9.5,
-    color: '#64748B',
+    color: '#71817B',
   },
   footerRow: {
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 8,
     marginTop: 4,
   },

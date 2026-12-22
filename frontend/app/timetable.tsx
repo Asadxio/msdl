@@ -41,6 +41,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { hasSuperAdminAuthority } from '@/lib/founderPolicy';
 import { DEFAULT_ORGANIZATION_ID, useActiveOrganization, getOrgDisplayBranding } from '@/lib/tenantContext';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import { ScreenRefreshControl, SegmentedControl } from '@/components/ui';
 import { AcademicMonthCalendar } from '@/components/calendar/AcademicMonthCalendar';
@@ -379,37 +380,28 @@ export default function MadrasaTimetableScreen() {
   const dayTabs = useMemo(() => ['All', ...TIMETABLE_DAYS], []);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => goBackOrReplace(router, '/(tabs)')}
-        >
-          <Ionicons name="arrow-back" size={22} color={COLORS.textMain} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Timetable &amp; Holidays</Text>
-          <Text style={styles.headerSub} numberOfLines={1}>
-            {orgBranding.name} • نِظامُ الاوقات و تعطیلات
-          </Text>
-        </View>
-        {isAdmin ? (
-          <TouchableOpacity
-            style={styles.addHeaderBtn}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            accessibilityRole="button"
-            accessibilityLabel={activeTab === 'timetable' ? 'Add timetable slot' : 'Add holiday'}
-            onPress={() => (activeTab === 'timetable' ? setSlotModalVisible(true) : setHolidayModalVisible(true))}
-          >
-            <Ionicons name="add" size={18} color="#FFFFFF" />
-            <Text style={styles.addHeaderBtnText}>{activeTab === 'timetable' ? 'Slot' : 'Holiday'}</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
+    <View style={styles.container}>
+      {/* Canonical Header */}
+      <AppHeader
+        tone="surface"
+        title="Timetable & Holidays"
+        subtitle={orgBranding.name}
+        onBack={() => goBackOrReplace(router, '/(tabs)')}
+        rightElement={
+          isAdmin ? (
+            <TouchableOpacity
+              style={styles.addHeaderBtn}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={activeTab === 'timetable' ? 'Add timetable slot' : 'Add holiday'}
+              onPress={() => (activeTab === 'timetable' ? setSlotModalVisible(true) : setHolidayModalVisible(true))}
+            >
+              <Ionicons name="add" size={18} color="#FFFFFF" />
+              <Text style={styles.addHeaderBtnText}>{activeTab === 'timetable' ? 'Slot' : 'Holiday'}</Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
       {/* Primary Section Tabs */}
       <View style={{ paddingHorizontal: SPACING.md, paddingTop: SPACING.sm }}>
@@ -1044,7 +1036,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1090,10 +1082,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   dayChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  dayChipText: { fontSize: 12.5, fontWeight: '700', color: '#475569' },
+  dayChipText: { fontSize: 12.5, fontWeight: '700', color: '#71817B' },
   dayChipTextActive: { color: '#FFFFFF' },
   centerBox: { paddingVertical: 60, alignItems: 'center', gap: 10 },
   centerText: { color: COLORS.textMuted, fontSize: 13.5 },
@@ -1103,7 +1095,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginTop: 8,
     ...SHADOWS.card,
   },
@@ -1128,7 +1120,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 12,
     ...SHADOWS.card,
   },
@@ -1140,8 +1132,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: RADIUS.md,
   },
-  slotTimeStart: { fontSize: 12.5, fontWeight: '800', color: '#065F46' },
-  slotTimeEnd: { fontSize: 11, color: '#047857', marginTop: 2 },
+  slotTimeStart: { fontSize: 12.5, fontWeight: '800', color: '#075B49' },
+  slotTimeEnd: { fontSize: 11, color: '#075B49', marginTop: 2 },
   dayPill: {
     marginTop: 6,
     backgroundColor: '#D1FAE5',
@@ -1149,12 +1141,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: RADIUS.full,
   },
-  dayPillText: { fontSize: 10.5, fontWeight: '700', color: '#065F46' },
+  dayPillText: { fontSize: 10.5, fontWeight: '700', color: '#075B49' },
   slotInfoCol: { flex: 1, gap: 3 },
   slotSubject: { fontSize: 15, fontWeight: '800', color: COLORS.textMain },
   slotMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   slotMetaText: { fontSize: 12.5, color: COLORS.textMuted },
-  slotNotes: { fontSize: 12, color: '#64748B', marginTop: 2, fontStyle: 'italic' },
+  slotNotes: { fontSize: 12, color: '#71817B', marginTop: 2, fontStyle: 'italic' },
   deleteBtn: {
     padding: 8,
     borderRadius: RADIUS.md,
@@ -1169,7 +1161,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 12,
     ...SHADOWS.card,
   },
@@ -1215,9 +1207,9 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '800', color: COLORS.textMain },
   inputLabel: { fontSize: 12.5, fontWeight: '700', color: '#334155', marginTop: 10, marginBottom: 6 },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1233,18 +1225,18 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: RADIUS.full,
   },
-  miniPresetText: { fontSize: 12, fontWeight: '700', color: '#065F46' },
+  miniPresetText: { fontSize: 12, fontWeight: '700', color: '#075B49' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
   selectChip: {
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   selectChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  selectChipText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  selectChipText: { fontSize: 12, fontWeight: '700', color: '#71817B' },
   selectChipTextActive: { color: '#FFFFFF' },
   row2: { flexDirection: 'row', gap: 10 },
   saveBtn: {

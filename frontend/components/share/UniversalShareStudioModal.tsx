@@ -45,7 +45,7 @@ interface UniversalShareStudioModalProps {
 }
 
 const DESTINATIONS: { id: ShareDestination; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }[] = [
-  { id: 'system', label: 'Share Sheet', icon: 'share-social-outline', color: '#005F46' },
+  { id: 'system', label: 'Share Sheet', icon: 'share-social-outline', color: '#075B49' },
   { id: 'whatsapp', label: 'WhatsApp', icon: 'logo-whatsapp', color: '#16A34A' },
   { id: 'telegram', label: 'Telegram', icon: 'paper-plane-outline', color: '#0284C7' },
   { id: 'instagram', label: 'Instagram', icon: 'logo-instagram', color: '#C026D3' },
@@ -87,7 +87,7 @@ export function UniversalShareStudioModal({
 
   const isLightFg =
     config.textColor === '#FFFFFF' ||
-    config.textColor === '#F8FAFC' ||
+    config.textColor === '#F7F5EF' ||
     config.textColor === '#F8DF9C';
   const mutedFg = isLightFg ? 'rgba(255,255,255,0.78)' : activePreset.mutedColor;
   const fontScale = config.fontSize === 'sm' ? 0.88 : config.fontSize === 'lg' ? 1.14 : 1;
@@ -196,7 +196,7 @@ export function UniversalShareStudioModal({
             onPress={onClose}
             accessibilityLabel="Close Share Studio"
           >
-            <Ionicons name="close" size={22} color="#1E293B" />
+            <Ionicons name="close" size={22} color="#17332C" />
           </TouchableOpacity>
           <View style={{ alignItems: 'center' }}>
             <Text style={styles.headerTitle}>SUFFAH Share Studio</Text>
@@ -208,7 +208,7 @@ export function UniversalShareStudioModal({
             accessibilityLabel="Reset share card customizations"
             onPress={handleReset}
           >
-            <Ionicons name="refresh" size={14} color="#005F46" />
+            <Ionicons name="refresh" size={14} color="#075B49" />
             <Text style={styles.resetBtnText}>Reset</Text>
           </TouchableOpacity>
         </View>
@@ -400,7 +400,7 @@ export function UniversalShareStudioModal({
                   style={[styles.tabPill, active && styles.tabPillActive]}
                   onPress={() => setStudioTab(tab.id as any)}
                 >
-                  <Ionicons name={tab.icon} size={15} color={active ? '#FFFFFF' : '#475569'} />
+                  <Ionicons name={tab.icon} size={15} color={active ? '#FFFFFF' : '#71817B'} />
                   <Text style={[styles.tabText, active && { color: '#FFFFFF' }]}>{tab.label}</Text>
                 </TouchableOpacity>
               );
@@ -421,7 +421,7 @@ export function UniversalShareStudioModal({
                       accessibilityState={{ selected }}
                       style={[
                         styles.tplChip,
-                        { backgroundColor: tpl.paperColor, borderColor: selected ? '#D4AF37' : '#CBD5E1' },
+                        { backgroundColor: tpl.paperColor, borderColor: selected ? '#D4AF37' : '#E7E4DA' },
                         selected && { borderWidth: 2.5 },
                       ]}
                       onPress={() => handleSelectTemplate(tpl.id)}
@@ -482,7 +482,7 @@ export function UniversalShareStudioModal({
                   accessibilityLabel="Background artwork pattern"
                   value={config.backgroundImageTint}
                   onValueChange={(v) => setConfig((p) => ({ ...p, backgroundImageTint: v }))}
-                  trackColor={{ true: '#005F46' }}
+                  trackColor={{ true: '#075B49' }}
                 />
               </View>
             </View>
@@ -644,7 +644,7 @@ export function UniversalShareStudioModal({
                   accessibilityLabel="Borders and Islamic ornaments"
                   value={config.showBorderAndOrnaments}
                   onValueChange={(v) => setConfig((p) => ({ ...p, showBorderAndOrnaments: v }))}
-                  trackColor={{ true: '#005F46' }}
+                  trackColor={{ true: '#075B49' }}
                 />
               </View>
 
@@ -654,7 +654,7 @@ export function UniversalShareStudioModal({
                   accessibilityLabel="Show attribution and madrasa seal"
                   value={config.showAttribution}
                   onValueChange={(v) => setConfig((p) => ({ ...p, showAttribution: v }))}
-                  trackColor={{ true: '#005F46' }}
+                  trackColor={{ true: '#075B49' }}
                 />
               </View>
             </View>
@@ -671,7 +671,7 @@ export function UniversalShareStudioModal({
             onPress={() => void handleShareText()}
             disabled={sharingText}
           >
-            <Ionicons name="document-text-outline" size={18} color="#005F46" />
+            <Ionicons name="document-text-outline" size={18} color="#075B49" />
             <Text style={styles.textShareLabel}>{sharingText ? 'Sharing...' : 'Share Text'}</Text>
           </TouchableOpacity>
 
@@ -729,18 +729,18 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   headerIconBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-  headerSub: { fontSize: 11, color: '#64748B', fontWeight: '600' },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: '#17332C' },
+  headerSub: { fontSize: 11, color: '#71817B', fontWeight: '600' },
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#ECFDF5',
   },
-  resetBtnText: { fontSize: 12, fontWeight: '700', color: '#005F46' },
+  resetBtnText: { fontSize: 12, fontWeight: '700', color: '#075B49' },
   scrollBody: { padding: 14, paddingBottom: 28, gap: 12 },
   previewCard: {
     borderRadius: 20,
@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
   },
   previewAttr: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
   previewOrgFooter: { fontSize: 10.5, fontWeight: '600', textAlign: 'center' },
-  sectionLabel: { fontSize: 11, fontWeight: '800', color: '#64748B', letterSpacing: 0.7 },
+  sectionLabel: { fontSize: 11, fontWeight: '800', color: '#71817B', letterSpacing: 0.7 },
   destRow: { gap: 8, paddingVertical: 2 },
   destPill: {
     flexDirection: 'row',
@@ -807,7 +807,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 99,
     borderWidth: 1.2,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     backgroundColor: '#FFFFFF',
   },
   destText: { fontSize: 12.5, fontWeight: '600', color: '#334155' },
@@ -820,16 +820,16 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
   },
-  tabPillActive: { backgroundColor: '#005F46' },
-  tabText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  tabPillActive: { backgroundColor: '#075B49' },
+  tabText: { fontSize: 12, fontWeight: '700', color: '#71817B' },
   controlCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 10,
   },
   controlHeading: { fontSize: 12, fontWeight: '800', color: '#334155', marginTop: 2 },
@@ -846,16 +846,16 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   swatchActive: { borderColor: '#C6A15B', borderWidth: 3 },
   optionChip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
-  optionChipActive: { backgroundColor: '#005F46' },
+  optionChipActive: { backgroundColor: '#075B49' },
   optionText: { fontSize: 12, fontWeight: '700', color: '#334155' },
   optionTextActive: { color: '#FFFFFF' },
   switchRow: {
@@ -864,7 +864,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 4,
   },
-  switchLabel: { fontSize: 13.5, fontWeight: '600', color: '#1E293B' },
+  switchLabel: { fontSize: 13.5, fontWeight: '600', color: '#17332C' },
   actionFooter: {
     flexDirection: 'row',
     gap: 10,
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E7E4DA',
   },
   textShareBtn: {
     flex: 1,
@@ -883,10 +883,10 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     backgroundColor: '#ECFDF5',
   },
-  textShareLabel: { fontSize: 14, fontWeight: '800', color: '#005F46' },
+  textShareLabel: { fontSize: 14, fontWeight: '800', color: '#075B49' },
   pngShareBtn: {
     flex: 1.35,
     flexDirection: 'row',
@@ -895,7 +895,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 13,
     borderRadius: 14,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
   },
   pngShareLabel: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
 });

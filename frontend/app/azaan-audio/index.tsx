@@ -407,7 +407,7 @@ export default function AzaanAudioScreen() {
                 <Switch
                   value={preferences?.preAzaanReminder ?? true}
                   onValueChange={handleTogglePreAzaan}
-                  trackColor={{ false: '#CBD5E1', true: COLORS.emerald }}
+                  trackColor={{ false: '#E7E4DA', true: COLORS.emerald }}
                   thumbColor={COLORS.white}
                 />
               </View>
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
   },
   heroMuazzin: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     marginTop: 2,
     marginBottom: SPACING.md,
   },
@@ -710,7 +710,7 @@ const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
     marginBottom: SPACING.md,
   },
   recCard: {
@@ -719,7 +719,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   recHeader: {
@@ -770,7 +770,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: SPACING.sm,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
   badgeWrap: {
     flexDirection: 'row',
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
     color: '#854D0E',
   },
   durationBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: SPACING.sm,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
@@ -807,9 +807,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: RADIUS.md,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     gap: 4,
   },
   setDefaultBtnActive: {
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   settingRow: {
@@ -859,7 +859,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   prayerPrefHeader: {
     flexDirection: 'row',
@@ -886,7 +886,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.sm,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
   optionPillActive: {
     backgroundColor: COLORS.emerald,
@@ -905,7 +905,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   duaCardHeader: {
@@ -945,12 +945,12 @@ const styles = StyleSheet.create({
   translitText: {
     fontSize: 13,
     fontStyle: 'italic',
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 20,
     marginBottom: SPACING.md,
   },
   transWrap: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     marginBottom: SPACING.md,
@@ -964,7 +964,7 @@ const styles = StyleSheet.create({
   },
   transUr: {
     fontSize: 14,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 24,
     textAlign: 'right',
     writingDirection: 'rtl',
@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
   },
   transEn: {
     fontSize: 13,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 20,
   },
   virtueBadge: {

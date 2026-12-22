@@ -1,6 +1,6 @@
 // ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
 const EMERALD_DEEP   = '#003D2B';
-const EMERALD_MID    = '#005F46';
+const EMERALD_MID    = '#075B49';
 const EMERALD_LIGHT  = '#10B981';
 const GOLD_PRIMARY   = '#D4AF37';
 const GOLD_LIGHT     = '#F0CC5A';

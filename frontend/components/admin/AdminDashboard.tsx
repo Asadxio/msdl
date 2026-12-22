@@ -582,12 +582,12 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                 <Ionicons name="checkmark-done-circle" size={20} color="#059669" style={{ marginRight: 8 }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#065F46' }}>Madrasa Setup Complete (4/4)</Text>
-                  <Text style={{ fontSize: 11, color: '#047857' }}>Sabhi zaroori settings active hain. Timetable &amp; Join Link share karein.</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#075B49' }}>Madrasa Setup Complete (4/4)</Text>
+                  <Text style={{ fontSize: 11, color: '#075B49' }}>Sabhi zaroori settings active hain. Timetable &amp; Join Link share karein.</Text>
                 </View>
               </View>
               <TouchableOpacity onPress={handleDismissChecklist} accessibilityRole="button" accessibilityLabel="Dismiss Setup Guide">
-                <Ionicons name="close-circle-outline" size={18} color="#047857" />
+                <Ionicons name="close-circle-outline" size={18} color="#075B49" />
               </TouchableOpacity>
             </View>
           ) : (
@@ -598,7 +598,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
               borderRadius: RADIUS.lg,
               padding: SPACING.lg,
               borderWidth: 1,
-              borderColor: '#E2E8F0',
+              borderColor: '#E7E4DA',
               ...SHADOWS.card,
             }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -618,7 +618,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Step 1: Set madrasa name, phone and address"
-                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F7F5EF', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
                   <Ionicons name={isProfileDone ? "checkmark-circle" : "ellipse-outline"} size={18} color={isProfileDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
@@ -634,7 +634,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Step 2: Create courses and classes"
-                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F7F5EF', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.academics)}
                 >
                   <Ionicons name={isClassDone ? "checkmark-circle" : "school-outline"} size={18} color={isClassDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
@@ -650,7 +650,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Step 3: Add teachers"
-                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F7F5EF', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush('/admin/manage-academics?tab=teachers' as Href)}
                 >
                   <Ionicons name={isFacultyDone ? "checkmark-circle" : "people-outline"} size={18} color={isFacultyDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
@@ -666,7 +666,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Step 4: Configure UPI ID or bank account"
-                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F7F5EF', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.organizationSettings)}
                 >
                   <Ionicons name={isFeesDone ? "checkmark-circle" : "card-outline"} size={18} color={isFeesDone ? "#10B981" : THEME.primary} style={{ marginRight: 10 }} />
@@ -682,7 +682,7 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Step 5: Set weekly timetable and holidays"
-                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: RADIUS.md }}
+                  style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F7F5EF', padding: 10, borderRadius: RADIUS.md }}
                   onPress={() => safePush(ROUTES.admin.timetable)}
                 >
                   <Ionicons name="calendar-clear-outline" size={18} color={THEME.primary} style={{ marginRight: 10 }} />
@@ -706,8 +706,8 @@ export const AdminDashboard = React.memo(function AdminDashboard({
                 <Text style={{ fontSize: 13, fontWeight: '700', color: '#059669' }}>Madad Chahiye? WhatsApp Support</Text>
               </TouchableOpacity>
 
-              <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
-                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#475569' }}>
+              <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E7E4DA' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#71817B' }}>
                   Tip: Niche &quot;Share Campus Join Link&quot; button se apne madrasa ka invite link WhatsApp group me bhejein — bacche seedha aapke campus me join honge.
                 </Text>
               </View>

@@ -259,7 +259,7 @@ export default function AdminFeatureRequestsScreen() {
       >
         {/* KPI Counter Cards */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.kpiRow}>
-          <View style={[styles.kpiCard, { borderTopColor: '#005F46' }]}>
+          <View style={[styles.kpiCard, { borderTopColor: '#075B49' }]}>
             <Text style={styles.kpiNumber}>{stats.total}</Text>
             <Text style={styles.kpiLabel}>Total</Text>
           </View>
@@ -385,7 +385,7 @@ export default function AdminFeatureRequestsScreen() {
         {/* Requests List */}
         {loading ? (
           <View style={styles.loaderWrap}>
-            <ActivityIndicator size="large" color="#005F46" />
+            <ActivityIndicator size="large" color="#075B49" />
             <Text style={styles.loaderText}>Loading feature requests...</Text>
           </View>
         ) : filteredRequests.length === 0 ? (
@@ -466,7 +466,7 @@ export default function AdminFeatureRequestsScreen() {
                   {/* Screenshots preview indicator */}
                   {req.screenshots && req.screenshots.length > 0 && (
                     <View style={styles.attachmentBar}>
-                      <Ionicons name="image" size={14} color="#005F46" />
+                      <Ionicons name="image" size={14} color="#075B49" />
                       <Text style={styles.attachmentText}>{req.screenshots.length} screenshot(s) attached</Text>
                     </View>
                   )}
@@ -483,7 +483,7 @@ export default function AdminFeatureRequestsScreen() {
 
                   <View style={styles.cardFooterAction}>
                     <Text style={styles.cardFooterActionText}>Review & Change Status</Text>
-                    <Ionicons name="chevron-forward" size={14} color="#005F46" />
+                    <Ionicons name="chevron-forward" size={14} color="#075B49" />
                   </View>
                 </TouchableOpacity>
               );
@@ -577,7 +577,7 @@ export default function AdminFeatureRequestsScreen() {
               </View>
 
               {/* Administrative Actions Form */}
-              <View style={[styles.modalCard, { borderTopWidth: 4, borderTopColor: '#005F46' }]}>
+              <View style={[styles.modalCard, { borderTopWidth: 4, borderTopColor: '#075B49' }]}>
                 <Text style={[styles.modalTitle, { fontSize: 16, marginBottom: 12 }]}>
                   Administrative Controls & Status Transition
                 </Text>
@@ -622,7 +622,7 @@ export default function AdminFeatureRequestsScreen() {
                         accessibilityState={{ selected: active }}
                         style={[
                           styles.priorityBtn,
-                          active && { backgroundColor: '#005F46', borderColor: '#005F46' },
+                          active && { backgroundColor: '#075B49', borderColor: '#075B49' },
                         ]}
                         onPress={() => setActionPriority(p)}
                       >
@@ -694,7 +694,7 @@ export default function AdminFeatureRequestsScreen() {
                   Lifecycle Audit Trail ({historyItems.length})
                 </Text>
                 {loadingHistory ? (
-                  <ActivityIndicator size="small" color="#005F46" />
+                  <ActivityIndicator size="small" color="#075B49" />
                 ) : historyItems.length === 0 ? (
                   <Text style={styles.dateText}>No history records yet.</Text>
                 ) : (
@@ -745,7 +745,7 @@ export default function AdminFeatureRequestsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   header: {
     flexDirection: 'row',
@@ -754,13 +754,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -812,7 +812,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 10,
   },
   searchInput: {
@@ -832,11 +832,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   filterChipActive: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   filterChipText: {
     fontSize: 12,
@@ -853,12 +853,12 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   catChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   catChipActive: {
     backgroundColor: '#E0F2FE',
@@ -910,7 +910,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   cardHeader: {
@@ -931,7 +931,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   catBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -984,7 +984,7 @@ const styles = StyleSheet.create({
   },
   attachmentText: {
     fontSize: 11,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '600',
   },
   internalNoteBar: {
@@ -1009,17 +1009,17 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     gap: 4,
   },
   cardFooterActionText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   modalContainer: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1028,7 +1028,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   modalHeaderTitle: {
     fontSize: 17,
@@ -1048,7 +1048,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   modalTitle: {
@@ -1092,7 +1092,7 @@ const styles = StyleSheet.create({
   solutionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#047857',
+    color: '#075B49',
     marginBottom: 2,
   },
   solutionText: {
@@ -1106,9 +1106,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
     marginRight: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   screenshotImg: {
     width: '100%',
@@ -1139,7 +1139,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   statusActionPillText: {
     fontSize: 12,
@@ -1158,7 +1158,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   priorityBtnText: {
     fontSize: 11,
@@ -1169,7 +1169,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
@@ -1182,7 +1182,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: 12,
     paddingVertical: 14,
     marginTop: 16,
@@ -1201,14 +1201,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     gap: 10,
   },
   historyDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     marginTop: 5,
   },
   historyText: {
@@ -1217,7 +1217,7 @@ const styles = StyleSheet.create({
   },
   historyMsg: {
     fontSize: 11,
-    color: '#047857',
+    color: '#075B49',
     marginTop: 2,
     fontStyle: 'italic',
   },

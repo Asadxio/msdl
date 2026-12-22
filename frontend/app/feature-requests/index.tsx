@@ -448,7 +448,7 @@ export default function FeatureRequestsPortalScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   header: {
     flexDirection: 'row',
@@ -457,13 +457,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   ctaBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   ctaButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 12,
   },
   searchInput: {
@@ -576,11 +576,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   filterChipActive: {
-    backgroundColor: '#005F46',
-    borderColor: '#005F46',
+    backgroundColor: '#075B49',
+    borderColor: '#075B49',
   },
   filterChipText: {
     fontSize: 12,
@@ -597,12 +597,12 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   catChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   catChipActive: {
     backgroundColor: '#E0F2FE',
@@ -658,7 +658,7 @@ const styles = StyleSheet.create({
   emptyCta: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   cardHeader: {
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   catBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -770,7 +770,7 @@ const styles = StyleSheet.create({
   solutionLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#047857',
+    color: '#075B49',
     marginBottom: 2,
   },
   solutionText: {
@@ -782,7 +782,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
   screenshotSectionTitle: {
     fontSize: 11,
@@ -796,9 +796,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
     marginRight: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   screenshotImg: {
     width: '100%',
@@ -812,7 +812,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#BBF7D0',
     borderLeftWidth: 4,
-    borderLeftColor: '#005F46',
+    borderLeftColor: '#075B49',
   },
   adminResponseHeader: {
     flexDirection: 'row',
@@ -823,12 +823,12 @@ const styles = StyleSheet.create({
   adminResponseTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
     flex: 1,
   },
   adminResponseUrdu: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '600',
   },
   adminResponseText: {
@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     marginTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F8FAFC',
+    borderTopColor: '#F7F5EF',
     gap: 4,
   },
   expandToggleText: {

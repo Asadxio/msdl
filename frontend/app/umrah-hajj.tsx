@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { useTheme } from '@/context/ThemeContext';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   RITUAL_STEPS,
@@ -63,22 +64,13 @@ export default function UmrahHajjScreen() {
   const activeIndex = Math.min(6, completedRounds);
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={[styles.header, { backgroundColor: colors.primaryDeep }]}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerAr}>مَنَاسِكُ الْعُمْرَةِ وَالْحَجّ</Text>
-          <Text style={styles.headerTitle}>Umrah & Hajj Guide</Text>
-        </View>
-        <View style={{ width: 42 }} />
-      </View>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        tone="emerald"
+        title="Umrah & Hajj Guide"
+        subtitle="مَنَاسِكُ الْعُمْرَةِ وَالْحَجّ"
+        onBack={() => goBackOrReplace(router, '/more')}
+      />
 
       <View style={[styles.tabRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity
@@ -197,7 +189,7 @@ export default function UmrahHajjScreen() {
               })}
             </View>
 
-            <View style={[styles.counterHero, { backgroundColor: isDark ? '#064E3B' : '#045E44' }]}>
+            <View style={[styles.counterHero, { backgroundColor: isDark ? '#064E3B' : '#075B49' }]}>
               <Text style={styles.counterLabel}>
                 {counterMode === 'tawaf' ? 'TAWAF CIRCUIT TRACKER' : 'SA’I LAP TRACKER'}
               </Text>

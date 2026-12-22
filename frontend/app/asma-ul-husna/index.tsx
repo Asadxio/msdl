@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
   getAllNames,
@@ -93,30 +94,24 @@ export default function AsmaUlHusnaIndexScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => goBackOrReplace(router, '/more')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={COLORS.emerald} />
-        </TouchableOpacity>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitleEn}>Asma-ul-Husna</Text>
-          <Text style={styles.headerTitleUr}>اَلاسْمَاءُ الْحُسْنَى • 99 اسماء مبارکہ</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.headerAction}
-          onPress={() => router.push('/tasbeeh' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Open Tasbeeh"
-        >
-          <Ionicons name="finger-print-outline" size={24} color={COLORS.gold} />
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      {/* Canonical Header */}
+      <AppHeader
+        tone="surface"
+        title="Asma-ul-Husna"
+        subtitle="99 Names of Allah"
+        onBack={() => goBackOrReplace(router, '/more')}
+        rightElement={
+          <TouchableOpacity
+            style={styles.headerAction}
+            onPress={() => router.push('/tasbeeh' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Tasbeeh"
+          >
+            <Ionicons name="finger-print-outline" size={22} color={COLORS.goldText} />
+          </TouchableOpacity>
+        }
+      />
 
       {/* Search Input */}
       <View style={styles.searchSection}>
@@ -428,7 +423,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xl,
     ...SHADOWS.md,
     borderWidth: 1,
-    borderColor: '#C8A84E40',
+    borderColor: '#C6A15B40',
   },
   dailyHeader: {
     flexDirection: 'row',
@@ -477,7 +472,7 @@ const styles = StyleSheet.create({
   },
   dailyUrduMeaning: {
     fontSize: 15,
-    color: '#E2E8F0',
+    color: '#E7E4DA',
     textAlign: 'center',
     marginBottom: 2,
   },
@@ -489,7 +484,7 @@ const styles = StyleSheet.create({
   },
   dailyExplanation: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#E7E4DA',
     lineHeight: 20,
     textAlign: 'center',
     paddingHorizontal: SPACING.md,
@@ -517,7 +512,7 @@ const styles = StyleSheet.create({
   gridTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
   },
   gridCount: {
     fontSize: 13,
@@ -534,7 +529,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
     alignItems: 'center',
   },
@@ -549,7 +544,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -587,7 +582,7 @@ const styles = StyleSheet.create({
   },
   cardEng: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 16,
   },
@@ -599,7 +594,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
     marginTop: SPACING.md,
   },
   emptySubtitle: {

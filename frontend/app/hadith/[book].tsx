@@ -157,7 +157,7 @@ export default function HadithReaderScreen() {
             <Text style={styles.headerChapterName} numberOfLines={1}>
               Ch {selectedChapter}: {currentChapterObj?.titleEnglish || 'General'}
             </Text>
-            <Ionicons name="chevron-down" size={14} color="#C8A84E" />
+            <Ionicons name="chevron-down" size={14} color="#C6A15B" />
           </View>
         </TouchableOpacity>
 
@@ -295,7 +295,7 @@ export default function HadithReaderScreen() {
                       }}
                       style={[
                         styles.iconBtn,
-                        { backgroundColor: isDark ? colors.surfaceAlt : '#F1F5F9' },
+                        { backgroundColor: isDark ? colors.surfaceAlt : '#F0ECE1' },
                         isCurrentPlaying && {
                           backgroundColor: isDark ? 'rgba(198, 161, 91, 0.25)' : '#FEF3C7',
                         },
@@ -315,7 +315,7 @@ export default function HadithReaderScreen() {
                       onPress={() => handleToggleBookmark(item)}
                       style={[
                         styles.iconBtn,
-                        { backgroundColor: isDark ? colors.surfaceAlt : '#F1F5F9' },
+                        { backgroundColor: isDark ? colors.surfaceAlt : '#F0ECE1' },
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel="Bookmark this hadith"
@@ -332,7 +332,7 @@ export default function HadithReaderScreen() {
                       onPress={() => handleShareHadith(item)}
                       style={[
                         styles.iconBtn,
-                        { backgroundColor: isDark ? colors.surfaceAlt : '#F1F5F9' },
+                        { backgroundColor: isDark ? colors.surfaceAlt : '#F0ECE1' },
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel="Share hadith"
@@ -546,7 +546,7 @@ export default function HadithReaderScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
   },
   headerChapterName: {
     fontSize: 11,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
     maxWidth: 220,
   },
@@ -670,7 +670,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   hadithNumberPill: {
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   hadithNumberText: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#C8A84E',
+    color: '#C6A15B',
   },
   gradePill: {
     flexDirection: 'row',
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
   arabicText: {
     fontSize: 18,
     lineHeight: 32,
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '700',
     writingDirection: 'rtl',
     textAlign: 'right',
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     marginVertical: 10,
   },
   translationBlock: {
@@ -753,7 +753,7 @@ const styles = StyleSheet.create({
   urduText: {
     fontSize: 14,
     lineHeight: 22,
-    color: '#1E293B',
+    color: '#17332C',
     writingDirection: 'rtl',
     textAlign: 'right',
   },
@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F8FAFC',
+    borderTopColor: '#F7F5EF',
   },
   footerRefText: {
     fontSize: 10,
@@ -791,7 +791,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   pageNavBtnDisabled: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
   },
   pageNavText: {
     fontSize: 12,
@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
   },
   jumpInput: {
     flex: 1,
@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     alignItems: 'center',
     justifyContent: 'center',
   },

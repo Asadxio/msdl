@@ -1009,7 +1009,7 @@ export default function TeacherAssignmentsScreen() {
                             borderColor: '#A7F3D0',
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '600', color: '#065F46' }}>
+                          <Text style={{ fontSize: 11, fontWeight: '600', color: '#075B49' }}>
                             + {snippet}
                           </Text>
                         </TouchableOpacity>

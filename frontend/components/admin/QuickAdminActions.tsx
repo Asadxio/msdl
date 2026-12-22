@@ -31,7 +31,7 @@ const ACTION_CATEGORIES: ActionCategory[] = [
       { id: 'teachers', label: 'Courses & Faculty', subLabel: 'LMS Curriculum & Teachers', icon: 'school-outline', route: ROUTES.admin.academics, color: '#8B5CF6' },
       { id: 'timetable', label: 'Timetable & Holidays', subLabel: 'Nizam-ul-Awqat & Notices', icon: 'calendar-clear-outline', route: ROUTES.admin.timetable, color: '#059669' },
       { id: 'quizzes', label: 'Quiz & Exams', subLabel: 'Questions & Evaluation', icon: 'list-outline', route: ROUTES.admin.manageQuizzes, color: '#F59E0B' },
-      { id: 'sabaq', label: 'Sabaq Diary', subLabel: 'Hifz & Dars Progress', icon: 'journal-outline', route: '/sabaq-diary' as Href, color: '#047857' },
+      { id: 'sabaq', label: 'Sabaq Diary', subLabel: 'Hifz & Dars Progress', icon: 'journal-outline', route: '/sabaq-diary' as Href, color: '#075B49' },
       { id: 'library', label: 'Madrasa Library', subLabel: 'Publish Textbooks', icon: 'book-outline', route: ROUTES.admin.addBook, color: '#06B6D4' },
       { id: 'attendance', label: 'Class Attendance', subLabel: 'Student Logs', icon: 'calendar-outline', route: ROUTES.attendance, color: '#6366F1' },
       { id: 'certificates', label: 'Sanads & Credentials', subLabel: 'Academic Certificates', icon: 'ribbon-outline', route: ROUTES.certificate, color: '#D97706' },
@@ -58,7 +58,7 @@ const ACTION_CATEGORIES: ActionCategory[] = [
       { id: 'analytics', label: 'Analytics Dashboard', subLabel: 'LMS Telemetry', icon: 'bar-chart-outline', route: ROUTES.admin.analytics, color: '#3B82F6' },
       { id: 'moderation', label: 'Moderation Queue', subLabel: 'Community Review', icon: 'flag-outline', route: ROUTES.admin.moderation, color: '#F97316' },
       { id: 'security', label: 'Security Diagnostics', subLabel: 'System Audit', icon: 'lock-closed-outline', route: ROUTES.admin.security, color: '#EF4444' },
-      { id: 'privacy', label: 'Privacy & GDPR', subLabel: 'Data Inquiries', icon: 'document-lock-outline', route: ROUTES.admin.privacyRequests, color: '#64748B' },
+      { id: 'privacy', label: 'Privacy & GDPR', subLabel: 'Data Inquiries', icon: 'document-lock-outline', route: ROUTES.admin.privacyRequests, color: '#71817B' },
     ],
   },
 ];
@@ -130,13 +130,13 @@ export const QuickAdminActions = React.memo(function QuickAdminActions({ isSuper
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
           <View style={[styles.iconBox, { backgroundColor: '#10B98122' }]}>
-            <Ionicons name="share-social" size={18} color="#047857" />
+            <Ionicons name="share-social" size={18} color="#075B49" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: '#065F46' }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#075B49' }}>
               Share Madrasa Invite
             </Text>
-            <Text style={{ fontSize: 11, color: '#047857' }} numberOfLines={1}>
+            <Text style={{ fontSize: 11, color: '#075B49' }} numberOfLines={1}>
               1-tap WhatsApp / App Store link for students & parents
             </Text>
           </View>

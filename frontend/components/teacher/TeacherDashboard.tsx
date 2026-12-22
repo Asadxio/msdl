@@ -2435,7 +2435,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     ...SHADOWS.card,
     borderWidth: 1,
-    borderColor: '#047857',
+    borderColor: '#075B49',
   },
   quickLiveLaunchHeader: {
     flexDirection: 'row',

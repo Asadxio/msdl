@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 
 type UIButtonProps = {
   label: string;
@@ -31,7 +32,7 @@ export function UIButton({
   accessibilityLabel,
   testID,
 }: UIButtonProps) {
-  const { colors, radius } = useDesignTokens();
+  const { colors } = useDesignTokens();
   const isDisabled = Boolean(disabled || loading);
 
   const variantContainer: ViewStyle =
@@ -69,7 +70,7 @@ export function UIButton({
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
       style={({ pressed }) => [
         styles.base,
-        { borderRadius: radius.md },
+        { borderRadius: 14 },
         variantContainer,
         isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
@@ -103,7 +104,8 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    fontFamily: SUFFAH_FONT_FAMILIES.sansSemiBold,
+    fontWeight: '600',
+    letterSpacing: 0.15,
   },
 });

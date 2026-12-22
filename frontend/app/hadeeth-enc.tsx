@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RADIUS, SPACING } from '@/constants/theme';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { useDesignTokens } from '@/theme/designSystem';
 import { goBackOrReplace } from '@/lib/navigation';
 import {
@@ -126,22 +127,13 @@ export default function HadeethEncScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      <View style={[styles.header, { backgroundColor: colors.primaryDeep }]}>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          onPress={() => goBackOrReplace(router, '/hadith')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={styles.headerAr}>موسوعة الحديث النبوي</Text>
-          <Text style={styles.headerTitle}>HadeethEnc • Sharh &amp; Grade</Text>
-        </View>
-        <View style={{ width: 42 }} />
-      </View>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader
+        tone="emerald"
+        title="HadeethEnc"
+        subtitle="موسوعة الحديث النبوي"
+        onBack={() => goBackOrReplace(router, '/hadith')}
+      />
 
       {/* Language selector */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.langRow}>

@@ -655,7 +655,7 @@ export function AdminTeacherProfileModal({
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   topHeader: {
     flexDirection: 'row',
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
   },
   closeBtn: {
     padding: 6,
@@ -694,7 +694,7 @@ const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#71817B',
     letterSpacing: 0.8,
     marginBottom: 12,
   },
@@ -724,7 +724,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
   monoInput: {
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     fontSize: 12,
-    color: '#475569',
+    color: '#71817B',
   },
   genIdBtn: {
     flexDirection: 'row',
@@ -764,9 +764,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: RADIUS.sm,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   statusPillActive: {
     backgroundColor: COLORS.primary,
@@ -775,7 +775,7 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   statusPillTextActive: {
     color: '#FFFFFF',
@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: SPACING.lg,
   },
   academicRow: {
@@ -803,9 +803,9 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
   manageAcademicsLinkBtn: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.sm,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -834,7 +834,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     padding: SPACING.md,
   },
   credVerifyHeader: {
@@ -933,7 +933,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.sm,
     paddingHorizontal: 12,
     paddingVertical: 8,

@@ -6,9 +6,9 @@ import { COLORS, RADIUS, SHADOWS, SPACING } from '@/constants/theme';
 import { ROUTES } from '@/lib/routes';
 
 const THEME = {
-  primary: '#005F46',
+  primary: '#075B49',
   primaryLight: '#0B6B53',
-  gold: '#C8A84E',
+  gold: '#C6A15B',
   background: '#F7F8F6',
   surface: '#FFFFFF',
   surfaceAlt: '#F0F4F2',

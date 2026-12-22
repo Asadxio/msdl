@@ -62,9 +62,9 @@ function buildNearbyLeafletMapHtml(
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${isDark ? '#0b1915' : '#f1f5f9'}; }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${isDark ? '#0b1915' : '#F0ECE1'}; }
     .user-dot { width: 16px; height: 16px; border-radius: 50%; background: #0284C7; border: 3px solid #FFFFFF; box-shadow: 0 0 10px rgba(2,132,199,0.8); }
-    .pin-dot { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #005F46; border: 2px solid #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; }
+    .pin-dot { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #075B49; border: 2px solid #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; }
     .pin-dot.active { background: #C6A15B; transform: rotate(-45deg) scale(1.18); }
     .pin-inner { transform: rotate(45deg); font-size: 13px; color: #FFFFFF; font-weight: bold; }
   </style>

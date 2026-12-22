@@ -450,7 +450,7 @@ export default function AiAssistantScreen() {
             onPress={handleOpenNotes}
             accessibilityLabel="Saved Notes"
           >
-            <Ionicons name="bookmarks-outline" size={18} color="#C8A84E" />
+            <Ionicons name="bookmarks-outline" size={18} color="#C6A15B" />
           </TouchableOpacity>
 
           {/* Language Toggle */}
@@ -476,7 +476,7 @@ export default function AiAssistantScreen() {
       {/* Lesson Context Banner if navigated from a course OR auto-detected from active enrolled course */}
       {activeLessonTitle && (
         <View style={styles.contextBanner}>
-          <Ionicons name="library" size={16} color="#C8A84E" />
+          <Ionicons name="library" size={16} color="#C6A15B" />
           <View style={styles.contextBannerTextWrap}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.contextBannerLabel}>
@@ -527,7 +527,7 @@ export default function AiAssistantScreen() {
                 <Ionicons
                   name={m.icon}
                   size={14}
-                  color={isSelected ? '#003D2E' : '#FFFFFF'}
+                  color={isSelected ? '#043C32' : '#FFFFFF'}
                 />
                 <Text style={[styles.modePillText, isSelected && styles.modePillTextActive]}>
                   {m.label}
@@ -555,7 +555,7 @@ export default function AiAssistantScreen() {
                 onPress={() => handleSend(p.prompt)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="sparkles" size={12} color="#C8A84E" />
+                <Ionicons name="sparkles" size={12} color="#C6A15B" />
                 <Text style={styles.suggestionText}>{p.title}</Text>
               </TouchableOpacity>
             ))}
@@ -610,7 +610,7 @@ export default function AiAssistantScreen() {
                   {m.quiz && (
                     <View style={styles.quizContainer}>
                       <View style={styles.quizHeader}>
-                        <Ionicons name="help-circle" size={18} color="#005F46" />
+                        <Ionicons name="help-circle" size={18} color="#075B49" />
                         <Text style={styles.quizTitle}>
                           {language === 'en' ? 'Knowledge Check Question:' : 'خود تشخیصی سوال:'}
                         </Text>
@@ -712,7 +712,7 @@ export default function AiAssistantScreen() {
                       onPress={() => router.push('/fatawa' as any)}
                       activeOpacity={0.85}
                     >
-                      <Ionicons name="ribbon" size={16} color="#005F46" />
+                      <Ionicons name="ribbon" size={16} color="#075B49" />
                       <Text style={styles.redirectBtnText}>
                         {language === 'en'
                           ? 'Ask Ustaadha in Dar-ul-Iftaa'
@@ -730,7 +730,7 @@ export default function AiAssistantScreen() {
                         accessibilityLabel="Save AI response to notes"
                         onPress={() => handleSaveNote(m)}
                       >
-                        <Ionicons name="bookmark-outline" size={13} color="#C8A84E" />
+                        <Ionicons name="bookmark-outline" size={13} color="#C6A15B" />
                         <Text style={[styles.actionBtnText, { color: '#B45309' }]}>
                           {language === 'en' ? 'Save Note' : 'محفوظ کریں'}
                         </Text>
@@ -742,7 +742,7 @@ export default function AiAssistantScreen() {
                         accessibilityLabel="Copy AI response"
                         onPress={() => handleCopy(m.text)}
                       >
-                        <Ionicons name="copy-outline" size={13} color="#64748B" />
+                        <Ionicons name="copy-outline" size={13} color="#71817B" />
                         <Text style={styles.actionBtnText}>
                           {language === 'en' ? 'Copy' : 'کاپی'}
                         </Text>
@@ -827,7 +827,7 @@ export default function AiAssistantScreen() {
                 activeOpacity={0.8}
                 accessibilityLabel="Ask Question with Voice"
               >
-                <Ionicons name="mic" size={20} color="#005F46" />
+                <Ionicons name="mic" size={20} color="#075B49" />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -857,7 +857,7 @@ export default function AiAssistantScreen() {
           <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderTitleWrap}>
-                <Ionicons name="bookmarks" size={20} color="#C8A84E" />
+                <Ionicons name="bookmarks" size={20} color="#C6A15B" />
                 <Text style={styles.modalTitle}>
                   {language === 'en' ? 'Saved Sabaq Notes' : 'محفوظ شدہ تعلیمی نوٹس'}
                 </Text>
@@ -869,13 +869,13 @@ export default function AiAssistantScreen() {
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 onPress={() => setNotesModalVisible(false)}
               >
-                <Ionicons name="close" size={20} color="#64748B" />
+                <Ionicons name="close" size={20} color="#71817B" />
               </TouchableOpacity>
             </View>
 
             {savedNotes.length === 0 ? (
               <View style={styles.emptyNotesWrap}>
-                <Ionicons name="journal-outline" size={48} color="#CBD5E1" />
+                <Ionicons name="journal-outline" size={48} color="#E7E4DA" />
                 <Text style={styles.emptyNotesText}>
                   {language === 'en'
                     ? 'No saved sabaq notes yet.\nTap "Save Note" on any AI response to study offline!'
@@ -913,7 +913,7 @@ export default function AiAssistantScreen() {
                       accessibilityLabel={`Copy note ${note.topic}`}
                       onPress={() => handleCopy(note.content)}
                     >
-                      <Ionicons name="copy-outline" size={12} color="#005F46" />
+                      <Ionicons name="copy-outline" size={12} color="#075B49" />
                       <Text style={styles.noteCopyText}>
                         {language === 'en' ? 'Copy Full Note' : 'مکمل نوٹ کاپی کریں'}
                       </Text>
@@ -932,7 +932,7 @@ export default function AiAssistantScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -954,7 +954,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 14,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '800',
     fontFamily: Platform.select({ ios: 'Geeza Pro', default: 'sans-serif' }),
   },
@@ -977,7 +977,7 @@ const styles = StyleSheet.create({
   },
   chatArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: 'hidden',
@@ -986,7 +986,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
   },
   suggestionsScroll: {
     paddingHorizontal: SPACING.md,
@@ -995,7 +995,7 @@ const styles = StyleSheet.create({
   suggestionChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: RADIUS.full,
@@ -1029,14 +1029,14 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   userBubble: {
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     borderBottomRightRadius: 2,
   },
   assistantBubble: {
     backgroundColor: '#FFFFFF',
     borderBottomLeftRadius: 2,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   messageText: {
     fontSize: 13,
@@ -1047,14 +1047,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   assistantMessageText: {
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '500',
   },
   bubbleActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
     paddingTop: 6,
     marginTop: 4,
   },
@@ -1067,7 +1067,7 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '700',
   },
   redirectBtn: {
@@ -1086,7 +1086,7 @@ const styles = StyleSheet.create({
   redirectBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   loadingBubble: {
     flexDirection: 'row',
@@ -1098,11 +1098,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   loadingText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   inputContainer: {
@@ -1110,21 +1110,21 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E7E4DA',
     paddingHorizontal: SPACING.md,
     paddingTop: 10,
     gap: 10,
   },
   input: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.lg,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     maxHeight: 100,
     textAlignVertical: 'top',
   },
@@ -1132,7 +1132,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
@@ -1147,7 +1147,7 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     backgroundColor: 'rgba(0, 95, 70, 0.12)',
     borderWidth: 1.5,
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
@@ -1211,7 +1211,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   contextAutoBadgeText: {
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontSize: 8,
     fontWeight: '900',
     letterSpacing: 0.5,
@@ -1222,18 +1222,18 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   langToggleBtn: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 8,
   },
   langToggleText: {
-    color: '#002E23',
+    color: '#032F28',
     fontWeight: '900',
     fontSize: 11,
   },
   contextBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#003D2E',
+    backgroundColor: '#043C32',
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
     borderBottomWidth: 1,
@@ -1245,7 +1245,7 @@ const styles = StyleSheet.create({
   },
   contextBannerLabel: {
     fontSize: 10,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '700',
   },
   contextBannerTitle: {
@@ -1254,18 +1254,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   contextAskBtn: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.sm,
   },
   contextAskBtnText: {
     fontSize: 11,
-    color: '#002E23',
+    color: '#032F28',
     fontWeight: '800',
   },
   modeBar: {
-    backgroundColor: '#00251C',
+    backgroundColor: '#032F28',
     paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.06)',
@@ -1284,20 +1284,20 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   modePillActive: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
   },
   modePillText: {
     fontSize: 11,
-    color: '#F1F5F9',
+    color: '#F0ECE1',
     fontWeight: '600',
   },
   modePillTextActive: {
-    color: '#002E23',
+    color: '#032F28',
     fontWeight: '800',
   },
   msgModeBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
@@ -1306,7 +1306,7 @@ const styles = StyleSheet.create({
   msgModeBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
   },
   urduText: {
     textAlign: 'right',
@@ -1334,12 +1334,12 @@ const styles = StyleSheet.create({
   quizTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   quizQuestionText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     lineHeight: 19,
   },
   quizOptionsList: {
@@ -1351,7 +1351,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.sm,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -1383,19 +1383,19 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   quizOptLetter: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#475569',
+    color: '#71817B',
   },
   quizOptionText: {
     flex: 1,
     fontSize: 12,
-    color: '#1E293B',
+    color: '#17332C',
     fontWeight: '500',
   },
   quizOptionTextCorrect: {
@@ -1416,12 +1416,12 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     padding: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#005F46',
+    borderLeftColor: '#075B49',
   },
   quizExplanationTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
     marginBottom: 2,
   },
   quizExplanationText: {
@@ -1436,13 +1436,13 @@ const styles = StyleSheet.create({
   vocabHeader: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
     marginBottom: 2,
   },
   vocabItemCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.sm,
     padding: 10,
     gap: 3,
@@ -1455,7 +1455,7 @@ const styles = StyleSheet.create({
   vocabArabic: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#003D2E',
+    color: '#043C32',
     fontFamily: Platform.select({ ios: 'Geeza Pro', default: 'sans-serif' }),
   },
   vocabRootBadge: {
@@ -1472,16 +1472,16 @@ const styles = StyleSheet.create({
   vocabTranslit: {
     fontSize: 11,
     fontStyle: 'italic',
-    color: '#64748B',
+    color: '#71817B',
   },
   vocabMeaning: {
     fontSize: 12,
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '600',
   },
   vocabExample: {
     fontSize: 11,
-    color: '#475569',
+    color: '#71817B',
     marginTop: 2,
   },
   modalOverlay: {
@@ -1503,7 +1503,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
   },
   modalHeaderTitleWrap: {
     flexDirection: 'row',
@@ -1513,13 +1513,13 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   modalCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1532,16 +1532,16 @@ const styles = StyleSheet.create({
   emptyNotesText: {
     textAlign: 'center',
     fontSize: 13,
-    color: '#64748B',
+    color: '#71817B',
     lineHeight: 20,
   },
   notesListScroll: {
     paddingVertical: 12,
   },
   noteCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     padding: 12,
     marginBottom: 10,
@@ -1575,11 +1575,11 @@ const styles = StyleSheet.create({
   noteCardTopic: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   noteCardContent: {
     fontSize: 11,
-    color: '#475569',
+    color: '#71817B',
     lineHeight: 17,
   },
   noteCopyBtn: {
@@ -1591,7 +1591,7 @@ const styles = StyleSheet.create({
   },
   noteCopyText: {
     fontSize: 11,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
   },
 });

@@ -260,7 +260,7 @@ export function SettingsSupportSection({
         onPress={onOpenFeatureRequests}
       >
         <View style={sharedStyles.linkRowLeft}>
-          <Ionicons name="list-outline" size={20} color={isDark ? '#34D399' : '#005F46'} />
+          <Ionicons name="list-outline" size={20} color={isDark ? '#34D399' : '#075B49'} />
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={[sharedStyles.linkText, { color: colors.text }]}>My Feature Requests / میری تجاویز</Text>
             <Text style={[sharedStyles.linkSubtext, { color: colors.textMuted }]} numberOfLines={1}>Track submitted ideas, statuses & admin replies</Text>
@@ -311,11 +311,11 @@ const styles = StyleSheet.create({
   madrasaSupportTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   madrasaSupportSub: {
     fontSize: 12,
-    color: '#047857',
+    color: '#075B49',
     marginTop: 2,
   },
 });

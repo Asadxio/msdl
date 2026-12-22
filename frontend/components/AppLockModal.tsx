@@ -396,7 +396,7 @@ export function AppLockModal({ visible, onUnlock }: AppLockModalProps) {
                 disabled={lockoutSecs > 0 || unlockingVault || verifyingPin || pin.length === 0}
                 activeOpacity={0.65}
               >
-                <Ionicons name="backspace-outline" size={24} color={pin.length > 0 && !verifyingPin ? COLORS.textMain : '#CBD5E1'} />
+                <Ionicons name="backspace-outline" size={24} color={pin.length > 0 && !verifyingPin ? COLORS.textMain : '#E7E4DA'} />
               </TouchableOpacity>
             </View>
           </View>
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   keyButtonPlaceholder: {
@@ -548,7 +548,7 @@ const styles = StyleSheet.create({
     borderColor: '#BBF7D0',
   },
   deleteButton: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   forgotBtn: {
     marginTop: SPACING.xl,

@@ -348,7 +348,7 @@ export default function AddBookScreen() {
           gap: 6,
         }}>
           <Ionicons name="business" size={14} color="#059669" />
-          <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46', flex: 1 }} numberOfLines={1}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#075B49', flex: 1 }} numberOfLines={1}>
             Adding Book for: {activeOrg?.name || 'Madrasa'}
           </Text>
         </View>
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
   pdfPickerBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
   uploadProgressText: {
     fontSize: 12,

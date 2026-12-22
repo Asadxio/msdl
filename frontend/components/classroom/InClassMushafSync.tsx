@@ -202,7 +202,7 @@ export function InClassMushafSync({
                 accessibilityRole="button"
                 accessibilityLabel="Close sync modal"
               >
-                <Ionicons name="close" size={20} color="#64748B" />
+                <Ionicons name="close" size={20} color="#71817B" />
               </TouchableOpacity>
             </View>
 
@@ -371,13 +371,13 @@ const styles = StyleSheet.create({
   syncBadge: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#065F46',
+    color: '#075B49',
     letterSpacing: 0.4,
   },
   arabicNameText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#047857',
+    color: '#075B49',
   },
   surahInfoText: {
     fontSize: 12,
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   teacherInitSyncText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
   },
 
   // Modal styles
@@ -448,18 +448,18 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#1E293B',
+    color: '#17332C',
   },
   modalSubtitle: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -469,12 +469,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   shortcutChip: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   shortcutChipActive: {
     backgroundColor: '#ECFDF5',
@@ -483,16 +483,16 @@ const styles = StyleSheet.create({
   shortcutText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#475569',
+    color: '#71817B',
   },
   shortcutTextActive: {
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '700',
   },
   searchBarWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: RADIUS.md,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#1E293B',
+    color: '#17332C',
     padding: 0,
   },
   surahList: {
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   surahNumText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   surahNumTextActive: {
     color: '#FFFFFF',
@@ -542,14 +542,14 @@ const styles = StyleSheet.create({
   surahItemName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#17332C',
   },
   surahItemNameActive: {
-    color: '#065F46',
+    color: '#075B49',
   },
   surahItemSub: {
     fontSize: 10.5,
-    color: '#64748B',
+    color: '#71817B',
   },
   surahItemArabic: {
     fontSize: 15,
@@ -562,22 +562,22 @@ const styles = StyleSheet.create({
   selectedSurahBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 12,
   },
   selectedLabel: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
   },
   selectedValueText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: '#075B49',
     marginTop: 1,
   },
   ayahStepper: {

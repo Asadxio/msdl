@@ -884,7 +884,7 @@ export default function SettingsScreen() {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TouchableOpacity
-          style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+          style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
           onPress={() => goBackOrReplace(router, '/more')}
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -1915,7 +1915,7 @@ export default function SettingsScreen() {
         <View style={[styles.container, { backgroundColor: colors.background }]}>
           <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
             <TouchableOpacity
-              style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+              style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
               accessibilityRole="button"
               accessibilityLabel="Close diagnostics logs"
               onPress={() => setDiagLogsVisible(false)}
@@ -1924,7 +1924,7 @@ export default function SettingsScreen() {
             </TouchableOpacity>
             <Text style={[styles.title, { color: colors.text }]}>Diagnostics &amp; Error Logs</Text>
             <TouchableOpacity
-              style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+              style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
               accessibilityRole="button"
               accessibilityLabel="Refresh diagnostics"
               onPress={() => checkDiagnostics()}
@@ -2005,8 +2005,8 @@ export default function SettingsScreen() {
                     ) : null}
 
                     {item.occurrence_count > 1 ? (
-                      <View style={{ alignSelf: 'flex-start', backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
-                        <Text style={{ fontSize: 11, color: isDark ? '#CBD5E1' : '#475569', fontWeight: '600' }}>
+                      <View style={{ alignSelf: 'flex-start', backgroundColor: isDark ? '#17332C' : '#F0ECE1', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
+                        <Text style={{ fontSize: 11, color: isDark ? '#E7E4DA' : '#71817B', fontWeight: '600' }}>
                           Occurrences: {item.occurrence_count}
                         </Text>
                       </View>
@@ -2182,7 +2182,7 @@ export default function SettingsScreen() {
                       disabled={pinProcessing}
                       accessibilityRole="button"
                       accessibilityLabel={btn === '⌫' ? 'Delete last digit' : btn === 'Cancel' ? 'Cancel PIN entry' : `Digit ${btn}`}
-                      style={[styles.langOptionCard, { flex: 1, height: 52, justifyContent: 'center', alignItems: 'center', padding: 0, backgroundColor: btn === 'Cancel' || btn === '⌫' ? (isDark ? '#1E293B' : '#F1F5F9') : colors.background, borderColor: colors.border, opacity: pinProcessing ? 0.55 : 1 }]}
+                      style={[styles.langOptionCard, { flex: 1, height: 52, justifyContent: 'center', alignItems: 'center', padding: 0, backgroundColor: btn === 'Cancel' || btn === '⌫' ? (isDark ? '#17332C' : '#F0ECE1') : colors.background, borderColor: colors.border, opacity: pinProcessing ? 0.55 : 1 }]}
                       onPress={async () => {
                         if (pinProcessingRef.current) return;
                         if (btn === 'Cancel') {
@@ -2533,7 +2533,7 @@ export default function SettingsScreen() {
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Custom Quiet Hours</Text>
               <TouchableOpacity
                 onPress={() => setCustomQuietVisible(false)}
-                style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+                style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
                 accessibilityRole="button"
                 accessibilityLabel="Close custom quiet hours"
               >
@@ -2555,7 +2555,7 @@ export default function SettingsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Decrease ${row.label} by 30 minutes`}
                     onPress={() => row.setter((v) => (v - 30 + 1440) % 1440)}
-                    style={[styles.iconBtn, { width: 36, height: 36, backgroundColor: isDark ? '#132C23' : '#F1F5F9' }]}
+                    style={[styles.iconBtn, { width: 36, height: 36, backgroundColor: isDark ? '#132C23' : '#F0ECE1' }]}
                   >
                     <Ionicons name="remove" size={18} color={colors.text} />
                   </TouchableOpacity>
@@ -2566,7 +2566,7 @@ export default function SettingsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Increase ${row.label} by 30 minutes`}
                     onPress={() => row.setter((v) => (v + 30) % 1440)}
-                    style={[styles.iconBtn, { width: 36, height: 36, backgroundColor: isDark ? '#132C23' : '#F1F5F9' }]}
+                    style={[styles.iconBtn, { width: 36, height: 36, backgroundColor: isDark ? '#132C23' : '#F0ECE1' }]}
                   >
                     <Ionicons name="add" size={18} color={colors.text} />
                   </TouchableOpacity>
@@ -2602,7 +2602,7 @@ export default function SettingsScreen() {
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Edit Profile</Text>
               <TouchableOpacity
                 onPress={() => setEditProfileVisible(false)}
-                style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+                style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
                 accessibilityRole="button"
                 accessibilityLabel="Close edit profile"
               >
@@ -2619,7 +2619,7 @@ export default function SettingsScreen() {
                 onChangeText={setEditName}
                 placeholder="Your full name"
                 placeholderTextColor={colors.textMuted}
-                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F7F5EF', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
               />
               <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginBottom: 4 }}>Mobile Number</Text>
               <TextInput
@@ -2628,7 +2628,7 @@ export default function SettingsScreen() {
                 placeholder="+91..."
                 keyboardType="phone-pad"
                 placeholderTextColor={colors.textMuted}
-                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F7F5EF', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
               />
               <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text, marginBottom: 4 }}>Profile Photo URL (HTTPS, optional)</Text>
               <TextInput
@@ -2637,7 +2637,7 @@ export default function SettingsScreen() {
                 placeholder="https://..."
                 autoCapitalize="none"
                 placeholderTextColor={colors.textMuted}
-                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F7F5EF', color: colors.text, borderRadius: RADIUS.md, padding: 10, marginBottom: 10 }}
               />
               <View style={styles.row}>
                 <Text style={[styles.rowLabel, { color: colors.text, flex: 1 }]}>WhatsApp Madrasa Updates</Text>
@@ -2699,7 +2699,7 @@ export default function SettingsScreen() {
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Office Hours &amp; Auto-Reply</Text>
               <TouchableOpacity
                 onPress={() => setTeacherHoursVisible(false)}
-                style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+                style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
                 accessibilityRole="button"
                 accessibilityLabel="Close teacher office hours"
               >
@@ -2727,7 +2727,7 @@ export default function SettingsScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Decrease ${item.label}`}
                       onPress={() => setTeacherAvailability((prev) => ({ ...prev, [item.key]: (prev[item.key] - 30 + 1440) % 1440 }))}
-                      style={[styles.iconBtn, { width: 34, height: 34, backgroundColor: isDark ? '#132C23' : '#F1F5F9' }]}
+                      style={[styles.iconBtn, { width: 34, height: 34, backgroundColor: isDark ? '#132C23' : '#F0ECE1' }]}
                     >
                       <Ionicons name="remove" size={16} color={colors.text} />
                     </TouchableOpacity>
@@ -2738,7 +2738,7 @@ export default function SettingsScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Increase ${item.label}`}
                       onPress={() => setTeacherAvailability((prev) => ({ ...prev, [item.key]: (prev[item.key] + 30) % 1440 }))}
-                      style={[styles.iconBtn, { width: 34, height: 34, backgroundColor: isDark ? '#132C23' : '#F1F5F9' }]}
+                      style={[styles.iconBtn, { width: 34, height: 34, backgroundColor: isDark ? '#132C23' : '#F0ECE1' }]}
                     >
                       <Ionicons name="add" size={16} color={colors.text} />
                     </TouchableOpacity>
@@ -2785,7 +2785,7 @@ export default function SettingsScreen() {
                 multiline
                 maxLength={300}
                 placeholderTextColor={colors.textMuted}
-                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F8FAFC', color: colors.text, borderRadius: RADIUS.md, padding: 10, minHeight: 74, textAlignVertical: 'top' }}
+                style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: isDark ? '#132C23' : '#F7F5EF', color: colors.text, borderRadius: RADIUS.md, padding: 10, minHeight: 74, textAlignVertical: 'top' }}
               />
               <TouchableOpacity
                 disabled={savingTeacherHours}
@@ -2833,7 +2833,7 @@ export default function SettingsScreen() {
               <Text style={[styles.langModalTitle, { color: colors.text }]}>Open Source Licenses</Text>
               <TouchableOpacity
                 onPress={() => setLicensesModalVisible(false)}
-                style={[styles.iconBtn, isDark && { backgroundColor: '#1E293B' }]}
+                style={[styles.iconBtn, isDark && { backgroundColor: '#17332C' }]}
                 accessibilityRole="button"
                 accessibilityLabel="Close open source licenses"
               >
@@ -2865,7 +2865,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: '#F7F5EF' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2879,9 +2879,9 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 44, height: 44, borderRadius: 22,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
-  title: { fontSize: 22, fontWeight: '800', color: '#0F172A', letterSpacing: -0.5 },
+  title: { fontSize: 22, fontWeight: '800', color: '#17332C', letterSpacing: -0.5 },
   scrollContent: { paddingBottom: SPACING.xxl + 40, paddingTop: SPACING.md },
   facultyBanner: {
     flexDirection: 'row',
@@ -2949,7 +2949,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EEF2FF',
     alignItems: 'center', justifyContent: 'center',
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B', letterSpacing: 0.2 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#17332C', letterSpacing: 0.2 },
   sectionContent: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.lg,
@@ -2972,7 +2972,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   rowLabel: { fontSize: 15, color: '#334155', fontWeight: '600' },
-  rowSubtext: { fontSize: 13, color: '#64748B', marginTop: 2 },
+  rowSubtext: { fontSize: 13, color: '#71817B', marginTop: 2 },
   
   channelGrid: { gap: 12 },
   
@@ -2990,13 +2990,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   linkText: { fontSize: 15, color: '#334155', fontWeight: '600' },
-  linkSubtext: { fontSize: 13, color: '#64748B', fontWeight: '400', marginTop: 2 },
+  linkSubtext: { fontSize: 13, color: '#71817B', fontWeight: '400', marginTop: 2 },
   disabledRow: {
     opacity: 0.7,
   },
   
   badge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -3004,7 +3004,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     textTransform: 'uppercase',
   },
 
@@ -3022,7 +3022,7 @@ const styles = StyleSheet.create({
   },
 
   aboutCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: 16,
     padding: SPACING.md,
     marginTop: SPACING.sm,
@@ -3032,12 +3032,12 @@ const styles = StyleSheet.create({
   aboutTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 8,
   },
   aboutText: {
     fontSize: 13,
-    color: '#475569',
+    color: '#71817B',
     marginBottom: 4,
   },
   aboutDivider: {
@@ -3089,9 +3089,9 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: SPACING.sm,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   langOptionCardSelected: {
     borderColor: COLORS.primary,
@@ -3108,7 +3108,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3132,11 +3132,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   storageSummaryCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: SPACING.sm,
   },
   storageSummaryHeader: {
@@ -3179,7 +3179,7 @@ const styles = StyleSheet.create({
     padding: SPACING.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#F0ECE1',
   },
   storageMetricLabel: {
     fontSize: 11,

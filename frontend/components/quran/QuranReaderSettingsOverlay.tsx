@@ -110,13 +110,13 @@ export const QuranReaderSettingsOverlay = React.memo(function QuranReaderSetting
             <TextInput
               style={{
                 borderWidth: 1,
-                borderColor: '#CBD5E1',
+                borderColor: '#E7E4DA',
                 borderRadius: 8,
                 paddingHorizontal: 10,
                 paddingVertical: 4,
                 minWidth: 64,
                 textAlign: 'center',
-                color: '#0F172A',
+                color: '#17332C',
               }}
               keyboardType="number-pad"
               placeholder="#"

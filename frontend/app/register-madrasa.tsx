@@ -252,7 +252,7 @@ export default function RegisterMadrasaScreen() {
 
       {/* Header Banner */}
       <LinearGradient
-        colors={['#064E3B', '#005F46']}
+        colors={['#064E3B', '#075B49']}
         style={[styles.headerGradient, { paddingTop: insets.top + 12 }]}
       >
         <View style={styles.headerTopRow}>
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
   },
   loggedInBadgeText: {
     fontSize: 13,
-    color: '#065F46',
+    color: '#075B49',
     flex: 1,
     lineHeight: 18,
   },

@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: RADIUS.md,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     marginBottom: 4,
   },
   secondaryButtonText: {

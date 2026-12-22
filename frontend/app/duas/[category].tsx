@@ -345,7 +345,7 @@ export default function DuaCategoryScreen() {
                     style={[
                       styles.translitBox,
                       {
-                        backgroundColor: isDark ? colors.surfaceAlt : '#F8FAFC',
+                        backgroundColor: isDark ? colors.surfaceAlt : '#F7F5EF',
                         borderColor: colors.border,
                       },
                     ]}
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.sm,
   },
   cardHeader: {
@@ -659,7 +659,7 @@ const styles = StyleSheet.create({
   translitLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     textTransform: 'uppercase',
     marginBottom: 2,
   },
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
   },
   translationContainer: {
     marginBottom: SPACING.md,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     padding: SPACING.md,
   },
@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
   },
   englishText: {
     fontSize: 14,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 22,
   },
   transLangLabelUr: {
@@ -698,7 +698,7 @@ const styles = StyleSheet.create({
   },
   urduText: {
     fontSize: 14,
-    color: '#1E293B',
+    color: '#17332C',
     lineHeight: 24,
     textAlign: 'right',
     writingDirection: 'rtl',
@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
   referenceBadge: {
     flexDirection: 'row',
@@ -783,6 +783,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: RADIUS.md,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
   },
 });

@@ -102,7 +102,7 @@ export default function PlatformControlsScreen() {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <View style={[styles.header, { paddingTop: insets.top + 10, backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
+          style={[styles.iconBtn, { backgroundColor: isDark ? '#17332C' : '#F0ECE1' }]}
           onPress={() => goBackOrReplace(router, '/settings')}
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -140,7 +140,7 @@ export default function PlatformControlsScreen() {
             style={[
               styles.input,
               {
-                backgroundColor: isDark ? '#132C23' : '#F8FAFC',
+                backgroundColor: isDark ? '#132C23' : '#F7F5EF',
                 borderColor: colors.border,
                 color: colors.text,
               },

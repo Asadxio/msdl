@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING, SHADOWS, TYPOGRAPHY } from '@/constants/theme';
 import { VerifiedSanad, verifySanadById, getSanadVerificationUrl } from '@/lib/sanadVerification';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { goBackOrReplace } from '@/lib/navigation';
 import { useActiveOrganization, DEFAULT_ORGANIZATION_NAME } from '@/lib/tenantContext';
 import { UniversalShareStudioModal } from '@/components/share/UniversalShareStudioModal';
@@ -80,22 +81,14 @@ export default function VerifySanadScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => goBackOrReplace(router, '/(tabs)')}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.arabicHeader}>OFFICIAL VERIFICATION PORTAL</Text>
-          <Text style={styles.headerTitle}>Official Sanad Verification</Text>
-        </View>
-        <View style={{ width: 40 }} />
-      </View>
+    <View style={styles.container}>
+      {/* Canonical Header */}
+      <AppHeader
+        tone="emerald"
+        title="Sanad Verification"
+        subtitle="Official Verification Portal"
+        onBack={() => goBackOrReplace(router, '/(tabs)')}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Search Input Card */}
@@ -135,7 +128,7 @@ export default function VerifySanadScreen() {
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#C8A84E" />
+            <ActivityIndicator size="large" color="#C6A15B" />
             <Text style={styles.loadingText}>Checking certificate registry...</Text>
           </View>
         ) : sanad ? (
@@ -169,7 +162,7 @@ export default function VerifySanadScreen() {
               </View>
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Grade & Distinction:</Text>
-                <Text style={[styles.detailValue, { color: '#005F46', fontWeight: '800' }]}>
+                <Text style={[styles.detailValue, { color: '#075B49', fontWeight: '800' }]}>
                   {sanad.gradeLabel || 'Verified'}
                 </Text>
               </View>
@@ -220,7 +213,7 @@ export default function VerifySanadScreen() {
         ) : (
           /* Initial State Card */
           <View style={styles.infoCard}>
-            <Ionicons name="shield-checkmark-outline" size={48} color="#C8A84E" />
+            <Ionicons name="shield-checkmark-outline" size={48} color="#C6A15B" />
             <Text style={styles.infoTitle}>Official Sanad Verification</Text>
             <Text style={styles.infoSub}>
               Enter a certificate serial number above to verify authentic degrees, certificates, and authorizations issued by affiliated Madrasas on Suffah.
@@ -241,7 +234,7 @@ export default function VerifySanadScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   header: {
     flexDirection: 'row',
@@ -263,7 +256,7 @@ const styles = StyleSheet.create({
   },
   arabicHeader: {
     fontSize: 14,
-    color: '#C8A84E',
+    color: '#C6A15B',
     fontWeight: '800',
     fontFamily: Platform.select({ ios: 'Geeza Pro', default: 'sans-serif' }),
   },
@@ -295,20 +288,20 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#17332C',
     fontWeight: '600',
   },
   verifyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingHorizontal: 16,
     borderRadius: RADIUS.md,
     gap: 6,
@@ -333,30 +326,30 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
     borderWidth: 2,
-    borderColor: '#C8A84E',
+    borderColor: '#C6A15B',
     gap: 12,
     ...SHADOWS.card,
   },
   bismillahBox: {
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0ECE1',
     paddingBottom: 10,
     gap: 2,
   },
   bismillahText: {
     fontSize: 15,
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '700',
   },
   madrasaTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   madrasaEng: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     fontWeight: '600',
   },
   statusBanner: {
@@ -374,11 +367,11 @@ const styles = StyleSheet.create({
   },
   statusSub: {
     fontSize: 10,
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '600',
   },
   detailsBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.lg,
     padding: 12,
     gap: 8,
@@ -388,21 +381,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
     paddingBottom: 6,
   },
   detailLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   detailValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   serialText: {
-    color: '#005F46',
+    color: '#075B49',
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -415,7 +408,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
   },
   stampBadge: {
-    backgroundColor: '#C8A84E',
+    backgroundColor: '#C6A15B',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: RADIUS.sm,
@@ -423,7 +416,7 @@ const styles = StyleSheet.create({
   stampText: {
     fontSize: 8,
     fontWeight: '900',
-    color: '#002E23',
+    color: '#032F28',
   },
   authorityLabel: {
     fontSize: 10,
@@ -439,7 +432,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingVertical: 12,
     borderRadius: RADIUS.lg,
     gap: 8,
@@ -467,7 +460,7 @@ const styles = StyleSheet.create({
   },
   errorSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -479,16 +472,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   infoTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   infoSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     lineHeight: 18,
   },

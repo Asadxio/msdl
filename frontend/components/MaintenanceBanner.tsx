@@ -100,14 +100,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginBottom: 8,
     textAlign: 'center',
   },
   body: {
     fontSize: 14,
     lineHeight: 21,
-    color: '#475569',
+    color: '#71817B',
     textAlign: 'center',
   },
 });

@@ -216,12 +216,12 @@ export function AboutTestimonialsList({
                   <Text style={sharedStyles.secondaryBtnText}>{savingFeedbackEdit ? 'Saving...' : 'Save'}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[sharedStyles.secondaryBtn, { flex: 1, backgroundColor: '#F1F5F9' }]}
+                  style={[sharedStyles.secondaryBtn, { flex: 1, backgroundColor: '#F0ECE1' }]}
                   onPress={onCancelEdit}
                   accessibilityRole="button"
                   accessibilityLabel="Cancel Editing Feedback"
                 >
-                  <Text style={[sharedStyles.secondaryBtnText, { color: '#64748B' }]}>Cancel</Text>
+                  <Text style={[sharedStyles.secondaryBtnText, { color: '#71817B' }]}>Cancel</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   emptyCard: {
     paddingVertical: SPACING.lg,
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderRadius: RADIUS.md,
     marginVertical: SPACING.sm,
   },
@@ -273,18 +273,18 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   filterChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
   },
   filterChipActive: {
-    backgroundColor: '#002E23',
+    backgroundColor: '#032F28',
   },
   filterChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
   },
   filterChipTextActive: {
     color: '#FFFFFF',
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginTop: 8,
     gap: 8,
     ...SHADOWS.card,
@@ -318,12 +318,12 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   luxuryName: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     flexShrink: 1,
   },
   testimonialDateText: {
@@ -354,6 +354,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F0ECE1',
   },
 });

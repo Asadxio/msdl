@@ -608,7 +608,7 @@ export default function AttendanceScreen() {
                 <Ionicons
                   name="grid-outline"
                   size={14}
-                  color={selectedCourseId === 'all' ? '#FFFFFF' : '#005F46'}
+                  color={selectedCourseId === 'all' ? '#FFFFFF' : '#075B49'}
                 />
                 <Text
                   style={[
@@ -636,7 +636,7 @@ export default function AttendanceScreen() {
                   <Ionicons
                     name="book-outline"
                     size={14}
-                    color={isSel ? '#FFFFFF' : '#005F46'}
+                    color={isSel ? '#FFFFFF' : '#075B49'}
                   />
                   <Text
                     style={[
@@ -699,7 +699,7 @@ export default function AttendanceScreen() {
           {selectedCourseObj && (
             <View style={styles.classInfoBanner}>
               <View style={styles.classInfoIconBox}>
-                <Ionicons name="school" size={20} color="#005F46" />
+                <Ionicons name="school" size={20} color="#075B49" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.classInfoTitle}>{selectedCourseObj.name}</Text>
@@ -714,7 +714,7 @@ export default function AttendanceScreen() {
           {/* Date Selector Row */}
           <View style={styles.dateControlCard}>
             <View style={styles.dateLabelRow}>
-              <Ionicons name="calendar" size={16} color="#005F46" />
+              <Ionicons name="calendar" size={16} color="#075B49" />
               <Text style={styles.dateControlTitle}>Register Date:</Text>
             </View>
             <View style={styles.dateInputRow}>
@@ -994,7 +994,7 @@ export default function AttendanceScreen() {
           {selectedCourseObj ? (
             <View style={styles.studentClassBanner}>
               <View style={styles.studentClassIconBox}>
-                <Ionicons name="ribbon" size={24} color="#005F46" />
+                <Ionicons name="ribbon" size={24} color="#075B49" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.studentClassTitle}>{selectedCourseObj.name}</Text>
@@ -1009,7 +1009,7 @@ export default function AttendanceScreen() {
           ) : (
             <View style={styles.studentClassBanner}>
               <View style={styles.studentClassIconBox}>
-                <Ionicons name="school" size={24} color="#005F46" />
+                <Ionicons name="school" size={24} color="#075B49" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.studentClassTitle}>Madrasa Academic Summary</Text>
@@ -1117,7 +1117,7 @@ export default function AttendanceScreen() {
                             {
                               color:
                                 m.pct >= 80
-                                  ? '#047857'
+                                  ? '#075B49'
                                   : m.pct >= 60
                                   ? '#B45309'
                                   : '#B91C1C',
@@ -1231,14 +1231,14 @@ export default function AttendanceScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   header: {
     backgroundColor: '#FFFFFF',
     paddingHorizontal: SPACING.md,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7E4DA',
     ...SHADOWS.header,
   },
   titleRow: {
@@ -1249,12 +1249,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
     letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   badgeRole: {
@@ -1268,7 +1268,7 @@ const styles = StyleSheet.create({
   badgeRoleText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#047857',
+    color: '#075B49',
     textTransform: 'uppercase',
   },
   refreshBtn: {
@@ -1277,10 +1277,10 @@ const styles = StyleSheet.create({
     gap: 4,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
   },
   refreshText: {
     fontSize: 12,
@@ -1295,7 +1295,7 @@ const styles = StyleSheet.create({
   courseTabsLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: '#71817B',
     marginBottom: 6,
     textTransform: 'uppercase',
   },
@@ -1310,24 +1310,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: RADIUS.full,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   courseTabItemActive: {
-    backgroundColor: '#002E23',
-    borderColor: '#002E23',
+    backgroundColor: '#032F28',
+    borderColor: '#032F28',
   },
   courseTabItemText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   courseTabItemTextActive: {
     color: '#FFFFFF',
   },
   courseTabBadge: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: RADIUS.full,
@@ -1335,7 +1335,7 @@ const styles = StyleSheet.create({
   courseTabBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#047857',
+    color: '#075B49',
   },
   noCoursesText: {
     fontSize: 12,
@@ -1357,7 +1357,7 @@ const styles = StyleSheet.create({
   feedbackToastText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#065F46',
+    color: '#075B49',
   },
 
   panel: {
@@ -1375,7 +1375,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 10,
     ...SHADOWS.card,
   },
@@ -1390,11 +1390,11 @@ const styles = StyleSheet.create({
   classInfoTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   classInfoSub: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   dateControlCard: {
@@ -1402,7 +1402,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 10,
   },
   dateLabelRow: {
@@ -1414,7 +1414,7 @@ const styles = StyleSheet.create({
   dateControlTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   dateInputRow: {
     flexDirection: 'row',
@@ -1423,23 +1423,23 @@ const styles = StyleSheet.create({
   },
   dateInput: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17332C',
   },
   quickDateChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   quickDateChipActive: {
     backgroundColor: '#ECFDF5',
@@ -1448,10 +1448,10 @@ const styles = StyleSheet.create({
   quickDateChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   quickDateChipTextActive: {
-    color: '#047857',
+    color: '#075B49',
   },
   registerActionBar: {
     flexDirection: 'row',
@@ -1466,7 +1466,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1474,14 +1474,14 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 12.5,
-    color: '#0F172A',
+    color: '#17332C',
     padding: 0,
   },
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#005F46',
+    backgroundColor: '#075B49',
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
@@ -1501,13 +1501,13 @@ const styles = StyleSheet.create({
   sectionHeaderTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     textTransform: 'uppercase',
   },
   sectionHeaderSub: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
   },
   studentCard: {
     backgroundColor: '#FFFFFF',
@@ -1517,7 +1517,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 8,
     ...SHADOWS.card,
   },
@@ -1534,16 +1534,16 @@ const styles = StyleSheet.create({
   studentAvatarText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#005F46',
+    color: '#075B49',
   },
   studentName: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   studentEmail: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
   },
   lastMarkedText: {
     fontSize: 10,
@@ -1569,9 +1569,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F7F5EF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   statusToggleBtnPresentActive: {
     backgroundColor: '#059669',
@@ -1599,7 +1599,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 12,
     ...SHADOWS.card,
   },
@@ -1616,17 +1616,17 @@ const styles = StyleSheet.create({
   studentClassTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#002E23',
+    color: '#032F28',
   },
   studentClassTeacher: {
     fontSize: 12,
-    color: '#047857',
+    color: '#075B49',
     fontWeight: '700',
     marginTop: 2,
   },
   studentClassSchedule: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 1,
   },
   studentMetricsRow: {
@@ -1640,26 +1640,26 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     alignItems: 'center',
     ...SHADOWS.card,
   },
   metricBigNum: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#002E23',
+    color: '#032F28',
   },
   metricLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
     textTransform: 'uppercase',
   },
   metricProgressBar: {
     width: '100%',
     height: 4,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E7E4DA',
     borderRadius: 2,
     marginTop: 6,
     overflow: 'hidden',
@@ -1681,22 +1681,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   classBreakdownCardActive: {
-    borderColor: '#005F46',
+    borderColor: '#075B49',
     borderWidth: 1.5,
     backgroundColor: '#FAFCFB',
   },
   classBreakdownName: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   classBreakdownSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 2,
   },
   classPctBadge: {
@@ -1711,7 +1711,7 @@ const styles = StyleSheet.create({
   viewAllLink: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
   },
   timelineItem: {
     flexDirection: 'row',
@@ -1734,7 +1734,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     ...SHADOWS.card,
   },
   timelineCardHeader: {
@@ -1746,17 +1746,17 @@ const styles = StyleSheet.create({
   timelineDate: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   timelineCourse: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#005F46',
+    color: '#075B49',
     marginBottom: 2,
   },
   timelineMeta: {
     fontSize: 10.5,
-    color: '#64748B',
+    color: '#71817B',
   },
 
   // ── History Cards (Teacher/Admin View) ──
@@ -1765,7 +1765,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginBottom: 6,
   },
   historyCardHeader: {
@@ -1776,11 +1776,11 @@ const styles = StyleSheet.create({
   historyDate: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
   },
   historyStudent: {
     fontSize: 11,
-    color: '#475569',
+    color: '#71817B',
     marginTop: 1,
   },
   historyTeacherText: {
@@ -1812,7 +1812,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeTextPresent: {
-    color: '#047857',
+    color: '#075B49',
     fontSize: 9.5,
     fontWeight: '800',
   },
@@ -1830,18 +1830,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
     marginTop: 10,
   },
   emptyTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#17332C',
     marginTop: 8,
   },
   emptySub: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: '#71817B',
     textAlign: 'center',
     marginTop: 4,
   },
@@ -1854,7 +1854,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71817B',
     marginTop: 8,
   },
 });

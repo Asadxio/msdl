@@ -67,7 +67,7 @@ export function LiveClassVoiceGuideBanner({
             <Text
               style={[
                 styles.voiceLiveBadgeText,
-                voiceConnected && { color: '#047857' },
+                voiceConnected && { color: '#075B49' },
                 voiceStatus === 'failed' && { color: '#B91C1C' },
               ]}
             >

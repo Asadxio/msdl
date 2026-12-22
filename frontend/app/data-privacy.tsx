@@ -197,7 +197,7 @@ export default function DataPrivacyScreen() {
             />
             <View style={styles.modalActions}>
               <TouchableOpacity
-                style={[styles.cancelBtn, isDark && { backgroundColor: '#1E293B', borderColor: '#334155' }]}
+                style={[styles.cancelBtn, isDark && { backgroundColor: '#17332C', borderColor: '#334155' }]}
                 onPress={() => {
                   setDeleteModalVisible(false);
                   setDeleteConfirmationInput('');
@@ -207,7 +207,7 @@ export default function DataPrivacyScreen() {
                 accessibilityLabel="Cancel account deletion"
                 accessibilityState={{ disabled: loading === 'direct_delete' }}
               >
-                <Text style={[styles.cancelBtnText, isDark && { color: '#E2E8F0' }]}>Cancel</Text>
+                <Text style={[styles.cancelBtnText, isDark && { color: '#E7E4DA' }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[

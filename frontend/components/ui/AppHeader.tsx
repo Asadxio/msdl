@@ -3,6 +3,7 @@ import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-n
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDesignTokens } from '@/theme/designSystem';
+import { SUFFAH_FONT_FAMILIES } from '@/theme/fonts';
 
 export interface AppHeaderProps {
   title: string;
@@ -31,7 +32,7 @@ export function AppHeader({
 
   const bg = isEmerald ? colors.emeraldDeep : colors.surface;
   const fg = isEmerald ? '#FFFFFF' : colors.textMain;
-  const subFg = isEmerald ? colors.goldBright : colors.textMuted;
+  const subFg = isEmerald ? colors.goldBright : colors.goldText;
   const border = isEmerald ? 'rgba(216, 194, 138, 0.25)' : colors.border;
   const backBg = isEmerald ? 'rgba(255,255,255,0.12)' : colors.surfaceAlt;
 
@@ -66,11 +67,32 @@ export function AppHeader({
 
       <View style={styles.centerSlot}>
         {subtitle ? (
-          <Text style={[typography.overline, { color: subFg, textAlign: 'center' }]} numberOfLines={1}>
+          <Text
+            style={[
+              typography.overline,
+              {
+                color: subFg,
+                textAlign: 'center',
+                fontFamily: SUFFAH_FONT_FAMILIES.sansSemiBold,
+              },
+            ]}
+            numberOfLines={1}
+          >
             {subtitle}
           </Text>
         ) : null}
-        <Text style={[typography.h3, { color: fg, textAlign: 'center' }]} numberOfLines={1}>
+        <Text
+          style={[
+            typography.h3,
+            {
+              color: fg,
+              textAlign: 'center',
+              fontFamily: SUFFAH_FONT_FAMILIES.sansBold,
+              letterSpacing: -0.2,
+            },
+          ]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
       </View>

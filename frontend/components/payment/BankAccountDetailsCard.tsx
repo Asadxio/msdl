@@ -37,7 +37,7 @@ export function BankAccountDetailsCard({
   return (
     <View style={styles.bankAccountCard}>
       <View style={styles.bankHeaderRow}>
-        <Ionicons name="business" size={18} color="#005F46" />
+        <Ionicons name="business" size={18} color="#075B49" />
         <Text style={styles.bankHeaderTitle}>Official Madrasa Bank Account (NEFT / IMPS)</Text>
       </View>
       <Text style={styles.bankSubtitle}>
@@ -149,13 +149,13 @@ const styles = StyleSheet.create({
   bankHeaderTitle: {
     ...TYPOGRAPHY.heading,
     fontSize: 14,
-    color: '#065F46',
+    color: '#075B49',
     fontWeight: '800',
   },
   bankSubtitle: {
     ...TYPOGRAPHY.body,
     fontSize: 12,
-    color: '#047857',
+    color: '#075B49',
     marginTop: 4,
     marginBottom: 8,
   },
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7E4DA',
   },
   bankDetailLabel: {
     ...TYPOGRAPHY.label,
@@ -187,12 +187,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F0ECE1',
     borderRadius: RADIUS.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E7E4DA',
   },
   bankCopyBtnActive: {
     backgroundColor: '#DCFCE7',

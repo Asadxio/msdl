@@ -80,7 +80,7 @@ export function QariPickerModal({
             </View>
             <TouchableOpacity
               onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: isDark ? '#14382F' : '#F1F5F9' }]}
+              style={[styles.closeBtn, { backgroundColor: isDark ? '#14382F' : '#F0ECE1' }]}
               accessibilityLabel="Close Qari picker"
             >
               <Ionicons name="close" size={20} color={colors.text} />
