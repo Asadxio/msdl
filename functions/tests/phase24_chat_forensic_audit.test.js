@@ -73,7 +73,7 @@ test('P24-05: Direct chat creation requires exactly 2 participants including the
 });
 
 test('P24-06: Group chat creation is restricted to teachers and admins', () => {
-  assert.ok(rules.includes("d.type == 'group' && isMemberOfOrg(org) && isTeacherOrAdmin() && request.auth.uid in d.participants"));
+  assert.ok(rules.includes("d.type == 'group' && isMemberOfOrg(org) && isTenantTeacherOrAdmin(org) && request.auth.uid in d.participants"));
 });
 
 test('P24-07: Broadcast chat creation is restricted strictly to tenant admins', () => {
@@ -204,7 +204,7 @@ test('P24-30: Attack 10 — Non-admin broadcasting to broadcast chat => DENIED',
 });
 
 test('P24-31: Attack 11 — Student creating a group chat => DENIED', () => {
-  assert.ok(rules.includes("d.type == 'group' && isMemberOfOrg(org) && isTeacherOrAdmin() && request.auth.uid in d.participants"));
+  assert.ok(rules.includes("d.type == 'group' && isMemberOfOrg(org) && isTenantTeacherOrAdmin(org) && request.auth.uid in d.participants"));
 });
 
 test('P24-32: Attack 12 — Direct chat creation with more than 2 participants => DENIED', () => {

@@ -77,8 +77,11 @@ export default function MuhasabahScreen() {
 
   const streak = useMemo(() => calculateMuhasabahStreak(logs), [logs]);
   const totalSadaqah = useMemo(
-    () => sadaqahList.reduce((acc, item) => acc + (Number(item.amount) || 0), 0),
-    [sadaqahList]
+    () =>
+      sadaqahList
+        .filter((item) => (item.currency || 'INR') === sadCurrency)
+        .reduce((acc, item) => acc + (Number(item.amount) || 0), 0),
+    [sadaqahList, sadCurrency]
   );
 
   const handleToggleHabit = async (habitId: string) => {

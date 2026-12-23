@@ -379,30 +379,34 @@ export default function RamadanHubScreen() {
             <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 8 }]}>
               Next 30 Days — Sehri &amp; Iftar ({prayerSettings.city})
             </Text>
-            <View style={[styles.tableRow, { backgroundColor: isDark ? colors.surfaceAlt : '#EFECE4', borderRadius: 8 }]}>
-              <Text style={[styles.tableHdr, { width: 42, color: accent }]}>Day</Text>
-              <Text style={[styles.tableHdr, { flex: 1, color: accent }]}>Date</Text>
-              <Text style={[styles.tableHdr, { width: 72, textAlign: 'center', color: accent }]}>Sehri</Text>
-              <Text style={[styles.tableHdr, { width: 72, textAlign: 'center', color: accent }]}>Iftar</Text>
-              <Text style={[styles.tableHdr, { width: 58, textAlign: 'right', color: accent }]}>Dur.</Text>
-            </View>
-            {schedule30.map((row) => (
-              <View key={row.dayNumber} style={[styles.tableRow, { borderBottomWidth: 1, borderBottomColor: borderCol }]}>
-                <Text style={[styles.tableCell, { width: 42, fontWeight: '800', color: goldAccent }]}>
-                  {row.dayNumber}
-                </Text>
-                <Text style={[styles.tableCell, { flex: 1, color: colors.text }]}>{row.dateLabel}</Text>
-                <Text style={[styles.tableCell, { width: 72, textAlign: 'center', color: colors.textMuted }]}>
-                  {row.sehriEnd}
-                </Text>
-                <Text style={[styles.tableCell, { width: 72, textAlign: 'center', fontWeight: '700', color: colors.text }]}>
-                  {row.iftarTime}
-                </Text>
-                <Text style={[styles.tableCell, { width: 58, textAlign: 'right', color: colors.textMuted }]}>
-                  {row.fastDurationLabel}
-                </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ minWidth: 326 }}>
+                <View style={[styles.tableRow, { backgroundColor: isDark ? colors.surfaceAlt : '#EFECE4', borderRadius: 8 }]}>
+                  <Text style={[styles.tableHdr, { width: 34, color: accent }]}>Day</Text>
+                  <Text style={[styles.tableHdr, { width: 88, color: accent }]}>Date</Text>
+                  <Text style={[styles.tableHdr, { width: 74, textAlign: 'center', color: accent }]}>Sehri</Text>
+                  <Text style={[styles.tableHdr, { width: 74, textAlign: 'center', color: accent }]}>Iftar</Text>
+                  <Text style={[styles.tableHdr, { width: 56, textAlign: 'right', color: accent }]}>Dur.</Text>
+                </View>
+                {schedule30.map((row) => (
+                  <View key={row.dayNumber} style={[styles.tableRow, { borderBottomWidth: 1, borderBottomColor: borderCol }]}>
+                    <Text style={[styles.tableCell, { width: 34, fontWeight: '800', color: goldAccent }]}>
+                      {row.dayNumber}
+                    </Text>
+                    <Text style={[styles.tableCell, { width: 88, color: colors.text }]} numberOfLines={1}>{row.dateLabel}</Text>
+                    <Text style={[styles.tableCell, { width: 74, textAlign: 'center', color: colors.textMuted }]}>
+                      {row.sehriEnd}
+                    </Text>
+                    <Text style={[styles.tableCell, { width: 74, textAlign: 'center', fontWeight: '700', color: colors.text }]}>
+                      {row.iftarTime}
+                    </Text>
+                    <Text style={[styles.tableCell, { width: 56, textAlign: 'right', color: colors.textMuted }]}>
+                      {row.fastDurationLabel}
+                    </Text>
+                  </View>
+                ))}
               </View>
-            ))}
+            </ScrollView>
           </View>
         )}
 

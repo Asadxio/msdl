@@ -113,18 +113,25 @@ export function evaluateRouteAuthorization(
   }
 
   // 2. Lifecycle Status & Email Verification Entrapment (pending, rejected, suspended, deactivated, unverified)
+  // Google Play policy requires users in ANY account state to remain able to access Privacy & Account Deletion.
+  const isAccountAccessSelfService =
+    cleanPath === '/data-privacy' ||
+    cleanPath === '/privacy' ||
+    cleanPath === '/terms' ||
+    cleanPath === '/community-guidelines';
+
   if (profile?.status === 'rejected') {
-    if (cleanPath === '/auth/pending') return { allowed: true };
+    if (cleanPath === '/auth/pending' || isAccountAccessSelfService) return { allowed: true };
     return { allowed: false, redirectTo: '/auth/pending?state=rejected', reason: 'account-rejected' };
   }
 
   if (profile?.status === 'suspended') {
-    if (cleanPath === '/auth/pending') return { allowed: true };
+    if (cleanPath === '/auth/pending' || isAccountAccessSelfService) return { allowed: true };
     return { allowed: false, redirectTo: '/auth/pending?state=suspended', reason: 'account-suspended' };
   }
 
   if (profile?.status === 'deactivated') {
-    if (cleanPath === '/auth/pending') return { allowed: true };
+    if (cleanPath === '/auth/pending' || isAccountAccessSelfService) return { allowed: true };
     return { allowed: false, redirectTo: '/auth/pending?state=deactivated', reason: 'account-deactivated' };
   }
 
@@ -137,9 +144,7 @@ export function evaluateRouteAuthorization(
       cleanPath === '/join' ||
       cleanPath.startsWith('/join/') ||
       cleanPath === '/legal-gate' ||
-      cleanPath === '/terms' ||
-      cleanPath === '/privacy' ||
-      cleanPath === '/community-guidelines' ||
+      isAccountAccessSelfService ||
       isUtilityRoute
     ) {
       return { allowed: true };
@@ -148,7 +153,7 @@ export function evaluateRouteAuthorization(
   }
 
   if (profile?.status === 'pending' && !isSuperAdmin) {
-    if (cleanPath === '/auth/pending' || cleanPath === '/join' || cleanPath.startsWith('/join/') || isUtilityRoute) {
+    if (cleanPath === '/auth/pending' || cleanPath === '/join' || cleanPath.startsWith('/join/') || isAccountAccessSelfService || isUtilityRoute) {
       return { allowed: true };
     }
     return { allowed: false, redirectTo: '/auth/pending?state=pending', reason: 'approval-pending' };

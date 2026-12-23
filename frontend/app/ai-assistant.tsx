@@ -206,18 +206,15 @@ export default function AiAssistantScreen() {
         return;
       }
 
-      // Voice Question Synthesis
-      const voiceQuery = activeLessonTitle
-        ? (language === 'en'
-            ? `🎙️ [Voice Question - ${durationSec}s]: Please explain "${activeLessonTitle}" and clarify its key points.`
-            : `🎙️ [صوتی سوال - ${durationSec} سیکنڈ]: سبق "${activeLessonTitle}" کے اہم مسائل اور نکات کی علمی وضاحت فرمائیں۔`)
-        : (language === 'en'
-            ? `🎙️ [Voice Question - ${durationSec}s]: Can you explain today's sabaq lesson and its core rules?`
-            : `🎙️ [صوتی سوال - ${durationSec} سیکنڈ]: آج کے سبق کے بنیادی قواعد اور احکام سمجھا دیجیے۔`);
-
-      // Fill into input or directly send for student ease
-      setInput(voiceQuery);
-      handleSend(voiceQuery);
+      // Voice-to-text transcription is not yet wired to a speech-to-text service.
+      // Never discard the user's audio and send a fabricated prompt.
+      Alert.alert(
+        language === 'en' ? 'Voice Transcription Unavailable' : 'صوتی تحریر دستیاب نہیں',
+        language === 'en'
+          ? 'Automatic voice-to-text is not enabled yet. Please type your question or use your keyboard microphone button.'
+          : 'خودکار آواز سے تحریر کی سہولت ابھی دستیاب نہیں ہے۔ برائے مہربانی اپنا سوال لکھیں یا کی بورڈ کا مائیک استعمال کریں۔'
+      );
+      return;
     } catch (err) {
       console.warn('[AiAssistant] Error stopping recording:', err);
     } finally {

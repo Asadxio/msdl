@@ -125,19 +125,26 @@ export const adminRefundPayment = onCall(
       throw internalError("Razorpay credentials not configured in Secret Manager.");
     }
 
-    const maxRefundable = Number(paymentData.paid_amount ?? paymentData.amount ?? 0);
+      const maxRefundable = Number(paymentData.paid_amount ?? paymentData.amount ?? 0);
     if (!Number.isFinite(maxRefundable) || maxRefundable <= 0) {
       await paymentRef.update({ state: "succeeded", status: "succeeded" }).catch(() => {});
       throw invalidArgumentError("Payment record does not contain a valid refundable amount.");
     }
-    const requestedAmount = amount !== undefined ? Number(amount) : maxRefundable;
-    if (!Number.isInteger(requestedAmount) || requestedAmount <= 0 || requestedAmount > maxRefundable) {
+    const alreadyRefunded = Math.max(0, Number(paymentData.refunded_amount ?? 0) || 0);
+    const remainingRefundable = maxRefundable - alreadyRefunded;
+    if (remainingRefundable <= 0) {
+      await paymentRef.update({ state: "refunded", status: "refunded" }).catch(() => {});
+      throw invalidArgumentError("Payment has already been fully refunded.");
+    }
+    const requestedAmount = amount !== undefined ? Number(amount) : remainingRefundable;
+    if (!Number.isInteger(requestedAmount) || requestedAmount <= 0 || requestedAmount > remainingRefundable) {
       await paymentRef.update({ state: "succeeded", status: "succeeded" }).catch(() => {});
-      throw invalidArgumentError(`Refund amount must be a positive integer up to ${maxRefundable}.`);
+      throw invalidArgumentError(`Refund amount must be a positive integer up to remaining refundable amount ${remainingRefundable}.`);
     }
     const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
     const refundAmount = requestedAmount;
-    const isPartialRefund = refundAmount < maxRefundable;
+    const cumulativeRefunded = alreadyRefunded + refundAmount;
+    const isPartialRefund = cumulativeRefunded < maxRefundable;
 
     // 6. Call Razorpay Refund API server-side
     let rzpRefund: any;
@@ -186,7 +193,8 @@ export const adminRefundPayment = onCall(
       status: isPartialRefund ? "partially_refunded" : "refunded",
       refund_id: refundId,
       refund_reason: reason.substring(0, 500),
-      refunded_amount: refundAmount,
+      refunded_amount: cumulativeRefunded,
+      last_refund_amount: refundAmount,
       refunded_at: now,
       refunded_at_ms: nowMs,
       refunded_by: admin.uid,

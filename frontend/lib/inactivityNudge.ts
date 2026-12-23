@@ -12,6 +12,7 @@ import { dispatchNotification } from '@/lib/dispatchNotification';
 import type { UserProfile } from '@/context/AuthContext';
 
 const LAST_NUDGE_STORAGE_KEY = 'mslb_last_inactivity_nudge_ms';
+const LAST_ACTIVE_STORAGE_KEY = 'mslb_last_active_session_ms';
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -36,9 +37,21 @@ export async function checkAndTriggerInactivityNudge(
   if (!safeUid) return false;
 
   try {
-    const rawLast = await AsyncStorage.getItem(LAST_NUDGE_STORAGE_KEY);
+    const [rawLast, rawLastActive] = await Promise.all([
+      AsyncStorage.getItem(LAST_NUDGE_STORAGE_KEY),
+      AsyncStorage.getItem(LAST_ACTIVE_STORAGE_KEY),
+    ]);
     const lastNudgeMs = rawLast ? Number(rawLast) : 0;
+    const lastActiveMs = rawLastActive ? Number(rawLastActive) : 0;
     const now = Date.now();
+
+    // Always record current active session timestamp
+    await AsyncStorage.setItem(LAST_ACTIVE_STORAGE_KEY, String(now));
+
+    // Guard B-19: Never nudge on first run or before 3+ full days of real inactivity
+    if (!lastActiveMs || now - lastActiveMs < THREE_DAYS_MS) {
+      return false;
+    }
 
     // Guard: Do not send more than once every 7 days per device
     if (now - lastNudgeMs < SEVEN_DAYS_MS) {

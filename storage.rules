@@ -103,7 +103,7 @@ service firebase.storage {
       return isSuperAdmin()
         || (firestore.exists(/databases/(default)/documents/users/$(targetUid))
             && isTenantMember(firestore.get(/databases/(default)/documents/users/$(targetUid)).data.get('organization_id', 'mslb-main'))
-            && isAdmin());
+            && hasOrgAdminRole(firestore.get(/databases/(default)/documents/users/$(targetUid)).data.get('organization_id', 'mslb-main')));
     }
 
     function courseData(courseId) {
@@ -313,7 +313,7 @@ service firebase.storage {
 
     match /status_updates/{userId}/{fileName} {
       allow read: if isApprovedVerifiedUser() && request.auth.uid == userId;
-      allow write: if isVerified() && request.auth.uid == userId && isSafeStatusUpload();
+      allow write: if isApprovedVerifiedUser() && request.auth.uid == userId && isSafeStatusUpload();
     }
 
 
@@ -375,7 +375,10 @@ service firebase.storage {
             && isSafeRecordingUpload()
             && firestore.exists(/databases/(default)/documents/live_classes/$(classId))
             && isLiveClassTeacherOrAdmin(firestore.get(/databases/(default)/documents/live_classes/$(classId)).data)
-            && (isAdmin() || resource == null || !('teacherId' in resource.metadata) || resource.metadata.teacherId == request.auth.uid));
+            && (hasOrgAdminRole(firestore.get(/databases/(default)/documents/live_classes/$(classId)).data.get('organization_id', 'mslb-main'))
+                || resource == null
+                || !('teacherId' in resource.metadata)
+                || resource.metadata.teacherId == request.auth.uid));
       allow delete: if isSuperAdmin()
         || (firestore.exists(/databases/(default)/documents/live_classes/$(classId))
             && isLiveClassTeacherOrAdmin(firestore.get(/databases/(default)/documents/live_classes/$(classId)).data));
@@ -467,7 +470,7 @@ service firebase.storage {
     // 2. Tenant branding / root-level assets (e.g. logo.png)
     match /organizations/{orgId}/{fileName} {
       allow read: if isApprovedVerifiedUser() && isTenantMember(orgId);
-      allow write: if isApprovedVerifiedUser() && isTenantTeacherOrAdmin(orgId)
+      allow write: if isSuperAdmin() || (isApprovedVerifiedUser() && isTenantMember(orgId) && hasOrgAdminRole(orgId)
         && request.resource != null
         && request.resource.size > 0
         && request.resource.size <= 20971520
@@ -475,17 +478,19 @@ service firebase.storage {
           request.resource.contentType.matches('image/.*')
           || request.resource.contentType == 'application/pdf'
           || request.resource.contentType.matches('audio/.*')
-        );
+        ));
     }
 
-    // 2b. Tenant Library Books (PDFs up to 50MB)
+    // 2b. Tenant Library Books (PDFs up to 50MB; teachers can create, only admin or owner can overwrite/delete)
     match /organizations/{orgId}/library/{fileName} {
       allow read: if isApprovedVerifiedUser() && isTenantMember(orgId);
-      allow write: if isApprovedVerifiedUser() && isTenantTeacherOrAdmin(orgId)
+      allow create: if isApprovedVerifiedUser() && isTenantTeacherOrAdmin(orgId)
         && request.resource != null
         && request.resource.size > 0
         && request.resource.size <= 52428800
         && request.resource.contentType == 'application/pdf';
+      allow update, delete: if isSuperAdmin()
+        || (isApprovedVerifiedUser() && isTenantMember(orgId) && hasOrgAdminRole(orgId));
     }
 
     // 3. Multi-tenant status media & partitioned assets
@@ -494,7 +499,10 @@ service firebase.storage {
       allow write: if isApprovedVerifiedUser()
         && isTenantMember(orgId)
         && request.auth.uid == userId
-        && (isSafeStatusUpload() || isSafeAudioLessonUpload());
+        && (
+          (isTenantTeacherOrAdmin(orgId) && (isSafeStatusUpload() || isSafeAudioLessonUpload()))
+          || isSafeImageUpload(5242880)
+        );
     }
 
     // 3b. Feature Request Screenshots (Images up to 10MB)

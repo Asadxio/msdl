@@ -200,6 +200,34 @@ service cloud.firestore {
       return !(k in d) || (d[k] is number && d[k] >= minV && d[k] <= maxV);
     }
 
+    function isSelfOnlyListAdd(prevList, nextList, maxLen) {
+      return prevList is list
+        && nextList is list
+        && nextList.size() <= maxLen
+        && nextList.hasAll(prevList)
+        && nextList.removeAll(prevList).hasOnly([request.auth.uid]);
+    }
+
+    function isSelfOnlyListToggle(prevList, nextList, maxLen) {
+      return prevList is list
+        && nextList is list
+        && nextList.size() <= maxLen
+        && (
+          (nextList.hasAll(prevList) && nextList.removeAll(prevList).hasOnly([request.auth.uid]))
+          || (prevList.hasAll(nextList) && prevList.removeAll(nextList).hasOnly([request.auth.uid]))
+        );
+    }
+
+    function isSelfOnlyKeyToggle(prevList, nextList, key, maxLen) {
+      return prevList is list
+        && nextList is list
+        && nextList.size() <= maxLen
+        && (
+          (nextList.hasAll(prevList) && nextList.removeAll(prevList).hasOnly([key]))
+          || (prevList.hasAll(nextList) && prevList.removeAll(nextList).hasOnly([key]))
+        );
+    }
+
     function isBlankOrHttpsUrl(value) {
       return value == null || value == '' || (value is string && value.size() <= 2000 && value.matches('^https://.*$'));
     }
@@ -403,7 +431,15 @@ service cloud.firestore {
         && (!('gender' in d) || d.gender in ['male', 'female', 'unspecified'])
         && optBool(d, 'whatsapp_consent')
         && optTs(d, 'whatsapp_consent_at')
-        && (!('organization_id' in d) || d.organization_id == null || (d.organization_id is string && d.organization_id.size() > 0 && d.organization_id.size() <= 64));
+        && (
+          !('organization_id' in d)
+          || d.organization_id == null
+          || (d.organization_id is string
+              && d.organization_id.size() > 0
+              && d.organization_id.size() <= 64
+              && exists(/databases/$(database)/documents/organizations/$(d.organization_id))
+              && get(/databases/$(database)/documents/organizations/$(d.organization_id)).data.get('status', '') in ['active', 'trial'])
+        );
     }
 
     function isCallerSuperAdmin() {
@@ -758,31 +794,86 @@ service cloud.firestore {
         && optList(d, 'target_roles', 10) && optList(d, 'target_user_ids', 500)
         && optStr(d, 'category', 64)
         && (!('sound' in d) || d.sound == 'default')
-        && (!('read' in d) || d.read is map || d.read is bool)
+        && (!('read' in d) || d.read is map || (d.read is bool && !(d.user_id in ['all', 'role_targeted'])))
         && optList(d, 'hidden_by', 500)
-        && (!('data' in d) || d.data is map)
+        && (!('data' in d) || (d.data is map && d.data.size() <= 30))
         && optStr(d, 'dedupe_id', 160)
         && (!('created_at_ms' in d) || d.created_at_ms is number)
         && optStr(d, 'recipient_id', 128) && optStr(d, 'actor_id', 128)
         && optStr(d, 'channel', 64) && optStr(d, 'event', 64)
         && optStr(d, 'body', 2000)
-        && (!('route' in d) || (d.route is string && d.route.size() <= 300) || d.route is map)
+        && (!('route' in d) || (d.route is string && d.route.size() <= 300) || (d.route is map && d.route.size() <= 20))
         && d.created_at is timestamp;
+    }
+
+    function chatAllowsNotification(chatId, recipientUid, org) {
+      let chatPath = /databases/$(database)/documents/chats/$(chatId);
+      return exists(chatPath)
+        && docOrgId(get(chatPath).data) == org
+        && request.auth.uid in get(chatPath).data.get('participants', [])
+        && recipientUid in get(chatPath).data.get('participants', []);
+    }
+
+    function callAllowsNotification(callId, recipientUid, org) {
+      let callPath = /databases/$(database)/documents/calls/$(callId);
+      return exists(callPath)
+        && docOrgId(get(callPath).data) == org
+        && (
+          (get(callPath).data.caller_id == request.auth.uid && get(callPath).data.callee_id == recipientUid)
+          || (get(callPath).data.callee_id == request.auth.uid && get(callPath).data.caller_id == recipientUid)
+        );
+    }
+
+    function isValidChatNotificationTarget(d, org) {
+      let dataMap = d.get('data', {});
+      return d.channel == 'chat'
+        && d.event == 'chat_message'
+        && ('actor_id' in d) && d.actor_id == request.auth.uid
+        && !(d.user_id in ['all', 'role_targeted'])
+        && d.user_id != request.auth.uid
+        && dataMap is map
+        && ('chat_id' in dataMap)
+        && dataMap.chat_id is string && dataMap.chat_id.size() > 0 && dataMap.chat_id.size() <= 128
+        && chatAllowsNotification(dataMap.chat_id, d.user_id, org);
+    }
+
+    function isValidCallNotificationTarget(d, org) {
+      let dataMap = d.get('data', {});
+      return d.channel == 'calls'
+        && d.event in ['call_incoming', 'call_missed']
+        && ('actor_id' in d) && d.actor_id == request.auth.uid
+        && !(d.user_id in ['all', 'role_targeted'])
+        && d.user_id != request.auth.uid
+        && dataMap is map
+        && ('call_id' in dataMap)
+        && dataMap.call_id is string && dataMap.call_id.size() > 0 && dataMap.call_id.size() <= 128
+        && callAllowsNotification(dataMap.call_id, d.user_id, org);
     }
 
     function isValidNotificationCreate() {
       let d = request.resource.data;
       let org = requestOrgId();
       return isValidNotificationWrite()
+        && (!('actor_id' in d) || d.actor_id == request.auth.uid)
+        && (!('recipient_id' in d) || d.user_id == 'all' || d.user_id == 'role_targeted' || d.recipient_id == d.user_id)
+        && (!('read' in d) || !(d.read is map) || d.read.size() == 0 || (d.read.keys().hasOnly([d.user_id]) && d.read[d.user_id] == false))
         && (
           (d.user_id == 'all' && isTenantAdmin(org))
           || (d.user_id != 'all' && isTenantTeacherOrAdmin(org))
           || (isMemberOfOrg(org) && (
             isSelf(d.user_id)
-            || (d.channel == 'chat' && d.event == 'chat_message' && d.actor_id == request.auth.uid)
-            || (d.channel == 'calls' && d.event in ['call_incoming', 'call_missed'] && d.actor_id == request.auth.uid)
-            || (d.user_id == 'role_targeted' && d.category in ['assignment_submitted', 'fatawa_question_asked'] && d.target_roles is list && d.target_roles.hasOnly(['teacher']))
-            || (d.event == 'referral_joined' && d.actor_id == request.auth.uid)
+            || isValidChatNotificationTarget(d, org)
+            || isValidCallNotificationTarget(d, org)
+            || (d.user_id == 'role_targeted'
+                && d.category in ['assignment_submitted', 'fatawa_question_asked']
+                && ('target_roles' in d) && d.target_roles is list
+                && d.target_roles.size() == 1 && d.target_roles.hasOnly(['teacher'])
+                && (!('target_user_ids' in d) || d.target_user_ids.size() == 0))
+            || (d.event == 'referral_joined'
+                && ('actor_id' in d) && d.actor_id == request.auth.uid
+                && !(d.user_id in ['all', 'role_targeted'])
+                && d.user_id != request.auth.uid
+                && isMemberOfOrgForUid(d.user_id, org))
           ))
         );
     }
@@ -795,8 +886,10 @@ service cloud.firestore {
           r.user_id == 'all'
           || r.user_id == request.auth.uid
           || (r.user_id == 'role_targeted'
-            && ((r.target_user_ids is list && request.auth.uid in r.target_user_ids)
-              || (r.target_roles is list && userDocExists(request.auth.uid) && roleOf(request.auth.uid) in r.target_roles)))
+            && (
+              (('target_user_ids' in r) && r.target_user_ids is list && request.auth.uid in r.target_user_ids)
+              || (('target_roles' in r) && r.target_roles is list && userDocExists(request.auth.uid) && roleOf(request.auth.uid) in r.target_roles)
+            ))
           || isTenantAdmin(org)
         );
     }
@@ -804,6 +897,7 @@ service cloud.firestore {
     function isValidNotificationReadUpdate() {
       let d = request.resource.data;
       let r = resource.data;
+      let diffKeys = d.diff(r).affectedKeys();
       return canReadNotification()
         && d.diff(r).affectedKeys().hasOnly(['read', 'hidden_by'])
         && d.title == r.title && d.message == r.message && d.user_id == r.user_id && d.created_at == r.created_at
@@ -811,9 +905,22 @@ service cloud.firestore {
         && (!('target_user_ids' in r) || d.target_user_ids == r.target_user_ids)
         && (!('category' in r) || d.category == r.category)
         && (!('sound' in r) || d.sound == r.sound)
-        && optList(d, 'hidden_by', 500)
-        && (!('hidden_by' in d) || request.auth.uid in d.hidden_by)
-        && (!('read' in d) || d.read == r.read || (d.read is map && d.read[request.auth.uid] == true) || (d.read is map && d.read[request.auth.uid] == false));
+        && (!diffKeys.hasAny(['hidden_by']) || (
+          isSelfOnlyListAdd(r.get('hidden_by', []), d.hidden_by, 500)
+          && request.auth.uid in d.hidden_by
+        ))
+        && (!diffKeys.hasAny(['read']) || (
+          d.read is map
+          && request.auth.uid in d.read
+          && d.read[request.auth.uid] is bool
+          && (
+            (!('read' in r) && d.read.keys().hasOnly([request.auth.uid]))
+            || (('read' in r) && (
+              (r.read is map && d.read.diff(r.read).affectedKeys().hasOnly([request.auth.uid]))
+              || (r.read is bool && r.user_id == request.auth.uid && d.read.keys().hasOnly([request.auth.uid]))
+            ))
+          )
+        ));
     }
 
     function isValidPaymentCreate() {
@@ -917,13 +1024,17 @@ service cloud.firestore {
         && optStr(d, 'name', 120) && optStr(d, 'last_message', 1000) && optStr(d, 'last_sender_id', 128)
         && optList(d, 'pinned_by', 500) && optList(d, 'hidden_by', 500)
         && optList(d, 'archived_by', 500) && optList(d, 'muted_by', 500) && optList(d, 'blocked_pairs', 200)
+        && (!('participant_names' in d) || (d.participant_names is map && d.participant_names.size() <= 200))
+        && (!('typing' in d) || (d.typing is map && d.typing.size() <= 200))
+        && (!('unread_counts' in d) || (d.unread_counts is map && d.unread_counts.size() <= 200))
+        && (!('blocked_pairs' in d) || d.blocked_pairs.size() == 0)
         && (
           (d.type == 'direct'
             && isMemberOfOrg(org)
             && request.auth.uid in d.participants && d.participants.size() == 2
             && (!userDocExists(d.participants[0] == request.auth.uid ? d.participants[1] : d.participants[0])
                 || isMemberOfOrgForUid(d.participants[0] == request.auth.uid ? d.participants[1] : d.participants[0], org)))
-          || (d.type == 'group' && isMemberOfOrg(org) && isTeacherOrAdmin() && request.auth.uid in d.participants)
+          || (d.type == 'group' && isMemberOfOrg(org) && isTenantTeacherOrAdmin(org) && request.auth.uid in d.participants && d.participants.size() >= 2)
           || (d.type in ['broadcast', 'global'] && isTenantAdmin(org))
         );
     }
@@ -938,16 +1049,51 @@ service cloud.firestore {
         && d.type in ['direct', 'group', 'broadcast', 'global']
         && d.type == r.type && d.created_by == r.created_by && d.created_at == r.created_at
         && requestOrgId() == org
-        && optStr(d, 'name', 120) && optStr(d, 'last_message', 1000)
+        && d.get('organization_id', null) == r.get('organization_id', null)
+        && optStr(d, 'name', 120) && optStr(d, 'last_message', 1000) && optStr(d, 'last_sender_id', 128)
         && optList(d, 'participants', 200)
         && optList(d, 'pinned_by', 500) && optList(d, 'hidden_by', 500)
         && optList(d, 'archived_by', 500) && optList(d, 'muted_by', 500) && optList(d, 'blocked_pairs', 200)
+        && (!('participant_names' in d) || (d.participant_names is map && d.participant_names.size() <= 200))
+        && (!('typing' in d) || (d.typing is map && d.typing.size() <= 200))
+        && (!('unread_counts' in d) || (d.unread_counts is map && d.unread_counts.size() <= 200))
         && (
-          isTenantAdmin(org)
+          (isTenantAdmin(org) && (d.type != 'direct' || d.participants == r.participants))
           || (!(d.type in ['broadcast', 'global']) && isChatParticipant()
-              && diffKeys.hasOnly(['last_message', 'last_sender_id', 'updated_at', 'typing', 'unread_counts', 'pinned_by', 'hidden_by', 'archived_by', 'muted_by', 'blocked_pairs']))
+              && diffKeys.hasOnly(['last_message', 'last_sender_id', 'updated_at', 'typing', 'unread_counts', 'pinned_by', 'hidden_by', 'archived_by', 'muted_by', 'blocked_pairs'])
+              && (!diffKeys.hasAny(['last_sender_id']) || d.last_sender_id == request.auth.uid)
+              && (!diffKeys.hasAny(['last_message']) || d.get('last_sender_id', '') == request.auth.uid)
+              && (!diffKeys.hasAny(['typing']) || (d.typing is map && d.typing.diff(r.get('typing', {})).affectedKeys().hasOnly([request.auth.uid])))
+              && (!diffKeys.hasAny(['unread_counts']) || (
+                d.unread_counts is map
+                && d.unread_counts.keys().hasOnly(r.participants)
+                && (
+                  (d.get('last_sender_id', '') == request.auth.uid && diffKeys.hasAny(['updated_at']))
+                    ? d.unread_counts.get(request.auth.uid, 0) == 0
+                    : (d.unread_counts.diff(r.get('unread_counts', {})).affectedKeys().hasOnly([request.auth.uid])
+                       && d.unread_counts.get(request.auth.uid, 0) == 0)
+                )
+              ))
+              && (!diffKeys.hasAny(['pinned_by']) || isSelfOnlyListToggle(r.get('pinned_by', []), d.pinned_by, 500))
+              && (!diffKeys.hasAny(['hidden_by']) || isSelfOnlyListToggle(r.get('hidden_by', []), d.hidden_by, 500))
+              && (!diffKeys.hasAny(['archived_by']) || isSelfOnlyListToggle(r.get('archived_by', []), d.archived_by, 500))
+              && (!diffKeys.hasAny(['muted_by']) || isSelfOnlyListToggle(r.get('muted_by', []), d.muted_by, 500))
+              && (!diffKeys.hasAny(['blocked_pairs']) || (
+                r.type == 'direct'
+                && r.participants.size() == 2
+                && isSelfOnlyKeyToggle(
+                  r.get('blocked_pairs', []),
+                  d.blocked_pairs,
+                  request.auth.uid + ':' + (r.participants[0] == request.auth.uid ? r.participants[1] : r.participants[0]),
+                  200
+                )
+              )))
           || (d.type in ['broadcast', 'global']
-              && diffKeys.hasOnly(['pinned_by', 'hidden_by', 'archived_by', 'muted_by']))
+              && diffKeys.hasOnly(['pinned_by', 'hidden_by', 'archived_by', 'muted_by'])
+              && (!diffKeys.hasAny(['pinned_by']) || isSelfOnlyListToggle(r.get('pinned_by', []), d.pinned_by, 500))
+              && (!diffKeys.hasAny(['hidden_by']) || isSelfOnlyListToggle(r.get('hidden_by', []), d.hidden_by, 500))
+              && (!diffKeys.hasAny(['archived_by']) || isSelfOnlyListToggle(r.get('archived_by', []), d.archived_by, 500))
+              && (!diffKeys.hasAny(['muted_by']) || isSelfOnlyListToggle(r.get('muted_by', []), d.muted_by, 500)))
         );
     }
 
@@ -1034,13 +1180,22 @@ service cloud.firestore {
         && (chat.type in ['broadcast', 'global'] || request.auth.uid in chat.participants || isTenantAdmin(chatOrg))
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read_by'])
-            && d.text == r.text && d.read_by is list && d.read_by.size() <= 500
+            && d.text == r.text
+            && isSelfOnlyListAdd(r.get('read_by', []), d.read_by, 500)
             && request.auth.uid in request.resource.data.read_by)
           || (diffKeys.hasOnly(['status', 'delivered_at', 'seen_at', 'read_by'])
-            && d.status in ['delivered', 'seen'] && d.read_by is list && d.read_by.size() <= 500 && request.auth.uid in d.read_by)
+            && request.auth.uid != r.sender_id
+            && d.status in ['delivered', 'seen']
+            && !(r.get('status', '') == 'seen' && d.status == 'delivered')
+            && (!diffKeys.hasAny(['read_by']) || (isSelfOnlyListAdd(r.get('read_by', []), d.read_by, 500) && request.auth.uid in d.read_by)))
           || (diffKeys.hasOnly(['deleted_for'])
-            && d.text == r.text && d.deleted_for is list && d.deleted_for.size() <= 500 && request.auth.uid in d.deleted_for)
-          || (diffKeys.hasOnly(['reactions']) && request.resource.data.reactions is map)
+            && d.text == r.text
+            && isSelfOnlyListAdd(r.get('deleted_for', []), d.deleted_for, 500)
+            && request.auth.uid in d.deleted_for)
+          || (diffKeys.hasOnly(['reactions'])
+            && request.resource.data.reactions is map
+            && d.reactions.diff(r.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+            && (!(request.auth.uid in d.reactions) || (d.reactions[request.auth.uid] is string && d.reactions[request.auth.uid].size() > 0 && d.reactions[request.auth.uid].size() <= 16)))
           || ((request.auth.uid == r.sender_id || isTenantAdmin(chatOrg))
             && diffKeys.hasOnly(['text', 'deleted_for_everyone', 'is_deleted', 'unsent_by', 'unsent_at', 'media_url', 'media_path', 'media_name'])
             && (!diffKeys.hasAny(['media_path']) || d.media_path == '')
@@ -1068,24 +1223,44 @@ service cloud.firestore {
 
     function isValidStatusCreate() {
       let d = request.resource.data;
-      return isTenantTeacherOrAdmin(requestOrgId())
+      let org = requestOrgId();
+      return isTenantTeacherOrAdmin(org)
         && hasOnlyAllowedKeys(d, ['user_id', 'organization_id', 'user_name', 'role', 'text', 'media_url', 'media_type', 'audio_title', 'duration_ms', 'likes', 'comments', 'created_at', 'audience', 'audience_user_ids', 'hidden_user_ids', 'muted_by', 'reaction_counts', 'expires_at_ms'])
         && d.user_id == request.auth.uid
         && optOrgStr(d)
         && reqStr(d, 'user_name', 1, 120)
-        && d.role in ['teacher', 'admin']
+        && ((d.role == 'admin' && isTenantAdmin(org)) || (d.role == 'teacher' && isTenantTeacherOrAdmin(org)))
         && d.text is string && d.text.size() <= 2000
         && (!('media_url' in d) || isBlankOrHttpsUrl(d.media_url))
         && (!('media_type' in d) || d.media_type in ['', 'image', 'video', 'audio'])
         && optStr(d, 'audio_title', 200)
         && optNumRange(d, 'duration_ms', 0, 3600000)
-        && d.likes is list && d.likes.size() <= 500
-        && d.comments is list && d.comments.size() <= 200
+        && d.likes is list && d.likes.size() == 0
+        && d.comments is list && d.comments.size() == 0
         && (!('audience' in d) || d.audience in ['everyone', 'teachers', 'students', 'custom'])
-        && optList(d, 'audience_user_ids', 500) && optList(d, 'hidden_user_ids', 500) && optList(d, 'muted_by', 500)
-        && (!('reaction_counts' in d) || d.reaction_counts is map)
+        && optList(d, 'audience_user_ids', 500)
+        && (!('hidden_user_ids' in d) || (d.hidden_user_ids is list && d.hidden_user_ids.size() == 0))
+        && (!('muted_by' in d) || (d.muted_by is list && d.muted_by.size() == 0))
+        && (!('reaction_counts' in d) || (d.reaction_counts is map && d.reaction_counts.size() == 0))
         && (!('expires_at_ms' in d) || d.expires_at_ms is number)
         && d.created_at is timestamp;
+    }
+
+    function isValidStatusOwnerOrAdminUpdate() {
+      let d = request.resource.data;
+      let r = resource.data;
+      let diffKeys = d.diff(r).affectedKeys();
+      return (isTenantAdmin(resourceOrgId()) || (isMemberOfOrg(resourceOrgId()) && r.user_id == request.auth.uid))
+        && diffKeys.hasOnly(['text', 'media_url', 'media_type', 'audio_title', 'duration_ms', 'audience', 'audience_user_ids'])
+        && d.user_id == r.user_id && d.role == r.role && d.created_at == r.created_at
+        && d.get('organization_id', null) == r.get('organization_id', null)
+        && d.text is string && d.text.size() <= 2000
+        && (!('media_url' in d) || isBlankOrHttpsUrl(d.media_url))
+        && (!('media_type' in d) || d.media_type in ['', 'image', 'video', 'audio'])
+        && optStr(d, 'audio_title', 200)
+        && optNumRange(d, 'duration_ms', 0, 3600000)
+        && (!('audience' in d) || d.audience in ['everyone', 'teachers', 'students', 'custom'])
+        && optList(d, 'audience_user_ids', 500);
     }
 
     function isValidStatusInteractionUpdate() {
@@ -1093,17 +1268,15 @@ service cloud.firestore {
       let r = resource.data;
       let diffKeys = d.diff(r).affectedKeys();
       return isMemberOfOrg(resourceOrgId())
-        && diffKeys.hasOnly(['likes', 'comments', 'hidden_user_ids', 'muted_by', 'reaction_counts'])
+        && diffKeys.hasOnly(['likes', 'hidden_user_ids', 'muted_by'])
         && d.user_id == r.user_id && d.user_name == r.user_name && d.role == r.role && d.text == r.text
         && (!('media_url' in r) || d.media_url == r.media_url)
         && (!('media_type' in r) || d.media_type == r.media_type)
         && d.created_at == r.created_at
         && d.get('organization_id', null) == r.get('organization_id', null)
-        && d.likes is list && d.likes.size() <= 500
-        && d.comments is list && d.comments.size() <= 200
-        && optList(d, 'hidden_user_ids', 500) && optList(d, 'muted_by', 500)
-        && (!diffKeys.hasAny(['hidden_user_ids']) || request.auth.uid in d.hidden_user_ids)
-        && (!diffKeys.hasAny(['muted_by']) || !('muted_by' in r) || d.muted_by.size() != r.muted_by.size());
+        && (!diffKeys.hasAny(['likes']) || isSelfOnlyListToggle(r.get('likes', []), d.likes, 500))
+        && (!diffKeys.hasAny(['hidden_user_ids']) || (isSelfOnlyListAdd(r.get('hidden_user_ids', []), d.hidden_user_ids, 500) && request.auth.uid in d.hidden_user_ids))
+        && (!diffKeys.hasAny(['muted_by']) || isSelfOnlyListToggle(r.get('muted_by', []), d.muted_by, 500));
     }
 
     function parentStatusOrgId(statusId) {
@@ -1297,17 +1470,39 @@ service cloud.firestore {
     function isValidStudentLiveClassFieldUpdate() {
       let d = request.resource.data;
       let r = resource.data;
+      let prevQueue = r.get('recitation_queue', []);
+      let nextQueue = d.get('recitation_queue', []);
+      let addedQueue = nextQueue.removeAll(prevQueue);
+      let removedQueue = prevQueue.removeAll(nextQueue);
       return r.get('status', '') == 'live'
         && requestOrgId() == resourceOrgId()
-        && d.updated_at is timestamp
+        && d.get('organization_id', null) == r.get('organization_id', null)
+        && d.updated_at == request.time
+        && d.diff(r).affectedKeys().hasOnly(['recitation_queue', 'updated_at'])
+        && d.teacher_id == r.teacher_id && d.course_id == r.course_id && d.status == r.status
+        && (!('meet_url' in r) || d.meet_url == r.meet_url)
+        && d.created_at == r.created_at
+        && ('recitation_queue' in d) && prevQueue is list && nextQueue is list && nextQueue.size() <= 200
         && (
-          (d.diff(r).affectedKeys().hasOnly(['recitation_queue', 'updated_at'])
-            && d.teacher_id == r.teacher_id && d.course_id == r.course_id && d.status == r.status
-            && (!('meet_url' in r) || d.meet_url == r.meet_url)
-            && d.created_at == r.created_at
-            && ('recitation_queue' in d) && d.recitation_queue is list && d.recitation_queue.size() <= 200)
-          || (d.diff(r).affectedKeys().hasOnly(['participant_count', 'updated_at'])
-            && d.participant_count is number && d.participant_count >= 0 && d.participant_count <= 500)
+          // Raise own hand: preserve all existing queue items and add exactly one 'waiting' item for self.
+          (nextQueue.size() == prevQueue.size() + 1
+            && nextQueue.hasAll(prevQueue)
+            && addedQueue.size() == 1
+            && addedQueue[0] is map
+            && addedQueue[0].keys().hasOnly(['uid', 'name', 'status', 'requested_at_ms'])
+            && addedQueue[0].uid == request.auth.uid
+            && addedQueue[0].status == 'waiting'
+            && addedQueue[0].name is string
+            && addedQueue[0].name.size() > 0
+            && addedQueue[0].name.size() <= 120
+            && addedQueue[0].requested_at_ms is number)
+          // Lower own hand: remove only an entry belonging to request.auth.uid.
+          || (prevQueue.size() > 0
+            && nextQueue.size() == prevQueue.size() - 1
+            && prevQueue.hasAll(nextQueue)
+            && removedQueue.size() == 1
+            && removedQueue[0] is map
+            && removedQueue[0].get('uid', '') == request.auth.uid)
         )
         && userDocExists(request.auth.uid)
         && canAccessLiveClassAsUser(r, resourceOrgId(), userDoc(request.auth.uid));
@@ -1554,17 +1749,21 @@ service cloud.firestore {
               && r.status == 'pending'
               && changed.hasOnly(['status', 'updated_at'])
               && d.status == 'approved'
-              && (!exists(orgPath)
-                  || get(orgPath).data.get('auto_approve_verified_students', true) != false)
+              && exists(orgPath)
+              && get(orgPath).data.get('status', '') in ['active', 'trial']
+              && get(orgPath).data.get('auto_approve_verified_students', false) == true
               && optTs(d, 'updated_at'))
             || (request.auth.token.email_verified == true
               && r.get('status', 'approved') in ['approved', 'active']
               && changed.hasOnly(['name', 'name_updated_at', 'updated_at'])
               && reqStr(d, 'name', 3, 40)
               && !d.name.lower().matches('.*(admin|moderator|principal|ustaadha|ustadha|founder|system).*')
-              && d.name_updated_at is timestamp && d.updated_at is timestamp
-              && (!('name_updated_at' in r) || d.name_updated_at >= r.name_updated_at + duration.value(30, 'd')))
+              && d.name_updated_at == request.time
+              && d.updated_at == request.time
+              && (!('name_updated_at' in r) || request.time >= r.name_updated_at + duration.value(30, 'd')))
             || (r.status == 'pending'
+              && !changed.hasAny(['organization_id'])
+              && d.created_at == r.created_at
               && d.role == 'student' && d.status == 'pending'
               && (d.email == r.email || (request.auth.token.get('email', null) is string && d.email.lower() == request.auth.token.get('email', '').lower()))
               && reqStr(d, 'email', 3, 160) && d.created_at is timestamp
@@ -1582,12 +1781,18 @@ service cloud.firestore {
 
       function canUpdateUserDocument(uid) {
         let resOrg = resourceOrgId();
-        return requestOrgId() == resOrg
-          && (
+        let orgChanged = request.resource.data.diff(resource.data).affectedKeys().hasAny(['organization_id']);
+        return (
             isValidSelfUserUpdate(uid)
-            || ((!isSelf(uid) || resource.data.get('role', '') in ['admin', 'super_admin'])
-                && isTenantAdmin(resOrg)
-                && isValidUserUpdateByAdmin())
+            && !orgChanged
+            && requestOrgId() == resOrg
+          ) || (
+            (!isSelf(uid) || resource.data.get('role', '') in ['admin', 'super_admin'])
+            && (
+              isSuperAdmin()
+              || (isTenantAdmin(resOrg) && !orgChanged && requestOrgId() == resOrg)
+            )
+            && isValidUserUpdateByAdmin()
           );
       }
 
@@ -1777,23 +1982,46 @@ service cloud.firestore {
           )
         ));
       allow create: if isTenantTeacherOrAdmin(requestOrgId())
-        && (isOwner() || userDoc(request.auth.uid).role in ['admin', 'super_admin'] || request.resource.data.marked_by_uid == request.auth.uid || isTeacherAssignedToCourse(request.resource.data.get('course_id', '')))
-        && isValidAttendanceRecord();
-      allow update: if isTenantTeacherOrAdmin(resourceOrgId())
-        && (isOwner() || userDoc(request.auth.uid).role in ['admin', 'super_admin'] || isAttendanceRecordUnchangedOwner())
         && isValidAttendanceRecord()
-        && requestOrgId() == resourceOrgId();
+        && (
+          isTenantAdmin(requestOrgId())
+          || request.resource.data.get('course_id', '') == ''
+          || isTeacherAssignedToCourse(request.resource.data.get('course_id', ''))
+        )
+        && (!('course_id' in request.resource.data)
+            || request.resource.data.course_id == ''
+            || !exists(/databases/$(database)/documents/courses/$(request.resource.data.course_id))
+            || courseMatchesOrg(request.resource.data.course_id, requestOrgId()));
+      allow update: if isTenantTeacherOrAdmin(resourceOrgId())
+        && isValidAttendanceRecord()
+        && requestOrgId() == resourceOrgId()
+        && request.resource.data.get('organization_id', null) == resource.data.get('organization_id', null)
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at)
+        && (
+          isTenantAdmin(resourceOrgId())
+          || (isAttendanceRecordUnchangedOwner()
+              && (resource.data.get('marked_by_uid', '') == request.auth.uid
+                  || isTeacherAssignedToCourse(resource.data.get('course_id', ''))))
+        )
+        && (!('course_id' in request.resource.data)
+            || request.resource.data.course_id == ''
+            || !exists(/databases/$(database)/documents/courses/$(request.resource.data.course_id))
+            || courseMatchesOrg(request.resource.data.course_id, resourceOrgId()));
       allow delete: if isTenantAdmin(resourceOrgId());
     }
 
     // notifications collection
     match /notifications/{notificationId} {
       allow get: if canReadNotification();
-      allow list: if isTenantAdmin(resourceOrgId())
-        || (isMemberOfOrg(resourceOrgId()) && resource.data.user_id in ['all', 'role_targeted', request.auth.uid]);
+      allow list: if isTenantAdmin(resourceOrgId()) || canReadNotification();
       allow create: if isValidNotificationCreate();
       allow update: if requestOrgId() == resourceOrgId()
-        && ((isTenantAdmin(resourceOrgId()) && isValidNotificationWrite()) || isValidNotificationReadUpdate());
+        && request.resource.data.get('organization_id', null) == resource.data.get('organization_id', null)
+        && ((isTenantAdmin(resourceOrgId())
+              && isValidNotificationWrite()
+              && request.resource.data.created_at == resource.data.created_at
+              && request.resource.data.get('actor_id', null) == resource.data.get('actor_id', null))
+            || isValidNotificationReadUpdate());
       allow delete: if isTenantAdmin(resourceOrgId());
     }
 
@@ -1817,7 +2045,7 @@ service cloud.firestore {
     match /status_updates/{statusId} {
       allow read: if isMemberOfOrg(resourceOrgId());
       allow create: if isValidStatusCreate();
-      allow update: if isValidStatusInteractionUpdate();
+      allow update: if isValidStatusOwnerOrAdminUpdate() || isValidStatusInteractionUpdate();
       allow delete: if isTenantAdmin(resourceOrgId())
         || (isMemberOfOrg(resourceOrgId()) && resource.data.user_id == request.auth.uid);
     }
@@ -2073,10 +2301,13 @@ service cloud.firestore {
       allow update: if isValidStaffSubmissionWrite(true)
         || (isApprovedVerifiedUser()
           && isMemberOfOrg(resourceOrgId())
+          && !(resource.data.get('status', '') in ['reviewed', 'graded'])
           && resource.data.user_id == request.auth.uid
           && request.resource.data.user_id == resource.data.user_id
           && request.resource.data.assignment_id == resource.data.assignment_id
           && requestOrgId() == resourceOrgId()
+          && request.resource.data.get('organization_id', null) == resource.data.get('organization_id', null)
+          && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at)
           && isValidStudentSubmissionWrite()
           && request.resource.data.status == 'submitted');
       allow delete: if isTenantAdmin(resourceOrgId());
@@ -2160,10 +2391,15 @@ service cloud.firestore {
         allow read: if canReadLiveClassData(liveClassDoc(classId).data);
         allow create: if isSelf(userId)
           && isValidLiveParticipantShape(request.resource.data, classId, userId)
+          && (isSuperAdmin() || request.resource.data.role == roleOf(userId))
+          && request.resource.data.get('force_muted', false) == false
+          && !('moderation' in request.resource.data)
           && canJoinLiveClassData(liveClassDoc(classId).data);
         allow update: if isValidLiveParticipantShape(request.resource.data, classId, userId) && (
           (isSelf(userId)
             && canJoinLiveClassData(liveClassDoc(classId).data)
+            && request.resource.data.user_id == resource.data.user_id
+            && request.resource.data.role == resource.data.role
             && request.resource.data.get('force_muted', false) == resource.data.get('force_muted', false)
             && (('moderation' in request.resource.data) == ('moderation' in resource.data))
             && (!('moderation' in resource.data) || request.resource.data.moderation == resource.data.moderation)
@@ -2199,14 +2435,24 @@ service cloud.firestore {
             'text', 'is_announcement', 'is_pinned', 'is_deleted', 'created_at', 'updated_at'
           ])
           && isSignedIn()
+          && optStr(request.resource.data, 'id', 128)
           && request.resource.data.class_id == classId
           && request.resource.data.sender_id == request.auth.uid
+          && (!('sender_role' in request.resource.data) || (
+            request.resource.data.sender_role in ['student', 'teacher', 'assistant_teacher', 'moderator', 'admin', 'super_admin']
+            && (userDocExists(request.auth.uid)
+              ? request.resource.data.sender_role == roleOf(request.auth.uid)
+              : (isSuperAdmin() && request.resource.data.sender_role == 'super_admin'))
+          ))
           && ('organization_id' in request.resource.data)
           && request.resource.data.organization_id is string && request.resource.data.organization_id.size() > 0
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
           && request.resource.data.sender_name is string && request.resource.data.sender_name.size() > 0 && request.resource.data.sender_name.size() <= 100
+          && optBool(request.resource.data, 'is_announcement')
+          && optBool(request.resource.data, 'is_pinned')
           && request.resource.data.is_deleted == false
           && request.resource.data.created_at is timestamp
+          && optTs(request.resource.data, 'updated_at')
           && request.resource.data.organization_id == liveClassOrgId(liveClassDoc(classId).data)
           && canReadLiveClassDataNormalized(liveClassDoc(classId).data, request.resource.data.organization_id)
           && (
@@ -2223,6 +2469,7 @@ service cloud.firestore {
             request.auth.uid == resource.data.sender_id
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_deleted', 'updated_at'])
             && request.resource.data.is_deleted == true
+            && optTs(request.resource.data, 'updated_at')
           )
           || (
             isLiveClassTeacherOrAdmin(liveClassDoc(classId).data)
@@ -2232,8 +2479,15 @@ service cloud.firestore {
             ])
             && request.resource.data.class_id == resource.data.class_id
             && request.resource.data.sender_id == resource.data.sender_id
+            && request.resource.data.sender_name == resource.data.sender_name
+            && request.resource.data.get('sender_role', null) == resource.data.get('sender_role', null)
             && request.resource.data.organization_id == resource.data.organization_id
             && request.resource.data.created_at == resource.data.created_at
+            && request.resource.data.is_deleted is bool
+            && optBool(request.resource.data, 'is_announcement')
+            && optBool(request.resource.data, 'is_pinned')
+            && optStr(request.resource.data, 'text', 2000)
+            && optTs(request.resource.data, 'updated_at')
           );
 
         allow delete: if isLiveClassTeacherOrAdmin(liveClassDoc(classId).data) || isSuperAdmin();
@@ -2395,9 +2649,28 @@ service cloud.firestore {
 
     // Phase 50: Multi-Tenant SaaS Organizations & Memberships
     match /organizations/{organizationId} {
+      // TODO(v1.0.38+): Public read of active/trial org docs is retained temporarily for
+      // backward-compatibility with Play Store v1.0.34/v1.0.37 unauthenticated select-madrasa
+      // directory loads. Once v1.0.38+ rolls out and clients read
+      // /organizations/{organizationId}/private/billing for payment details, remove bank/UPI/contact
+      // PII fields from this public doc and/or replace directory reads with /organization_public/{organizationId}.
       allow read: if resource.data.status in ['active', 'trial'] || isMemberOfOrg(organizationId);
       // Only Super Admin can directly create, update, or archive organizations
       allow create, update, delete: if isSuperAdmin();
+
+      // Locked private subcollection (e.g. /organizations/{organizationId}/private/billing)
+      // containing bank account, UPI, and internal contact PII. Written by Super Admin / Cloud Functions Admin SDK.
+      match /private/{docId} {
+        allow read: if isSuperAdmin() || (isApprovedVerifiedUser() && isMemberOfOrg(organizationId));
+        allow create, update, delete: if isSuperAdmin();
+      }
+    }
+
+    // Public directory projection of active/trial organizations (non-PII fields only).
+    // Populated exclusively by Cloud Functions / Admin SDK.
+    match /organization_public/{organizationId} {
+      allow read: if resource.data.status in ['active', 'trial'] || isSuperAdmin() || isMemberOfOrg(organizationId);
+      allow write: if false;
     }
 
     // Suffah Portal Madrasa Onboarding Leads (created server-side via submitMadrasaLead)
@@ -2458,25 +2731,14 @@ service cloud.firestore {
     }
 
     match /notification_dedupe/{dedupeId} {
-      allow read: if isMemberOfOrg(resourceOrgId());
-      allow create: if isMemberOfOrg(requestOrgId())
-        && hasOnlyAllowedKeys(request.resource.data, ['created_at', 'created_at_ms', 'dedupe_id', 'notification_id', 'recipient_id', 'user_id', 'actor_id', 'organization_id', 'channel', 'event', 'title'])
-        && (!('actor_id' in request.resource.data) || request.resource.data.actor_id == request.auth.uid)
-        && optStr(request.resource.data, 'notification_id', 160)
-        && optStr(request.resource.data, 'recipient_id', 128)
-        && optStr(request.resource.data, 'user_id', 128)
-        && request.resource.data.created_at is timestamp;
-      allow update, delete: if false;
+      // Server-side Admin SDK only — prevents cross-user notification metadata leaks and dedupe poisoning.
+      allow read, write: if false;
     }
 
     match /notification_delivery_logs/{logId} {
-      allow read: if isTenantAdmin(resourceOrgId())
-        || (isMemberOfOrg(resourceOrgId()) && resource.data.recipient_id == request.auth.uid);
-      allow create, update: if isMemberOfOrg(requestOrgId())
-        && (!('recipient_id' in request.resource.data) || request.resource.data.recipient_id == request.auth.uid || isTenantTeacherOrAdmin(requestOrgId()))
-        && request.resource.data.keys().size() <= 25
-        && (resource == null || requestOrgId() == resourceOrgId());
-      allow delete: if false;
+      // Delivery telemetry is immutable from clients; read restricted to super_admin or matching org admin.
+      allow read: if isSuperAdmin() || isTenantAdmin(resourceOrgId());
+      allow create, update, delete: if false;
     }
 
     // quiz_attempt_locks — written by Cloud Functions only (anti-cheat).
@@ -2721,14 +2983,37 @@ service cloud.firestore {
 
     match /admission_inquiries/{inquiryId} {
       allow read, delete: if isTenantAdmin(resourceOrgId());
-      allow update: if isTenantAdmin(resourceOrgId()) && requestOrgId() == resourceOrgId();
-      allow create: if isSignedIn()
-        && (!userDocExists(request.auth.uid) || requestOrgId() == userOrgId(request.auth.uid))
-        && hasOnlyAllowedKeys(request.resource.data, ['student_name', 'whatsapp_number', 'email', 'course_id', 'course_name', 'notes', 'organization_id', 'status', 'created_at'])
+      allow update: if isTenantAdmin(resourceOrgId())
+        && requestOrgId() == resourceOrgId()
+        && request.resource.data.get('organization_id', null) == resource.data.get('organization_id', null)
+        && request.resource.data.created_at == resource.data.created_at
+        && hasOnlyAllowedKeys(request.resource.data, ['student_name', 'whatsapp_number', 'email', 'course_id', 'course_name', 'notes', 'organization_id', 'status', 'created_at', 'updated_at'])
         && reqStr(request.resource.data, 'student_name', 1, 120)
         && reqStr(request.resource.data, 'whatsapp_number', 7, 30)
+        && optStr(request.resource.data, 'email', 160)
+        && optStr(request.resource.data, 'course_id', 128)
+        && optStr(request.resource.data, 'course_name', 160)
         && optStr(request.resource.data, 'notes', 1500)
-        && request.resource.data.created_at is timestamp;
+        && optOrgStr(request.resource.data)
+        && (!('status' in request.resource.data) || request.resource.data.status in ['new', 'pending', 'contacted', 'approved', 'rejected', 'closed'])
+        && optTs(request.resource.data, 'updated_at');
+      allow create: if isSignedIn()
+        && hasOnlyAllowedKeys(request.resource.data, ['student_name', 'whatsapp_number', 'email', 'course_id', 'course_name', 'notes', 'organization_id', 'status', 'created_at'])
+        && (
+          userDocExists(request.auth.uid)
+            ? requestOrgId() == userOrgId(request.auth.uid)
+            : (exists(/databases/$(database)/documents/organizations/$(requestOrgId()))
+                && get(/databases/$(database)/documents/organizations/$(requestOrgId())).data.get('status', '') in ['active', 'trial'])
+        )
+        && reqStr(request.resource.data, 'student_name', 1, 120)
+        && reqStr(request.resource.data, 'whatsapp_number', 7, 30)
+        && optStr(request.resource.data, 'email', 160)
+        && optStr(request.resource.data, 'course_id', 128)
+        && optStr(request.resource.data, 'course_name', 160)
+        && optStr(request.resource.data, 'notes', 1500)
+        && optOrgStr(request.resource.data)
+        && (!('status' in request.resource.data) || request.resource.data.status in ['new', 'pending'])
+        && request.resource.data.created_at == request.time;
     }
 
     match /onboarding_communications/{userId} {

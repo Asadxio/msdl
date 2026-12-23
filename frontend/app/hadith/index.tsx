@@ -156,7 +156,7 @@ export default function HadithLibraryIndexScreen() {
             color={activeTab === 'collections' ? COLORS.primary : COLORS.textMuted}
           />
           <Text style={[styles.tabLabel, activeTab === 'collections' && styles.tabLabelActive]}>
-            Collections (7)
+            Collections
           </Text>
         </TouchableOpacity>
 

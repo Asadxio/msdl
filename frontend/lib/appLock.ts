@@ -311,6 +311,19 @@ export function resetFailedAttempts(): void {
   appLockLockout.resetSyncMirror();
 }
 
+export async function clearAppLockSecretsOnSignOut(): Promise<void> {
+  _sessionUnlocked = false;
+  _lastBackgroundTimestamp = 0;
+  try {
+    await safeDeleteSecureItem(APP_LOCK_SECURE_PIN_KEY);
+    await safeDeleteSecureItem('msdl_taharat_pin_v2');
+    await safeDeleteSecureItem('msdl_taharat_lockout_v2');
+    await appLockLockout.reset();
+  } catch {
+    // Non-fatal during sign-out cleanup
+  }
+}
+
 /**
  * Simulates an app cold-restart in unit tests (clears only RAM state, preserves SecureStore).
  */

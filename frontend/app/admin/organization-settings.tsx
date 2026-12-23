@@ -119,7 +119,7 @@ export default function OrganizationSettingsScreen() {
       setInstagram(activeOrg.instagram || '');
       setYoutubeLink(activeOrg.youtube_link || '');
       setTelegramLink(activeOrg.telegram_link || '');
-      setAutoApproveVerified(activeOrg.auto_approve_verified_students !== false);
+      setAutoApproveVerified(activeOrg.auto_approve_verified_students === true);
       setRazorpayEnabled(activeOrg.razorpay_enabled !== false);
       setDirectUpiEnabled(activeOrg.direct_upi_enabled !== false);
       setMinAttendancePercent(String(activeOrg.min_attendance_percent ?? 75));
@@ -159,7 +159,7 @@ export default function OrganizationSettingsScreen() {
     setInstagram(org.instagram || '');
     setYoutubeLink(org.youtube_link || '');
     setTelegramLink(org.telegram_link || '');
-    setAutoApproveVerified(org.auto_approve_verified_students !== false);
+    setAutoApproveVerified(org.auto_approve_verified_students === true);
     setRazorpayEnabled(org.razorpay_enabled !== false);
     setDirectUpiEnabled(org.direct_upi_enabled !== false);
     setMinAttendancePercent(String(org.min_attendance_percent ?? 75));
@@ -203,7 +203,7 @@ export default function OrganizationSettingsScreen() {
       instagram !== (activeOrg.instagram || '') ||
       youtubeLink !== (activeOrg.youtube_link || '') ||
       telegramLink !== (activeOrg.telegram_link || '') ||
-      autoApproveVerified !== (activeOrg.auto_approve_verified_students !== false) ||
+      autoApproveVerified !== (activeOrg.auto_approve_verified_students === true) ||
       razorpayEnabled !== (activeOrg.razorpay_enabled !== false) ||
       directUpiEnabled !== (activeOrg.direct_upi_enabled !== false) ||
       minAttendancePercent !== String(activeOrg.min_attendance_percent ?? 75) ||

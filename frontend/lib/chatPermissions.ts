@@ -115,7 +115,7 @@ export function canSendMessage(
   // Check blocked pairs
   if (Array.isArray(chat.blocked_pairs) && chat.blocked_pairs.length > 0) {
     const isBlocked = chat.blocked_pairs.some(
-      (pair) => pair.includes(currentUser.uid),
+      (pair) => typeof pair === 'string' && pair.split(':').includes(currentUser.uid),
     );
     if (isBlocked) return false;
   }

@@ -41,6 +41,7 @@ type PaymentRecord = {
   provider_order_id?: string;
   provider_payment_id?: string;
   transaction_ref?: string;
+  proof_url?: string;
   source?: string;
   course_id?: string;
   course_name?: string;
@@ -309,7 +310,9 @@ export default function PaymentHistoryScreen() {
       amount: displayAmt,
       category: item.payment_type || item.type || (isDonation ? 'sadqah' : 'course_fee'),
       paymentDomain: isDonation ? 'donation' : 'academic_fee',
-      paymentMethod: item.provider ? 'Razorpay Online' : 'Standard Payment',
+      paymentMethod: String(item.provider_payment_id || '').startsWith('pay_')
+        ? 'Razorpay Online'
+        : (item.transaction_ref || item.proof_url ? 'Direct UPI / Bank Transfer' : 'Standard Payment'),
       transactionId: item.provider_payment_id || item.provider_order_id || item.transaction_ref,
       issueDateGregorian: dateStr,
       status: (item.state || item.status || 'succeeded').toUpperCase(),

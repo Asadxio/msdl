@@ -55,7 +55,7 @@
         <li><strong>Live audio classes:</strong> class metadata, participant lists, Agora audio session identifiers, microphone state, reconnect details, attendance duration, and audio recording metadata when recording is enabled by the teacher. In accordance with strict Islamic modesty (Purdah), video camera feeds are disabled.</li>
         <li><strong>Payments and donations:</strong> payment type, amount, submitted reference numbers, review status, admin notes, reconciliation/audit data, and enrollment updates. Do not submit card numbers or bank passwords in app text fields.</li>
         <li><strong>Notifications:</strong> Expo/Firebase push tokens, notification preferences, delivery metadata, and reminder history.</li>
-        <li><strong>Location (on-device only):</strong> Approximate and precise location is accessed only when using the Qibla Compass Finder and local prayer times calculator. Coordinates are processed ephemerally on your device and cached locally to compute compass heading toward the Kaaba (Makkah). We do not collect background location, track your movement, or share your coordinates with advertising networks or remote servers.</li>
+        <li><strong>Location &amp; utility APIs:</strong> Approximate and precise location is accessed only when using Prayer Times, Qibla Compass, and Nearby Masjids (never in the background and never sold or shared with ad networks). Most prayer calculation and Qibla math run on-device; when online features are used, coordinates may be sent transiently to <strong>AlAdhan</strong> (prayer/Hijri API fallback) and <strong>OpenStreetMap Overpass / Nominatim / Photon</strong> (Nearby Masjids &amp; city search).</li>
         <li><strong>Security and analytics:</strong> device/app diagnostics, operational logs, security events, abuse-prevention events, and error telemetry.</li>
       </ul>
 
@@ -65,8 +65,8 @@
       <h2>Tenant Data Isolation</h2>
       <p>Every member madrasa operates in an isolated environment. Student records, fee books, and academic grades belonging to one madrasa cannot be viewed or accessed by administrators or teachers of another madrasa.</p>
 
-      <h2>Third-Party Processors</h2>
-      <p>We use trusted service providers to operate the app, including Google Firebase for authentication, Firestore database, storage, and messaging; Agora for real-time live audio communications; Razorpay for fee vouchers where applicable; and Expo for push notification delivery.</p>
+      <h2>Third-Party Processors &amp; Device-Local Utilities</h2>
+      <p>We use trusted service providers to operate the app: <strong>Google Firebase</strong> (Authentication, Firestore, Storage, Realtime Database, Cloud Messaging, Crashlytics, App Check), <strong>Google Sign-In</strong>, <strong>Agora</strong> (live audio classes), <strong>Razorpay</strong> (online fee/donation processing where enabled), <strong>Expo</strong> (push notifications &amp; OTA updates), <strong>Google Gemini AI</strong> (AI Study Tutor, Flashcards &amp; Quiz generation via Cloud Functions), <strong>AlAdhan</strong> (prayer timetable/Hijri fallback), <strong>OpenStreetMap Overpass / Nominatim / Photon</strong> (Nearby Masjids &amp; city lookup), and <strong>Open Food Facts</strong> (Halal barcode product lookup). Several worship and learning utilities (including Tasbeeh, Prayer Tracker, Qaza, Ramadan, Zakat Hawl, Quran Notes, Duas bookmarks, Muhasabah, Taharat tracker, Flashcards, and offline downloads) store personal progress <strong>locally on your device</strong> using AsyncStorage/local storage rather than cloud sync.</p>
 
       <h2>Sharing</h2>
       <p>We do not sell personal data. We share data only as needed for app operations, support, legal compliance, safety review, payment/donation reconciliation, or with authorized administrators and teachers of your specific madrasa according to their verified roles.</p>

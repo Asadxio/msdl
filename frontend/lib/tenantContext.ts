@@ -237,9 +237,9 @@ export async function shouldAutoApproveVerifiedStudent(orgId?: string | null): P
     const cleanOrgId = (orgId || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
     const snap = await getDoc(doc(db, 'organizations', cleanOrgId));
     if (!snap.exists()) {
-      return true;
+      return false;
     }
-    return snap.data()?.auto_approve_verified_students !== false;
+    return snap.data()?.auto_approve_verified_students === true;
   } catch (err) {
     console.warn('[TenantContext] Failed to read auto_approve_verified_students policy; keeping pending:', err);
     return false;
@@ -261,7 +261,7 @@ export async function ensureDefaultOrganization(): Promise<Organization> {
     name: DEFAULT_ORGANIZATION_NAME,
     name_arabic: 'مدرسۃ السالکات للبنات',
     slug: 'mslb',
-    phone: '+91-9999999999',
+    phone: '+91 63669 19122',
     email: 'support@suffahportal.com',
     website: 'https://suffah.nooreharam.com/',
     whatsapp_contact: 'https://wa.link/mrtyi1',

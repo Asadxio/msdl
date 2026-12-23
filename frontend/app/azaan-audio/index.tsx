@@ -438,8 +438,8 @@ export default function AzaanAudioScreen() {
                   <View style={styles.optionsRow}>
                     {(
                       [
-                        { id: 'full_azaan', label: 'مکمل اذان (Full Azaan)' },
-                        { id: 'takbeer_only', label: 'صرف تکبیر (Takbeer)' },
+                        { id: 'full_azaan', label: 'مکمل اذان (In-App Preview)' },
+                        { id: 'takbeer_only', label: 'صرف تکبیر (In-App Preview)' },
                         { id: 'beep', label: 'بیپ چائم (Chime)' },
                         { id: 'silent', label: 'خاموش (Silent)' },
                       ] as const

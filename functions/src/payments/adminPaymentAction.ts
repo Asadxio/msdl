@@ -72,6 +72,12 @@ export const adminPaymentAction = onCall(
       } else if (nextState === "rejected") {
         isValidTransition = ["pending", "submitted", "processing", "verified"].includes(currentState);
       } else if (nextState === "refunded") {
+        const providerPaymentId = String(pData.provider_payment_id || "");
+        if (providerPaymentId.startsWith("pay_")) {
+          throw invalidArgumentError(
+            "Online Razorpay payments must be refunded via adminRefundPayment so the Razorpay gateway refund is processed."
+          );
+        }
         isValidTransition = ["succeeded"].includes(currentState);
       }
 
@@ -137,6 +143,18 @@ export const adminPaymentAction = onCall(
             source: "admin_action",
           }, { merge: true });
         }
+      }
+
+      // Revoke course enrollment on manual/non-Razorpay academic refund
+      if (nextState === "refunded" && isAcademic && userId && courseId) {
+        const eRef = collections.enrollments().doc(`${userId}:${courseId}`);
+        tx.set(eRef, {
+          status: "refunded",
+          revoked_at: now,
+          revoked_at_ms: nowMs,
+          revoked_by: user.uid,
+          refund_payment_id: paymentId,
+        }, { merge: true });
       }
 
       // Audit log

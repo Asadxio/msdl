@@ -241,7 +241,11 @@ export async function executeAdminManageUser(
     throw permissionDeniedError("Cannot reassign a user to a different organization.");
   }
 
-  const effectiveOrgId = existingOrgId || requestedOrgId || normalizeOrgId(actor.organization_id, "mslb-main");
+  // Legacy users without organization_id belong strictly to 'mslb-main' (never caller-supplied org)
+  const effectiveOrgId = existingOrgId || "mslb-main";
+  if (requestedOrgId && effectiveOrgId !== requestedOrgId && actor.role !== "super_admin") {
+    throw permissionDeniedError("Cannot reassign a legacy or cross-organization user to a different organization.");
+  }
 
   await assertTenantMember(
     actor.uid,
@@ -534,7 +538,7 @@ export async function executeAdminBulkUpdateUsersStatus(
     const data = snap.data() || {};
     const targetOrg = typeof data.organization_id === "string" && data.organization_id.trim()
       ? data.organization_id.trim()
-      : scopedOrgId;
+      : "mslb-main";
 
     if (actor.role !== "super_admin" && targetOrg !== scopedOrgId) {
       throw permissionDeniedError(`Cross-organization target '${snap.id}' denied.`);

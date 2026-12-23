@@ -140,7 +140,7 @@ export default function OfflineDownloadsScreen() {
   }, [loadStats]);
 
   const handleDeleteSurah = async (surah: DownloadedSurahMeta) => {
-    await deleteDownloadedSurahAudio(surah.surahNumber);
+    await deleteDownloadedSurahAudio(surah.surahNumber, surah.qariId);
     showToast({ type: 'success', message: `Removed Surah ${surah.surahName} offline audio.` });
     await loadStats();
   };
@@ -279,7 +279,7 @@ export default function OfflineDownloadsScreen() {
                 <View style={styles.itemList}>
                   {surahs.map((s) => (
                     <View
-                      key={s.surahNumber}
+                      key={`${s.surahNumber}_${s.qariId || 'default'}`}
                       style={[styles.itemRow, { borderTopColor: colors.border }]}
                     >
                       <View style={[styles.numBadge, { backgroundColor: colors.emeraldTint }]}>
@@ -332,7 +332,7 @@ export default function OfflineDownloadsScreen() {
                 ) : null}
               </View>
               <Text style={[typography.caption, { color: colors.textMuted, marginTop: 8 }]}>
-                Private class recordings stay encrypted inside SUFFAH&apos;s app sandbox and are automatically purged when you sign out or switch campuses.
+                Private class recordings stay isolated inside SUFFAH&apos;s app-private sandbox and are automatically purged when you sign out or switch campuses.
               </Text>
             </AppCard>
 

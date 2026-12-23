@@ -362,7 +362,7 @@ export async function answerFatawaQuestion(params: {
       answered_by_uid: params.teacherUid,
       answered_by_name: params.teacherName || 'Muftiah / Ustaadha',
       answered_at: serverTimestamp(),
-      reference_kitab: params.referenceKitab?.trim() || 'Classical Books of Fiqh & Fatawa',
+      reference_kitab: params.referenceKitab?.trim() || '',
       is_public: params.isPublic,
       status: 'answered',
       updated_at: serverTimestamp(),

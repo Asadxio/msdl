@@ -138,6 +138,9 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
     soundRef.current = null;
     if (prev) {
       try {
+        prev.setActiveForLockScreen?.(false);
+      } catch {}
+      try {
         prev.setOnPlaybackStatusUpdate?.(null);
       } catch {}
       await prev.stopAsync().catch(() => {});
@@ -205,6 +208,15 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       soundRef.current = sound;
       setIsBuffering(false);
+      try {
+        sound.setActiveForLockScreen?.(
+          true,
+          {
+            title: track.titleEn || track.title || 'SUFFAH Audio',
+            artist: track.artistOrSource || track.subtitle || 'SUFFAH',
+          }
+        );
+      } catch {}
     } catch (err) {
       if (reqId === playRequestIdRef.current) {
         console.warn('[GlobalAudio] Failed to load track:', track.id, err);
@@ -218,6 +230,7 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (soundRef.current) {
       try {
         await soundRef.current.pauseAsync();
+        soundRef.current.setActiveForLockScreen?.(false);
         setIsPlaying(false);
       } catch {}
     }
@@ -227,6 +240,15 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (soundRef.current) {
       try {
         await soundRef.current.playAsync();
+        if (currentTrackRef.current) {
+          soundRef.current.setActiveForLockScreen?.(
+            true,
+            {
+              title: currentTrackRef.current.titleEn || currentTrackRef.current.title || 'SUFFAH Audio',
+              artist: currentTrackRef.current.artistOrSource || currentTrackRef.current.subtitle || 'SUFFAH',
+            }
+          );
+        }
         setIsPlaying(true);
       } catch {}
     } else if (currentTrack) {
@@ -235,15 +257,11 @@ export const GlobalAudioProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const stopTrack = async () => {
+    playRequestIdRef.current += 1;
     releaseAudioFocus('global');
-    if (soundRef.current) {
-      try {
-        await soundRef.current.stopAsync();
-        await soundRef.current.unloadAsync();
-        soundRef.current = null;
-      } catch {}
-    }
+    await unloadCurrentSound();
     setIsPlaying(false);
+    setIsBuffering(false);
     setPositionMs(0);
     setMiniPlayerVisible(false);
     setExpandedModalVisible(false);

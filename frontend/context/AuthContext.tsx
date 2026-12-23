@@ -1653,7 +1653,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await signOutGoogleNative();
       await firebaseSignOut(auth);
 
-      // 5. Selective AsyncStorage cleanup: purge all session/account data while preserving device utility preferences
+      // 5. Lock session & clear PIN/lockout SecureStore records on logout (B-21)
+      try {
+        const { lockSession, clearAppLockSecretsOnSignOut } = await import('@/lib/appLock');
+        lockSession();
+        await clearAppLockSecretsOnSignOut();
+      } catch (lockErr) {
+        logger.warn('App lock cleanup non-fatal note on logout:', lockErr);
+      }
+
+      // 6. Selective AsyncStorage cleanup: purge all session/account data while preserving device utility preferences
       const { cleanupSessionStorageOnSignOut } = await import('@/lib/sessionStorageCleanup');
       await cleanupSessionStorageOnSignOut(uid);
 

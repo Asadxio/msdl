@@ -58,8 +58,11 @@ export function filterTeacherAssignedCourses<T extends { id: string; name?: stri
     : (Array.isArray(teacher?.courses) ? teacher.courses.map((s) => String(s || '').trim().toLowerCase()) : []);
   const teacherOrg = teacher?.organization_id ? String(teacher.organization_id).trim() : '';
 
+  const effectiveTeacherOrg = teacherOrg || 'mslb-main';
+
   return courses.filter((c) => {
-    if (teacherOrg && c.organization_id && String(c.organization_id).trim() !== teacherOrg) {
+    const effectiveCourseOrg = String(c.organization_id || 'mslb-main').trim() || 'mslb-main';
+    if (effectiveCourseOrg !== effectiveTeacherOrg) {
       return false;
     }
 

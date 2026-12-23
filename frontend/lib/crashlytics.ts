@@ -50,8 +50,8 @@ export function initCrashReporting(): void {
       nativeCrashlytics.setAttributes({
         environment: ENV,
         platform: Platform.OS,
-        app_version: Constants.expoConfig?.version || '1.0.6',
-        version_code: String(Constants.expoConfig?.android?.versionCode || '30'),
+        app_version: Constants.expoConfig?.version || '1.0.38',
+        version_code: String(Constants.expoConfig?.android?.versionCode || '78'),
       });
 
       console.log(`[Crashlytics] Initialized. Collection enabled: ${isEnabled} (env=${ENV})`);

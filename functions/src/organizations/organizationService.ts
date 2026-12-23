@@ -83,6 +83,9 @@ export const createOrganization = onCall(
   { region: "us-central1" },
   async (request: https.CallableRequest<CreateOrganizationPayload>) => {
     const caller = await requireAuthenticatedUser(request);
+    if (!caller.emailVerified) {
+      throw permissionDeniedError("Please verify your email address before creating a new madrasa workspace.");
+    }
     logger.info(`[createOrganization] Called by uid=${caller.uid}, role=${caller.role}`);
 
     const payload = request.data;
@@ -586,6 +589,30 @@ export const updateOrganizationSettings = onCall(
 
     await orgRef.update(allowedUpdates);
 
+    // Dual-write sensitive billing & contact PII into private subcollection (readable only by approved org members).
+    // Note: Keep legacy doc fields until Play Store v1.0.34/v1.0.37 clients migrate to reading private/billing.
+    const privateBillingUpdates: Record<string, any> = {};
+    for (const k of [
+      "phone",
+      "email",
+      "address",
+      "upi_id",
+      "upi_name",
+      "bank_name",
+      "account_number",
+      "ifsc_code",
+      "account_holder",
+      "fee_instructions",
+    ]) {
+      if (k in allowedUpdates) {
+        privateBillingUpdates[k] = allowedUpdates[k];
+      }
+    }
+    if (Object.keys(privateBillingUpdates).length > 0) {
+      privateBillingUpdates.updated_at = FieldValue.serverTimestamp();
+      await orgRef.collection("private").doc("billing").set(privateBillingUpdates, { merge: true });
+    }
+
     logger.info(`[updateOrganizationSettings] Org ${organization_id} settings updated by ${caller.uid}`);
     return { success: true, organization_id, updated: allowedUpdates };
   }
@@ -683,6 +710,24 @@ export const bulkImportStudents = onCall(
       const batch = db.batch();
 
       for (const student of chunk) {
+        // Optional class enrollment: verify course belongs to target org BEFORE writing user/membership
+        let validatedCourseOrgOk = true;
+        if (student.course_id) {
+          const courseSnap = await db.collection("courses").doc(student.course_id).get();
+          const courseOrg = courseSnap.exists
+            ? String(courseSnap.data()?.organization_id || "mslb-main").trim() || "mslb-main"
+            : "";
+          if (!courseSnap.exists || courseOrg !== organization_id) {
+            validatedCourseOrgOk = false;
+            rowErrors.push({
+              row: importedCount + rowErrors.length + 1,
+              name: student.name,
+              error: `Course '${student.course_id}' does not belong to organization '${organization_id}'.`,
+            });
+          }
+        }
+        if (!validatedCourseOrgOk) continue;
+
         // Deterministic synthetic student id for roster tracking
         const idSeed = (student.email || student.phone || `${Date.now()}_${Math.random()}`).replace(/[^a-z0-9]/gi, "_");
         const studentDocId = `student_${organization_id}_${idSeed}`;
@@ -741,20 +786,8 @@ export const bulkImportStudents = onCall(
           { merge: true }
         );
 
-        // Optional class enrollment (verify course belongs to the caller's target organization)
+        // Optional class enrollment (already validated against target organization above)
         if (student.course_id) {
-          const courseSnap = await db.collection("courses").doc(student.course_id).get();
-          const courseOrg = courseSnap.exists
-            ? String(courseSnap.data()?.organization_id || "mslb-main").trim() || "mslb-main"
-            : "";
-          if (!courseSnap.exists || courseOrg !== organization_id) {
-            rowErrors.push({
-              row: importedCount + rowErrors.length + 1,
-              name: student.name,
-              error: `Course '${student.course_id}' does not belong to organization '${organization_id}'.`,
-            });
-            continue;
-          }
           const enrollmentRef = db.collection("enrollments").doc(`${studentDocId}:${student.course_id}`);
           batch.set(
             enrollmentRef,

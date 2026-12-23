@@ -557,6 +557,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [effectiveOrgId]);
 
   useEffect(() => {
+    if (!authLoading && !user) {
+      setCourses([]);
+      setTeachers([]);
+      setError(null);
+      initialCoursesLoadedRef.current = false;
+      setLoading(false);
+      return;
+    }
     if (authLoading || !user) return;
     fetchData();
     fetchBooks(effectiveOrgId);

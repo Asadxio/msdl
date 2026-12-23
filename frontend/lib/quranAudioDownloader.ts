@@ -129,8 +129,8 @@ export async function downloadSurahAudio(
     }
     onProgress?.(85);
 
-    if (!downloadedFile.exists || !downloadedFile.size) {
-      throw new Error('Audio file verification failed after download.');
+    if (!downloadedFile.exists || !downloadedFile.size || downloadedFile.size < 1024) {
+      throw new Error('Audio file verification failed after download (incomplete or invalid file).');
     }
 
     const sizeBytes = downloadedFile.size || 0;

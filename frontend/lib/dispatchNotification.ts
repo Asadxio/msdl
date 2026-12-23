@@ -79,54 +79,44 @@ function makeDedupeId(input: DispatchNotificationInput): string {
 // duplicate records on retry/network timeout.
 // ─────────────────────────────────────────────────────────────────────────────
 
+const CLIENT_DEDUPE_CACHE = new Set<string>();
+
 export async function writeNotificationRecord(
   input: NotificationRecordInput & { user_id?: string }
 ): Promise<{ id: string; alreadyExists: boolean }> {
   try {
     const dedupeDocId = `${input.dedupe_id}:${input.recipient_id}`;
-    const dedupeRef = doc(db, 'notification_dedupe', dedupeDocId);
-    const notifRef = doc(collection(db, 'notifications'));
-
-    // Check dedupe marker first (fast path before transaction)
-    const existingMarker = await withTimeout(getDoc(dedupeRef), 4000).catch(() => null);
-    if (existingMarker?.exists()) {
-      const existingNotifId = existingMarker.data()?.notification_id as string | undefined;
-      return { id: existingNotifId || dedupeDocId, alreadyExists: true };
+    // notification_dedupe is server-only (locked in firestore.rules); dedupe client retries in-memory
+    // while keeping dedupe_id on the notification document for server-side auditing.
+    if (CLIENT_DEDUPE_CACHE.has(dedupeDocId)) {
+      return { id: dedupeDocId, alreadyExists: true };
     }
 
-    await withTimeout(
-      runTransaction(db, async (tx) => {
-        const markerSnap = await tx.get(dedupeRef);
-        if (markerSnap.exists()) return; // already written by concurrent caller
+    const notifRef = doc(collection(db, 'notifications'));
+    const docData: Record<string, unknown> = {
+      recipient_id: input.recipient_id,
+      actor_id: input.actor_id,
+      channel: input.channel,
+      event: input.event,
+      title: input.title,
+      message: input.body,
+      body: input.body,
+      route: input.route,
+      data: input.data || {},
+      read: input.recipient_id === 'all' ? {} : { [input.recipient_id]: false },
+      user_id: input.user_id || input.recipient_id,
+      dedupe_id: input.dedupe_id,
+      created_at: serverTimestamp(),
+      created_at_ms: Date.now(),
+      organization_id: input.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID,
+    };
 
-        const docData: Record<string, unknown> = {
-          recipient_id: input.recipient_id,
-          actor_id: input.actor_id,
-          channel: input.channel,
-          event: input.event,
-          title: input.title,
-          message: input.body,
-          body: input.body,
-          route: input.route,
-          data: input.data || {},
-          read: input.recipient_id === 'all' ? {} : { [input.recipient_id]: false },
-          user_id: input.user_id || input.recipient_id,
-          dedupe_id: input.dedupe_id,
-          created_at: serverTimestamp(),
-          created_at_ms: Date.now(),
-          organization_id: input.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID,
-        };
-
-        tx.set(notifRef, docData);
-        tx.set(dedupeRef, {
-          notification_id: notifRef.id,
-          recipient_id: input.recipient_id,
-          created_at: serverTimestamp(),
-          created_at_ms: Date.now(),
-        });
-      }),
-      8000
-    );
+    await withTimeout(setDoc(notifRef, docData), 8000);
+    CLIENT_DEDUPE_CACHE.add(dedupeDocId);
+    if (CLIENT_DEDUPE_CACHE.size > 500) {
+      const first = CLIENT_DEDUPE_CACHE.values().next().value;
+      if (first) CLIENT_DEDUPE_CACHE.delete(first);
+    }
 
     void createTelemetryRecord({
       notificationId: notifRef.id,

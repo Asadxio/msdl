@@ -455,6 +455,7 @@ export interface SyncOptions {
   dailyTilawat?: boolean;
   bedtimeDua?: boolean;
   weeklyQuiz?: boolean;
+  quietHours?: boolean;
 }
 
 /**
@@ -508,10 +509,14 @@ export async function syncAutomatedNotificationSchedules(options?: SyncOptions):
     let bedtime = options?.bedtimeDua;
     let quiz = options?.weeklyQuiz;
 
-    // Fall back to stored settings when not passed
+    let quietHours = options?.quietHours;
     if (master === undefined) {
       const v = await AsyncStorage.getItem(PREF_MASTER_NOTIF_KEY);
       master = v !== 'false';
+    }
+    if (quietHours === undefined) {
+      const rawQuiet = await AsyncStorage.getItem(PREF_QUIET_HOURS_KEY);
+      quietHours = rawQuiet === 'true';
     }
 
     if (!master) {
@@ -552,11 +557,11 @@ export async function syncAutomatedNotificationSchedules(options?: SyncOptions):
     await Promise.all([
       scheduleDailyHadithAzkar(Boolean(islamic && hadith)),
       scheduleDailyTilawatReminder(Boolean(islamic && tilawat)),
-      scheduleBedtimeDua(Boolean(islamic && bedtime)),
+      scheduleBedtimeDua(Boolean(islamic && bedtime && !quietHours)),
       scheduleJummahReminders(Boolean(islamic && friday)),
       scheduleSunnahFastingReminders(Boolean(islamic && fasting)),
       scheduleWeeklyQuizReminder(Boolean(quiz)),
-      scheduleMonthlyCardReminder(Boolean(islamic)),
+      scheduleMonthlyCardReminder(Boolean(islamic && !quietHours)),
     ]);
 
     console.log('[AutomatedNotifications] Successfully synchronized all automated routine schedules.');

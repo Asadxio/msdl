@@ -148,7 +148,7 @@ export default function QuranScreen() {
           </View>
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={16} color="#E7E4DA" />
+      <Ionicons name="chevron-forward" size={16} color="#71817B" />
     </TouchableOpacity>
   );
 
@@ -523,7 +523,7 @@ export default function QuranScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Share daily ayat from ${dailyAyat.surahName}`}
                 style={styles.shareBtn}
-                onPress={() => Share.share({ message: dailyAyat.arabic + '\n\n' + dailyAyat.roman + '\n\n' + dailyAyat.urduMeaning + '\n\n— ' + dailyAyat.surahName + ' (' + dailyAyat.ayatNumber + ')\n\nMSDL App' })}
+                onPress={() => Share.share({ message: dailyAyat.arabic + '\n\n' + dailyAyat.roman + '\n\n' + dailyAyat.urduMeaning + '\n\n— ' + dailyAyat.surahName + ' (' + dailyAyat.ayatNumber + ')\n\nSUFFAH — Digital Madrasa' })}
               >
                 <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
                 <Text style={styles.shareBtnText}>Share on WhatsApp / Social</Text>

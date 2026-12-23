@@ -67,6 +67,7 @@ const HARAM_KEYWORDS = [
   'whisky',
   'brandy',
   'ethanol',
+  'alcohol',
 ];
 
 const MUSHBOOH_KEYWORDS = [
@@ -152,7 +153,7 @@ export function evaluateProductIngredients(
   // Word-boundary matching prevents false positives on "graham", "chamomile", "durum", "crumb",
   // and excludes common non-alcoholic soft drinks (ginger beer, root beer, birch beer).
   const sanitizedForScan = lowerText
-    .replace(/\b(?:ginger|root|birch|non[-\s]?alcoholic|alcohol[-\s]?free)\s+(?:beer|wine)\b/g, ' ');
+    .replace(/\b(?:ginger|root|birch|non[-\s]?alcoholic|alcohol[-\s]?free|zero[-\s]?alcohol)\s+(?:beer|wine)?\b/g, ' ');
   const hasWordMatch = (haystack: string, keyword: string): boolean => {
     const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
@@ -179,7 +180,19 @@ export function evaluateProductIngredients(
     matchedAdditives.some((a) => a.status === 'mushbooh') ||
     flaggedTerms.some((t) => t.status === 'mushbooh');
 
-  const overall: HalalVerdict = hasHaram ? 'haram' : hasMushbooh && !isHalalLabeled ? 'mushbooh' : 'halal';
+  const hasAnyEvidence =
+    lowerText.trim().length > 0 ||
+    matchedAdditives.length > 0 ||
+    flaggedTerms.length > 0 ||
+    additiveTags.length > 0 ||
+    labelsTags.length > 0;
+  const overall: HalalVerdict = hasHaram
+    ? 'haram'
+    : !hasAnyEvidence
+      ? 'mushbooh'
+      : hasMushbooh && !isHalalLabeled
+        ? 'mushbooh'
+        : 'halal';
   return { overall, matchedAdditives, flaggedTerms, isHalalLabeled };
 }
 

@@ -225,12 +225,18 @@ export async function cacheStudentSabaqDiary(studentId: string, entries: SabaqDi
   }
 }
 
+function getScopedSabaqQueueKey(orgId?: string): string {
+  const resolvedOrg = String(orgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+  return `${SABAQ_OFFLINE_QUEUE_KEY}_${resolvedOrg}`;
+}
+
 /**
- * Queue an offline Sabaq entry to be synced when network is available
+ * Queue an offline Sabaq entry to be synced when network is available (tenant-scoped, B-15)
  */
 export async function queueOfflineSabaqEntry(entry: SabaqDiaryEntry): Promise<void> {
   try {
-    const raw = await AsyncStorage.getItem(SABAQ_OFFLINE_QUEUE_KEY);
+    const queueKey = getScopedSabaqQueueKey(entry.organization_id);
+    const raw = await AsyncStorage.getItem(queueKey);
     let queue: SabaqDiaryEntry[] = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(queue)) queue = [];
 
@@ -241,7 +247,7 @@ export async function queueOfflineSabaqEntry(entry: SabaqDiaryEntry): Promise<vo
     } else {
       queue.push(entry);
     }
-    await AsyncStorage.setItem(SABAQ_OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+    await AsyncStorage.setItem(queueKey, JSON.stringify(queue));
 
     // Also update student's local cache immediately so it shows right away
     const existing = await getCachedStudentSabaqDiary(entry.student_id);
@@ -262,26 +268,36 @@ export async function queueOfflineSabaqEntry(entry: SabaqDiaryEntry): Promise<vo
 /**
  * Get current count of queued offline entries
  */
-export async function getOfflineSabaqQueueCount(): Promise<number> {
+export async function getOfflineSabaqQueueCount(orgId?: string): Promise<number> {
   try {
-    const raw = await AsyncStorage.getItem(SABAQ_OFFLINE_QUEUE_KEY);
-    if (!raw) return 0;
-    const queue = JSON.parse(raw);
-    return Array.isArray(queue) ? queue.length : 0;
+    const queue = await getOfflineSabaqQueue(orgId);
+    return queue.length;
   } catch {
     return 0;
   }
 }
 
 /**
- * Get list of all queued offline entries
+ * Get list of all queued offline entries scoped to the active organization (plus legacy queue migration)
  */
-export async function getOfflineSabaqQueue(): Promise<SabaqDiaryEntry[]> {
+export async function getOfflineSabaqQueue(orgId?: string): Promise<SabaqDiaryEntry[]> {
   try {
-    const raw = await AsyncStorage.getItem(SABAQ_OFFLINE_QUEUE_KEY);
-    if (!raw) return [];
-    const queue = JSON.parse(raw);
-    return Array.isArray(queue) ? queue : [];
+    const resolvedOrg = String(orgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+    const [rawScoped, rawLegacy] = await Promise.all([
+      AsyncStorage.getItem(getScopedSabaqQueueKey(resolvedOrg)),
+      AsyncStorage.getItem(SABAQ_OFFLINE_QUEUE_KEY),
+    ]);
+    const scoped: SabaqDiaryEntry[] = rawScoped ? JSON.parse(rawScoped) : [];
+    const legacy: SabaqDiaryEntry[] = rawLegacy ? JSON.parse(rawLegacy) : [];
+    const merged = [
+      ...(Array.isArray(scoped) ? scoped : []),
+      ...(Array.isArray(legacy) ? legacy.filter((e) => (e.organization_id || DEFAULT_ORGANIZATION_ID) === resolvedOrg) : []),
+    ];
+    const dedup = new Map<string, SabaqDiaryEntry>();
+    for (const item of merged) {
+      if (item?.id) dedup.set(item.id, item);
+    }
+    return Array.from(dedup.values());
   } catch {
     return [];
   }
@@ -290,9 +306,11 @@ export async function getOfflineSabaqQueue(): Promise<SabaqDiaryEntry[]> {
 /**
  * Flush and sync all offline queued Sabaq entries to Firestore
  */
-export async function flushOfflineSabaqQueue(): Promise<{ synced: number; failed: number }> {
+export async function flushOfflineSabaqQueue(orgId?: string): Promise<{ synced: number; failed: number }> {
   try {
-    const queue = await getOfflineSabaqQueue();
+    const resolvedOrg = String(orgId || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim() || DEFAULT_ORGANIZATION_ID;
+    const queueKey = getScopedSabaqQueueKey(resolvedOrg);
+    const queue = await getOfflineSabaqQueue(resolvedOrg);
     if (queue.length === 0) return { synced: 0, failed: 0 };
 
     let synced = 0;
@@ -316,7 +334,22 @@ export async function flushOfflineSabaqQueue(): Promise<{ synced: number; failed
       }
     }
 
-    await AsyncStorage.setItem(SABAQ_OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+    await AsyncStorage.setItem(queueKey, JSON.stringify(remaining));
+    // Clear legacy unscoped entries belonging to this org so they are not re-flushed
+    try {
+      const rawLegacy = await AsyncStorage.getItem(SABAQ_OFFLINE_QUEUE_KEY);
+      if (rawLegacy) {
+        const legacyArr: SabaqDiaryEntry[] = JSON.parse(rawLegacy);
+        if (Array.isArray(legacyArr)) {
+          const otherOrgs = legacyArr.filter((e) => (e?.organization_id || DEFAULT_ORGANIZATION_ID) !== resolvedOrg);
+          if (otherOrgs.length > 0) {
+            await AsyncStorage.setItem(SABAQ_OFFLINE_QUEUE_KEY, JSON.stringify(otherOrgs));
+          } else {
+            await AsyncStorage.removeItem(SABAQ_OFFLINE_QUEUE_KEY);
+          }
+        }
+      }
+    } catch {}
     return { synced, failed: remaining.length };
   } catch (err) {
     console.warn('[SabaqDiary] Error flushing queue:', err);

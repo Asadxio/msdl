@@ -95,9 +95,16 @@ export async function toggleDuaBookmark(dua: DuaEntry): Promise<boolean> {
 /**
  * Daily Repeat Counter Progress Tracking
  */
+function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export async function getDuaCountProgress(duaId: string): Promise<number> {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey();
     const key = `${DUA_PROGRESS_PREFIX}${today}_${duaId}`;
     const raw = await AsyncStorage.getItem(key);
     return raw ? parseInt(raw, 10) : 0;
@@ -108,7 +115,7 @@ export async function getDuaCountProgress(duaId: string): Promise<number> {
 
 export async function incrementDuaCount(duaId: string, current: number, max: number): Promise<number> {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey();
     const key = `${DUA_PROGRESS_PREFIX}${today}_${duaId}`;
     const next = current >= max ? max : current + 1;
     await AsyncStorage.setItem(key, String(next));
@@ -120,7 +127,7 @@ export async function incrementDuaCount(duaId: string, current: number, max: num
 
 export async function resetDuaCount(duaId: string): Promise<void> {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey();
     const key = `${DUA_PROGRESS_PREFIX}${today}_${duaId}`;
     await AsyncStorage.removeItem(key);
   } catch {}

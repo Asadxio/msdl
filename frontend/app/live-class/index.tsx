@@ -46,6 +46,7 @@ export default function LiveClassesScreen() {
 
   // ── Create Live Class modal state ──
   const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [coursePickerVisible, setCoursePickerVisible] = useState(false);
   const [createTitle, setCreateTitle] = useState('');
   const [createCourseId, setCreateCourseId] = useState('');
   const [createMeetUrl, setCreateMeetUrl] = useState('');
@@ -408,7 +409,7 @@ export default function LiveClassesScreen() {
                 testID="create-class-title-input"
               />
 
-              {/* Course Picker (Alert-based for minimal surface area) */}
+              {/* Course Picker (Scrollable Modal so Android displays all courses, not just 2) */}
               <Text style={styles.fieldLabel}>Course *</Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -416,19 +417,11 @@ export default function LiveClassesScreen() {
                 style={styles.picker}
                 onPress={() => {
                   if (creating) return;
-                  const options = orgCourses.map((c) => ({
-                    text: c.name,
-                    onPress: () => setCreateCourseId(c.id),
-                  }));
-                  if (!options.length) {
+                  if (!orgCourses.length) {
                     Alert.alert('No Courses', 'No courses are available for your organization.');
                     return;
                   }
-                  Alert.alert(
-                    'Select Course',
-                    'Choose which course this live class is for:',
-                    [...options, { text: 'Cancel', style: 'cancel' as const }]
-                  );
+                  setCoursePickerVisible(true);
                 }}
                 testID="create-class-course-picker"
               >
@@ -492,6 +485,54 @@ export default function LiveClassesScreen() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Scrollable Course Selection Modal (replaces Android 3-button Alert cap) */}
+      <Modal
+        visible={coursePickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCoursePickerVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { maxHeight: '70%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Course</Text>
+              <TouchableOpacity
+                onPress={() => setCoursePickerVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close course picker"
+              >
+                <Ionicons name="close" size={22} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ marginTop: 8 }}>
+              {orgCourses.map((c) => {
+                const selected = c.id === createCourseId;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setCreateCourseId(c.id);
+                      setCoursePickerVisible(false);
+                    }}
+                    style={[
+                      styles.picker,
+                      { marginBottom: 8, borderColor: selected ? COLORS.primary : COLORS.border },
+                    ]}
+                  >
+                    <Text style={[styles.pickerText, selected && { color: COLORS.primary, fontWeight: '700' }]}>
+                      {c.name}
+                    </Text>
+                    {selected ? <Ionicons name="checkmark-circle" size={18} color={COLORS.primary} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     </View>
   );

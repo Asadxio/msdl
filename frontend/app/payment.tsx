@@ -424,7 +424,13 @@ export default function PaymentFlowScreen() {
           await uploadBytes(fileRef, blob, { contentType: "image/jpeg" });
           proofUrl = await getDownloadURL(fileRef);
         } catch (uploadErr) {
-          console.warn("[Payment] Optional screenshot proof upload skipped:", uploadErr);
+          console.warn("[Payment] Screenshot proof upload failed:", uploadErr);
+          Alert.alert(
+            "Screenshot Upload Failed",
+            "Could not attach your payment screenshot. Please check your connection and retry, or remove the screenshot and submit with UTR only."
+          );
+          setDirectUpiSubmitting(false);
+          return;
         }
       }
 
@@ -851,16 +857,16 @@ export default function PaymentFlowScreen() {
     <script>
       function launchCheckout() {
         var options = {
-          "key": "${keyId}",
-          "amount": ${orderAmt},
-          "currency": "${currency}",
-          "name": "${(activeOrg?.name || DEFAULT_ORGANIZATION_NAME).replace(/"/g, "")}",
-          "description": "${title.replace(/"/g, "")}",
-          "order_id": "${orderId}",
+          "key": ${JSON.stringify(String(keyId || ""))},
+          "amount": ${Number(orderAmt) || 0},
+          "currency": ${JSON.stringify(String(currency || "INR"))},
+          "name": ${JSON.stringify(String(activeOrg?.name || DEFAULT_ORGANIZATION_NAME))},
+          "description": ${JSON.stringify(String(title || ""))},
+          "order_id": ${JSON.stringify(String(orderId || ""))},
           "prefill": {
-            "name": "${studentName.replace(/"/g, "")}",
-            "email": "${studentEmail.replace(/"/g, "")}",
-            "contact": "${studentPhone.replace(/"/g, "")}"
+            "name": ${JSON.stringify(String(studentName || ""))},
+            "email": ${JSON.stringify(String(studentEmail || ""))},
+            "contact": ${JSON.stringify(String(studentPhone || ""))}
           },
           "theme": {
             "color": "#075B49"
@@ -1259,6 +1265,12 @@ export default function PaymentFlowScreen() {
                               provider_payment_id: paymentId,
                               state: "succeeded",
                             } as any);
+                          } else {
+                            const pendingMsg = "Payment received! Verification is still syncing. Please DO NOT pay again — check Payment History in a minute.";
+                            setError(pendingMsg);
+                            setStep(4);
+                            loadHistory().catch(() => {});
+                            Alert.alert("Verification Pending", pendingMsg);
                           }
                         })
                         .catch((err) => {
@@ -1266,6 +1278,11 @@ export default function PaymentFlowScreen() {
                             { collection: "payments", operation: "update", query: "verifyRazorpayPayment callable fallback to webhook", role: profile?.role, status: profile?.status },
                             err
                           );
+                          const pendingMsg = `Payment received (Ref: ${paymentId}). Automatic confirmation is pending — please DO NOT pay again. Refresh Payment History in a few moments.`;
+                          setError(pendingMsg);
+                          setStep(4);
+                          loadHistory().catch(() => {});
+                          Alert.alert("Payment Received — Confirming", pendingMsg);
                         })
                         .finally(() => {
                           setVerifyingPayment(false);

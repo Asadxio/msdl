@@ -164,20 +164,26 @@ export default function TaharatTrackerScreen() {
   };
 
   const handleStartCycle = async () => {
-    const parsedStart = parseLocalDateTimeInput(startDateInput) || new Date();
+    const trimmedStart = startDateInput.trim();
+    const parsedStart = trimmedStart ? parseLocalDateTimeInput(trimmedStart) : new Date();
+    if (trimmedStart && !parsedStart) {
+      Alert.alert('Invalid Start Date', 'Please use YYYY-MM-DD HH:mm format for start date & time, or clear it to use now.');
+      return;
+    }
+    const safeStart = parsedStart || new Date();
     const parsedEnd = endDateInput.trim() ? parseLocalDateTimeInput(endDateInput) : null;
     if (endDateInput.trim() && !parsedEnd) {
       Alert.alert('Invalid End Date', 'Please use YYYY-MM-DD HH:mm format or leave end date blank for ongoing cycle.');
       return;
     }
-    if (parsedEnd && parsedEnd.getTime() < parsedStart.getTime()) {
+    if (parsedEnd && parsedEnd.getTime() < safeStart.getTime()) {
       Alert.alert('Invalid Range', 'End date & time cannot be earlier than start date & time.');
       return;
     }
 
     const newEntry: CycleEntry = {
       id: 'cycle_' + Date.now(),
-      startDate: parsedStart.toISOString(),
+      startDate: safeStart.toISOString(),
       ...(parsedEnd ? { endDate: parsedEnd.toISOString() } : {}),
       type: selectedType,
       bleedingIntensity: intensity,

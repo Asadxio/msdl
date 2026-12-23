@@ -7,6 +7,7 @@ import {
   ScrollView,
   Platform,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -155,12 +156,17 @@ export default function SalahGuideScreen() {
 
     if (isCurrentPlaying) {
       pauseTrack();
+    } else if (!currentStep.audioUrl || !currentStep.audioUrl.trim()) {
+      Alert.alert(
+        'Audio Unavailable',
+        'Verified recitation audio for this Salah step is not yet bundled. Please follow the Arabic text and translation above.'
+      );
     } else {
       playTrack({
         id: `salah-${currentStep.stepNumber}`,
         titleEn: `Step ${currentStep.stepNumber}: ${currentStep.stepNameEn}`,
         subtitle: currentStep.urduTranslation || currentStep.instructionsEn,
-        audioUrl: currentStep.audioUrl || '',
+        audioUrl: currentStep.audioUrl,
         category: 'salah',
         arabicTitle: currentStep.arabicText,
       });

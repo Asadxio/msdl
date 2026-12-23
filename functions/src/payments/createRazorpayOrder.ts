@@ -274,7 +274,9 @@ export const createRazorpayOrder = onCall(
     } catch (orgErr) {
       logger.warn(`[createRazorpayOrder] Could not load fee_due_day for org=${orderOrgId}; using default 5:`, orgErr);
     }
-    const isPastDueDay = paymentDomain === "academic_fee" && new Date().getDate() > feeDueDay;
+    // Compute due day in IST (+05:30) rather than UTC server clock
+    const istDay = new Date(Date.now() + 5.5 * 60 * 60 * 1000).getUTCDate();
+    const isPastDueDay = paymentDomain === "academic_fee" && istDay > feeDueDay;
 
     // 5. Duplicate pending order protection (reuse if created within last 10 minutes)
     const tenMinutesAgoMs = Date.now() - (10 * 60 * 1000);

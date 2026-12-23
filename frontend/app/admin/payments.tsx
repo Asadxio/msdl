@@ -410,10 +410,18 @@ export default function AdminPaymentsScreen() {
       amount: amt,
       category: payment.payment_type || payment.type || (isDonation ? 'sadqah' : 'course_fee'),
       paymentDomain: isDonation ? 'donation' : 'academic_fee',
-      paymentMethod: payment.provider ? 'Razorpay Online' : 'Standard Payment',
-      transactionId: payment.provider_payment_id || payment.id,
+      paymentMethod: String(payment.provider_payment_id || '').startsWith('pay_')
+        ? 'Razorpay Online'
+        : (payment.transaction_ref || payment.proof_url ? 'Direct UPI / Bank Transfer' : 'Standard Payment'),
+      transactionId: payment.provider_payment_id || payment.transaction_ref || payment.id,
       issueDateGregorian: formatDate(payment) || new Date().toLocaleDateString(),
-      status: 'منظور شدہ (Approved & Verified)',
+      status: paymentState(payment) === 'succeeded'
+        ? 'منظور شدہ (Approved & Verified)'
+        : paymentState(payment) === 'refunded'
+          ? 'Refunded'
+          : paymentState(payment) === 'rejected'
+            ? 'Rejected'
+            : 'Pending Verification',
       institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,
       institutionArabic: activeOrg?.name_arabic,
       institutionSeal: orgPrefix,
@@ -877,8 +885,10 @@ export default function AdminPaymentsScreen() {
                           amount: amt,
                           category: item.payment_type || item.type || (isDonation ? 'sadqah' : 'course_fee'),
                           paymentDomain: isDonation ? 'donation' : 'academic_fee',
-                          paymentMethod: item.provider ? 'Razorpay Online' : 'Direct Payment',
-                          transactionId: item.provider_payment_id || item.id,
+                          paymentMethod: String(item.provider_payment_id || '').startsWith('pay_')
+                            ? 'Razorpay Online'
+                            : (item.transaction_ref || item.proof_url ? 'Direct UPI / Bank Transfer' : 'Direct Payment'),
+                          transactionId: item.provider_payment_id || item.transaction_ref || item.id,
                           issueDateGregorian: formatDate(item) || new Date().toLocaleDateString(),
                           status: isSucceeded ? 'Verified & Paid' : state === 'refunded' ? 'Refunded' : state === 'rejected' ? 'Rejected' : 'Pending',
                           institutionName: activeOrg?.name || DEFAULT_ORGANIZATION_NAME,

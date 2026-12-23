@@ -59,19 +59,48 @@ export function formatCategoryLabel(cat: string): string {
   }
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isVerifiedPaidStatus(status: unknown): boolean {
+  const s = String(status || '').trim().toLowerCase();
+  return s === 'succeeded' || s === 'approved' || s === 'verified' || s === 'paid' || s === 'verified & paid' || s === 'captured';
+}
+
 export function generateFeeReceiptHtml(data: FeeReceiptData): string {
   const currencySymbol = data.currency === 'USD' ? '$' : '₹';
   const DONATION_CATS = ['sadqa', 'sadqah', 'zakat', 'fitra', 'fitrah', 'langar', 'donation_other'];
   const isDonation = data.paymentDomain === 'donation' || DONATION_CATS.includes(String(data.category || '').toLowerCase());
-  const categoryLabel = formatCategoryLabel(data.category);
-  const payerName = isDonation ? (data.donorName || data.studentName) : data.studentName;
+  const categoryLabel = escapeHtml(formatCategoryLabel(data.category));
+  const payerName = escapeHtml(isDonation ? (data.donorName || data.studentName) : data.studentName);
+  const instName = escapeHtml(data.institutionName || 'Madrasatu-s-Salikat Lil Banat');
+  const instArabic = escapeHtml(data.institutionArabic || (data.institutionName ? data.institutionName : 'مدرسۃ السالکات للبنات'));
+  const receiptId = escapeHtml(data.receiptId);
+  const issueGregorian = escapeHtml(data.issueDateGregorian);
+  const issueHijri = data.issueDateHijri ? escapeHtml(data.issueDateHijri) : '';
+  const studentEmail = data.studentEmail ? escapeHtml(data.studentEmail) : '';
+  const studentId = data.studentId ? escapeHtml(data.studentId) : '';
+  const courseName = data.courseName ? escapeHtml(data.courseName) : '';
+  const paymentMethod = escapeHtml(data.paymentMethod);
+  const transactionId = data.transactionId ? escapeHtml(data.transactionId) : '';
+  const rawStatus = String(data.status || '').trim();
+  const statusVerified = isVerifiedPaidStatus(rawStatus);
+  const statusLabel = escapeHtml(rawStatus || 'Pending Verification');
+  const badgeBg = statusVerified ? '#047857' : (rawStatus.toLowerCase().includes('refund') ? '#B45309' : (rawStatus.toLowerCase().includes('reject') || rawStatus.toLowerCase().includes('fail') ? '#B91C1C' : '#4B5563'));
+  const institutionSeal = escapeHtml(data.institutionSeal || 'OFFICIAL');
 
   return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${isDonation ? 'Donation Voucher' : 'Fee Receipt'} - ${data.receiptId}</title>
+  <title>${isDonation ? 'Donation Voucher' : 'Fee Receipt'} - ${receiptId}</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -251,28 +280,28 @@ export function generateFeeReceiptHtml(data: FeeReceiptData): string {
   <div class="receipt-card">
     <div class="header">
       <div class="bismillah">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم</div>
-      <h1 class="madrasa-name">${data.institutionName || 'Madrasatu-s-Salikat Lil Banat'}</h1>
-      <div class="madrasa-arabic">${data.institutionArabic || (data.institutionName ? data.institutionName : 'مدرسۃ السالکات للبنات')}</div>
+      <h1 class="madrasa-name">${instName}</h1>
+      <div class="madrasa-arabic">${instArabic}</div>
       <div class="receipt-title">${isDonation ? 'Official Donation Voucher / رسیدِ عطیہ و صدقات' : 'Official Academic Fee Receipt / رسیدِ تعلیمی فیس'}</div>
     </div>
     <div class="content">
       <div class="receipt-meta">
         <div>
           <div class="label">Receipt No</div>
-          <div class="value" style="color: #005F46;">${data.receiptId}</div>
+          <div class="value" style="color: #005F46;">${receiptId}</div>
         </div>
         <div style="text-align: right;">
           <div class="label">Date of Issue</div>
-          <div class="value">${data.issueDateGregorian}</div>
-          ${data.issueDateHijri ? `<div style="font-size: 11px; color: #C8A84E;">${data.issueDateHijri}</div>` : ''}
+          <div class="value">${issueGregorian}</div>
+          ${issueHijri ? `<div style="font-size: 11px; color: #C8A84E;">${issueHijri}</div>` : ''}
         </div>
       </div>
 
       <div class="student-box">
         <div class="label">${isDonation ? 'Received With Thanks From (Donor)' : 'Received With Thanks From (Student)'}</div>
         <div class="value">${payerName}</div>
-        ${data.studentEmail ? `<div style="font-size: 12px; color: #4b5563; margin-top: 2px;">Email: ${data.studentEmail}</div>` : ''}
-        ${!isDonation && data.studentId ? `<div style="font-size: 11px; color: #6b7280; margin-top: 2px;">Student ID: ${data.studentId}</div>` : ''}
+        ${studentEmail ? `<div style="font-size: 12px; color: #4b5563; margin-top: 2px;">Email: ${studentEmail}</div>` : ''}
+        ${!isDonation && studentId ? `<div style="font-size: 11px; color: #6b7280; margin-top: 2px;">Student ID: ${studentId}</div>` : ''}
       </div>
 
       ${isDonation ? `
@@ -293,13 +322,13 @@ export function generateFeeReceiptHtml(data: FeeReceiptData): string {
           <tr>
             <td>
               <strong>${categoryLabel}</strong>
-              ${!isDonation && data.courseName ? `<div style="font-size: 12px; color: #6b7280; margin-top: 3px;">Course: ${data.courseName}</div>` : ''}
-              ${!isDonation && data.admissionFee ? `<div style="font-size: 11px; color: #6b7280;">Admission Fee: ${currencySymbol}${data.admissionFee}</div>` : ''}
-              ${!isDonation && data.courseFee ? `<div style="font-size: 11px; color: #6b7280;">Course Fee: ${currencySymbol}${data.courseFee}</div>` : ''}
+              ${!isDonation && courseName ? `<div style="font-size: 12px; color: #6b7280; margin-top: 3px;">Course: ${courseName}</div>` : ''}
+              ${!isDonation && data.admissionFee ? `<div style="font-size: 11px; color: #6b7280;">Admission Fee: ${currencySymbol}${escapeHtml(data.admissionFee)}</div>` : ''}
+              ${!isDonation && data.courseFee ? `<div style="font-size: 11px; color: #6b7280;">Course Fee: ${currencySymbol}${escapeHtml(data.courseFee)}</div>` : ''}
             </td>
             <td style="text-align: right;">
-              <div>${data.paymentMethod}</div>
-              ${data.transactionId ? `<div style="font-size: 10px; color: #9ca3af;">Ref: ${data.transactionId}</div>` : ''}
+              <div>${paymentMethod}</div>
+              ${transactionId ? `<div style="font-size: 10px; color: #9ca3af;">Ref: ${transactionId}</div>` : ''}
             </td>
           </tr>
         </tbody>
@@ -307,26 +336,28 @@ export function generateFeeReceiptHtml(data: FeeReceiptData): string {
 
       <div class="amount-box">
         <div>
-          <div class="total-label">Total Amount Paid</div>
-          <div style="margin-top: 4px;"><span class="status-badge">${data.status || 'Verified & Paid'}</span></div>
+          <div class="total-label">${statusVerified ? 'Total Amount Paid' : 'Amount'}</div>
+          <div style="margin-top: 4px;"><span class="status-badge" style="background: ${badgeBg};">${statusLabel}</span></div>
         </div>
-        <div class="total-amount">${currencySymbol}${data.amount.toLocaleString()}</div>
+        <div class="total-amount">${currencySymbol}${Number(data.amount || 0).toLocaleString()}</div>
       </div>
 
       <div class="disclaimer">
         ${isDonation 
           ? 'Note: This receipt confirms an Islamic charitable contribution towards madrasa welfare funds. It does not constitute academic tuition fees or student enrollment.'
-          : `Note: Official academic tuition receipt confirming valid enrollment at ${data.institutionName || 'Madrasatu-s-Salikat Lil Banat'}.`}
+          : statusVerified
+            ? `Note: Official academic tuition receipt confirming valid enrollment at ${instName}.`
+            : `Note: Payment status is currently "${statusLabel}". Enrollment confirmation applies only after payment verification.`}
       </div>
 
       <div class="footer">
         <div>
-          <div>${data.institutionName || 'Madrasatu-s-Salikat Lil Banat'}</div>
-          <div>Authorized Electronic Document</div>
-          <div>Verified via Suffah Portal</div>
+          <div>${instName}</div>
+          <div>${statusVerified ? 'Authorized Electronic Document' : 'Electronic Payment Summary (Not Final Receipt)'}</div>
+          <div>${statusVerified ? 'Verified via Suffah Portal' : 'Status: ' + statusLabel + ' — Suffah Portal'}</div>
         </div>
         <div class="seal-wrap">
-          <div class="seal">${data.institutionSeal || 'OFFICIAL'}<br>SEAL</div>
+          <div class="seal">${institutionSeal}<br>SEAL</div>
           <div>Accounts & Finance</div>
         </div>
       </div>
@@ -350,6 +381,7 @@ export async function exportAndShareReceipt(data: FeeReceiptData): Promise<void>
       a.href = url;
       a.download = fileName;
       a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1000);
     }
     return;
   }

@@ -147,7 +147,19 @@ export default function DarUlIftaaScreen() {
         const snap = await getDocs(pubQ);
         const list: FatawaQuestion[] = [];
         snap.forEach((docSnap) => {
-          list.push(docSnap.data() as FatawaQuestion);
+          const item = docSnap.data() as FatawaQuestion;
+          if (targetOrg === DEFAULT_ORGANIZATION_ID) {
+            if (item.organization_id && item.organization_id !== DEFAULT_ORGANIZATION_ID) {
+              return;
+            }
+          }
+          // Redact student_name on public fatawa rows unless viewing own question
+          const isOwn = Boolean(user?.uid && item.student_id === user.uid);
+          list.push(
+            !isOwn && item.student_name
+              ? { ...item, student_name: 'Anonymous' }
+              : item
+          );
         });
         sortByCreatedDesc(list);
         setPublicFatawa(list);

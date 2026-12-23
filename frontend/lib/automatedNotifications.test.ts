@@ -307,6 +307,7 @@ describe('MSLB Automated & Routine Notification System', () => {
         dailyTilawat: true,
         bedtimeDua: true,
         weeklyQuiz: true,
+        quietHours: false,
       });
 
       expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
@@ -327,6 +328,25 @@ describe('MSLB Automated & Routine Notification System', () => {
       expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
         expect.objectContaining({ identifier: NOTIF_ID_WEEKLY_QUIZ })
       );
+    });
+
+    it('syncAutomatedNotificationSchedules suppresses bedtime dua when quietHours is enabled (B-14)', async () => {
+      await syncAutomatedNotificationSchedules({
+        masterEnabled: true,
+        islamicReminders: true,
+        fridayReminder: true,
+        sunnahFasting: true,
+        dailyHadith: true,
+        dailyTilawat: true,
+        bedtimeDua: true,
+        weeklyQuiz: true,
+        quietHours: true,
+      });
+
+      expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalledWith(
+        expect.objectContaining({ identifier: NOTIF_ID_DAILY_BEDTIME })
+      );
+      expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(NOTIF_ID_DAILY_BEDTIME);
     });
   });
 });

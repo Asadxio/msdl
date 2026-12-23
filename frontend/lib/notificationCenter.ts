@@ -314,6 +314,8 @@ export async function shouldDeliverNotification(userId: string, channel: Notific
   return true;
 }
 
+const CLIENT_NOTIF_DEDUPE_CACHE = new Set<string>();
+
 export async function createNotificationRecord(input: {
   user_id: string;
   title: string;
@@ -326,12 +328,9 @@ export async function createNotificationRecord(input: {
   const dedupe = String(input.dedupe_id || '').trim();
   if (!dedupe) return false;
   const orgId = (input.organization_id || getActiveOrganizationIdSync() || DEFAULT_ORGANIZATION_ID).trim();
-  const markerRef = doc(db, 'notification_dedupe', dedupe);
-  const marker = await getDoc(markerRef).catch(() => null);
-  if (marker?.exists()) return false;
-  await setDoc(markerRef, { created_at: serverTimestamp(), created_at_ms: Date.now(), user_id: input.user_id }, { merge: true }).catch((err) => {
-    logger.warn('Failed to write notification_dedupe marker', err);
-  });
+  // notification_dedupe is server-only (locked in firestore.rules); dedupe client calls in-memory
+  if (CLIENT_NOTIF_DEDUPE_CACHE.has(dedupe)) return false;
+  CLIENT_NOTIF_DEDUPE_CACHE.add(dedupe);
   await addDoc(collection(db, 'notifications'), {
     title: input.title,
     message: input.message,

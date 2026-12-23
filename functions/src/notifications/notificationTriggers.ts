@@ -318,7 +318,8 @@ export const onLiveClassWrittenTrigger = onDocumentWritten(
         const title = "🔴 لائیو کلاس شروع ہو چکی ہے (Class is LIVE!)";
         const body = `"${classTitle}" has started! Tap to join your class now.`;
         const route = `/live-class/${classId}`;
-        const dedupeId = `live_start_${classId}_${Date.now().toString().slice(0, 8)}`;
+        const startStamp = afterData.started_at_ms || afterData.updated_at_ms || Math.floor(Date.now() / 60000);
+        const dedupeId = `live_start_${classId}_${startStamp}`;
 
         // Deliver native FCM push to eligible enrolled students (respects live_class opt-out & quiet hours)
         const eligibleLiveUids = await filterEligibleRecipients(studentUids, "live_class");
@@ -382,7 +383,10 @@ export const onLessonWrittenTrigger = onDocumentWritten(
 
     // Only notify if published (either newly created published or updated from draft/unpublished to published)
     const wasPublished = beforeData && (beforeData.is_published === true || beforeData.status === "published");
-    const isNowPublished = afterData.is_published === true || afterData.status === "published" || (!beforeData && afterData.is_published !== false);
+    const isNowPublished =
+      afterData.is_published === true ||
+      afterData.status === "published" ||
+      (!beforeData && afterData.is_published !== false && afterData.status !== "draft");
 
     if (!isNowPublished || (beforeData && wasPublished)) {
       return; // Not newly published
@@ -867,7 +871,7 @@ export const onPendingStudentSignupNotifyAdminsTrigger = onDocumentCreated(
           db.collection("organizations").doc(orgId).get(),
           auth.getUser(userId).catch(() => null),
         ]);
-        const autoApproveEnabled = !orgSnap.exists || orgSnap.data()?.auto_approve_verified_students !== false;
+        const autoApproveEnabled = orgSnap.exists && orgSnap.data()?.auto_approve_verified_students === true;
         if (autoApproveEnabled && authUser?.emailVerified === true) {
           const now = FieldValue.serverTimestamp();
           await Promise.all([

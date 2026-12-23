@@ -37,9 +37,9 @@ export default function PrivacyScreen() {
       </Text>
 
       {/* 3. Islamic Utilities & Device Location */}
-      <Text style={styles.sectionHeading}>3. Islamic Utilities, Qibla & Tasbeeh Tracker</Text>
+      <Text style={styles.sectionHeading}>3. Islamic Utilities, Location &amp; Device-Local Data</Text>
       <Text style={styles.bodyText}>
-        Spiritual utilities—including the Digital Smart Tasbeeh, Daily Azkar Tracker, and Islamic Hijri Calendar—store progress locally on your device. GPS location is accessed temporarily on-device solely to compute precise prayer times and Qibla compass azimuth direction; your location coordinates are never tracked, logged, or transmitted to third parties.
+        Worship and learning utilities—including Smart Tasbeeh, Prayer Tracker, Qaza counts, Ramadan fasting tracker, Zakat Hawl, Quran Notes, Duas favorites, Muhasabah, Taharat tracker, Flashcards, and offline downloads—store progress locally on your device (not cloud-synced). Approximate/precise GPS location is accessed only in the foreground for Prayer Times, Qibla, and Nearby Masjids (never in the background and never for ads). While core prayer/Qibla math runs on-device, coordinates may be sent transiently to AlAdhan (prayer/Hijri API fallback) and OpenStreetMap Overpass/Nominatim/Photon (masjid/city search). Third-party processors also include Google Firebase (Auth, Firestore, Storage, FCM, Crashlytics, App Check), Google Sign-In, Agora (live audio), Razorpay (payments), Expo (push/updates), Google Gemini AI (AI Study tools via Cloud Functions), and Open Food Facts (barcode lookup).
       </Text>
 
       {/* 4. Official Receipts, Sanads & Financial Security */}

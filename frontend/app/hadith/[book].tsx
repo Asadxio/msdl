@@ -298,8 +298,8 @@ export default function HadithReaderScreen() {
                         </Text>
                       </View>
                     ) : (
-                      <View style={[styles.gradePill, styles.gradeSahih]}>
-                        <Text style={[styles.gradeText, { color: '#059669' }]}>Authentic (صحیح)</Text>
+                      <View style={[styles.gradePill, { backgroundColor: COLORS.surfaceAlt, borderColor: COLORS.border }]}>
+                        <Text style={[styles.gradeText, { color: COLORS.textMuted }]}>Not Graded</Text>
                       </View>
                     )}
                   </View>

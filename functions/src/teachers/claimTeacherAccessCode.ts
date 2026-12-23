@@ -130,6 +130,28 @@ export const claimTeacherAccessCode = onCall(
     }
     logger.info(`[claimTeacherAccessCode] Invoked by uid=${user.uid} email=${user.email}`);
 
+    // Rate-limit failed/repeated claim attempts per user (max 10 attempts per 15 minutes)
+    const attemptRef = db.collection("teacher_claim_attempts").doc(user.uid);
+    const attemptSnap = await attemptRef.get();
+    const attemptData = attemptSnap.exists ? attemptSnap.data() || {} : {};
+    const nowMs = Date.now();
+    const windowStartMs = Number(attemptData.window_start_ms || 0);
+    const inWindow = nowMs - windowStartMs < 15 * 60 * 1000;
+    const recentCount = inWindow ? Number(attemptData.count || 0) : 0;
+    if (recentCount >= 10) {
+      logger.warn(`[claimTeacherAccessCode] Rate limit exceeded for uid=${user.uid} count=${recentCount}`);
+      throw permissionDeniedError("Too many teacher code attempts. Please wait 15 minutes and try again.");
+    }
+    await attemptRef.set(
+      {
+        uid: user.uid,
+        window_start_ms: inWindow ? windowStartMs : nowMs,
+        count: recentCount + 1,
+        updated_at: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
     const rawCode = (request.data?.code || "").trim();
     if (!rawCode) {
       throw invalidArgumentError("Teacher code is required.");
@@ -206,22 +228,13 @@ export const claimTeacherAccessCode = onCall(
       );
     }
 
-    if (!storedAccessCode && !isSameEmail && !existingEmail) {
-      // Unclaimed profile with neither email nor access_code must not be claimable via predictable name guesses
-      const firstName = String(teacherName).trim().toUpperCase().split(" ")[0] || "";
-      const isWeakNameGuess = Boolean(
-        firstName &&
-          (cleanCode === firstName ||
-            cleanCode === `TCH-${firstName}` ||
-            cleanCode === `${firstName}786` ||
-            cleanCode === `${firstName}123`)
+    if (!storedAccessCode && !existingEmail) {
+      // Unclaimed profiles without an Administrator-issued access code or registered email
+      // cannot be claimed via predictable doc IDs, sequential TCH-XXXX IDs, or name guesses.
+      logger.warn(`[claimTeacherAccessCode] Unprotected unclaimed teacher claim blocked for doc=${teacherDocId}`);
+      throw permissionDeniedError(
+        "This faculty profile does not have an Administrator-issued Access Code or official email linked yet. Please contact your Administrator."
       );
-      if (isWeakNameGuess) {
-        logger.warn(`[claimTeacherAccessCode] Predictable name-only claim blocked for doc=${teacherDocId}`);
-        throw permissionDeniedError(
-          "For security, name-only teacher codes are disabled. Please ask your Administrator for your unique Access Code or official email link."
-        );
-      }
     }
 
     if (existingUid && existingUid !== user.uid && !isSameEmail) {

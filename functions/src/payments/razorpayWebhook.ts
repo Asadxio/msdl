@@ -63,12 +63,16 @@ export const razorpayWebhook = onRequest(
       return;
     }
 
-    // 4. HMAC-SHA256 verification using RAZORPAY_KEY_SECRET
-    // Algorithm: HMAC-SHA256(rawBody, RAZORPAY_KEY_SECRET)
-    // This is the Razorpay-standard webhook verification method
-    const webhookSecret = RAZORPAY_KEY_SECRET.value();
+    // 4. HMAC-SHA256 verification using dedicated RAZORPAY_WEBHOOK_SECRET when configured.
+    // Falls back to RAZORPAY_KEY_SECRET ONLY while the owner completes Secret Manager rollout
+    // so live webhooks are not disrupted during transition.
+    const dedicatedWebhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+    const webhookSecret = dedicatedWebhookSecret || RAZORPAY_KEY_SECRET.value();
+    if (!dedicatedWebhookSecret) {
+      logger.warn("[razorpayWebhook] RAZORPAY_WEBHOOK_SECRET env var not set; falling back to RAZORPAY_KEY_SECRET.");
+    }
     if (!webhookSecret) {
-      logger.error("[razorpayWebhook] RAZORPAY_KEY_SECRET not configured");
+      logger.error("[razorpayWebhook] Webhook secret not configured");
       res.status(500).send("Internal configuration error");
       return;
     }

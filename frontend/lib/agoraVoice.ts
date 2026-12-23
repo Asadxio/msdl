@@ -306,6 +306,17 @@ class AgoraVoiceService {
   public async requestMicrophonePermission(): Promise<boolean> {
     if (Platform.OS !== 'android' || !PermissionsAndroid) return true;
     try {
+      // Android 12+ (API 31+) requires runtime BLUETOOTH_CONNECT to route audio to Bluetooth headsets (B-13)
+      if (Number(Platform.Version) >= 31 && PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT) {
+        try {
+          const btGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT);
+          if (!btGranted) {
+            await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT);
+          }
+        } catch {
+          // Non-fatal: continue with mic permission check even if user declines Bluetooth
+        }
+      }
       const checkResult = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
       if (checkResult) return true;
 
@@ -415,9 +426,10 @@ class AgoraVoiceService {
       this.engine.adjustRecordingSignalVolume(150);
       this.engine.adjustPlaybackSignalVolume(200);
 
-      // Set audio route to loudspeaker so students hear loud, clear audio (not phone earpiece)
-      this.engine.setDefaultAudioRouteToSpeakerphone(true);
-      this.engine.setEnableSpeakerphone(true);
+      // B-13 (Purdah Audio Privacy): Allow OS audio routing to prefer connected Bluetooth/wired headsets
+      // instead of forcing loudspeaker (which can broadcast female recitation/voices aloud).
+      this.engine.setDefaultAudioRouteToSpeakerphone(false);
+      this.engine.setEnableSpeakerphone(false);
 
       // Audio volume indication every 200ms (smoothness = 3, vad = true)
       this.engine.enableAudioVolumeIndication(200, 3, true);
@@ -444,10 +456,9 @@ class AgoraVoiceService {
         this.currentChannel = connection?.channelId || this.currentChannel;
         const uid = connection?.localUid || 0;
 
-        // Force loudspeaker & maximum clarity when connection is established
+        // Keep volume gain clear without overriding connected Bluetooth/wired headset routing (B-13)
         try {
           this.engine?.adjustPlaybackSignalVolume(200);
-          this.engine?.setEnableSpeakerphone(true);
         } catch {}
 
         if (this.activeSession) {
@@ -527,7 +538,6 @@ class AgoraVoiceService {
         this.remoteUsers.add(remoteUid);
         try {
           this.engine?.adjustUserPlaybackSignalVolume(remoteUid, 200);
-          this.engine?.setEnableSpeakerphone(true);
         } catch {}
         this.callbacks.forEach((cb) => cb.onUserJoined?.(remoteUid));
       },

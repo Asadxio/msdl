@@ -492,9 +492,24 @@ export const sendNotification = onCall(
       return { success: true, sent: 0, failed: 0, noToken: 0 };
     }
 
-    // Non-admin recipients check: ensure non-admins don't mass-notify thousands of arbitrary users
-    if (!isAdmin && !isTeacher && recipientUids.length > 5) {
-      throw permissionDeniedError("Students cannot send multi-recipient push notifications.");
+    // Non-admin/non-teacher restriction: students cannot spam arbitrary push notifications to other users.
+    // Only self-notifications or explicit teacher/admin recipients (max 2) are allowed for students.
+    if (!isAdmin && !isTeacher) {
+      if (recipientUids.length > 2) {
+        throw permissionDeniedError("Students cannot send multi-recipient push notifications.");
+      }
+      const allowedStudentTargets = await Promise.all(
+        recipientUids.map(async (targetUid) => {
+          if (targetUid === caller.uid) return true;
+          const tSnap = await collections.users().doc(targetUid).get();
+          const tData = tSnap.data() || {};
+          const tRole = String(tData.role || "").toLowerCase();
+          return ["teacher", "assistant_teacher", "admin", "super_admin"].includes(tRole);
+        })
+      );
+      if (allowedStudentTargets.some((ok) => !ok)) {
+        throw permissionDeniedError("Students can only notify their teachers or administrators.");
+      }
     }
 
     // Tenant boundary enforcement on explicit recipient lists (for non-super_admin callers)

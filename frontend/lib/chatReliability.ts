@@ -67,7 +67,11 @@ export async function patchItem(chatId: string, id: string, patch: Partial<Queue
 
 export async function completeItem(chatId: string, id: string) {
   const q = await getQueue(chatId);
-  const next: QueueItem[] = q.map((x) => (x.id === id ? { ...x, status: 'completed' as const, locked_until_ms: 0 } : x));
+  const now = Date.now();
+  const next: QueueItem[] = q
+    .map((x) => (x.id === id ? { ...x, status: 'completed' as const, locked_until_ms: 0 } : x))
+    .filter((x) => x.status !== 'completed' || x.id === id || now - (x.created_at_ms || 0) < 5 * 60 * 1000)
+    .slice(-50);
   await setQueue(chatId, next);
 }
 

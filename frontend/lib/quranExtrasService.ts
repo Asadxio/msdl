@@ -595,14 +595,14 @@ export const CURATED_RADIOS: IslamicRadioStation[] = [
   {
     id: 'radio-makkah-translation',
     name: 'Quran with Urdu Translation Radio',
-    url: 'https://qurango.net/radio/translation_quran_urdu',
+    url: 'https://backup.qurango.net/radio/translation_quran_urdu_basit',
     category: 'Translation & Urdu',
     subtitle: '24/7 Tilawat with Urdu Tarjuma',
   },
   {
     id: 'radio-alafasy',
     name: 'Mishary Rashid Alafasy Radio',
-    url: 'https://qurango.net/radio/mishary_alafasy',
+    url: 'https://backup.qurango.net/radio/mishary_alafasy',
     category: 'Reciters',
     subtitle: 'Continuous Murattal Tilawat',
   },
@@ -643,10 +643,10 @@ export const CURATED_RADIOS: IslamicRadioStation[] = [
   },
   {
     id: 'radio-tafsir',
-    name: 'Al-Mukhtasar Fi Tafsir Radio',
-    url: 'https://qurango.net/radio/mukhtasar_altfsir',
+    name: 'Tafsir al-Tabari Radio',
+    url: 'https://backup.qurango.net/radio/tabri',
     category: 'Haramain & Tafsir',
-    subtitle: 'Arabic Concise Quran Exegesis',
+    subtitle: 'Classical Quran Exegesis (Arabic)',
   },
 ];
 

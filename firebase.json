@@ -13,12 +13,21 @@
     "public": "web",
     "ignore": [
       "firebase.json",
-      "**/.*",
       "**/node_modules/**",
       "*.apk",
-      "*.mp4"
+      "**/.DS_Store",
+      "**/.git/**"
     ],
     "headers": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
       {
         "source": "/data/quran/roman/*.json",
         "headers": [
