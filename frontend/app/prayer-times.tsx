@@ -38,6 +38,12 @@ import {
   calculateMoonPhase,
   getHijriDate,
   getMonthlyPrayerTimes,
+  getWeeklyPrayerTimes,
+  resolveJamaatTime,
+  clampPrayerAdjustments,
+  type HighLatitudeRule,
+  type PrayerAdjustments,
+  type JamaatConfig,
   MoonPhaseInfo,
   DailyPrayerRow,
   formatDuration,
@@ -61,6 +67,8 @@ import {
   PrayerSettings,
   LocationMode,
   DEFAULT_PRAYER_SETTINGS,
+  DEFAULT_JAMAAT_CONFIG,
+  DEFAULT_PRAYER_ADJUSTMENTS,
   loadQazaRecord,
   saveQazaRecord,
   loadQazaLogs,
@@ -80,6 +88,17 @@ import {
   DEFAULT_PRAYER_ALARMS_CONFIG,
   type PrayerAlarmsConfig,
 } from '@/lib/prayerAlarmService';
+import {
+  DEFAULT_TRAVEL_MODE_STATE,
+  QASR_PRAYER_GUIDANCE,
+  SAFAR_THRESHOLD_KM_HANAFI,
+  calculateHaversineDistanceKm,
+  isEligibleForQasrDistance,
+  loadTravelModeState,
+  saveTravelModeState,
+  type TravelModeState,
+} from '@/lib/travelQasrService';
+import { syncAndroidPrayerWidgets } from '@/lib/androidWidgetService';
 import { withTimeout } from '@/lib/errors';
 
 const DARK_OFFICIAL_BG = require('@/assets/images/islamic_header_bg.jpg');
@@ -115,6 +134,8 @@ export default function PrayerTimesScreen() {
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [settingsModal, setSettingsModal] = useState(false);
   const [astroExpanded, setAstroExpanded] = useState(false);
+  const [travelExpanded, setTravelExpanded] = useState(false);
+  const [travelState, setTravelState] = useState<TravelModeState>(DEFAULT_TRAVEL_MODE_STATE);
   const [themeDrawerOpen, setThemeDrawerOpen] = useState(false);
   const [locationTab, setLocationTab] = useState<LocationMode>('auto');
   const [methodOverride, setMethodOverride] = useState('auto');
@@ -126,6 +147,8 @@ export default function PrayerTimesScreen() {
   const [manualLng, setManualLng] = useState('');
   const [manualAlt, setManualAlt] = useState('');
   const [monthlyRows, setMonthlyRows] = useState<DailyPrayerRow[]>([]);
+  const [weeklyRows, setWeeklyRows] = useState<DailyPrayerRow[]>([]);
+  const [scheduleRange, setScheduleRange] = useState<'weekly' | 'monthly'>('weekly');
   const [moonInfo, setMoonInfo] = useState<MoonPhaseInfo | null>(null);
   const [qaza, setQaza] = useState<QazaRecord>(DEFAULT_QAZA_RECORD);
   const [qazaLogs, setQazaLogs] = useState<QazaLogEntry[]>([]);
@@ -195,6 +218,7 @@ export default function PrayerTimesScreen() {
       const logs = await loadQazaLogs();
       const target = await loadQazaTarget();
       const ac = await loadPrayerAlarmsConfig();
+      const tr = await loadTravelModeState();
       if (!alive) return;
       setSettings(st);
       setLocationTab(st.locationMode);
@@ -208,6 +232,7 @@ export default function PrayerTimesScreen() {
       setQazaLogs(logs);
       setQazaTarget(target);
       setAlarmConfig(ac);
+      setTravelState(tr);
     })();
     const unsub = subscribeToPrayerSettings((sNext) => {
       if (alive) setSettings(sNext);
@@ -389,6 +414,38 @@ export default function PrayerTimesScreen() {
     void scheduleOfflinePrayerAlarms(updated, alarmConfig).catch(() => {});
   };
 
+  const handleSetHighLatRule = async (rule: HighLatitudeRule) => {
+    const updated: PrayerSettings = { ...settings, highLatitudeRule: rule };
+    setSettings(updated);
+    await savePrayerSettings(updated);
+    void scheduleOfflinePrayerAlarms(updated, alarmConfig).catch(() => {});
+  };
+
+  const handleAdjustPrayerMinutes = async (
+    key: keyof PrayerAdjustments,
+    delta: number,
+  ) => {
+    const base = { ...DEFAULT_PRAYER_ADJUSTMENTS, ...(settings.adjustments || {}) };
+    const nextAdj = clampPrayerAdjustments({ ...base, [key]: (base[key] || 0) + delta });
+    const updated: PrayerSettings = { ...settings, adjustments: nextAdj };
+    setSettings(updated);
+    await savePrayerSettings(updated);
+    void scheduleOfflinePrayerAlarms(updated, alarmConfig).catch(() => {});
+  };
+
+  const handleResetAdjustments = async () => {
+    const updated: PrayerSettings = { ...settings, adjustments: { ...DEFAULT_PRAYER_ADJUSTMENTS } };
+    setSettings(updated);
+    await savePrayerSettings(updated);
+    void scheduleOfflinePrayerAlarms(updated, alarmConfig).catch(() => {});
+  };
+
+  const handleUpdateJamaat = async (nextJamaat: JamaatConfig) => {
+    const updated: PrayerSettings = { ...settings, jamaatConfig: nextJamaat };
+    setSettings(updated);
+    await savePrayerSettings(updated);
+  };
+
   const handleToggleAlarm = async (key: keyof Omit<PrayerAlarmsConfig, 'reminderMinutesBefore'>) => {
     const nextConfig = { ...alarmConfig, [key]: !alarmConfig[key] };
     setAlarmConfig(nextConfig);
@@ -437,6 +494,7 @@ export default function PrayerTimesScreen() {
       setPrayerTimes(t);
       setMoonInfo(calculateMoonPhase(now));
       setStatus('ready');
+      void syncAndroidPrayerWidgets(settings, now);
     } catch (e) {
       console.error(e);
       setStatus('error');
@@ -447,6 +505,15 @@ export default function PrayerTimesScreen() {
 
   useEffect(() => {
     if (activeTab === 'monthly') {
+      setWeeklyRows(
+        getWeeklyPrayerTimes(
+          now,
+          settings.latitude,
+          settings.longitude,
+          calcSettings,
+          settings.altitude,
+        ),
+      );
       const [yStr, mStr] = todayKey.split('-');
       setMonthlyRows(
         getMonthlyPrayerTimes(
@@ -459,6 +526,7 @@ export default function PrayerTimesScreen() {
         ),
       );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, settings, calcSettings, todayKey]);
 
   const prayerWindow = useMemo(() => {
@@ -1160,17 +1228,30 @@ export default function PrayerTimesScreen() {
                             </View>
                           ) : null}
                         </View>
-                        <Text
-                          style={[
-                            s.pTime,
-                            {
-                              color: isNext || isPrev ? accentText : theme.textPrimary,
-                              fontWeight: isFard || isNext ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {prayer.label}
-                        </Text>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text
+                            style={[
+                              s.pTime,
+                              {
+                                color: isNext || isPrev ? accentText : theme.textPrimary,
+                                fontWeight: isFard || isNext ? '800' : '600',
+                              },
+                            ]}
+                          >
+                            {prayer.label}
+                          </Text>
+                          {(() => {
+                            const jam = isFard
+                              ? resolveJamaatTime(prayer.name, prayer.time, settings.jamaatConfig, activeTimeZone, now)
+                              : null;
+                            if (!jam) return null;
+                            return (
+                              <Text style={[s.pJamaatMeta, { color: accentText }]}>
+                                {jam.isJumuah ? "Jumu'ah" : 'Jamaat'} {jam.label}
+                              </Text>
+                            );
+                          })()}
+                        </View>
                       </View>
                     );
                   })}
@@ -1319,10 +1400,143 @@ export default function PrayerTimesScreen() {
                     </View>
                   ) : null}
                 </View>
+
+                {/* Travel & Qasr Mode Card */}
+                <View
+                  style={[
+                    s.astroCard,
+                    { backgroundColor: theme.cardBg, borderColor: theme.borderColor },
+                  ]}
+                >
+                  <TouchableOpacity
+                    style={s.astroToggleRow}
+                    onPress={() => setTravelExpanded((prev) => !prev)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Toggle Travel and Qasr guidance panel"
+                    accessibilityState={{ expanded: travelExpanded }}
+                  >
+                    <View style={s.astroHdrLeft}>
+                      <Ionicons name="airplane-outline" size={16} color={accentText} />
+                      <Text style={[s.astroTitle, { color: theme.textPrimary }]}>
+                        Travel / Qasr Mode{travelState.enabled ? ' (Active)' : ''}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name={travelExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={theme.textMuted}
+                    />
+                  </TouchableOpacity>
+                  {travelExpanded ? (() => {
+                    const home = travelState.homeCity;
+                    const distKm = home
+                      ? calculateHaversineDistanceKm(home.latitude, home.longitude, settings.latitude, settings.longitude)
+                      : 0;
+                    const qasrEligible = home ? isEligibleForQasrDistance(distKm, SAFAR_THRESHOLD_KM_HANAFI) : false;
+                    return (
+                      <View style={[s.astroBody, { borderTopColor: theme.borderColor }]}>
+                        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                          <TouchableOpacity
+                            style={[s.verifyBtn, { backgroundColor: theme.accent, borderColor: theme.accent }]}
+                            onPress={() => {
+                              const next: TravelModeState = {
+                                enabled: true,
+                                homeCity: {
+                                  city: settings.city,
+                                  state: settings.state,
+                                  country: settings.country,
+                                  latitude: settings.latitude,
+                                  longitude: settings.longitude,
+                                  altitude: settings.altitude,
+                                  timeZone: activeTimeZone,
+                                },
+                                startedAt: Date.now(),
+                              };
+                              setTravelState(next);
+                              void saveTravelModeState(next);
+                              showToast({ type: 'success', message: `Home city saved: ${settings.city}` });
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Save current city as Home for Travel and Qasr calculations"
+                          >
+                            <Ionicons name="home-outline" size={14} color={theme.btnText} />
+                            <Text style={[s.verifyBtnTxt, { color: theme.btnText }]}>
+                              {home ? 'Update Home City' : 'Set Current as Home'}
+                            </Text>
+                          </TouchableOpacity>
+                          {home ? (
+                            <TouchableOpacity
+                              style={[s.verifyBtn, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+                              onPress={() => {
+                                const restored: PrayerSettings = {
+                                  ...settings,
+                                  locationMode: 'search',
+                                  city: home.city,
+                                  state: home.state,
+                                  country: home.country,
+                                  latitude: home.latitude,
+                                  longitude: home.longitude,
+                                  altitude: home.altitude ?? 0,
+                                  timeZone: home.timeZone,
+                                };
+                                void savePrayerSettings(restored);
+                                const cleared: TravelModeState = { ...travelState, enabled: false };
+                                setTravelState(cleared);
+                                void saveTravelModeState(cleared);
+                                showToast({ type: 'success', message: `Returned home to ${home.city}` });
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Return home to ${home.city}`}
+                            >
+                              <Ionicons name="return-up-back-outline" size={14} color={accentText} />
+                              <Text style={[s.verifyBtnTxt, { color: accentText }]}>Return to {home.city}</Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          <TouchableOpacity
+                            style={[s.verifyBtn, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}
+                            onPress={() => router.push('/duas/travel' as any)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Open Travel Duas"
+                          >
+                            <Ionicons name="book-outline" size={14} color={accentText} />
+                            <Text style={[s.verifyBtnTxt, { color: accentText }]}>Travel Duas</Text>
+                          </TouchableOpacity>
+                        </View>
+                        {home ? (
+                          <Text style={[s.bodyMuted, { color: theme.textPrimary }]}>
+                            Distance from <Text style={{ fontWeight: '800' }}>{home.city}</Text> to{' '}
+                            <Text style={{ fontWeight: '800' }}>{settings.city}</Text>:{' '}
+                            <Text style={{ fontWeight: '800', color: accentText }}>{distKm} km</Text>{' '}
+                            {qasrEligible
+                              ? `(≥ ${SAFAR_THRESHOLD_KM_HANAFI} km reference — Qasr conditions may apply)`
+                              : `(< ${SAFAR_THRESHOLD_KM_HANAFI} km reference — resident prayer applies)`}
+                          </Text>
+                        ) : (
+                          <Text style={[s.bodyMuted, { color: theme.textMuted }]}>
+                            Save your home city first, then switch to any destination city to check distance and Qasr reference.
+                          </Text>
+                        )}
+                        <View style={{ gap: 6 }}>
+                          {QASR_PRAYER_GUIDANCE.map((row) => (
+                            <View key={row.prayer} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, borderTopWidth: 1, borderTopColor: theme.borderColor }}>
+                              <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.textPrimary }}>{row.prayer}</Text>
+                              <Text style={{ fontSize: 12, color: row.travelFard < row.normalFard ? accentText : theme.textMuted, fontWeight: '700' }}>
+                                {row.normalFard} → {row.travelFard} Fard
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                        <Text style={[s.astroFooter, { color: theme.textMuted }]}>
+                          General reference (~78 km Hanafi / ~85 km majority). Stay duration and local rulings vary — consult a qualified scholar.
+                        </Text>
+                      </View>
+                    );
+                  })() : null}
+                </View>
               </>
             )}
 
-            {/* ══ MONTHLY TAB ════════════════════════════════════════════ */}
+            {/* ══ WEEKLY / MONTHLY TIMETABLE TAB ═════════════════════════ */}
             {activeTab === 'monthly' && (
               <View
                 style={[
@@ -1334,10 +1548,54 @@ export default function PrayerTimesScreen() {
                   },
                 ]}
               >
-                <Text style={[s.sectionHeading, { color: accentText, marginBottom: 10 }]}>
-                  {new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} — Monthly Timetable
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={s.rangeToggleRow}>
+                  {([
+                    { id: 'weekly' as const, label: 'Weekly (7 Days)' },
+                    { id: 'monthly' as const, label: 'Monthly' },
+                  ]).map((opt) => {
+                    const sel = scheduleRange === opt.id;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        style={[
+                          s.rangePill,
+                          {
+                            backgroundColor: sel ? theme.accent : theme.surfaceBg,
+                            borderColor: sel ? theme.accent : theme.borderColor,
+                          },
+                        ]}
+                        onPress={() => setScheduleRange(opt.id)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: sel }}
+                        accessibilityLabel={`${opt.label} timetable`}
+                      >
+                        <Text
+                          style={[
+                            s.rangePillTxt,
+                            { color: sel ? theme.btnText : theme.textMuted },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+                  <Text style={[s.sectionHeading, { color: accentText, flex: 1 }]} numberOfLines={1}>
+                    {scheduleRange === 'weekly'
+                      ? `${settings.city} — 7-Day Prayer Timetable`
+                      : `${new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} — Monthly Timetable`}
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Ionicons name="swap-horizontal-outline" size={12} color={theme.textMuted} />
+                    <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.textMuted }}>
+                      Swipe for all
+                    </Text>
+                  </View>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator>
                   <View>
                     <View style={[s.mRow, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
                       {['Date', 'Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((h, i) => (
@@ -1347,15 +1605,15 @@ export default function PrayerTimesScreen() {
                             s.mCell,
                             s.mHdr,
                             { color: accentText },
-                            i === 0 && { width: 76, textAlign: 'left' },
+                            i === 0 && { width: 82, textAlign: 'left' },
                           ]}
                         >
                           {h}
                         </Text>
                       ))}
                     </View>
-                    {monthlyRows.map((row, idx) => {
-                      const isToday = row.date.toDateString() === new Date().toDateString();
+                    {(scheduleRange === 'weekly' ? weeklyRows : monthlyRows).map((row, idx) => {
+                      const isToday = getLocalDateKey(row.date, activeTimeZone) === todayKey;
                       return (
                         <View
                           key={idx}
@@ -1370,14 +1628,14 @@ export default function PrayerTimesScreen() {
                             },
                           ]}
                         >
-                          <View style={{ width: 76 }}>
+                          <View style={{ width: 82 }}>
                             <Text
                               style={[
                                 s.mDateTxt,
                                 { color: isToday ? accentText : theme.textPrimary },
                               ]}
                             >
-                              {row.dateStr}
+                              {row.dayName ? `${row.dayName}, ${row.dateStr}` : row.dateStr}
                             </Text>
                             {row.hijriDay > 0 ? (
                               <Text style={[s.mHijriTxt, { color: theme.textMuted }]}>
@@ -1501,6 +1759,34 @@ export default function PrayerTimesScreen() {
                     );
                   })}
                 </View>
+
+                <TouchableOpacity
+                  onPress={() => router.push('/ramadan' as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Ramadan and Fasting Hub"
+                  style={[
+                    s.scheduleCard,
+                    {
+                      backgroundColor: theme.cardBg,
+                      borderColor: theme.accent,
+                      padding: 14,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    },
+                  ]}
+                >
+                  <Ionicons name="moon" size={20} color={accentText} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.sectionHeading, { color: theme.textPrimary }]}>
+                      Ramadan &amp; Fasting Hub
+                    </Text>
+                    <Text style={[s.bodyMuted, { color: theme.textMuted }]}>
+                      Sehri/Iftar countdown, 30-day log, Taraweeh &amp; Qaza fasts
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={accentText} />
+                </TouchableOpacity>
               </View>
             )}
 
@@ -1967,6 +2253,207 @@ export default function PrayerTimesScreen() {
                 );
               })}
 
+              {/* High-Latitude Calculation Rule */}
+              <Text style={[s.settLabel, { color: accentText }]}>High-Latitude Rule</Text>
+              <Text style={[s.bodyMuted, { color: theme.textMuted, marginTop: -8 }]}>
+                Used automatically when latitude exceeds ~48° and twilight does not complete.
+              </Text>
+              {([
+                { val: 'middleOfNight' as const, label: 'Middle of the Night (Default)' },
+                { val: 'oneSeventh' as const, label: 'One-Seventh of the Night' },
+                { val: 'angleBased' as const, label: 'Angle-Based (Angle / 60)' },
+                { val: 'none' as const, label: 'None (Standard Astronomical Only)' },
+              ]).map((opt) => {
+                const sel = (settings.highLatitudeRule || 'middleOfNight') === opt.val;
+                return (
+                  <TouchableOpacity
+                    key={opt.val}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`High latitude rule ${opt.label}`}
+                    accessibilityState={{ selected: sel }}
+                    style={[
+                      s.settItem,
+                      {
+                        backgroundColor: sel ? theme.activeBg : theme.surfaceBg,
+                        borderColor: sel ? theme.accent : theme.borderColor,
+                      },
+                    ]}
+                    onPress={() => void handleSetHighLatRule(opt.val)}
+                  >
+                    <Text
+                      style={[
+                        s.settItemTxt,
+                        { color: sel ? accentText : theme.textPrimary },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {sel ? <Ionicons name="checkmark-circle" size={18} color={accentText} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+
+              {/* Manual Prayer Time Adjustments (-30 to +30 min) */}
+              <View style={s.adjHeaderRow}>
+                <Text style={[s.settLabel, { color: accentText }]}>Manual Adjustments (min)</Text>
+                <TouchableOpacity
+                  onPress={() => void handleResetAdjustments()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Reset manual prayer time adjustments to zero"
+                >
+                  <Text style={[s.adjResetTxt, { color: accentText }]}>Reset</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={[s.alarmCard, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor, gap: 8 }]}>
+                {([
+                  { key: 'fajr' as const, label: 'Fajr' },
+                  { key: 'sunrise' as const, label: 'Sunrise' },
+                  { key: 'zuhr' as const, label: 'Dhuhr' },
+                  { key: 'asr' as const, label: 'Asr' },
+                  { key: 'maghrib' as const, label: 'Maghrib' },
+                  { key: 'isha' as const, label: 'Isha' },
+                ]).map((item) => {
+                  const val = settings.adjustments?.[item.key] || 0;
+                  return (
+                    <View key={item.key} style={s.adjRow}>
+                      <Text style={[s.adjLbl, { color: theme.textPrimary }]}>{item.label}</Text>
+                      <View style={s.adjControls}>
+                        <TouchableOpacity
+                          style={[s.adjBtn, { borderColor: theme.borderColor, backgroundColor: theme.cardBg }]}
+                          onPress={() => void handleAdjustPrayerMinutes(item.key, -1)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Subtract 1 minute from ${item.label}`}
+                        >
+                          <Ionicons name="remove" size={15} color={theme.textPrimary} />
+                        </TouchableOpacity>
+                        <Text style={[s.adjVal, { color: val === 0 ? theme.textMuted : accentText }]}>
+                          {val > 0 ? `+${val}` : val}m
+                        </Text>
+                        <TouchableOpacity
+                          style={[s.adjBtn, { borderColor: theme.borderColor, backgroundColor: theme.cardBg }]}
+                          onPress={() => void handleAdjustPrayerMinutes(item.key, 1)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Add 1 minute to ${item.label}`}
+                        >
+                          <Ionicons name="add" size={15} color={theme.textPrimary} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* Jamaat / Iqamah Timings */}
+              <View style={[s.alarmCard, { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor }]}>
+                <View style={s.alarmHdrRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.alarmTitle, { color: theme.textPrimary }]}>
+                      Jamaat / Iqamah Timings
+                    </Text>
+                    <Text style={[s.alarmSub, { color: theme.textMuted }]}>
+                      Show local masjid congregation offset or fixed Jumu&apos;ah time
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[
+                      s.alarmMasterBtn,
+                      {
+                        backgroundColor: settings.jamaatConfig?.enabled ? theme.accent : theme.cardBg,
+                        borderColor: settings.jamaatConfig?.enabled ? theme.accent : theme.borderColor,
+                      },
+                    ]}
+                    accessibilityRole="switch"
+                    accessibilityLabel="Show Jamaat timings"
+                    accessibilityState={{ checked: Boolean(settings.jamaatConfig?.enabled) }}
+                    onPress={() => {
+                      const base = settings.jamaatConfig || DEFAULT_JAMAAT_CONFIG;
+                      void handleUpdateJamaat({ ...base, enabled: !base.enabled });
+                    }}
+                  >
+                    <Text
+                      style={[
+                        s.alarmMasterTxt,
+                        { color: settings.jamaatConfig?.enabled ? theme.btnText : theme.textMuted },
+                      ]}
+                    >
+                      {settings.jamaatConfig?.enabled ? 'ON' : 'OFF'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {settings.jamaatConfig?.enabled ? (
+                  <View style={{ marginTop: 12, gap: 8 }}>
+                    {([
+                      { key: 'fajr' as const, label: 'Fajr' },
+                      { key: 'zuhr' as const, label: 'Dhuhr' },
+                      { key: 'asr' as const, label: 'Asr' },
+                      { key: 'maghrib' as const, label: 'Maghrib' },
+                      { key: 'isha' as const, label: 'Isha' },
+                    ]).map((item) => {
+                      const base = settings.jamaatConfig || DEFAULT_JAMAAT_CONFIG;
+                      const off = base[item.key]?.offsetMinutes ?? 15;
+                      return (
+                        <View key={item.key} style={s.adjRow}>
+                          <Text style={[s.adjLbl, { color: theme.textPrimary }]}>{item.label}</Text>
+                          <View style={s.adjControls}>
+                            <TouchableOpacity
+                              style={[s.adjBtn, { borderColor: theme.borderColor, backgroundColor: theme.cardBg }]}
+                              onPress={() =>
+                                void handleUpdateJamaat({
+                                  ...base,
+                                  [item.key]: { mode: 'offset', offsetMinutes: Math.max(0, off - 5) },
+                                })
+                              }
+                              accessibilityRole="button"
+                              accessibilityLabel={`Decrease ${item.label} Jamaat offset`}
+                            >
+                              <Ionicons name="remove" size={15} color={theme.textPrimary} />
+                            </TouchableOpacity>
+                            <Text style={[s.adjVal, { color: accentText }]}>+{off}m</Text>
+                            <TouchableOpacity
+                              style={[s.adjBtn, { borderColor: theme.borderColor, backgroundColor: theme.cardBg }]}
+                              onPress={() =>
+                                void handleUpdateJamaat({
+                                  ...base,
+                                  [item.key]: { mode: 'offset', offsetMinutes: Math.min(180, off + 5) },
+                                })
+                              }
+                              accessibilityRole="button"
+                              accessibilityLabel={`Increase ${item.label} Jamaat offset`}
+                            >
+                              <Ionicons name="add" size={15} color={theme.textPrimary} />
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      );
+                    })}
+                    <View style={s.adjRow}>
+                      <Text style={[s.adjLbl, { color: theme.textPrimary }]}>Jumu&apos;ah (HH:MM)</Text>
+                      <TextInput
+                        style={[
+                          s.jumuahInput,
+                          {
+                            color: theme.textPrimary,
+                            borderColor: theme.borderColor,
+                            backgroundColor: theme.cardBg,
+                          },
+                        ]}
+                        placeholder="13:30"
+                        placeholderTextColor={theme.textMuted}
+                        value={settings.jamaatConfig?.jumuahFixedTime || ''}
+                        onChangeText={(txt) => {
+                          const base = settings.jamaatConfig || DEFAULT_JAMAAT_CONFIG;
+                          void handleUpdateJamaat({ ...base, jumuahFixedTime: txt });
+                        }}
+                        keyboardType="numbers-and-punctuation"
+                        maxLength={5}
+                        accessibilityLabel="Friday Jumuah fixed time in 24-hour HH:MM format"
+                      />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+
               {/* Manual / Advanced Location Override */}
               <Text style={[s.settLabel, { color: accentText }]}>Advanced Location</Text>
               <View style={[s.locTabRow, { backgroundColor: theme.surfaceBg }]}>
@@ -2345,6 +2832,18 @@ const s = StyleSheet.create({
   winBarTrack: { height: 3, borderRadius: 1.5, overflow: 'hidden' },
   winBarFill: { height: '100%', borderRadius: 1.5 },
   pTime: { fontSize: 14.5, fontVariant: ['tabular-nums'] },
+  pJamaatMeta: { fontSize: 10.5, fontWeight: '700', fontVariant: ['tabular-nums'], marginTop: 2 },
+  rangeToggleRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  rangePill: { flex: 1, minHeight: 38, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  rangePillTxt: { fontSize: 12.5, fontWeight: '700' },
+  adjHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  adjResetTxt: { fontSize: 12, fontWeight: '700' },
+  adjRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  adjLbl: { fontSize: 13, fontWeight: '700' },
+  adjControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  adjBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  adjVal: { minWidth: 42, textAlign: 'center', fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  jumuahInput: { width: 84, height: 36, borderRadius: 10, borderWidth: 1, textAlign: 'center', fontSize: 13, fontWeight: '700' },
 
   makruhCard: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 6 },
   makruhCardHdr: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 2 },

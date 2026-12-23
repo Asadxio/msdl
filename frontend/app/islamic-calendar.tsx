@@ -252,6 +252,36 @@ export default function IslamicCalendarScreen() {
       >
         {/* Compact Today Date Strip */}
         <TouchableOpacity
+          onPress={() => router.push('/ramadan' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open Ramadan and Fasting Hub"
+          style={[
+            styles.todayStrip,
+            {
+              backgroundColor: heroBg,
+              borderColor: heroBg,
+              marginBottom: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            },
+          ]}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <Ionicons name="moon" size={20} color="#EAD48F" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
+                Ramadan &amp; Fasting Hub
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: 11.5 }}>
+                Sehri/Iftar countdown, 30-day tracker, Qaza &amp; Taraweeh
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#EAD48F" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[
             styles.todayStrip,
             {

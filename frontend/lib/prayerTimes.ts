@@ -47,6 +47,33 @@ export interface MoonPhaseInfo {
   daysToNewMoon: number;
 }
 
+export type HighLatitudeRule = 'none' | 'middleOfNight' | 'oneSeventh' | 'angleBased';
+
+export interface PrayerAdjustments {
+  fajr?: number;
+  sunrise?: number;
+  zuhr?: number;
+  asr?: number;
+  maghrib?: number;
+  isha?: number;
+}
+
+export interface JamaatEntryConfig {
+  mode: 'offset' | 'fixed';
+  offsetMinutes: number; // e.g. +15 min after Azan (clamped 0..180)
+  fixedTime?: string; // 24h "HH:MM" in city timezone
+}
+
+export interface JamaatConfig {
+  enabled: boolean;
+  fajr: JamaatEntryConfig;
+  zuhr: JamaatEntryConfig;
+  asr: JamaatEntryConfig;
+  maghrib: JamaatEntryConfig;
+  isha: JamaatEntryConfig;
+  jumuahFixedTime?: string; // optional Friday Jumu'ah time "HH:MM"
+}
+
 export interface PrayerCalculationSettings {
   method: string;
   fajrAngle: number;
@@ -54,11 +81,14 @@ export interface PrayerCalculationSettings {
   asrFactor: 1 | 2;
   shafaqType?: 'ahmar' | 'abyad';
   timeZone?: string;
+  highLatitudeRule?: HighLatitudeRule;
+  adjustments?: PrayerAdjustments;
 }
 
 export interface DailyPrayerRow {
   date: Date;
   dateStr: string;
+  dayName?: string;
   hijriDay: number;
   fajr: string;
   sunrise: string;
@@ -297,6 +327,8 @@ export function resolvePrayerCalculationSettings(settings: {
   asrFactor?: 1 | 2;
   shafaqType?: 'ahmar' | 'abyad';
   timeZone?: string;
+  highLatitudeRule?: HighLatitudeRule;
+  adjustments?: PrayerAdjustments;
 }): PrayerCalculationSettings {
   const base =
     !settings.method || settings.method === 'auto'
@@ -308,7 +340,113 @@ export function resolvePrayerCalculationSettings(settings: {
     ...(settings.asrFactor ? { asrFactor: settings.asrFactor } : {}),
     ...(settings.shafaqType ? { shafaqType: settings.shafaqType } : {}),
     ...(resolvedTimeZone ? { timeZone: resolvedTimeZone } : {}),
+    highLatitudeRule: settings.highLatitudeRule || 'middleOfNight',
+    ...(settings.adjustments ? { adjustments: clampPrayerAdjustments(settings.adjustments) } : {}),
   };
+}
+
+export function clampPrayerAdjustments(adj?: PrayerAdjustments): PrayerAdjustments {
+  const clamp = (v?: number) => {
+    const n = Number(v || 0);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(-30, Math.min(30, Math.round(n)));
+  };
+  return {
+    fajr: clamp(adj?.fajr),
+    sunrise: clamp(adj?.sunrise),
+    zuhr: clamp(adj?.zuhr),
+    asr: clamp(adj?.asr),
+    maghrib: clamp(adj?.maghrib),
+    isha: clamp(adj?.isha),
+  };
+}
+
+export function resolveHighLatitudeDecimal(
+  kind: 'fajr' | 'isha',
+  angle: number,
+  sunriseDecimal: number,
+  sunsetDecimal: number,
+  rule: HighLatitudeRule,
+): number {
+  const nightHours = normalizeHour(sunriseDecimal - sunsetDecimal);
+  if (nightHours <= 0 || rule === 'none') {
+    return kind === 'fajr' ? normalizeHour(sunriseDecimal - 1.5) : normalizeHour(sunsetDecimal + 1.5);
+  }
+  let portion = 0.5;
+  if (rule === 'oneSeventh') portion = 1 / 7;
+  else if (rule === 'angleBased') portion = Math.max(0.05, Math.min(0.5, angle / 60));
+  const offsetHours = nightHours * portion;
+  return kind === 'fajr'
+    ? normalizeHour(sunriseDecimal - offsetHours)
+    : normalizeHour(sunsetDecimal + offsetHours);
+}
+
+export function canComputeSolarAngle(date: Date, latitude: number, zenith: number, timeZone?: string): boolean {
+  const n = dayOfYear(date, timeZone);
+  const t = n + 0.5;
+  const m = 0.9856 * t - 3.289;
+  const l = normalizeDeg(m + 1.916 * Math.sin(toRadians(m)) + 0.02 * Math.sin(toRadians(2 * m)) + 282.634);
+  const sinDec = 0.39782 * Math.sin(toRadians(l));
+  const cosDec = Math.cos(Math.asin(sinDec));
+  const denom = cosDec * Math.cos(toRadians(latitude));
+  if (Math.abs(denom) < 1e-6) return false;
+  const cosH = (Math.cos(toRadians(zenith)) - sinDec * Math.sin(toRadians(latitude))) / denom;
+  return cosH >= -1 && cosH <= 1;
+}
+
+export function resolveJamaatTime(
+  prayerName: PrayerName,
+  azanTime: Date,
+  jamaatConfig?: JamaatConfig,
+  timeZone?: string,
+  dayDate?: Date,
+): { time: Date; label: string; isFixed: boolean; isJumuah?: boolean } | null {
+  if (!jamaatConfig?.enabled) return null;
+  const keyMap: Partial<Record<PrayerName, keyof Pick<JamaatConfig, 'fajr' | 'zuhr' | 'asr' | 'maghrib' | 'isha'>>> = {
+    Fajr: 'fajr',
+    Zuhr: 'zuhr',
+    Asr: 'asr',
+    Maghrib: 'maghrib',
+    Isha: 'isha',
+  };
+  const key = keyMap[prayerName];
+  if (!key) return null;
+
+  const targetDate = dayDate || azanTime;
+  const tz = timeZone && isValidIanaTimeZone(timeZone) ? timeZone : undefined;
+  let isFriday = false;
+  try {
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', ...(tz ? { timeZone: tz } : {}) }).format(targetDate);
+    isFriday = weekday === 'Fri';
+  } catch {
+    isFriday = targetDate.getDay() === 5;
+  }
+
+  const parseFixed = (hhmm?: string): Date | null => {
+    if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm.trim())) return null;
+    const [hStr, mStr] = hhmm.trim().split(':');
+    const h = Number(hStr);
+    const m = Number(mStr);
+    if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return decimalToDate(targetDate, h + m / 60, tz);
+  };
+
+  if (key === 'zuhr' && isFriday && jamaatConfig.jumuahFixedTime) {
+    const jumuahDate = parseFixed(jamaatConfig.jumuahFixedTime);
+    if (jumuahDate) {
+      return { time: jumuahDate, label: formatClock(jumuahDate, tz), isFixed: true, isJumuah: true };
+    }
+  }
+
+  const entry = jamaatConfig[key];
+  if (!entry) return null;
+  if (entry.mode === 'fixed') {
+    const fixed = parseFixed(entry.fixedTime);
+    if (fixed) return { time: fixed, label: formatClock(fixed, tz), isFixed: true };
+  }
+  const offset = Math.max(0, Math.min(180, Math.round(Number(entry.offsetMinutes || 0))));
+  const dt = addMinutes(azanTime, offset);
+  return { time: dt, label: formatClock(dt, tz), isFixed: false };
 }
 
 export function solarDeclination(date: Date, timeZone?: string): number {
@@ -475,10 +613,17 @@ export function calculatePrayerTimes(
 ): PrayerTime[] {
   const dip = altitude && altitude > 0 ? 0.0347 * Math.sqrt(altitude) : 0;
   const tz = settings.timeZone && isValidIanaTimeZone(settings.timeZone) ? settings.timeZone : undefined;
+  const highLatRule: HighLatitudeRule = settings.highLatitudeRule || 'none';
+  const adj = clampPrayerAdjustments(settings.adjustments);
 
-  const fajrDecimal = solarTime(date, latitude, longitude, 90 + settings.fajrAngle + dip, false, tz);
   const sunriseDecimal = solarTime(date, latitude, longitude, 90.833 + dip, false, tz);
   const sunsetDecimal = solarTime(date, latitude, longitude, 90.833 + dip, true, tz);
+  const fajrZenith = 90 + settings.fajrAngle + dip;
+  const rawFajrDecimal = solarTime(date, latitude, longitude, fajrZenith, false, tz);
+  const fajrDecimal =
+    highLatRule !== 'none' && !canComputeSolarAngle(date, latitude, fajrZenith, tz)
+      ? resolveHighLatitudeDecimal('fajr', settings.fajrAngle, sunriseDecimal, sunsetDecimal, highLatRule)
+      : rawFajrDecimal;
   const solarNoonDecimal = (sunriseDecimal + sunsetDecimal) / 2;
   const zuhrDecimal = normalizeHour(solarNoonDecimal + 0.05);
 
@@ -493,33 +638,43 @@ export function calculatePrayerTimes(
   if (settings.method === PRAYER_METHODS.ummAlQura.method) {
     ishaDecimal = normalizeHour(sunsetDecimal + settings.ishaAngle);
   } else {
-    ishaDecimal = solarTime(date, latitude, longitude, 90 + ishaAngle + dip, true, tz);
+    const ishaZenith = 90 + ishaAngle + dip;
+    const rawIshaDecimal = solarTime(date, latitude, longitude, ishaZenith, true, tz);
+    ishaDecimal =
+      highLatRule !== 'none' && !canComputeSolarAngle(date, latitude, ishaZenith, tz)
+        ? resolveHighLatitudeDecimal('isha', ishaAngle, sunriseDecimal, sunsetDecimal, highLatRule)
+        : rawIshaDecimal;
   }
 
-  const fajr = decimalToDate(date, fajrDecimal, tz);
-  const sunrise = decimalToDate(date, sunriseDecimal, tz);
+  const fajr = addMinutes(decimalToDate(date, fajrDecimal, tz), adj.fajr || 0);
+  const sunrise = addMinutes(decimalToDate(date, sunriseDecimal, tz), adj.sunrise || 0);
   const zawal = decimalToDate(date, solarNoonDecimal, tz);
-  const zuhr = decimalToDate(date, zuhrDecimal, tz);
+  const zuhr = addMinutes(decimalToDate(date, zuhrDecimal, tz), adj.zuhr || 0);
   const sunset = decimalToDate(date, sunsetDecimal, tz);
-  const isha = decimalToDate(date, ishaDecimal, tz);
+  const isha = addMinutes(decimalToDate(date, ishaDecimal, tz), adj.isha || 0);
 
-  const asr = decimalToDate(
-    date,
-    solarTime(date, latitude, longitude, asrZenith(date, latitude, settings.asrFactor, tz), true, tz),
-    tz,
+  const asr = addMinutes(
+    decimalToDate(
+      date,
+      solarTime(date, latitude, longitude, asrZenith(date, latitude, settings.asrFactor, tz), true, tz),
+      tz,
+    ),
+    adj.asr || 0,
   );
 
   const ishraq = addMinutes(sunrise, 20);
   const chasht = addMinutes(sunrise, 120);
   const dahwa = new Date(fajr.getTime() + (sunset.getTime() - fajr.getTime()) / 2);
-  const maghrib = addMinutes(sunset, 3);
+  const maghrib = addMinutes(addMinutes(sunset, 3), adj.maghrib || 0);
 
   const tomorrowAnchor = getNextDayAnchor(date, tz);
-  const tomorrowFajr = decimalToDate(
-    tomorrowAnchor,
-    solarTime(tomorrowAnchor, latitude, longitude, 90 + settings.fajrAngle + dip, false, tz),
-    tz,
-  );
+  const tmrSunriseDec = solarTime(tomorrowAnchor, latitude, longitude, 90.833 + dip, false, tz);
+  const tmrSunsetDec = solarTime(tomorrowAnchor, latitude, longitude, 90.833 + dip, true, tz);
+  const tmrFajrDec =
+    highLatRule !== 'none' && !canComputeSolarAngle(tomorrowAnchor, latitude, fajrZenith, tz)
+      ? resolveHighLatitudeDecimal('fajr', settings.fajrAngle, tmrSunriseDec, tmrSunsetDec, highLatRule)
+      : solarTime(tomorrowAnchor, latitude, longitude, fajrZenith, false, tz);
+  const tomorrowFajr = addMinutes(decimalToDate(tomorrowAnchor, tmrFajrDec, tz), adj.fajr || 0);
   const nightMs = Math.max(1, tomorrowFajr.getTime() - isha.getTime());
   const tahajjud = new Date(isha.getTime() + (nightMs * 2) / 3);
 
@@ -540,6 +695,53 @@ export function calculatePrayerTimes(
   return times
     .sort((a, b) => a.time.getTime() - b.time.getTime())
     .map((item) => ({ ...item, label: formatClock(item.time, tz) }));
+}
+
+export function getWeeklyPrayerTimes(
+  startDate: Date,
+  latitude: number,
+  longitude: number,
+  settings: PrayerCalculationSettings,
+  altitude?: number,
+): DailyPrayerRow[] {
+  const tz = settings.timeZone && isValidIanaTimeZone(settings.timeZone) ? settings.timeZone : undefined;
+  const { year, month, day } = getDatePartsInTimeZone(startDate, tz);
+  const rows: DailyPrayerRow[] = [];
+  for (let offset = 0; offset < 7; offset++) {
+    const date = tz
+      ? new Date(Date.UTC(year, month - 1, day + offset, 12, 0, 0))
+      : new Date(year, month - 1, day + offset, 12, 0, 0);
+    const times = calculatePrayerTimes(date, latitude, longitude, settings, altitude);
+    const get = (name: string) => {
+      const t = times.find((p) => p.name === name);
+      return t ? formatClockShort(t.time, tz) : '--:--';
+    };
+    const maghribTime = times.find((p) => p.name === 'Maghrib')?.time;
+    const sunriseT = times.find((p) => p.name === 'Sunrise')?.time;
+    const rawSunsetT = calculateSunsetTime(date, latitude, longitude, altitude, tz);
+    const dayLenMin = sunriseT ? Math.round((rawSunsetT.getTime() - sunriseT.getTime()) / 60000) : 0;
+    const dateOpts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' };
+    const dayOpts: Intl.DateTimeFormatOptions = { weekday: 'short' };
+    if (tz) {
+      dateOpts.timeZone = tz;
+      dayOpts.timeZone = tz;
+    }
+    rows.push({
+      date,
+      dateStr: date.toLocaleDateString('en-GB', dateOpts),
+      dayName: date.toLocaleDateString('en-US', dayOpts),
+      hijriDay: getHijriDayNumber(date, maghribTime),
+      fajr: get('Fajr'),
+      sunrise: get('Sunrise'),
+      zuhr: get('Zuhr'),
+      asr: get('Asr'),
+      maghrib: get('Maghrib'),
+      isha: get('Isha'),
+      sunsetStr: formatClockShort(rawSunsetT, tz),
+      dayLengthMin: dayLenMin,
+    });
+  }
+  return rows;
 }
 
 export function getMonthlyPrayerTimes(

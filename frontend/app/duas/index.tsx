@@ -165,12 +165,14 @@ export default function DuasIndexScreen() {
           <Ionicons name="search" size={20} color={COLORS.textSecondary} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search Duas by keyword, Arabic, or Urdu..."
+            placeholder="Search Duas, Arabic, or Urdu..."
             placeholderTextColor={COLORS.textTertiary}
             value={searchQuery}
             onChangeText={handleSearch}
             returnKeyType="search"
             clearButtonMode="while-editing"
+            numberOfLines={1}
+            multiline={false}
             accessibilityLabel="Search Duas"
           />
           {searchQuery.length > 0 && (
@@ -474,7 +476,8 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: COLORS.textPrimary,
-    paddingVertical: SPACING.sm,
+    paddingVertical: 10,
+    minHeight: 44,
   },
   clearButton: {
     padding: SPACING.xs,

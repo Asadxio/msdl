@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { ENV, verifyFrontendEnv } from '@/config/environments';
+import { ENV, ENV_CONFIG } from '@/config/environments';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export type ReleaseDiagnostics = {
@@ -12,7 +12,9 @@ export type ReleaseDiagnostics = {
 };
 
 export function getReleaseDiagnostics(): ReleaseDiagnostics {
-  const cfg = verifyFrontendEnv();
+  // Suffah operates Firebase-direct (Render backend removed); report apiConfigured
+  // honestly without throwing on unset EXPO_PUBLIC_API_BASE_URL.
+  const cfg = ENV_CONFIG[ENV];
   return {
     appEnv: ENV,
     appVersion: String(Constants.expoConfig?.version || '0.0.0'),

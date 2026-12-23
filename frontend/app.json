@@ -2,7 +2,7 @@
   "expo": {
     "name": "Suffah: Digital Madrasa - صُفَّة",
     "slug": "frontend",
-    "version": "1.0.35",
+    "version": "1.0.36",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "madars-tus-salikat-lilbanat",
@@ -54,7 +54,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.madrasatussalikat.lilbanat",
-      "versionCode": 75,
+      "versionCode": 76,
       "allowBackup": false,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [

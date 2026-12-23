@@ -1,0 +1,7 @@
+{
+  "name": "suffah-widgets",
+  "version": "1.0.0",
+  "description": "Local Expo module providing native Android prayer time home screen widgets",
+  "main": "index.ts",
+  "private": true
+}

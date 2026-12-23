@@ -24,6 +24,7 @@ const PUBLIC_UTILITY_EXACT_PATHS = new Set([
   '/asma-un-nabi',
   '/islamic-dashboard',
   '/islamic-calendar',
+  '/ramadan',
   '/salah-guide',
   '/azaan-audio',
   '/zakat',

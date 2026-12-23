@@ -73,7 +73,10 @@ export function QariPickerModal({
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.text }]}>Select Qari (قاری منتخب کریں)</Text>
+              <View style={styles.titleRow}>
+                <Text style={[styles.title, { color: colors.text }]}>Select Qari</Text>
+                <Text style={[styles.titleUr, { color: colors.gold }]}>قاری منتخب کریں</Text>
+              </View>
               <Text style={[styles.subtitle, { color: colors.gold }]}>
                 Choose synced reciter or Urdu translation audio
               </Text>
@@ -178,6 +181,8 @@ const styles = StyleSheet.create({
   handle: { width: 42, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   title: { fontSize: 16, fontWeight: '800' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  titleUr: { fontSize: 14, fontWeight: '700' },
   subtitle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   closeBtn: {
     width: 36,

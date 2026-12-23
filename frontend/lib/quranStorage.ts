@@ -383,3 +383,141 @@ export async function getOfflineQuranStats(): Promise<{
   }
 }
 
+// ─── Personal Quran Notes ────────────────────────────────────────────────────
+export const QURAN_NOTES_KEY = '@msdl_quran_notes_v1';
+
+export interface QuranNote {
+  surahNumber: number;
+  ayatNumber: number;
+  surahName: string;
+  text: string;
+  updatedAt: number;
+}
+
+export async function loadQuranNotes(): Promise<QuranNote[]> {
+  try {
+    const raw = await AsyncStorage.getItem(QURAN_NOTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function loadNotesForSurah(surahNumber: number): Promise<Record<number, QuranNote>> {
+  const all = await loadQuranNotes();
+  const map: Record<number, QuranNote> = {};
+  for (const n of all) {
+    if (n.surahNumber === surahNumber) {
+      map[n.ayatNumber] = n;
+    }
+  }
+  return map;
+}
+
+export async function saveQuranNote(note: QuranNote): Promise<QuranNote[]> {
+  const trimmed = note.text.trim();
+  const existing = await loadQuranNotes();
+  const filtered = existing.filter(
+    (n) => !(n.surahNumber === note.surahNumber && n.ayatNumber === note.ayatNumber),
+  );
+  const next = trimmed
+    ? [{ ...note, text: trimmed, updatedAt: Date.now() }, ...filtered]
+    : filtered;
+  try {
+    await AsyncStorage.setItem(QURAN_NOTES_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.warn('saveQuranNote error:', e);
+  }
+  return next;
+}
+
+export async function deleteQuranNote(surahNumber: number, ayatNumber: number): Promise<QuranNote[]> {
+  const existing = await loadQuranNotes();
+  const next = existing.filter(
+    (n) => !(n.surahNumber === surahNumber && n.ayatNumber === ayatNumber),
+  );
+  try {
+    await AsyncStorage.setItem(QURAN_NOTES_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.warn('deleteQuranNote error:', e);
+  }
+  return next;
+}
+
+// ─── Range Repeat & Sleep Timer Helpers ──────────────────────────────────────
+export interface AyatRepeatRange {
+  enabled: boolean;
+  startAyat: number;
+  endAyat: number;
+  loops: number; // 0 = infinite
+}
+
+export function resolveNextAyatPlayback(params: {
+  currentAyat: number;
+  totalAyat: number;
+  singleRepeatTarget: number; // 1 = no repeat, >1 = N times, 0 = infinite
+  singleRepeatDone: number;
+  autoAdvance: boolean;
+  range?: AyatRepeatRange;
+  rangeLoopDone?: number;
+}):
+  | { action: 'replay_same'; nextSingleDone: number; nextRangeDone: number }
+  | { action: 'play_ayat'; ayatNumber: number; nextSingleDone: number; nextRangeDone: number }
+  | { action: 'stop'; nextSingleDone: number; nextRangeDone: number } {
+  const {
+    currentAyat,
+    totalAyat,
+    singleRepeatTarget,
+    singleRepeatDone,
+    autoAdvance,
+    range,
+    rangeLoopDone = 0,
+  } = params;
+
+  if (singleRepeatTarget === 0 || singleRepeatDone + 1 < singleRepeatTarget) {
+    return {
+      action: 'replay_same',
+      nextSingleDone: singleRepeatDone + 1,
+      nextRangeDone: rangeLoopDone,
+    };
+  }
+
+  if (range?.enabled && range.endAyat >= range.startAyat) {
+    const start = Math.max(1, Math.min(totalAyat || range.startAyat, range.startAyat));
+    const end = Math.max(start, Math.min(totalAyat || range.endAyat, range.endAyat));
+    if (currentAyat < end) {
+      return { action: 'play_ayat', ayatNumber: currentAyat + 1, nextSingleDone: 0, nextRangeDone: rangeLoopDone };
+    }
+    if (currentAyat === end) {
+      if (range.loops === 0 || rangeLoopDone + 1 < range.loops) {
+        return { action: 'play_ayat', ayatNumber: start, nextSingleDone: 0, nextRangeDone: rangeLoopDone + 1 };
+      }
+      return { action: 'stop', nextSingleDone: 0, nextRangeDone: 0 };
+    }
+  }
+
+  if (autoAdvance && currentAyat < totalAyat) {
+    return { action: 'play_ayat', ayatNumber: currentAyat + 1, nextSingleDone: 0, nextRangeDone: rangeLoopDone };
+  }
+  return { action: 'stop', nextSingleDone: 0, nextRangeDone: 0 };
+}
+
+/**
+ * Guards async Surah loads against stale out-of-order responses (G1-01).
+ */
+export function createLatestRequestGuard() {
+  let latestId = 0;
+  let active = true;
+  return {
+    next: () => ++latestId,
+    isCurrent: (id: number) => active && id === latestId,
+    dispose: () => {
+      active = false;
+      latestId += 1;
+    },
+  };
+}
+
+

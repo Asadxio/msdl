@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { HighLatitudeRule, JamaatConfig, PrayerAdjustments } from "./prayerTimes";
 
 export type LocationMode = "auto" | "search" | "manual";
 export type PrayerHeroThemeId =
@@ -265,6 +266,38 @@ export const POPULAR_PRAYER_CITIES: readonly PresetPrayerCity[] = [
   { id: "toronto", city: "Toronto", state: "Ontario", country: "Canada", region: "global", latitude: 43.6532, longitude: -79.3832, timeZone: "America/Toronto" },
 ];
 
+export interface SavedPrayerLocation {
+  id: string;
+  label: string;
+  city: string;
+  state: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  altitude?: number;
+  timeZone?: string;
+  savedAt: number;
+}
+
+export const DEFAULT_JAMAAT_CONFIG: JamaatConfig = {
+  enabled: false,
+  fajr: { mode: "offset", offsetMinutes: 20 },
+  zuhr: { mode: "offset", offsetMinutes: 15 },
+  asr: { mode: "offset", offsetMinutes: 15 },
+  maghrib: { mode: "offset", offsetMinutes: 5 },
+  isha: { mode: "offset", offsetMinutes: 15 },
+  jumuahFixedTime: "13:30",
+};
+
+export const DEFAULT_PRAYER_ADJUSTMENTS: PrayerAdjustments = {
+  fajr: 0,
+  sunrise: 0,
+  zuhr: 0,
+  asr: 0,
+  maghrib: 0,
+  isha: 0,
+};
+
 export interface PrayerSettings {
   locationMode: LocationMode;
   latitude: number;
@@ -277,6 +310,9 @@ export interface PrayerSettings {
   method: "auto" | "muslimWorldLeague" | "egyptian" | "karachi" | "ummAlQura" | "northAmerica";
   shafaqType?: "ahmar" | "abyad";
   asrFactor?: 1 | 2;
+  highLatitudeRule?: HighLatitudeRule;
+  adjustments?: PrayerAdjustments;
+  jamaatConfig?: JamaatConfig;
   heroTheme?: PrayerHeroThemeId;
 }
 
@@ -329,6 +365,8 @@ export interface QazaRecord {
 }
 
 const PRAYER_SETTINGS_KEY = "prayer_settings_v4";
+export const SAVED_LOCATIONS_STORAGE_KEY = "@msdl_saved_prayer_locations_v1";
+export const MAX_SAVED_LOCATIONS = 10;
 export const QAZA_STORAGE_KEY = "@msdl_qaza_namaz_record";
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
@@ -343,6 +381,9 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   method: "auto",
   shafaqType: "abyad",
   asrFactor: 2,
+  highLatitudeRule: "middleOfNight",
+  adjustments: DEFAULT_PRAYER_ADJUSTMENTS,
+  jamaatConfig: DEFAULT_JAMAAT_CONFIG,
   heroTheme: "emerald",
 };
 
@@ -393,6 +434,77 @@ export async function savePrayerHeroTheme(heroTheme: PrayerHeroThemeId): Promise
   const next: PrayerSettings = { ...current, heroTheme };
   await savePrayerSettings(next);
   return next;
+}
+
+export async function loadSavedLocations(): Promise<SavedPrayerLocation[]> {
+  try {
+    const raw = await AsyncStorage.getItem(SAVED_LOCATIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.warn("Failed to load saved locations:", e);
+    return [];
+  }
+}
+
+export async function saveLocationEntry(
+  input: Omit<SavedPrayerLocation, "id" | "savedAt"> & { id?: string },
+): Promise<SavedPrayerLocation[]> {
+  const existing = await loadSavedLocations();
+  const latKey = Number(input.latitude).toFixed(2);
+  const lngKey = Number(input.longitude).toFixed(2);
+  const id = input.id || `loc_${latKey}_${lngKey}`;
+  const deduped = existing.filter(
+    (item) => item.id !== id && item.city.toLowerCase() !== input.city.toLowerCase(),
+  );
+  const entry: SavedPrayerLocation = {
+    id,
+    label: input.label || input.city,
+    city: input.city,
+    state: input.state,
+    country: input.country,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    altitude: input.altitude ?? 0,
+    timeZone: input.timeZone,
+    savedAt: Date.now(),
+  };
+  const next = [entry, ...deduped].slice(0, MAX_SAVED_LOCATIONS);
+  try {
+    await AsyncStorage.setItem(SAVED_LOCATIONS_STORAGE_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.warn("Failed to save location entry:", e);
+  }
+  return next;
+}
+
+export async function removeSavedLocation(id: string): Promise<SavedPrayerLocation[]> {
+  const existing = await loadSavedLocations();
+  const next = existing.filter((item) => item.id !== id);
+  try {
+    await AsyncStorage.setItem(SAVED_LOCATIONS_STORAGE_KEY, JSON.stringify(next));
+  } catch (e) {
+    console.warn("Failed to remove saved location:", e);
+  }
+  return next;
+}
+
+export function buildSavedLocationSettings(
+  current: PrayerSettings,
+  saved: SavedPrayerLocation,
+): PrayerSettings {
+  return {
+    ...current,
+    locationMode: "search",
+    latitude: saved.latitude,
+    longitude: saved.longitude,
+    altitude: saved.altitude ?? 0,
+    city: saved.city,
+    state: saved.state,
+    country: saved.country,
+    timeZone: saved.timeZone,
+  };
 }
 
 export const DEFAULT_QAZA_RECORD: QazaRecord = { fajr: 0, zuhr: 0, asr: 0, maghrib: 0, isha: 0 };

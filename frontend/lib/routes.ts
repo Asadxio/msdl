@@ -51,6 +51,7 @@ export const ROUTES = {
     tasbeeh: '/tasbeeh' as Href,
     islamicDashboard: '/islamic-dashboard' as Href,
     islamicCalendar: '/islamic-calendar' as Href,
+    ramadan: '/ramadan' as Href,
     taharatTracker: '/taharat-tracker' as Href,
     flashcards: '/flashcards' as Href,
     aiAssistant: '/ai-assistant' as Href,

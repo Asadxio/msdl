@@ -793,6 +793,7 @@ export default function RootLayout() {
               <Stack.Screen name="qibla" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="islamic-dashboard" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="islamic-calendar" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="ramadan" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="islamic-radio" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="hadeeth-enc" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="islamhouse-library" options={{ animation: 'slide_from_right' }} />

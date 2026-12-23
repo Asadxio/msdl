@@ -273,6 +273,132 @@ export async function clearZakatInputs(): Promise<void> {
   }
 }
 
+// ─── Hawl (1 Lunar Year = 354 Days) Tracking & Calculation History ───────────
+export const ZAKAT_HAWL_KEY = '@suffah_zakat_hawl_v1';
+export const ZAKAT_HISTORY_KEY = '@suffah_zakat_history_v1';
+export const LUNAR_YEAR_DAYS = 354;
+
+export interface HawlRecord {
+  startDateIso: string; // YYYY-MM-DD when wealth reached Nisab
+  note?: string;
+}
+
+export interface HawlStatus {
+  startDateIso: string;
+  dueDateIso: string;
+  daysElapsed: number;
+  daysRemaining: number;
+  progressPercent: number;
+  isComplete: boolean;
+}
+
+export interface ZakatHistoryEntry {
+  id: string;
+  savedAt: number;
+  dateIso: string;
+  currency: CurrencyCode;
+  nisabStandard: NisabStandard;
+  netZakatableWealth: number;
+  nisabThreshold: number | null;
+  zakatDue: number;
+}
+
+function toDateIso(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseIsoUtcMs(iso: string): number {
+  const parts = String(iso || '').split('-').map((n) => parseInt(n, 10));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return Date.now();
+  return Date.UTC(parts[0], parts[1] - 1, parts[2], 0, 0, 0);
+}
+
+export function computeHawlStatus(startDateIso: string, now: Date = new Date()): HawlStatus {
+  const startMs = parseIsoUtcMs(startDateIso);
+  const dueMs = startMs + LUNAR_YEAR_DAYS * 86400000;
+  const todayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0);
+  const daysElapsed = Math.max(0, Math.floor((todayMs - startMs) / 86400000));
+  const daysRemaining = Math.max(0, LUNAR_YEAR_DAYS - daysElapsed);
+  const progressPercent = Math.min(100, Math.round((daysElapsed / LUNAR_YEAR_DAYS) * 100));
+  return {
+    startDateIso: toDateIso(new Date(startMs)),
+    dueDateIso: toDateIso(new Date(dueMs)),
+    daysElapsed,
+    daysRemaining,
+    progressPercent,
+    isComplete: daysElapsed >= LUNAR_YEAR_DAYS,
+  };
+}
+
+export async function loadHawlRecord(): Promise<HawlRecord | null> {
+  try {
+    const raw = await AsyncStorage.getItem(ZAKAT_HAWL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.startDateIso ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveHawlRecord(record: HawlRecord): Promise<void> {
+  try {
+    await AsyncStorage.setItem(ZAKAT_HAWL_KEY, JSON.stringify(record));
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function clearHawlRecord(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(ZAKAT_HAWL_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export async function loadZakatHistory(): Promise<ZakatHistoryEntry[]> {
+  try {
+    const raw = await AsyncStorage.getItem(ZAKAT_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addZakatHistorySnapshot(
+  entry: Omit<ZakatHistoryEntry, 'id' | 'savedAt' | 'dateIso'>,
+): Promise<ZakatHistoryEntry[]> {
+  const existing = await loadZakatHistory();
+  const now = new Date();
+  const snapshot: ZakatHistoryEntry = {
+    ...entry,
+    id: `${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`,
+    savedAt: now.getTime(),
+    dateIso: toDateIso(now),
+  };
+  const next = [snapshot, ...existing].slice(0, 12);
+  try {
+    await AsyncStorage.setItem(ZAKAT_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    // Non-fatal
+  }
+  return next;
+}
+
+export async function clearZakatHistory(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(ZAKAT_HISTORY_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 export const TROY_OUNCE_IN_GRAMS = 31.1034768;
 
 export interface LiveMetalPricesResult {

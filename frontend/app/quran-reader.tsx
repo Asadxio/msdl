@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { goBackOrReplace } from '@/lib/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Platform, Share, StyleSheet,
+  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Share, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -59,6 +59,9 @@ import {
   saveFontSize, saveLastRead, saveShowRoman,
   saveQuranAudioPlayback, loadQuranAudioPlayback,
   savePreferredAudioSpeed, loadPreferredAudioSpeed,
+  loadNotesForSurah, saveQuranNote, deleteQuranNote,
+  resolveNextAyatPlayback, createLatestRequestGuard,
+  type QuranNote, type AyatRepeatRange,
   type QuranAudioPlaybackState,
 } from '@/lib/quranStorage';
 import { getSurahByNumber } from '@/constants/quranSurahs';
@@ -97,10 +100,29 @@ export default function QuranReaderScreen() {
   const lastSyncedAyatRef = useRef<number | null>(null);
   const [tafsirEditionSlug, setTafsirEditionSlug] = useState<string>(DEFAULT_TAFSIR_EDITION_SLUG);
   const [tafsirTargetAyat, setTafsirTargetAyat] = useState<QuranAyat | null>(null);
-  // Madrasa Hifz Loop, Self-Test & Quick Jump State
+  // Madrasa Hifz Loop, Range Repeat, Sleep Timer, Notes, Self-Test & Quick Jump State
   const [hifzLoopCount, setHifzLoopCount] = useState<number>(1); // 1, 3, 5, 7, 0 (Infinity loop)
   const hifzLoopCountRef = useRef<number>(1);
   const hifzRepeatDoneRef = useRef<number>(0);
+  const [repeatRange, setRepeatRange] = useState<AyatRepeatRange>({
+    enabled: false,
+    startAyat: 1,
+    endAyat: 5,
+    loops: 3,
+  });
+  const repeatRangeRef = useRef<AyatRepeatRange>({
+    enabled: false,
+    startAyat: 1,
+    endAyat: 5,
+    loops: 3,
+  });
+  const rangeLoopDoneRef = useRef<number>(0);
+  const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number>(0);
+  const [sleepTimerEndsAt, setSleepTimerEndsAt] = useState<number | null>(null);
+  const [sleepTimerNow, setSleepTimerNow] = useState<number>(Date.now());
+  const [surahNotes, setSurahNotes] = useState<Record<number, QuranNote>>({});
+  const [noteTargetAyat, setNoteTargetAyat] = useState<QuranAyat | null>(null);
+  const [noteDraft, setNoteDraft] = useState<string>('');
   const [hifzSelfTestMode, setHifzSelfTestMode] = useState(false);
   const [revealedTranslations, setRevealedTranslations] = useState<Set<number>>(new Set());
   const [jumpAyatInput, setJumpAyatInput] = useState('');
@@ -111,6 +133,21 @@ export default function QuranReaderScreen() {
     hifzLoopCountRef.current = hifzLoopCount;
     hifzRepeatDoneRef.current = 0;
   }, [hifzLoopCount]);
+
+  useEffect(() => {
+    repeatRangeRef.current = repeatRange;
+    rangeLoopDoneRef.current = 0;
+  }, [repeatRange]);
+
+  useEffect(() => {
+    let alive = true;
+    loadNotesForSurah(surahNum).then((map) => {
+      if (alive) setSurahNotes(map);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [surahNum]);
 
   // Offline Audio Download State
   const [isAudioDownloaded, setIsAudioDownloaded] = useState(false);
@@ -135,6 +172,7 @@ export default function QuranReaderScreen() {
   const autoAdvanceRef = useRef(true);
   const [autoAdvance, setAutoAdvance] = useState(true);
   const activePlayRequestId = useRef(0);
+  const loadSurahGuardRef = useRef(createLatestRequestGuard());
   const isStoppingOrPausingRef = useRef(false);
   const hasShownNotificationForSurahRef = useRef(false);
   const currentAudioUrlRef = useRef<string | null>(null);
@@ -440,22 +478,46 @@ export default function QuranReaderScreen() {
     }
   };
 
+  useEffect(() => {
+    loadSurahGuardRef.current = createLatestRequestGuard();
+    return () => {
+      loadSurahGuardRef.current.dispose();
+    };
+  }, []);
+
   const loadSurah = useCallback(async () => {
+    const requestId = loadSurahGuardRef.current.next();
+    surahDataRef.current = null;
+    setSurahData(null);
     setStatus('loading');
     try {
       if (!surahMeta) throw new Error('Invalid surah number');
       const data = await fetchSurah(surahNum, surahMeta.blogSlug, surahMeta.englishName);
+      if (!loadSurahGuardRef.current.isCurrent(requestId)) {
+        return;
+      }
+      surahDataRef.current = data;
       setSurahData(data);
       setIsOffline(data.source === 'cache' || data.source === 'starter');
       setStatus('ready');
-      await saveLastRead({ surahNumber: surahNum, ayatNumber: initialAyat, surahName: surahMeta.englishName, timestamp: Date.now() });
+      await saveLastRead({
+        surahNumber: surahNum,
+        ayatNumber: initialAyat,
+        surahName: surahMeta.englishName,
+        timestamp: Date.now(),
+      });
     } catch (err) {
+      if (!loadSurahGuardRef.current.isCurrent(requestId)) {
+        return;
+      }
       console.error('loadSurah error:', err);
       setStatus('error');
     }
   }, [surahNum, surahMeta, initialAyat]);
 
-  useEffect(() => { loadSurah(); }, [loadSurah]);
+  useEffect(() => {
+    void loadSurah();
+  }, [loadSurah]);
 
   useEffect(() => {
     if (status !== 'ready' || !surahData || scrolledToInitial.current) return;
@@ -485,7 +547,7 @@ export default function QuranReaderScreen() {
   };
 
   // Full Stop Audio & dismiss media notification
-  const stopCurrentAudio = async () => {
+  const stopCurrentAudio = useCallback(async () => {
     activePlayRequestId.current++;
     releaseAudioFocus('quran_reader');
     currentAudioUrlRef.current = null;
@@ -497,6 +559,84 @@ export default function QuranReaderScreen() {
     hasShownNotificationForSurahRef.current = false;
     void dismissMediaPlaybackNotification();
     isStoppingOrPausingRef.current = false;
+  }, []);
+
+  const handleSelectSleepTimer = useCallback((minutes: number) => {
+    setSleepTimerMinutes(minutes);
+    if (minutes <= 0) {
+      setSleepTimerEndsAt(null);
+      setToastMessage('Sleep timer turned off');
+    } else {
+      const endsAt = Date.now() + minutes * 60 * 1000;
+      setSleepTimerNow(Date.now());
+      setSleepTimerEndsAt(endsAt);
+      setToastMessage(`Sleep timer set for ${minutes} min`);
+    }
+    setTimeout(() => setToastMessage(null), 2200);
+  }, []);
+
+  useEffect(() => {
+    if (!sleepTimerEndsAt) return;
+    const id = setInterval(() => {
+      const nowMs = Date.now();
+      setSleepTimerNow(nowMs);
+      if (nowMs >= sleepTimerEndsAt) {
+        clearInterval(id);
+        setSleepTimerEndsAt(null);
+        setSleepTimerMinutes(0);
+        void stopCurrentAudio();
+        setToastMessage('Sleep timer finished — playback stopped');
+        setTimeout(() => setToastMessage(null), 3000);
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sleepTimerEndsAt, stopCurrentAudio]);
+
+  const sleepTimerRemainingLabel = sleepTimerEndsAt
+    ? (() => {
+        const secs = Math.max(0, Math.ceil((sleepTimerEndsAt - sleepTimerNow) / 1000));
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+      })()
+    : null;
+
+  const handleOpenNote = useCallback((ayat: QuranAyat) => {
+    setNoteTargetAyat(ayat);
+    setNoteDraft(surahNotes[ayat.number]?.text || '');
+  }, [surahNotes]);
+
+  const handleSaveNote = async () => {
+    if (!noteTargetAyat || !surahMeta) return;
+    const trimmed = noteDraft.trim();
+    if (!trimmed) {
+      await deleteQuranNote(surahNum, noteTargetAyat.number);
+    } else {
+      await saveQuranNote({
+        surahNumber: surahNum,
+        ayatNumber: noteTargetAyat.number,
+        surahName: surahMeta.englishName,
+        text: trimmed,
+        updatedAt: Date.now(),
+      });
+    }
+    const updated = await loadNotesForSurah(surahNum);
+    setSurahNotes(updated);
+    setNoteTargetAyat(null);
+    setNoteDraft('');
+    setToastMessage(trimmed ? 'Note saved' : 'Note removed');
+    setTimeout(() => setToastMessage(null), 1800);
+  };
+
+  const handleDeleteNote = async () => {
+    if (!noteTargetAyat) return;
+    await deleteQuranNote(surahNum, noteTargetAyat.number);
+    const updated = await loadNotesForSurah(surahNum);
+    setSurahNotes(updated);
+    setNoteTargetAyat(null);
+    setNoteDraft('');
+    setToastMessage('Note deleted');
+    setTimeout(() => setToastMessage(null), 1800);
   };
 
   // Pause Audio: Keeps sound loaded, pauses audio, preserves active verse
@@ -656,18 +796,23 @@ export default function QuranReaderScreen() {
 
         if (playbackStatus.didJustFinish) {
           recordAyatProgress(ayatNum, true);
-          const targetRepeats = hifzLoopCountRef.current;
-          if (targetRepeats === 0 || hifzRepeatDoneRef.current + 1 < targetRepeats) {
-            hifzRepeatDoneRef.current += 1;
-            void newSound.replayAsync().catch(() => {});
-            return;
-          }
-          hifzRepeatDoneRef.current = 0;
           const currentData = surahDataRef.current;
           const total = currentData?.totalAyat || surahMeta?.totalAyat || 0;
-          if (autoAdvanceRef.current && ayatNum < total) {
-            // Automatically advance to the next verse safely without overlapping audio
-            void playAyatAudio(ayatNum + 1);
+          const step = resolveNextAyatPlayback({
+            currentAyat: ayatNum,
+            totalAyat: total,
+            singleRepeatTarget: hifzLoopCountRef.current,
+            singleRepeatDone: hifzRepeatDoneRef.current,
+            autoAdvance: autoAdvanceRef.current,
+            range: repeatRangeRef.current,
+            rangeLoopDone: rangeLoopDoneRef.current,
+          });
+          hifzRepeatDoneRef.current = step.nextSingleDone;
+          rangeLoopDoneRef.current = step.nextRangeDone;
+          if (step.action === 'replay_same') {
+            void newSound.replayAsync().catch(() => {});
+          } else if (step.action === 'play_ayat') {
+            void playAyatAudio(step.ayatNumber);
           } else {
             setIsPlayingAudio(false);
             setPlayingAyatNum(null);
@@ -1078,9 +1223,19 @@ export default function QuranReaderScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Floating Reader Toast Message (2.1 & 2.2) */}
+      {/* Floating Reader Toast Message (bottom-anchored so toolbar Audio pill is never obstructed) */}
       {toastMessage && (
-        <View style={styles.toastWrap}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.toastWrap,
+            {
+              bottom:
+                Math.max(insets.bottom, 12) +
+                (playingAyatNum !== null || isFullSurahPlaying || audioLoading ? 116 : 20),
+            },
+          ]}
+        >
           <View style={styles.toastCard}>
             <Ionicons name="information-circle" size={16} color="#C6A15B" />
             <Text style={styles.toastText}>{toastMessage}</Text>
@@ -1149,11 +1304,14 @@ export default function QuranReaderScreen() {
               fontSize={fontSize}
               showRoman={showRoman}
               isBookmarked={bookmarkedAyats.has(ayat.number)}
+              hasNote={Boolean(surahNotes[ayat.number]?.text)}
+              notePreview={surahNotes[ayat.number]?.text}
               isPlaying={isPlayingAudio && playingAyatNum === ayat.number}
               hifzSelfTestMode={hifzSelfTestMode}
               isTranslationRevealed={revealedTranslations.has(ayat.number)}
               palette={readingPalette}
               onOpenTafsir={setTafsirTargetAyat}
+              onOpenNote={handleOpenNote}
               onPlayAyat={playAyatAudio}
               onToggleBookmark={handleBookmarkToggle}
               onShareAyat={handleShare}
@@ -1185,6 +1343,7 @@ export default function QuranReaderScreen() {
                 {playingAyatNum !== null
                   ? `${surahMeta?.englishName || 'Surah'} • Ayat ${playingAyatNum}/${surahData?.totalAyat || surahMeta?.totalAyat || 7}`
                   : `${surahMeta?.englishName || 'Surah'} • Full Recitation`}
+                {sleepTimerRemainingLabel ? ` · ⏱ ${sleepTimerRemainingLabel}` : ''}
               </Text>
               <Text style={styles.floatingSubtitle} numberOfLines={1}>
                 {selectedQari.nameEn} · {
@@ -1376,6 +1535,9 @@ export default function QuranReaderScreen() {
         showRoman={showRoman}
         hifzSelfTestMode={hifzSelfTestMode}
         hifzLoopCount={hifzLoopCount}
+        repeatRange={repeatRange}
+        sleepTimerMinutes={sleepTimerMinutes}
+        sleepTimerRemainingLabel={sleepTimerRemainingLabel}
         totalAyat={surahData?.totalAyat || surahMeta?.totalAyat || 1}
         jumpAyatInput={jumpAyatInput}
         readingTheme={readingTheme}
@@ -1394,6 +1556,8 @@ export default function QuranReaderScreen() {
           setHifzSelfTestMode((v) => !v);
         }}
         onSelectLoopCount={setHifzLoopCount}
+        onUpdateRepeatRange={setRepeatRange}
+        onSelectSleepTimer={handleSelectSleepTimer}
         onChangeJumpAyat={setJumpAyatInput}
         onJumpToAyat={() => {
           const target = parseInt(jumpAyatInput.trim(), 10);
@@ -1451,6 +1615,99 @@ export default function QuranReaderScreen() {
         payload={sharePayload}
         onClose={() => setSharePayload(null)}
       />
+
+      {/* Personal Ayat Note Editor Modal */}
+      <Modal
+        visible={noteTargetAyat !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setNoteTargetAyat(null)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}
+        >
+          <View
+            style={{
+              backgroundColor: readingPalette.cardBg,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: SPACING.lg,
+              paddingBottom: Math.max(insets.bottom, 16) + 12,
+              gap: 12,
+              borderTopWidth: 1,
+              borderColor: readingPalette.border,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: readingPalette.arabicColor }}>
+                Personal Note — {surahMeta?.englishName || `Surah ${surahNum}`} {noteTargetAyat?.number}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setNoteTargetAyat(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Close note editor"
+              >
+                <Ionicons name="close" size={22} color={readingPalette.mutedColor} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: readingPalette.border,
+                borderRadius: 12,
+                padding: 12,
+                minHeight: 110,
+                textAlignVertical: 'top',
+                fontSize: 14,
+                color: readingPalette.arabicColor,
+                backgroundColor: readingPalette.romanBg,
+              }}
+              placeholder="Write your reflection, Tajweed reminder, or Hifz note..."
+              placeholderTextColor={readingPalette.mutedColor}
+              multiline
+              value={noteDraft}
+              onChangeText={setNoteDraft}
+              accessibilityLabel="Personal Quran reflection note"
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              {noteTargetAyat && surahNotes[noteTargetAyat.number] ? (
+                <TouchableOpacity
+                  onPress={() => void handleDeleteNote()}
+                  style={{
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    minHeight: 44,
+                    justifyContent: 'center',
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: '#DC2626',
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete saved note"
+                >
+                  <Text style={{ color: '#DC2626', fontWeight: '700' }}>Delete</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                onPress={() => void handleSaveNote()}
+                style={{
+                  paddingHorizontal: 20,
+                  paddingVertical: 10,
+                  minHeight: 44,
+                  justifyContent: 'center',
+                  borderRadius: 10,
+                  backgroundColor: '#075B49',
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Save note"
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save Note</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -1704,8 +1961,9 @@ const styles = StyleSheet.create({
   },
   toastWrap: {
     position: 'absolute',
-    top: 90,
-    alignSelf: 'center',
+    left: SPACING.md,
+    right: SPACING.md,
+    alignItems: 'center',
     zIndex: 99,
   },
   toastCard: {

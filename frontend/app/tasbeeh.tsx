@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   Animated,
+  AppState,
   StatusBar,
   Alert,
   Modal,
@@ -22,6 +23,8 @@ import { goBackOrReplace } from '@/lib/navigation';
 import { androidStatusBarBg } from '@/lib/statusBar';
 import { useToast } from '@/components/ui/ToastProvider';
 import {
+  flushTasbeehStats,
+  getLocalDateKey,
   loadTasbeehStats,
   queueTasbeehTap,
   recordTasbeehLap,
@@ -152,7 +155,7 @@ export default function DigitalTasbeehScreen() {
   const [stats, setStats] = useState<TasbeehStats>({
     todayCount: 0,
     lifetimeCount: 0,
-    lastActiveDate: new Date().toISOString().slice(0, 10),
+    lastActiveDate: getLocalDateKey(new Date()),
     streakDays: 1,
     lapsCompleted: 0,
     dailyHistory: {},
@@ -167,6 +170,15 @@ export default function DigitalTasbeehScreen() {
   useEffect(() => {
     loadTasbeehStats().then((s) => setStats(s));
     loadCustomDhikrs().then((d) => setCustomDhikrs(d));
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') {
+        void flushTasbeehStats();
+      }
+    });
+    return () => {
+      sub.remove();
+      void flushTasbeehStats();
+    };
   }, []);
 
   // Combined Presets: Custom Dhikrs + Built-in Presets
@@ -428,7 +440,7 @@ export default function DigitalTasbeehScreen() {
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(today.getDate() - i);
-      const dateStr = d.toISOString().slice(0, 10);
+      const dateStr = getLocalDateKey(d);
       const dayLabel = i === 0 ? 'Today' : dayNames[d.getDay()];
       const count = stats.dailyHistory?.[dateStr] || (i === 0 ? stats.todayCount || 0 : 0);
       days.push({ dateStr, label: dayLabel, count });

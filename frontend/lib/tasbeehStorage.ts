@@ -26,7 +26,20 @@ export interface CustomDhikrItem {
   createdAt?: number;
 }
 
-const getTodayDateStr = () => new Date().toISOString().slice(0, 10);
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseLocalDateKey(dateKey: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return new Date(dateKey);
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+const getTodayDateStr = () => getLocalDateKey(new Date());
 
 let memoryStatsCache: TasbeehStats | null = null;
 let saveDebounceTimer: any = null;
@@ -54,8 +67,8 @@ export async function loadTasbeehStats(): Promise<TasbeehStats> {
 
     // If day has changed, reset todayCount and update streak
     if (parsed.lastActiveDate !== today) {
-      const lastDate = new Date(parsed.lastActiveDate);
-      const currentDate = new Date(today);
+      const lastDate = parseLocalDateKey(parsed.lastActiveDate);
+      const currentDate = parseLocalDateKey(today);
       const diffDays = Math.round((currentDate.getTime() - lastDate.getTime()) / (1000 * 3600 * 24));
 
       memoryStatsCache = {
@@ -136,6 +149,17 @@ export function queueTasbeehTap(amount: number = 1): TasbeehStats {
   }, 400);
 
   return { ...memoryStatsCache };
+}
+
+export async function flushTasbeehStats(): Promise<void> {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  if (memoryStatsCache && pendingDelta > 0) {
+    pendingDelta = 0;
+    await saveTasbeehStats(memoryStatsCache);
+  }
 }
 
 export async function recordTasbeehTap(amount: number = 1): Promise<TasbeehStats> {

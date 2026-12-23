@@ -188,8 +188,8 @@ export function PrayerTimesHeroCard({
       <View style={[styles.topAccentBar, { backgroundColor: theme.accent }]} />
 
       <View style={styles.contentWrap}>
-        {/* Top Row: Instant Select City + Compact Controls */}
-        <View style={styles.headerRow}>
+        {/* Top Row: Title + Compact Controls; City Pill gets full breathing room on narrow screens */}
+        <View style={[styles.headerRow, isNarrow && styles.headerRowNarrow]}>
           <View style={styles.locationCol}>
             <View style={styles.titleRow}>
               <Ionicons name="time-outline" size={13} color={highContrastAccent} />
@@ -198,47 +198,49 @@ export function PrayerTimesHeroCard({
               </Text>
             </View>
 
-            <TouchableOpacity
-              testID="hero-select-city-btn"
-              style={[
-                styles.locationPillBtn,
-                {
-                  backgroundColor: isLocationUnavailable ? theme.accent : theme.pillBg,
-                  borderColor: isLocationUnavailable ? theme.accent : theme.borderColor,
-                },
-              ]}
-              onPress={() => {
-                triggerLightHaptic();
-                setShowCityPicker(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={
-                isLocationUnavailable
-                  ? 'Select City for Prayer Times'
-                  : `Change city. Current city ${locationDisplay}`
-              }
-              activeOpacity={0.85}
-            >
-              <Ionicons
-                name="location"
-                size={13}
-                color={isLocationUnavailable ? theme.btnText : highContrastAccent}
-              />
-              <Text
+            {!isNarrow && (
+              <TouchableOpacity
+                testID="hero-select-city-btn"
                 style={[
-                  styles.locationPillText,
-                  { color: isLocationUnavailable ? theme.btnText : theme.textPrimary },
+                  styles.locationPillBtn,
+                  {
+                    backgroundColor: isLocationUnavailable ? theme.accent : theme.pillBg,
+                    borderColor: isLocationUnavailable ? theme.accent : theme.borderColor,
+                  },
                 ]}
-                numberOfLines={1}
+                onPress={() => {
+                  triggerLightHaptic();
+                  setShowCityPicker(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isLocationUnavailable
+                    ? 'Select City for Prayer Times'
+                    : `Change city. Current city ${locationDisplay}`
+                }
+                activeOpacity={0.85}
               >
-                {isLocationUnavailable ? 'Select City' : locationDisplay}
-              </Text>
-              <Ionicons
-                name="chevron-down"
-                size={13}
-                color={isLocationUnavailable ? theme.btnText : highContrastAccent}
-              />
-            </TouchableOpacity>
+                <Ionicons
+                  name="location"
+                  size={13}
+                  color={isLocationUnavailable ? theme.btnText : highContrastAccent}
+                />
+                <Text
+                  style={[
+                    styles.locationPillText,
+                    { color: isLocationUnavailable ? theme.btnText : theme.textPrimary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isLocationUnavailable ? 'Select City' : locationDisplay}
+                </Text>
+                <Ionicons
+                  name="chevron-down"
+                  size={13}
+                  color={isLocationUnavailable ? theme.btnText : highContrastAccent}
+                />
+              </TouchableOpacity>
+            )}
           </View>
 
           <View style={styles.headerActions}>
@@ -288,6 +290,51 @@ export function PrayerTimesHeroCard({
             </TouchableOpacity>
           </View>
         </View>
+
+        {isNarrow && (
+          <TouchableOpacity
+            testID="hero-select-city-btn"
+            style={[
+              styles.locationPillBtn,
+              styles.locationPillBtnNarrow,
+              {
+                backgroundColor: isLocationUnavailable ? theme.accent : theme.pillBg,
+                borderColor: isLocationUnavailable ? theme.accent : theme.borderColor,
+              },
+            ]}
+            onPress={() => {
+              triggerLightHaptic();
+              setShowCityPicker(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isLocationUnavailable
+                ? 'Select City for Prayer Times'
+                : `Change city. Current city ${locationDisplay}`
+            }
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name="location"
+              size={14}
+              color={isLocationUnavailable ? theme.btnText : highContrastAccent}
+            />
+            <Text
+              style={[
+                styles.locationPillText,
+                { color: isLocationUnavailable ? theme.btnText : theme.textPrimary },
+              ]}
+              numberOfLines={1}
+            >
+              {isLocationUnavailable ? 'Select City' : locationDisplay}
+            </Text>
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={isLocationUnavailable ? theme.btnText : highContrastAccent}
+            />
+          </TouchableOpacity>
+        )}
 
         {/* Scrollable 10-Theme Official Gallery */}
         {showThemePicker && (
@@ -525,7 +572,7 @@ export function PrayerTimesHeroCard({
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.timelineRow}
+              contentContainerStyle={[styles.timelineRow, isNarrow && styles.timelineRowNarrow]}
             >
               {dailyPrayers.map((dp) => {
                 const highlight = dp.isNext || dp.isCurrent;
@@ -545,6 +592,7 @@ export function PrayerTimesHeroCard({
                     <Text
                       style={[
                         styles.timelineName,
+                        isNarrow && styles.timelineNameNarrow,
                         { color: highlight ? theme.textPrimary : theme.textMuted },
                       ]}
                       numberOfLines={1}
@@ -554,9 +602,12 @@ export function PrayerTimesHeroCard({
                     <Text
                       style={[
                         styles.timelineTime,
+                        isNarrow && styles.timelineTimeNarrow,
                         { color: dp.isNext ? highContrastAccent : theme.textPrimary },
                       ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
                     >
                       {dp.time ? formatTime(dp.time) : '--:--'}
                     </Text>
@@ -620,6 +671,9 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 10,
   },
+  headerRowNarrow: {
+    marginBottom: 8,
+  },
   locationCol: {
     flex: 1,
     minWidth: 0,
@@ -646,6 +700,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     maxWidth: '100%',
+  },
+  locationPillBtnNarrow: {
+    minHeight: 40,
+    paddingHorizontal: 13,
+    marginBottom: 10,
   },
   locationPillText: {
     fontSize: 12.5,
@@ -850,6 +909,9 @@ const styles = StyleSheet.create({
     gap: 6,
     flexGrow: 1,
   },
+  timelineRowNarrow: {
+    gap: 4,
+  },
   timelineItem: {
     flex: 1,
     minWidth: 60,
@@ -861,7 +923,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   timelineItemNarrow: {
-    minWidth: 74,
+    minWidth: 55,
+    paddingHorizontal: 3,
+    paddingVertical: 7,
   },
   timelineItemPast: {
     opacity: 0.56,
@@ -870,10 +934,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  timelineNameNarrow: {
+    fontSize: 10.5,
+  },
   timelineTime: {
     fontSize: 11,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
+  },
+  timelineTimeNarrow: {
+    fontSize: 10,
   },
   currentDot: {
     width: 5,

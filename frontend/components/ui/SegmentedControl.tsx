@@ -33,6 +33,15 @@ export function resolveSegmentedActiveIndex<T extends string>(
   return options.findIndex((opt) => opt.value === value);
 }
 
+export interface SegmentedColorOverride {
+  containerBg?: string;
+  borderColor?: string;
+  activeBg?: string;
+  activeText?: string;
+  inactiveText?: string;
+  iconColor?: string;
+}
+
 export interface SegmentedControlProps<T extends string = string> {
   options: readonly SegmentedOption<T>[];
   value: T;
@@ -43,6 +52,8 @@ export interface SegmentedControlProps<T extends string = string> {
   compact?: boolean;
   /** Enable light selection haptic feedback (off on web). */
   haptics?: boolean;
+  /** Optional surface palette override for themed dark/custom modal sheets. */
+  colorsOverride?: SegmentedColorOverride;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -60,6 +71,7 @@ export function SegmentedControl<T extends string = string>({
   scrollable = false,
   compact = false,
   haptics = true,
+  colorsOverride,
   accessibilityLabel,
   testID,
   style,
@@ -67,6 +79,13 @@ export function SegmentedControl<T extends string = string>({
   const { isRTL } = useLanguage();
   const { colors, isDark, radius } = useDesignTokens();
   const effectiveRtl = isRTL || Boolean(I18nManager?.isRTL);
+  const resolvedContainerBg = colorsOverride?.containerBg ?? colors.surfaceAlt;
+  const resolvedBorderColor = colorsOverride?.borderColor ?? colors.border;
+  const resolvedActiveBg = colorsOverride?.activeBg ?? colors.primary;
+  const resolvedActiveText = colorsOverride?.activeText ?? colors.onPrimary;
+  const resolvedInactiveText = colorsOverride?.inactiveText ?? colors.textMain;
+  const resolvedInactiveIcon =
+    colorsOverride?.iconColor ?? (isDark ? colors.goldBright : colors.primary);
 
   const handlePress = (opt: SegmentedOption<T>) => {
     if (opt.disabled || opt.value === value) return;
@@ -80,15 +99,13 @@ export function SegmentedControl<T extends string = string>({
     options.map((opt) => {
       const active = opt.value === value;
       const fg = active
-        ? colors.onPrimary
+        ? resolvedActiveText
         : opt.disabled
           ? colors.textMuted
-          : colors.textMain;
+          : resolvedInactiveText;
       const iconColor = active
-        ? colors.onPrimary
-        : isDark
-          ? colors.goldBright
-          : colors.primary;
+        ? resolvedActiveText
+        : resolvedInactiveIcon;
 
       return (
         <Pressable
@@ -103,14 +120,14 @@ export function SegmentedControl<T extends string = string>({
             scrollable ? styles.segmentScrollItem : styles.segmentEqual,
             {
               backgroundColor: active
-                ? colors.primary
+                ? resolvedActiveBg
                 : scrollable
-                  ? colors.surfaceAlt
+                  ? resolvedContainerBg
                   : 'transparent',
               borderColor: active
-                ? colors.primary
+                ? resolvedActiveBg
                 : scrollable
-                  ? colors.border
+                  ? resolvedBorderColor
                   : 'transparent',
               borderRadius: scrollable ? radius.full : radius.md,
               borderWidth: scrollable ? 1 : 0,
@@ -170,8 +187,8 @@ export function SegmentedControl<T extends string = string>({
       style={[
         styles.container,
         {
-          backgroundColor: colors.surfaceAlt,
-          borderColor: colors.border,
+          backgroundColor: resolvedContainerBg,
+          borderColor: resolvedBorderColor,
           borderRadius: radius.lg,
           flexDirection: effectiveRtl ? 'row-reverse' : 'row',
         },

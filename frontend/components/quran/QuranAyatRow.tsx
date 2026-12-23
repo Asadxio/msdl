@@ -91,11 +91,14 @@ export interface QuranAyatRowProps {
   fontSize: number;
   showRoman: boolean;
   isBookmarked: boolean;
+  hasNote?: boolean;
+  notePreview?: string;
   isPlaying: boolean;
   hifzSelfTestMode: boolean;
   isTranslationRevealed: boolean;
   palette: QuranReadingPalette;
   onOpenTafsir: (ayat: QuranAyat) => void;
+  onOpenNote?: (ayat: QuranAyat) => void;
   onPlayAyat: (ayatNum: number) => void;
   onToggleBookmark: (ayat: QuranAyat) => void;
   onShareAyat: (ayat: QuranAyat) => void;
@@ -107,11 +110,14 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
   fontSize,
   showRoman,
   isBookmarked,
+  hasNote,
+  notePreview,
   isPlaying,
   hifzSelfTestMode,
   isTranslationRevealed,
   palette,
   onOpenTafsir,
+  onOpenNote,
   onPlayAyat,
   onToggleBookmark,
   onShareAyat,
@@ -177,6 +183,26 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
               color={isBookmarked ? '#C6A15B' : palette.mutedColor}
             />
           </TouchableOpacity>
+
+          {onOpenNote ? (
+            <TouchableOpacity
+              onPress={() => onOpenNote(ayat)}
+              style={[
+                styles.actionBtn,
+                { backgroundColor: hasNote ? 'rgba(198,161,91,0.22)' : palette.romanBg },
+              ]}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={hasNote ? `Edit note for Ayat ${ayat.number}` : `Add note for Ayat ${ayat.number}`}
+              accessibilityState={{ selected: Boolean(hasNote) }}
+            >
+              <Ionicons
+                name={hasNote ? 'document-text' : 'document-text-outline'}
+                size={16}
+                color={hasNote ? '#B4882E' : palette.mutedColor}
+              />
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
             onPress={() => onShareAyat(ayat)}
@@ -247,6 +273,30 @@ export const QuranAyatRow = React.memo(function QuranAyatRow({
               </View>
               <Text style={[styles.urduText, { color: palette.urduColor }]}>{ayat.urduMeaning}</Text>
             </View>
+          ) : null}
+
+          {hasNote && notePreview ? (
+            <TouchableOpacity
+              onPress={() => onOpenNote?.(ayat)}
+              accessibilityRole="button"
+              accessibilityLabel={`View or edit saved note for Ayat ${ayat.number}`}
+              style={[
+                styles.romanContainer,
+                {
+                  backgroundColor: 'rgba(198,161,91,0.12)',
+                  borderLeftColor: '#C6A15B',
+                  marginTop: 8,
+                },
+              ]}
+            >
+              <View style={styles.sectionHeaderBadge}>
+                <Ionicons name="document-text" size={12} color="#B4882E" />
+                <Text style={[styles.sectionBadgeLabel, { color: '#9A7328' }]}>Personal Note</Text>
+              </View>
+              <Text style={[styles.romanText, { color: palette.romanColor }]} numberOfLines={3}>
+                {notePreview}
+              </Text>
+            </TouchableOpacity>
           ) : null}
         </>
       )}

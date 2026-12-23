@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -6,6 +6,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,14 +19,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PRAYER_HERO_THEMES,
   buildPresetCitySettings,
+  buildSavedLocationSettings,
   filterPresetPrayerCities,
   loadPrayerSettings,
+  loadSavedLocations,
+  removeSavedLocation,
+  saveLocationEntry,
   savePrayerSettings,
   type PrayerHeroThemeConfig,
   type PrayerHeroThemeId,
   type PresetPrayerCity,
+  type SavedPrayerLocation,
 } from '@/lib/prayerStorage';
 import { withTimeout } from '@/lib/errors';
+import { resolveCityTimeZone } from '@/lib/prayerTimes';
+import { syncAndroidPrayerWidgets } from '@/lib/androidWidgetService';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 
 export interface CityPickerModalProps {
@@ -53,6 +61,60 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<'all' | 'india' | 'global'>('all');
   const [busyAction, setBusyAction] = useState<'gps' | 'search' | string | null>(null);
+  const [savedLocations, setSavedLocations] = useState<SavedPrayerLocation[]>([]);
+
+  useEffect(() => {
+    if (!visible) return;
+    let alive = true;
+    loadSavedLocations().then((list) => {
+      if (alive) setSavedLocations(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [visible]);
+
+  const handleSelectSaved = async (saved: SavedPrayerLocation) => {
+    if (busyAction) return;
+    setBusyAction(saved.id);
+    try {
+      const current = await loadPrayerSettings();
+      const next = buildSavedLocationSettings(current, saved);
+      await savePrayerSettings(next);
+      void syncAndroidPrayerWidgets(next);
+      onCitySaved?.(saved.city, saved.state, saved.country);
+      setQuery('');
+      onClose();
+    } catch {
+      Alert.alert('Unable to Switch City', 'Please try again.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSaveCurrentLocation = async () => {
+    const current = await loadPrayerSettings();
+    if (!current.city || current.city === 'Location unavailable') {
+      Alert.alert('Select a City First', 'Choose or detect a city before saving it.');
+      return;
+    }
+    const updated = await saveLocationEntry({
+      label: current.city,
+      city: current.city,
+      state: current.state,
+      country: current.country,
+      latitude: current.latitude,
+      longitude: current.longitude,
+      altitude: current.altitude,
+      timeZone: current.timeZone,
+    });
+    setSavedLocations(updated);
+  };
+
+  const handleRemoveSaved = async (id: string) => {
+    const updated = await removeSavedLocation(id);
+    setSavedLocations(updated);
+  };
 
   const filteredCities = useMemo(
     () => filterPresetPrayerCities(query, region),
@@ -66,6 +128,18 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
       const current = await loadPrayerSettings();
       const next = buildPresetCitySettings(current, preset);
       await savePrayerSettings(next);
+      void syncAndroidPrayerWidgets(next);
+      const updated = await saveLocationEntry({
+        label: preset.city,
+        city: preset.city,
+        state: preset.state,
+        country: preset.country,
+        latitude: preset.latitude,
+        longitude: preset.longitude,
+        altitude: preset.altitude,
+        timeZone: preset.timeZone,
+      });
+      setSavedLocations(updated);
       onCitySaved?.(preset.city, preset.state, preset.country);
       setQuery('');
       onClose();
@@ -112,16 +186,19 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
         // Coordinates remain valid even if reverse-geocoding is offline.
       }
       const current = await loadPrayerSettings();
-      await savePrayerSettings({
+      const next = {
         ...current,
-        locationMode: 'auto',
+        locationMode: 'auto' as const,
         latitude,
         longitude,
         altitude: altitude || 0,
         city,
         state,
         country,
-      });
+        timeZone: resolveCityTimeZone({ country, city }),
+      };
+      await savePrayerSettings(next);
+      void syncAndroidPrayerWidgets(next);
       onCitySaved?.(city, state, country);
       setQuery('');
       onClose();
@@ -168,16 +245,19 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
         // Fallback to entered query label
       }
       const current = await loadPrayerSettings();
-      await savePrayerSettings({
+      const next = {
         ...current,
-        locationMode: 'search',
+        locationMode: 'search' as const,
         latitude,
         longitude,
         altitude: altitude || 0,
         city,
         state,
         country,
-      });
+        timeZone: resolveCityTimeZone({ country, city }),
+      };
+      await savePrayerSettings(next);
+      void syncAndroidPrayerWidgets(next);
       onCitySaved?.(city, state, country);
       setQuery('');
       onClose();
@@ -250,6 +330,77 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
             </Text>
           </TouchableOpacity>
 
+          {/* Saved Locations Bar */}
+          <View style={styles.savedHeaderRow}>
+            <Text style={[styles.savedTitle, { color: theme.textMuted }]}>
+              SAVED LOCATIONS ({savedLocations.length}/10)
+            </Text>
+            <TouchableOpacity
+              onPress={() => void handleSaveCurrentLocation()}
+              accessibilityRole="button"
+              accessibilityLabel="Save current city to saved locations"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={[styles.saveCurrentBtn, { backgroundColor: theme.pillBg, borderColor: theme.borderColor }]}
+            >
+              <Ionicons name="bookmark-outline" size={13} color={theme.accent} />
+              <Text style={[styles.saveCurrentTxt, { color: theme.accent }]}>Save Current</Text>
+            </TouchableOpacity>
+          </View>
+          {savedLocations.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.savedScroll}
+              style={{ flexGrow: 0, marginBottom: 8 }}
+            >
+              {savedLocations.map((loc) => {
+                const isActive = activeCity?.toLowerCase() === loc.city.toLowerCase();
+                return (
+                  <View
+                    key={loc.id}
+                    style={[
+                      styles.savedChip,
+                      {
+                        backgroundColor: isActive ? theme.activeBg : theme.surfaceBg,
+                        borderColor: isActive ? theme.accent : theme.borderColor,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      onPress={() => void handleSelectSaved(loc)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Switch to saved location ${loc.city}`}
+                      style={styles.savedChipTap}
+                    >
+                      <Ionicons
+                        name={isActive ? 'location' : 'location-outline'}
+                        size={13}
+                        color={isActive ? theme.accent : theme.textMuted}
+                      />
+                      <Text
+                        style={[
+                          styles.savedChipText,
+                          { color: isActive ? theme.textPrimary : theme.textMuted },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {loc.city}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => void handleRemoveSaved(loc.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove saved location ${loc.city}`}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+                    >
+                      <Ionicons name="close" size={13} color={theme.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          )}
+
           {/* Instant Search Input */}
           <View
             style={[
@@ -290,6 +441,14 @@ export const CityPickerModal: React.FC<CityPickerModalProps> = ({
             compact
             value={region}
             onChange={(val) => setRegion(val)}
+            colorsOverride={{
+              containerBg: theme.surfaceBg,
+              borderColor: theme.borderColor,
+              activeBg: theme.accent,
+              activeText: theme.btnText,
+              inactiveText: theme.textMuted,
+              iconColor: theme.accent,
+            }}
             options={[
               { value: 'all', label: 'All Cities' },
               { value: 'india', label: 'India' },
@@ -526,5 +685,59 @@ const styles = StyleSheet.create({
   searchOnlineText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  savedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  savedTitle: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  saveCurrentBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    minHeight: 30,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  saveCurrentTxt: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  savedScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  savedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingLeft: 10,
+    paddingRight: 8,
+    minHeight: 36,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  savedChipTap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: 126,
+    minWidth: 0,
+    flexShrink: 1,
+    paddingRight: 2,
+  },
+  savedChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    flexShrink: 1,
   },
 });

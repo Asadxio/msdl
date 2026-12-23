@@ -33,6 +33,15 @@ import {
   sanitizeDecimalInput,
   sanitizeSignedDecimalInput,
   saveZakatInputs,
+  computeHawlStatus,
+  loadHawlRecord,
+  saveHawlRecord,
+  clearHawlRecord,
+  loadZakatHistory,
+  addZakatHistorySnapshot,
+  clearZakatHistory,
+  type HawlRecord,
+  type ZakatHistoryEntry,
   type CurrencyCode,
   type GoldKarat,
   type NisabStandard,
@@ -125,6 +134,8 @@ export default function ZakatCalculatorScreen() {
   const [fetchingRates, setFetchingRates] = useState(false);
   const [liveRateNote, setLiveRateNote] = useState<string | null>(null);
   const [liveRateError, setLiveRateError] = useState<string | null>(null);
+  const [hawlRecord, setHawlRecord] = useState<HawlRecord | null>(null);
+  const [history, setHistory] = useState<ZakatHistoryEntry[]>([]);
 
   const handleFetchLiveRates = async () => {
     if (fetchingRates) return;
@@ -152,16 +163,54 @@ export default function ZakatCalculatorScreen() {
 
   useEffect(() => {
     let active = true;
-    loadZakatInputs().then((loaded) => {
-      if (active) {
-        setInputs(loaded);
-        setHydrated(true);
-      }
-    });
+    Promise.all([loadZakatInputs(), loadHawlRecord(), loadZakatHistory()]).then(
+      ([loaded, hawl, hist]) => {
+        if (active) {
+          setInputs(loaded);
+          setHawlRecord(hawl);
+          setHistory(hist);
+          setHydrated(true);
+        }
+      },
+    );
     return () => {
       active = false;
     };
   }, []);
+
+  const hawlStatus = useMemo(
+    () => (hawlRecord ? computeHawlStatus(hawlRecord.startDateIso) : null),
+    [hawlRecord],
+  );
+
+  const handleStartHawlToday = async () => {
+    const now = new Date();
+    const iso = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+    const rec: HawlRecord = { startDateIso: iso };
+    setHawlRecord(rec);
+    await saveHawlRecord(rec);
+  };
+
+  const handleShiftHawlDays = async (deltaDays: number) => {
+    if (!hawlRecord) return;
+    const [y, m, d] = hawlRecord.startDateIso.split('-').map((n) => parseInt(n, 10));
+    const shifted = new Date(Date.UTC(y, m - 1, d + deltaDays));
+    const iso = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`;
+    const rec: HawlRecord = { ...hawlRecord, startDateIso: iso };
+    setHawlRecord(rec);
+    await saveHawlRecord(rec);
+  };
+
+  const handleSaveSnapshot = async () => {
+    const updated = await addZakatHistorySnapshot({
+      currency: inputs.currency,
+      nisabStandard: inputs.nisabStandard,
+      netZakatableWealth: breakdown.netZakatableWealth,
+      nisabThreshold: breakdown.nisabThreshold,
+      zakatDue: breakdown.zakatDue,
+    });
+    setHistory(updated);
+  };
 
   useEffect(() => {
     if (!hydrated) return;
@@ -662,6 +711,143 @@ export default function ZakatCalculatorScreen() {
               warningColor={colors.goldText}
             />
           </View>
+
+          {/* Hawl (Lunar Year) Tracker */}
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Hawl tracker (lunar year)</Text>
+          <View style={[styles.cardGroup, { backgroundColor: cardBg, borderColor: cardBorder, gap: 10 }]}>
+            {hawlStatus ? (
+              <>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>
+                      {hawlStatus.isComplete
+                        ? 'Hawl Complete — Zakat Due Review'
+                        : `${hawlStatus.daysRemaining} lunar days remaining`}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
+                      Started {hawlStatus.startDateIso} · Est. due {hawlStatus.dueDateIso} (~354 days)
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setHawlRecord(null);
+                      void clearHawlRecord();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear Hawl tracker"
+                    style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+                  >
+                    <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>Clear</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: isDark ? colors.surfaceAlt : '#E7E4DA', overflow: 'hidden' }}>
+                  <View style={{ height: '100%', width: `${hawlStatus.progressPercent}%`, backgroundColor: hawlStatus.isComplete ? '#059669' : '#C6A15B' }} />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                  {[
+                    { delta: -30, label: '-30d' },
+                    { delta: -1, label: '-1d' },
+                    { delta: 1, label: '+1d' },
+                    { delta: 30, label: '+30d' },
+                  ].map((btn) => (
+                    <TouchableOpacity
+                      key={btn.label}
+                      onPress={() => void handleShiftHawlDays(btn.delta)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Adjust Hawl start date by ${btn.label}`}
+                      style={{
+                        borderWidth: 1,
+                        borderColor: cardBorder,
+                        borderRadius: 8,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        backgroundColor: inputBg,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.text }}>{btn.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            ) : (
+              <TouchableOpacity
+                onPress={() => void handleStartHawlToday()}
+                accessibilityRole="button"
+                accessibilityLabel="Start tracking Hawl lunar year from today"
+                style={{
+                  minHeight: 44,
+                  borderRadius: 12,
+                  backgroundColor: heroBg,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <Ionicons name="calendar-outline" size={16} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}>
+                  Start Hawl Tracker Today
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Calculation History */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+            <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 0 }]}>
+              Calculation history ({history.length})
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => void handleSaveSnapshot()}
+                accessibilityRole="button"
+                accessibilityLabel="Save current Zakat calculation to history"
+              >
+                <Text style={{ color: accentColor, fontSize: 12.5, fontWeight: '800' }}>+ Save</Text>
+              </TouchableOpacity>
+              {history.length > 0 ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setHistory([]);
+                    void clearZakatHistory();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear Zakat history"
+                >
+                  <Text style={{ color: '#DC2626', fontSize: 12.5, fontWeight: '700' }}>Clear</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+          {history.length > 0 && (
+            <View style={[styles.cardGroup, { backgroundColor: cardBg, borderColor: cardBorder, gap: 8 }]}>
+              {history.map((snap) => (
+                <View
+                  key={snap.id}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingVertical: 6,
+                    borderBottomWidth: 1,
+                    borderBottomColor: cardBorder,
+                  }}
+                >
+                  <View>
+                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>
+                      {snap.dateIso} · {snap.nisabStandard.toUpperCase()}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: colors.textMuted }}>
+                      Net {formatZakatNumber(snap.netZakatableWealth, snap.currency)}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: accentColor }}>
+                    {formatZakatNumber(snap.zakatDue, snap.currency)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* Disclaimer Footer */}
           <View style={styles.disclaimerRow}>
