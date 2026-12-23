@@ -383,6 +383,8 @@ export function DeenHubView({ insideTabs = false }: DeenHubViewProps) {
   const forwardChevron = rtlActive ? 'chevron-back' : 'chevron-forward';
   const backIcon = rtlActive ? 'arrow-forward' : 'arrow-back';
   const twoColFavs = width < 390 || fontScale >= 1.2;
+  const isLargeFont = fontScale >= 1.2;
+  const fontScaleKey = Math.round(fontScale * 100);
   const primaryAccent = isDark ? colors.goldBright : colors.primary;
   const canonicalQuizRoute = resolveCanonicalQuizRoute(Boolean(user));
 
@@ -426,6 +428,7 @@ export function DeenHubView({ insideTabs = false }: DeenHubViewProps) {
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.background }]}>
       <View
+        key={`deen-hdr-${fontScaleKey}`}
         style={[
           styles.header,
           { backgroundColor: colors.surface, borderBottomColor: colors.border },
@@ -489,7 +492,10 @@ export function DeenHubView({ insideTabs = false }: DeenHubViewProps) {
         <LivePrayerSection noHorizontalMargin />
 
         {/* Pinned Quick Favorites (responsive 2x2 on 360dp / large fontScale) */}
-        <View style={[styles.favGrid, twoColFavs && styles.favGridWrap]}>
+        <View
+          key={`deen-fav-${fontScaleKey}`}
+          style={[styles.favGrid, twoColFavs && styles.favGridWrap]}
+        >
           {PINNED_DEEN_FAVORITES.map((fav) => (
             <Pressable
               key={fav.id}
@@ -510,10 +516,16 @@ export function DeenHubView({ insideTabs = false }: DeenHubViewProps) {
               <View style={[styles.favIconWrap, { backgroundColor: fav.color + '18' }]}>
                 <Ionicons name={fav.icon} size={20} color={isDark ? colors.goldBright : fav.color} />
               </View>
-              <Text style={[styles.favTitle, { color: colors.textMain }]} numberOfLines={1}>
+              <Text
+                style={[styles.favTitle, { color: colors.textMain }]}
+                numberOfLines={isLargeFont ? 2 : 1}
+              >
                 {fav.title}
               </Text>
-              <Text style={[styles.favSub, { color: colors.textMuted }]} numberOfLines={1}>
+              <Text
+                style={[styles.favSub, { color: colors.textMuted }]}
+                numberOfLines={isLargeFont ? 2 : 1}
+              >
                 {fav.sub}
               </Text>
             </Pressable>
@@ -827,6 +839,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     minHeight: 44,
     borderRadius: 999,
+    flexShrink: 0,
   },
   loginPillText: { fontSize: 13, fontWeight: '800' },
   body: {},
@@ -861,8 +874,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  favTitle: { fontSize: 13, fontWeight: '800' },
-  favSub: { fontSize: 12, fontWeight: '500' },
+  favTitle: { fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  favSub: { fontSize: 12, fontWeight: '500', textAlign: 'center' },
   heroCard: {
     padding: 16,
     borderWidth: 1.5,

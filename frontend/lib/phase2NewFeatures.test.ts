@@ -436,4 +436,24 @@ describe('P2-01..P2-05, B-16 Tasbeeh local date & G1-04 Firebase-direct diagnost
       if (prev !== undefined) process.env.EXPO_PUBLIC_API_BASE_URL = prev;
     }
   });
+
+  it('v1.0.37: prevents fontScale 1.3 truncation without allowFontScaling={false}', () => {
+    const hero = readFrontend('components/dashboard/PrayerTimesHeroCard.tsx');
+    const deen = readFrontend('components/deen/DeenHubView.tsx');
+    const pt = readFrontend('app/prayer-times.tsx');
+    const picker = readFrontend('components/prayer/CityPickerModal.tsx');
+
+    expect(hero).toContain('timelineItemLargeFont');
+    expect(hero).toContain('fontScaleKey');
+    expect(hero).toContain('flexShrink: 0');
+    expect(deen).toContain('fontScaleKey');
+    expect(deen).toContain('numberOfLines={isLargeFont ? 2 : 1}');
+    expect(pt).toContain('useWindowDimensions');
+    expect(pt).toContain('minWidth: 70');
+    expect(picker).toContain('paddingBottom: 6');
+
+    for (const src of [hero, deen, pt, picker]) {
+      expect(src).not.toContain('allowFontScaling={false}');
+    }
+  });
 });

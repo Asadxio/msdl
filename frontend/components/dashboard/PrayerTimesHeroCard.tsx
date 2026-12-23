@@ -77,6 +77,8 @@ export function PrayerTimesHeroCard({
   const rtlActive = isRTL || Boolean(I18nManager?.isRTL);
   const forwardChevron = rtlActive ? 'chevron-back' : 'chevron-forward';
   const isNarrow = width < 390 || fontScale >= 1.2;
+  const isLargeFont = fontScale >= 1.15;
+  const fontScaleKey = Math.round(fontScale * 100);
 
   const refreshTimerState = useCallback(async () => {
     const loaded = await loadLivePrayerTimerState(Date.now());
@@ -187,7 +189,7 @@ export function PrayerTimesHeroCard({
       />
       <View style={[styles.topAccentBar, { backgroundColor: theme.accent }]} />
 
-      <View style={styles.contentWrap}>
+      <View key={`hero-fs-${fontScaleKey}`} style={styles.contentWrap}>
         {/* Top Row: Title + Compact Controls; City Pill gets full breathing room on narrow screens */}
         <View style={[styles.headerRow, isNarrow && styles.headerRowNarrow]}>
           <View style={styles.locationCol}>
@@ -582,6 +584,7 @@ export function PrayerTimesHeroCard({
                     style={[
                       styles.timelineItem,
                       isNarrow && styles.timelineItemNarrow,
+                      isLargeFont && styles.timelineItemLargeFont,
                       { backgroundColor: theme.surfaceBg, borderColor: theme.borderColor },
                       dp.isNext && { backgroundColor: theme.activeBg, borderColor: theme.accent },
                       dp.isCurrent &&
@@ -596,6 +599,8 @@ export function PrayerTimesHeroCard({
                         { color: highlight ? theme.textPrimary : theme.textMuted },
                       ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
                     >
                       {dp.name === 'Zuhr' ? 'Dhuhr' : dp.name}
                     </Text>
@@ -715,6 +720,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   iconPillBtn: {
     width: 44,
@@ -733,6 +739,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 22,
     borderWidth: 1,
+    flexShrink: 0,
   },
   viewAllText: {
     fontSize: 12.5,
@@ -819,6 +826,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     minHeight: 36,
+    flexShrink: 0,
   },
   countdownPillText: {
     fontSize: 12.5,
@@ -846,6 +854,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     borderRadius: 999,
     borderWidth: 1,
+    flexShrink: 0,
   },
   pinTimerText: {
     fontSize: 11.5,
@@ -926,6 +935,11 @@ const styles = StyleSheet.create({
     minWidth: 55,
     paddingHorizontal: 3,
     paddingVertical: 7,
+  },
+  timelineItemLargeFont: {
+    minWidth: 78,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
   },
   timelineItemPast: {
     opacity: 0.56,

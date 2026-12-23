@@ -18,6 +18,7 @@ import {
   Alert,
   ActivityIndicator,
   Animated,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -162,6 +163,8 @@ export default function PrayerTimesScreen() {
   const [aladhanVerify, setAladhanVerify] = useState<AlAdhanVerificationResult | null>(null);
   const [verifyingAladhan, setVerifyingAladhan] = useState(false);
 
+  const { fontScale } = useWindowDimensions();
+  const isLargeFont = fontScale >= 1.15;
   const themeId: PrayerHeroThemeId = settings.heroTheme || 'emerald';
   const theme = PRAYER_HERO_THEMES[themeId] || PRAYER_HERO_THEMES.emerald;
   const isLight = Boolean(theme.isLight);
@@ -1101,9 +1104,21 @@ export default function PrayerTimesScreen() {
                           <Ionicons name="sunny-outline" size={11} color={accentText} />
                         </View>
                       </View>
-                      <View style={s.solarLabels}>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={[
+                          s.solarLabels,
+                          isLargeFont
+                            ? { gap: 16, flexGrow: 1, paddingHorizontal: 4 }
+                            : { flexGrow: 1 },
+                        ]}
+                      >
                         {solarMarkers.map((m) => (
-                          <View key={m.name} style={s.solarMarker}>
+                          <View
+                            key={m.name}
+                            style={[s.solarMarker, isLargeFont && { minWidth: 70 }]}
+                          >
                             <Text style={[s.solarMrkLbl, { color: theme.textMuted }]}>
                               {m.label}
                             </Text>
@@ -1112,7 +1127,7 @@ export default function PrayerTimesScreen() {
                             </Text>
                           </View>
                         ))}
-                      </View>
+                      </ScrollView>
                     </View>
 
                     {/* Compact Summary Strip */}

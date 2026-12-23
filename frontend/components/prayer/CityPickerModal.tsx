@@ -714,7 +714,8 @@ const styles = StyleSheet.create({
   },
   savedScroll: {
     gap: 6,
-    paddingVertical: 2,
+    paddingTop: 2,
+    paddingBottom: 6,
   },
   savedChip: {
     flexDirection: 'row',
